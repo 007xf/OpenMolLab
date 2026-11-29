@@ -137,7 +137,7 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             )
             st_aa, aa_res, _ = srv.request("POST", "/api/v1/tools/auto-annotate", {"sequence": FLANKED_PLASMID, "topology": "circular"})
             st_pf, pf_res, _ = srv.request("GET", "/api/v1/tools/plasmid-features")
-            record("特征编辑 + 内置质粒元件自动注释", "POST features + POST /tools/auto-annotate + GET /tools/plasmid-features", st_fa in (200, 201) and st_aa == 200 and st_pf == 200, f"add={st_fa}, auto_hits={aa_res.get('hit_count') if isinstance(aa_res, dict) else '?'}, library={len(pf_res.get('features', [])) if isinstance(pf_res, dict) else 0}")
+            record("特征编辑 + 内置质粒元件自动注释", "POST features + POST /tools/auto-annotate + GET /tools/plasmid-features", st_fa in (200, 201) and st_aa == 200 and st_pf == 200 and (aa_res.get("match_count", 0) >= 1) and (pf_res.get("feature_count", 0) >= 20), f"add={st_fa}, auto_matches={aa_res.get('match_count') if isinstance(aa_res, dict) else '?'}, library={pf_res.get('feature_count') if isinstance(pf_res, dict) else 0}")
 
             st_cv, cv_res, _ = srv.request("GET", "/api/v1/catalog/vectors")
             st_iv, iv_res, _ = srv.request("POST", f"/api/v1/projects/{pid}/sequences/from-vector/puc19", {})
@@ -149,15 +149,15 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             record(
                 "经典载体库（pUC19）+ 通用测序引物库匹配 + 审阅转录本导入",
                 "GET/POST vectors + universal-primers/match + references/catalog",
-                st_cv == 200 and st_iv == 201 and st_up == 200 and st_um == 200 and st_rc == 200 and st_ic == 201,
-                f"vectors={len(cv_res.get('vectors', []))} puc_matches={len(um_res.get('matches', [])) if isinstance(um_res, dict) else 0} univ_primers={len(up_res.get('primers', []))}",
+                st_cv == 200 and st_iv == 201 and st_up == 200 and st_um == 200 and st_rc == 200 and st_ic == 201 and cv_res.get("vector_count", 0) >= 4 and up_res.get("primer_count", 0) >= 15,
+                f"vectors={cv_res.get('vector_count', 0)} puc_matches={len(um_res.get('matches', [])) if isinstance(um_res, dict) else 0} univ_primers={up_res.get('primer_count', 0)}",
             )
 
             # Global Search + Sequence Diff + Construct Lineage
             st_gs, gs_res, _ = srv.request("GET", "/api/v1/search?q=pUC19")
             st_df, df_res, _ = srv.request("POST", "/api/v1/tools/sequence-diff", {"left": {"name": "WT", "sequence": EGFP_CDS}, "right": {"name": "Mut", "sequence": EGFP_CDS[:60] + "GCG" + EGFP_CDS[63:]}})
             st_ln, ln_res, _ = srv.request("GET", f"/api/v1/projects/{pid}/lineage")
-            record("全局检索 + 序列 Diff（含 CDS 蛋白差异）+ 构筑物血缘谱系", "GET /search + POST /tools/sequence-diff + GET /lineage", st_gs == 200 and st_df == 200 and st_ln == 200, f"search_hits={gs_res.get('total') if isinstance(gs_res, dict) else '?'}, diff_edits={len(df_res.get('variants', df_res.get('edits', []))) if isinstance(df_res, dict) else '?'}, lineage={st_ln}")
+            record("全局检索 + 序列 Diff（含 CDS 蛋白差异）+ 构筑物血缘谱系", "GET /search + POST /tools/sequence-diff + GET /lineage", st_gs == 200 and st_df == 200 and df_res.get("difference_count", 0) >= 1 and st_ln == 200, f"search_hits={gs_res.get('total') if isinstance(gs_res, dict) else '?'}, diff_count={df_res.get('difference_count') if isinstance(df_res, dict) else '?'}, lineage={st_ln}")
 
             # --- 2. Thermodynamics (Short + >60 bp Zuker MFE + 7 Polymerases) & Direct/Async Primer3 & In-silico PCR ---
             long_oligo = "GCGCGCGCATATAT" + ("ACGT" * 12) + "ATATATGCGCGCGC"  # 76 nt
@@ -198,8 +198,9 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             st_ts, ts_res, _ = srv.request("POST", "/api/v1/tools/primers/template-structure", {"sequence": FLANKED_PLASMID})
             record("专业引物 #1：模板二级结构发夹扫描与避让", "POST /tools/primers/template-structure", st_ts == 200 and "regions" in ts_res, f"st={st_ts}, regions={ts_res.get('region_count') if isinstance(ts_res, dict) else 0}")
 
-            st_dg, dg_res, _ = srv.request("POST", "/api/v1/tools/primers/degenerate", {"protein_sequence": "MVSKGEELFTGVVPILVELDGDVNGHKFSVSGEGEGDATYGKLTLKFICTTGKLPVPWPTLVTT", "max_degeneracy": 128})
-            record("专业引物 #2：简并引物设计（蛋白反推）", "POST /tools/primers/degenerate", st_dg == 200 and "iupac_consensus" in dg_res, f"st={st_dg}, cands={dg_res.get('candidate_count') if isinstance(dg_res, dict) else '?'}")
+            # Classic CODEHOP protein with conserved M/W 3'-clamp dipeptides for non-degenerate 3' anchoring
+            st_dg, dg_res, _ = srv.request("POST", "/api/v1/tools/primers/degenerate", {"protein_sequence": "MWFYCHQNKDEWMFYCHQNKDEWMFYCHQNKDEAGVAGVAGVAGVAGVAGVAGVAGVAGVAGVAGVMWFYCHQNKDEWMFYCHQNKDEWMFYCHQNKDE", "max_degeneracy": 128})
+            record("专业引物 #2：简并引物设计（蛋白反推）", "POST /tools/primers/degenerate", st_dg == 200 and "iupac_consensus" in dg_res and dg_res.get("candidate_count", 0) > 0, f"st={st_dg}, cands={dg_res.get('candidate_count') if isinstance(dg_res, dict) else '?'}")
 
             st_wk, wk_res, _ = srv.request("POST", "/api/v1/tools/primers/walking", {"project_id": pid, "sequence_id": puc_sid, "read_length_bp": 700, "overlap_bp": 100})
             record("专业引物 #3：测序步行引物（环状全覆盖 + 订购 CSV）", "POST /tools/primers/walking", st_wk == 200 and wk_res.get("primer_count", 0) > 0, f"st={st_wk}, primers={wk_res.get('primer_count')}, cov1x={wk_res.get('coverage_summary', {}).get('covered_1x_fraction')}")
@@ -218,7 +219,7 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             st_me, me_res, _ = srv.request("POST", "/api/v1/tools/primers/manual-evaluate", {"sequence": FLANKED_PLASMID, "start": 96, "length": 20, "strand": 1})
             st_mo, mo_res, _ = srv.request("POST", "/api/v1/tools/primers/manual-optimize", {"sequence": FLANKED_PLASMID, "start": 96, "length": 20, "strand": 1})
             st_mp, mp_res, _ = srv.request("POST", "/api/v1/tools/primers/match-partner", {"sequence": FLANKED_PLASMID, "locked_sequence": FLANKED_PLASMID[96:116], "locked_side": "forward"})
-            record("专业引物 #7：手工微调评估 + 两阶段智能体自动调优 + 反配对匹配", "POST manual-evaluate + manual-optimize + match-partner", st_me == 200 and st_mo == 200 and st_mp == 200, f"eval={st_me}(score={me_res.get('overall_score') if isinstance(me_res, dict) else '?'}), opt={st_mo}, partner={st_mp}")
+            record("专业引物 #7：手工微调评估 + 两阶段智能体自动调优 + 反配对匹配", "POST manual-evaluate + manual-optimize + match-partner", st_me == 200 and st_mo == 200 and st_mp == 200 and isinstance(me_res.get("quality_score"), (int, float)), f"eval={st_me}(score={me_res.get('quality_score') if isinstance(me_res, dict) else '?'}), opt={st_mo}, partner={st_mp}")
 
             iso_a = EGFP_CDS[:220] + "GCATACGTTAGCTAGCATCGATCGTAGCTAGCATCGATCGTAGCTAGCATCGATCGTAGCTAGCATCGATCGTAGCTAGC" + EGFP_CDS[220:]
             iso_b = EGFP_CDS
@@ -244,12 +245,12 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             st_rl2, rl2_res, _ = srv.request("POST", "/api/v1/tools/cloning/restriction-ligation", {"vector": {"name": "pUC19", "project_id": pid, "sequence_id": puc_sid}, "insert": {"name": "eGFP", "sequence": EGFP_CDS}})
             st_mu, mu_res, _ = srv.request("POST", "/api/v1/tools/cloning/mutagenesis", {"sequence": FLANKED_PLASMID, "start": 150, "end": 153, "replacement": "GCG", "cds_start": 96, "cds_end": 96 + len(EGFP_CDS)})
             st_cp, cp_res, _ = srv.request("POST", "/api/v1/tools/construct/compose", {"name": "ComposedDemo", "topology": "circular", "segments": [{"label": "Seg1", "sequence": FLANKED_PLASMID[:200]}, {"label": "Seg2", "sequence": FLANKED_PLASMID[200:400]}]})
-            record("分子克隆全套（Gibson + Golden Gate 256×256 保真度 + 粘端集 + 双酶切连接 + 定点突变 + 模块拼装）", "POST gibson / golden-gate / overhangs / restriction-ligation / mutagenesis / compose", all(x == 200 for x in (st_gb, st_gg, st_ov, st_rl2, st_mu, st_cp)), f"gib={st_gb}, gg={st_gg}(fid={gg_res.get('fidelity', {}).get('predicted_fidelity') if isinstance(gg_res, dict) else '?'}), ov={st_ov}, rl={st_rl2}, mut={st_mu}, cmp={st_cp}")
+            record("分子克隆全套（Gibson + Golden Gate 256×256 保真度 + 粘端集 + 双酶切连接 + 定点突变 + 模块拼装）", "POST gibson / golden-gate / overhangs / restriction-ligation / mutagenesis / compose", all(x == 200 for x in (st_gb, st_gg, st_ov, st_rl2, st_mu, st_cp)) and isinstance(gg_res.get("ligation_fidelity", {}).get("estimated_assembly_fidelity"), (int, float)), f"gib={st_gb}, gg={st_gg}(fid={gg_res.get('ligation_fidelity', {}).get('estimated_assembly_fidelity') if isinstance(gg_res, dict) else '?'}), ov={st_ov}, rl={st_rl2}, mut={st_mu}, cmp={st_cp}")
 
             st_co, co_res, _ = srv.request("POST", "/api/v1/tools/codon-optimize", {"protein_sequence": "MVSKGEELFTGVVPILVELDGDVNGHKFSVSGEGEGDATYGKLTLKFICTTGKLPVPWPTLVTT", "host": "ecoli", "avoid_enzymes": ["BsaI", "EcoRI"]})
             st_sy, sy_res, _ = srv.request("POST", "/api/v1/tools/synthesis-check", {"sequence": EGFP_CDS})
             st_cr, cr_res, _ = srv.request("POST", "/api/v1/tools/crispr", {"sequence": FLANKED_PLASMID, "nuclease": "SpCas9"})
-            record("DNA Chisel 风格 DP+SA 密码子优化 + 基因合成复杂度自检 + CRISPR (RS2/3+CFD)", "POST codon-optimize + synthesis-check + crispr", st_co == 200 and st_sy == 200 and st_cr == 200 and len(cr_res.get("candidates", [])) > 0, f"codon_bp={len(co_res.get('optimized_dna', ''))}, synth_score={sy_res.get('complexity_score')}, crispr_guides={len(cr_res.get('candidates', []))}")
+            record("DNA Chisel 风格 DP+SA 密码子优化 + 基因合成复杂度自检 + CRISPR (RS2/3+CFD)", "POST codon-optimize + synthesis-check + crispr", st_co == 200 and co_res.get("dna_length_bp", 0) == 192 and co_res.get("translation_verified") is True and st_sy == 200 and st_cr == 200 and len(cr_res.get("candidates", [])) > 0, f"codon_bp={co_res.get('dna_length_bp', 0)}(CAI={co_res.get('cai')}), synth_score={sy_res.get('complexity_score')}, crispr_guides={len(cr_res.get('candidates', []))}")
 
             # --- 7. MSA (MAFFT + Progressive) & Conserved Primers ---
             msa_seqs = [
@@ -259,14 +260,15 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             ]
             st_ms, ms_res, _ = srv.request("POST", "/api/v1/tools/msa", {"sequences": msa_seqs, "engine": "auto"})
             st_mp2, mp2_res, _ = srv.request("POST", "/api/v1/tools/msa/primers", {"sequences": msa_seqs, "min_conservation": 0.9})
-            record("多序列比对（MAFFT/渐进比对）+ 保守区引物设计", "POST /tools/msa + /tools/msa/primers", st_ms == 200 and st_mp2 == 200, f"msa_engine={ms_res.get('engine')}, conserved_cands={len(mp2_res.get('candidates', [])) if isinstance(mp2_res, dict) else 0}")
+            msa_cands = len(mp2_res.get("design", {}).get("candidates", [])) if isinstance(mp2_res, dict) else 0
+            record("多序列比对（MAFFT/渐进比对）+ 保守区引物设计", "POST /tools/msa + /tools/msa/primers", st_ms == 200 and st_mp2 == 200 and msa_cands > 0, f"msa_engine={ms_res.get('engine')}, conserved_cands={msa_cands}")
 
             # --- 8. M7: Epigenetics (CpG / Bisulfite / BSP & MSP), Isothermal (LAMP / RPA), RNA Regulation (RBS/Kozak / IVT / siRNA) ---
             cpg_seq = ("CGCGTACGCGAACGCGTACGCGAACGCGTTCGCGTACGCGAACGCG" * 8) + "ATCGATCGATCG"
             st_cpg, cpg_res, _ = srv.request("POST", "/api/v1/tools/epigenetics/cpg-islands", {"sequence": cpg_seq})
             st_bs, bs_res, _ = srv.request("POST", "/api/v1/tools/epigenetics/bisulfite-convert", {"sequence": cpg_seq})
             st_ep, ep_res, _ = srv.request("POST", "/api/v1/tools/epigenetics/primers", {"sequence": cpg_seq, "mode": "bsp"})
-            record("表观遗传（CpG 岛识别 + 亚硫酸氢盐转换 + BSP/MSP 引物）", "POST epigenetics/cpg-islands + bisulfite-convert + primers", st_cpg == 200 and st_bs == 200 and st_ep == 200, f"islands={len(cpg_res.get('islands', []))}, bs_len={len(bs_res.get('converted_unmethylated', '')) if isinstance(bs_res, dict) else '?'}, bsp_st={st_ep}")
+            record("表观遗传（CpG 岛识别 + 亚硫酸氢盐转换 + BSP/MSP 引物）", "POST epigenetics/cpg-islands + bisulfite-convert + primers", st_cpg == 200 and st_bs == 200 and st_ep == 200 and bs_res.get("length_bp", 0) == len(cpg_seq), f"islands={len(cpg_res.get('islands', []))}, bs_len={bs_res.get('length_bp', 0) if isinstance(bs_res, dict) else '?'}, bsp_st={st_ep}")
 
             st_lp, lp_res, _ = srv.request("POST", "/api/v1/tools/isothermal/lamp", {"sequence": FLANKED_PLASMID[:600]})
             st_rp, rp_res, _ = srv.request("POST", "/api/v1/tools/isothermal/rpa", {"sequence": FLANKED_PLASMID[:600], "include_exo_probe": True})
@@ -293,8 +295,8 @@ def run_suite_f() -> tuple[list[CheckResult], list[Issue]]:
             record(
                 "真实凝胶条带校准测算（PCHIP/对数回归）",
                 "GET /tools/gel/ladders + POST /tools/gel/size",
-                st_gl == 200 and st_gs2 == 200 and len(sized_list) == 1,
-                f"ladders={len(gl_res.get('ladders', [])) if isinstance(gl_res, dict) else 0}, est_bp={sized_list[0].get('estimated_bp') if sized_list else '?'}",
+                st_gl == 200 and st_gs2 == 200 and len(sized_list) == 1 and gl_res.get("preset_count", 0) >= 5,
+                f"ladders={gl_res.get('preset_count', 0) if isinstance(gl_res, dict) else 0}, est_bp={sized_list[0].get('estimated_bp') if sized_list else '?'}",
             )
 
             st_w1, _, _ = srv.request("POST", "/api/v1/tools/wetlab/pcr-mix", {"polymerase": "Q5", "forward_primer": "ATGGTGAGCAAGGGCGAGGA", "reverse_primer": "CTTGTACAGCTCGTCCATGC", "amplicon_length_bp": 720})

@@ -216,7 +216,7 @@ def run_suite_c() -> tuple[list[CheckResult], list[Issue]]:
         if not ok_wf:
             c7_fails.append(f"workflow rc={p_wf.returncode} err={p_wf.stderr[:200]}")
 
-        # 3) CLI local BLAST+ indexing from Chinese+space FASTA path (inside Chinese+space workspace!)
+        # 3) CLI local BLAST+ indexing AND specificity (blastn) from Chinese+space FASTA path (inside Chinese+space workspace!)
         p_idx = run_cli(
             ["index-reference", "--dataset-id", "cn-ref-db", "--name", "中文 参考库", "--fasta", str(fasta_path)],
             cn_ws,
@@ -225,6 +225,32 @@ def run_suite_c() -> tuple[list[CheckResult], list[Issue]]:
         c7_checks.append({"op": "BLAST+ 中文+空格路径建库", "rc": p_idx.returncode, "ok": ok_idx})
         if not ok_idx:
             c7_fails.append(f"index-reference rc={p_idx.returncode} err={p_idx.stderr.strip()[:250]}")
+
+        cn_rel_id = ""
+        if ok_idx:
+            try:
+                cn_rel_id = json.loads(p_idx.stdout).get("release_id", "")
+            except Exception:
+                cn_rel_id = ""
+        p_spec = run_cli(
+            [
+                "specificity",
+                "--release-id", cn_rel_id or "missing",
+                "--forward", "ATGGTGAGCAAGGGCGAGGA",
+                "--reverse", "GATGCGGTTCACCAGGGTGT",
+            ],
+            cn_ws,
+        )
+        ok_spec = False
+        if p_spec.returncode == 0:
+            try:
+                spec_doc = json.loads(p_spec.stdout)
+                ok_spec = len(spec_doc.get("hits", [])) >= 2 and len(spec_doc.get("products", [])) >= 1
+            except Exception:
+                ok_spec = False
+        c7_checks.append({"op": "BLAST+ 中文+空格路径特异性比对(blastn)", "rc": p_spec.returncode, "ok": ok_spec})
+        if not ok_spec:
+            c7_fails.append(f"specificity rc={p_spec.returncode} err={p_spec.stderr.strip()[:250]}")
 
         # 4) CLI backup & restore with Chinese+space paths
         bk_dir = cn_io / "热备 归档 目录"
@@ -301,7 +327,7 @@ def run_suite_c() -> tuple[list[CheckResult], list[Issue]]:
         if not ok_plan:
             c7_fails.append(f"plan compose/export failed rc={p_plan.returncode} err={p_plan.stderr[:200]}")
 
-        c7_ok = not c7_fails and len(c7_checks) == 6
+        c7_ok = not c7_fails and len(c7_checks) == 7
         results.append(
             CheckResult(
                 check_id="C7",
