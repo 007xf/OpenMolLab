@@ -300,16 +300,16 @@ struct ManualPrimerSnapshot: Equatable {
                 }
             }
 
-            Text(w.manualCoupledMode ? "F" : c.t("起点", "Start")).font(.caption.bold()).fixedSize()
-            TextField("20", text: $w.manualStart).frame(width: 52).font(.system(.caption, design: .monospaced))
-            Text("×").font(.caption2).foregroundStyle(.secondary)
-            TextField("20", text: $w.manualLength).frame(width: 34).font(.system(.caption, design: .monospaced))
+            Text(w.manualCoupledMode ? "F" : c.t("起点", "Start")).font(.callout.bold()).fixedSize()
+            TextField("20", text: $w.manualStart).frame(width: 52).font(.system(.callout, design: .monospaced))
+            Text("×").font(.subheadline).foregroundStyle(.secondary)
+            TextField("20", text: $w.manualLength).frame(width: 34).font(.system(.callout, design: .monospaced))
 
             if w.manualCoupledMode {
-                Text("R").font(.caption.bold()).foregroundStyle(.purple).fixedSize()
-                TextField("320", text: $w.partnerStart).frame(width: 52).font(.system(.caption, design: .monospaced))
-                Text("×").font(.caption2).foregroundStyle(.secondary)
-                TextField("20", text: $w.partnerLength).frame(width: 34).font(.system(.caption, design: .monospaced))
+                Text("R").font(.callout.bold()).foregroundStyle(.purple).fixedSize()
+                TextField("320", text: $w.partnerStart).frame(width: 52).font(.system(.callout, design: .monospaced))
+                Text("×").font(.subheadline).foregroundStyle(.secondary)
+                TextField("20", text: $w.partnerLength).frame(width: 34).font(.system(.callout, design: .monospaced))
             } else {
                 Picker("", selection: $w.manualStrand) {
                     Text(c.t("正链 (+)", "Fwd (+)")).tag(1)
@@ -371,19 +371,19 @@ struct ManualPrimerSnapshot: Equatable {
                 Text("KAPA HiFi").tag("kapa_hifi")
                 Text("PrimeSTAR").tag("primestar_gxl")
             }.frame(width: 122)
-            Text(c.t("目标 Tm", "Tm")).font(.caption).fixedSize()
-            TextField("60", text: $w.manualTargetTm).frame(width: 38).font(.caption)
-            Text(c.t("错配≤", "MM≤")).font(.caption).fixedSize()
-            TextField("5", text: $w.manualMaxMM).frame(width: 30).font(.caption)
+            Text(c.t("目标 Tm", "Tm")).font(.callout).fixedSize()
+            TextField("60", text: $w.manualTargetTm).frame(width: 38).font(.callout)
+            Text(c.t("错配≤", "MM≤")).font(.callout).fixedSize()
+            TextField("5", text: $w.manualMaxMM).frame(width: 30).font(.callout)
             if !w.manualCoupledMode {
                 TextField(c.t("可选：对侧引物 5'-3'（检查异二聚体）", "Optional: partner primer 5'-3' (heterodimer)"), text: $w.manualPartner)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Button(c.t("锁定并反配对", "Match Partner")) {
                     c.work(c.t("锁定引物反配对", "Match partner primer")) { try await runMatchPartner() }
                 }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || str(primer, "sequence").isEmpty || c.busy)
             } else {
                 TextField(c.t("引物对名称（可选，默认自动命名）", "Pair name (optional)"), text: $w.pairSaveName)
-                    .font(.caption)
+                    .font(.callout)
                 Button(c.t("锁定 F 重找 R", "Find Best R")) {
                     c.work(c.t("锁定正向引物搜索反向", "Match reverse primer")) { try await runMatchPartner() }
                 }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || str(primer, "sequence").isEmpty || c.busy)
@@ -397,7 +397,7 @@ struct ManualPrimerSnapshot: Equatable {
             .fixedSize(horizontal: true, vertical: false)
             .disabled(!canSavePair || c.busy)
             if !w.pairSavedNotice.isEmpty {
-                Text(w.pairSavedNotice).font(.caption2.bold()).foregroundStyle(.green).lineLimit(1)
+                Text(w.pairSavedNotice).font(.subheadline.bold()).foregroundStyle(.green).lineLimit(1)
             }
         }
     }
@@ -423,23 +423,23 @@ struct ManualPrimerSnapshot: Equatable {
 
         return HStack(spacing: 10) {
             Label(c.t("双侧联动实时指标", "Live Coupled Pair"), systemImage: "link")
-                .font(.caption.bold()).foregroundStyle(.teal).fixedSize()
+                .font(.callout.bold()).foregroundStyle(.teal).fixedSize()
             Text(ampLen > 0 ? c.t("产物 \(ampLen) bp", "Amplicon \(ampLen) bp") : c.t("产物坐标倒置", "Inverted coords"))
-                .font(.system(.caption, design: .monospaced).bold())
+                .font(.system(.callout, design: .monospaced).bold())
                 .foregroundStyle(ampLen > 0 ? Color.blue : Color.red)
             if let dTm {
                 Text(String(format: "ΔTm %.1f°C", dTm))
-                    .font(.system(.caption, design: .monospaced).bold())
+                    .font(.system(.callout, design: .monospaced).bold())
                     .foregroundStyle(dTm <= 3.0 ? Color.green : Color.orange)
             }
             if let hetDg {
                 Text(String(format: "异二聚体 %.1f kcal", hetDg))
-                    .font(.system(.caption, design: .monospaced).bold())
+                    .font(.system(.callout, design: .monospaced).bold())
                     .foregroundStyle(hetDg <= -6.0 ? Color.red : Color.green)
             }
             if let recTa {
                 Text(String(format: "推荐 Ta %.1f°C", recTa))
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                     .foregroundStyle(.indigo)
             }
             Spacer(minLength: 4)
@@ -462,7 +462,7 @@ struct ManualPrimerSnapshot: Equatable {
         let tint: Color = imp > 0 ? .green : .indigo
         return HStack(spacing: 8) {
             Image(systemName: "sparkles").foregroundStyle(tint)
-            Text(summary).font(.caption.bold()).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+            Text(summary).font(.callout.bold()).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if let base = w.manualOptResult["baseline"] as? Object, let bp = base["primer"] as? Object {
                 Button(c.t("回退调优前", "Revert")) {
@@ -493,7 +493,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Text(c.t(
                     "模板内假引发位点（共 \(num(fp, "total_sites")) 处 · 高危 \(num(fp, "high_risk_count"))）",
                     "Template False Priming (\(num(fp, "total_sites")) sites · \(num(fp, "high_risk_count")) high-risk)"
-                )).font(.caption.bold())
+                )).font(.callout.bold())
                 if fpSites.isEmpty {
                     Text(w.manualResult.isEmpty
                          ? c.t("在上方序列条点击碱基或使用 5′/平移/3′ 按钮，或点“智能调优”自动选取最高分引物。",
@@ -507,12 +507,12 @@ struct ManualPrimerSnapshot: Equatable {
                         let dgStr = (site["three_prime_end_dg_kcal_mol"] as? Double).map { String(format: "%.2f", $0) } ?? "—"
                         HStack {
                             Text("[\(num(site, "start"))–\(num(site, "end"))) (\(num(site, "strand") > 0 ? "+" : "-"))")
-                                .font(.system(.caption2, design: .monospaced).bold())
+                                .font(.system(.subheadline, design: .monospaced).bold())
                             Text(c.t("错配 \(num(site, "mismatches")) · 3′5nt \(num(site, "three_prime_5nt_mismatches")) · ΔG \(dgStr)",
                                      "MM \(num(site, "mismatches")) · 3′5nt \(num(site, "three_prime_5nt_mismatches")) · ΔG \(dgStr)"))
-                                .font(.caption2).lineLimit(1)
+                                .font(.subheadline).lineLimit(1)
                             Spacer()
-                            Text(risk.uppercased()).font(.caption2.bold())
+                            Text(risk.uppercased()).font(.subheadline.bold())
                                 .foregroundStyle(risk == "high" ? .red : (risk == "medium" ? .orange : .secondary))
                         }
                         .padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
@@ -1257,7 +1257,7 @@ struct ManualPrimerSnapshot: Equatable {
         return HStack(spacing: 8) {
             if !sideBadge.isEmpty {
                 Text(sideBadge)
-                    .font(.caption2.bold())
+                    .font(.subheadline.bold())
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background((strand >= 0 ? Color.blue : Color.purple).opacity(0.16), in: Capsule())
                     .foregroundStyle(strand >= 0 ? Color.blue : Color.purple)
@@ -1266,7 +1266,7 @@ struct ManualPrimerSnapshot: Equatable {
             if let sc = scoreVal {
                 let sCol: Color = sc >= 85 ? .green : (sc >= 65 ? .orange : .red)
                 Text(String(format: "%.1f / 100", sc))
-                    .font(.system(.subheadline, design: .rounded).bold())
+                    .font(.system(.callout, design: .rounded).bold())
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(sCol.opacity(0.16), in: Capsule())
                     .foregroundStyle(sCol)
@@ -1274,7 +1274,7 @@ struct ManualPrimerSnapshot: Equatable {
             }
             if !seqStr.isEmpty {
                 Text("5'-\(seqStr)-3'")
-                    .font(.system(.caption, design: .monospaced).bold())
+                    .font(.system(.callout, design: .monospaced).bold())
                     .lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
                 Button(c.t("复制", "Copy")) {
@@ -1295,7 +1295,7 @@ struct ManualPrimerSnapshot: Equatable {
             }
             Spacer(minLength: 4)
             Text("Tm \(tmVal) · GC \(gcVal) · 3′GC \(clamp3p)/5 · HP \(hpDg) · HD \(hdDg)")
-                .font(.system(.caption2, design: .monospaced))
+                .font(.system(.subheadline, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -1318,36 +1318,36 @@ struct ManualPrimerSnapshot: Equatable {
         let colBg: Color = cell.in3pAnchor ? accent.opacity(0.24) : (cell.inPrimer ? accent.opacity(0.11) : Color.clear)
         return VStack(spacing: 1) {
             Text(cell.coord % 10 == 0 ? "\(cell.coord)" : "")
-                .font(.system(size: 7.5, design: .monospaced))
+                .font(.system(size: 8.5, design: .monospaced))
                 .foregroundStyle(.secondary)
-                .frame(height: 10)
+                .frame(height: 11)
                 .fixedSize(horizontal: true, vertical: false)
             Group {
                 if strand >= 0 && cell.inPrimer {
                     Text(cell.isPrimer5p ? "5" : (cell.isPrimer3p ? "▸" : "─"))
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(cell.in3pAnchor ? Color.green : accent)
                 } else {
-                    Text(" ").font(.system(size: 9))
+                    Text(" ").font(.system(size: 10))
                 }
-            }.frame(height: 11)
+            }.frame(height: 12)
             Text(String(cell.top))
-                .font(.system(size: 11.5, weight: cell.inPrimer && strand >= 0 ? .bold : .regular, design: .monospaced))
+                .font(.system(size: 12.5, weight: cell.inPrimer && strand >= 0 ? .bold : .regular, design: .monospaced))
                 .foregroundStyle(cell.inPrimer && strand >= 0 ? baseTint(cell.top) : baseTint(cell.top).opacity(0.55))
             Text(String(cell.bot))
-                .font(.system(size: 11.5, weight: cell.inPrimer && strand < 0 ? .bold : .regular, design: .monospaced))
+                .font(.system(size: 12.5, weight: cell.inPrimer && strand < 0 ? .bold : .regular, design: .monospaced))
                 .foregroundStyle(cell.inPrimer && strand < 0 ? baseTint(cell.bot) : baseTint(cell.bot).opacity(0.45))
             Group {
                 if strand < 0 && cell.inPrimer {
                     Text(cell.isPrimer3p ? "◂" : (cell.isPrimer5p ? "5" : "─"))
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(cell.in3pAnchor ? Color.green : accent)
                 } else {
-                    Text(" ").font(.system(size: 9))
+                    Text(" ").font(.system(size: 10))
                 }
-            }.frame(height: 11)
+            }.frame(height: 12)
         }
-        .frame(width: 12.5)
+        .frame(width: 14)
         .padding(.vertical, 2)
         .background(colBg)
         .contentShape(Rectangle())
@@ -1358,7 +1358,7 @@ struct ManualPrimerSnapshot: Equatable {
     private var nudgeControlsBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 3) {
-                Text("5′").font(.caption2.bold()).foregroundStyle(.secondary)
+                Text("5′").font(.subheadline.bold()).foregroundStyle(.secondary)
                 Button(c.t("◀ 延伸", "◀ Ext")) {
                     if strand >= 0 { onNudge(-1, 1) } else { onNudge(0, 1) }
                 }.controlSize(.mini)
@@ -1368,7 +1368,7 @@ struct ManualPrimerSnapshot: Equatable {
             }
             Divider().frame(height: 14)
             HStack(spacing: 3) {
-                Text(c.t("滑动", "Slide")).font(.caption2.bold()).foregroundStyle(.secondary)
+                Text(c.t("滑动", "Slide")).font(.subheadline.bold()).foregroundStyle(.secondary)
                 Button("◀◀ -5") { onNudge(-5, 0) }.controlSize(.mini)
                 Button("◀ -1") { onNudge(-1, 0) }.controlSize(.mini)
                 Button("+1 ▶") { onNudge(1, 0) }.controlSize(.mini)
@@ -1376,7 +1376,7 @@ struct ManualPrimerSnapshot: Equatable {
             }
             Divider().frame(height: 14)
             HStack(spacing: 3) {
-                Text("3′").font(.caption2.bold()).foregroundStyle(.green)
+                Text("3′").font(.subheadline.bold()).foregroundStyle(.green)
                 Button(c.t("◀ 缩短", "◀ Trim")) {
                     if strand >= 0 { onNudge(0, -1) } else { onNudge(1, -1) }
                 }.controlSize(.mini).disabled(length <= 8)
@@ -1386,7 +1386,7 @@ struct ManualPrimerSnapshot: Equatable {
             }
             Spacer(minLength: 4)
             Text(c.t("点击任意碱基定位 · 深色=3′ 5bp 锚定区", "Click any base to jump · Dark=3′ 5bp anchor"))
-                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }
@@ -1414,15 +1414,15 @@ struct ManualPrimerSnapshot: Equatable {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(c.t("评分扣分明细", "Quality Score Breakdown")).font(.caption.bold())
+                Text(c.t("评分扣分明细", "Quality Score Breakdown")).font(.callout.bold())
                 Spacer()
                 Text(String(format: "%.1f / 100", scoreVal))
-                    .font(.system(.caption, design: .monospaced).bold())
+                    .font(.system(.callout, design: .monospaced).bold())
                     .foregroundStyle(scoreVal >= 85 ? .green : (scoreVal >= 65 ? .orange : .red))
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
-                    Text(row.label).font(.caption2).frame(width: 68, alignment: .leading)
+                    Text(row.label).font(.subheadline).frame(width: 82, alignment: .leading)
                     GeometryReader { geo in
                         let frac = min(1.0, max(0.0, row.pen / max(1.0, row.cap)))
                         ZStack(alignment: .leading) {
@@ -1436,7 +1436,7 @@ struct ManualPrimerSnapshot: Equatable {
                     }
                     .frame(height: 7)
                     Text(row.pen <= 0.05 ? "✓ 0" : String(format: "-%.1f", row.pen))
-                        .font(.system(.caption2, design: .monospaced).weight(row.pen > 0.05 ? .semibold : .regular))
+                        .font(.system(.subheadline, design: .monospaced).weight(row.pen > 0.05 ? .semibold : .regular))
                         .foregroundStyle(row.pen <= 0.05 ? .green : (row.pen >= 10 ? .red : .orange))
                         .frame(width: 38, alignment: .trailing)
                 }
@@ -1492,7 +1492,7 @@ struct ManualPrimerSnapshot: Equatable {
     @ViewBuilder
     private func topCandidatesSection(_ topCands: [Object]) -> some View {
         Text(c.t("智能调优 Top \(topCands.count) 候选", "Auto-Optimize Top \(topCands.count) Candidates"))
-            .font(.caption.bold()).foregroundStyle(.indigo)
+            .font(.callout.bold()).foregroundStyle(.indigo)
         ForEach(Array(topCands.enumerated()), id: \.offset) { _, cand in
             topCandidateRow(cand)
         }
@@ -1515,18 +1515,18 @@ struct ManualPrimerSnapshot: Equatable {
             onPickCandidate(st, ln, strnd)
         } label: {
             HStack(spacing: 6) {
-                Text("#\(num(cand, "rank"))").font(.caption2.bold()).frame(width: 22, alignment: .leading)
+                Text("#\(num(cand, "rank"))").font(.subheadline.bold()).frame(width: 28, alignment: .leading)
                 Text(String(format: "%.1f", sc))
-                    .font(.system(.caption, design: .monospaced).bold())
+                    .font(.system(.callout, design: .monospaced).bold())
                     .foregroundStyle(scColor)
-                    .frame(width: 36, alignment: .trailing)
+                    .frame(width: 42, alignment: .trailing)
                 Text("@\(st) (\(shiftTag)) · \(ln)nt")
-                    .font(.system(.caption2, design: .monospaced)).frame(width: 112, alignment: .leading)
+                    .font(.system(.subheadline, design: .monospaced)).frame(width: 130, alignment: .leading)
                 Text(String(format: "Tm %.1f° · GC %.0f%%", tm, gc))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary)
                 Spacer(minLength: 2)
                 if num(cand, "high_risk_false_priming") > 0 {
-                    Text("FP:\(num(cand, "high_risk_false_priming"))").font(.caption2.bold()).foregroundStyle(.red)
+                    Text("FP:\(num(cand, "high_risk_false_priming"))").font(.subheadline.bold()).foregroundStyle(.red)
                 }
             }
             .padding(.horizontal, 6).padding(.vertical, 4)
@@ -1540,13 +1540,13 @@ struct ManualPrimerSnapshot: Equatable {
     @ViewBuilder
     private func matchedPartnersSection(_ matchCands: [Object]) -> some View {
         Text(c.t("锁定反配对候选（\(matchCands.count) 对）", "Matched Partner Candidates (\(matchCands.count))"))
-            .font(.caption.bold()).foregroundStyle(.teal)
+            .font(.callout.bold()).foregroundStyle(.teal)
         ForEach(Array(matchCands.prefix(5).enumerated()), id: \.offset) { idx, pair in
             let f = pair["forward"] as? Object ?? [:]
             let r = pair["reverse"] as? Object ?? [:]
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text("#\(idx + 1) · \(num(pair, "product_length")) bp").font(.caption.bold())
+                    Text("#\(idx + 1) · \(num(pair, "product_length")) bp").font(.callout.bold())
                     Spacer()
                     Button(c.t("双侧微调", "Tune F+R")) {
                         let fSt = num(f, "start")
@@ -1561,8 +1561,8 @@ struct ManualPrimerSnapshot: Equatable {
                         c.status = c.t("已复制反配对引物", "Copied matched primer pair")
                     }.controlSize(.mini)
                 }
-                Text("F: \(str(f, "sequence"))").font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
-                Text("R: \(str(r, "sequence"))").font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                Text("F: \(str(f, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
+                Text("R: \(str(r, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
             }
             .padding(6).background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 5))
         }
@@ -1576,7 +1576,7 @@ struct ManualPrimerSnapshot: Equatable {
         let het = partnerEval?["heterodimer"] as? Object
         let hpDg = hp["delta_g_kcal_mol"] as? Double ?? 0
         let hdDg = hd["delta_g_kcal_mol"] as? Double ?? 0
-        Text(c.t("二级结构碱基配对图", "Secondary Structure Pairing")).font(.caption.bold())
+        Text(c.t("二级结构碱基配对图", "Secondary Structure Pairing")).font(.callout.bold())
         structMiniCard(
             title: c.t("发夹 Hairpin", "Hairpin") + String(format: " · ΔG %.2f kcal/mol", hpDg),
             ascii: str(hp, "structure"),
@@ -1599,10 +1599,10 @@ struct ManualPrimerSnapshot: Equatable {
 
     private func structMiniCard(title: String, ascii: String, warn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption2.bold()).foregroundStyle(warn ? .orange : .secondary)
+            Text(title).font(.subheadline.bold()).foregroundStyle(warn ? .orange : .secondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(ascii.isEmpty ? c.t("无显著二级结构", "No significant structure") : ascii)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .textSelection(.enabled)
                     .padding(5)
             }

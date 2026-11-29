@@ -119,12 +119,12 @@ import SwiftUI
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.t("设置与本地环境自检", "Settings & Local Environment"))
-                        .font(.title3.bold())
+                        .font(.title2.bold())
                     Text(c.t(
                         "管理界面语言、快捷键以及 100% 离线 Python / Primer3 / NCBI BLAST+ 工具链校验。",
                         "Configure interface language, shortcuts, and 100% offline Python / Primer3 / NCBI BLAST+ diagnostics."
                     ))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button {
@@ -152,7 +152,7 @@ import SwiftUI
                     GroupBox(c.t("界面语言 (Language)", "Interface Language")) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 12) {
-                                Text(c.t("显示语言", "Display Language")).font(.subheadline.bold())
+                                Text(c.t("显示语言", "Display Language")).font(.headline)
                                 Spacer()
                                 Picker("", selection: languageBinding) {
                                     ForEach(AppLangPreference.allCases) { pref in
@@ -167,7 +167,7 @@ import SwiftUI
                                 "首次启动自动检测系统语言（检测到：\(detectedSys == .zh ? "中文" : "非中文 → English")）。中文系统默认使用中文，非中文系统全部默认使用 English；可随时在此切换并实时生效。",
                                 "Auto-detects macOS language on first launch (detected: \(detectedSys == .zh ? "Chinese → 中文" : "Non-Chinese → English")). Chinese macOS defaults to 中文; all other languages default to English. Switch anytime here with instant update."
                             ))
-                            .font(.caption2)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         }.padding(4)
@@ -229,18 +229,18 @@ import SwiftUI
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("blastn: \(str(blastTools, "blastn").isEmpty ? c.t("未找到", "Not found") : str(blastTools, "blastn"))  \(str(blastPaths, "blastn"))")
-                                    .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
                                 Text("makeblastdb: \(str(blastTools, "makeblastdb").isEmpty ? c.t("未找到", "Not found") : str(blastTools, "makeblastdb"))  \(str(blastPaths, "makeblastdb"))")
-                                    .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
                             }
 
                             Divider()
 
                             Text(c.t("自定义本地 BLAST+ bin 目录（持久化保存至当前工作区）", "Custom Local BLAST+ bin Directory (Persisted in Current Workspace)"))
-                                .font(.caption.bold())
+                                .font(.callout.bold())
                             HStack(spacing: 8) {
                                 TextField(c.t("例如：/Users/.../blast-2.17.0/bin", "e.g. /Users/.../blast-2.17.0/bin"), text: $s.blastDirInput)
-                                    .font(.system(.caption, design: .monospaced))
+                                    .font(.system(.callout, design: .monospaced))
                                 Button(c.t("选择目录…", "Browse…")) {
                                     Task {
                                         do { try await c.chooseLocalBlastDirectory(s) }
@@ -271,7 +271,7 @@ import SwiftUI
 
                             if !s.feedback.isEmpty {
                                 Text(s.feedback)
-                                    .font(.caption)
+                                    .font(.callout)
                                     .foregroundStyle(s.feedbackIsError ? .orange : .green)
                                     .textSelection(.enabled)
                             }
@@ -280,7 +280,7 @@ import SwiftUI
                                 "提示：请从 NCBI 官方途径自行安装对应架构的 BLAST+（建议 2.17.0+），本应用仅执行本地探测与校验，禁止后台联网下载，且始终强制设置 BLAST_USAGE_REPORT=false。",
                                 "Note: Install NCBI BLAST+ (2.17.0+ recommended) manually from NCBI. OpenMolLab only probes local binaries (never downloads automatically) and always sets BLAST_USAGE_REPORT=false."
                             ))
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(.secondary)
                         }.padding(4)
                     }
 
@@ -334,12 +334,12 @@ import SwiftUI
             Image(systemName: icon).foregroundStyle(color).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(title).font(.subheadline.bold())
+                    Text(title).font(.headline)
                     Spacer()
-                    Text(value).font(.caption.bold()).foregroundStyle(color)
+                    Text(value).font(.callout.bold()).foregroundStyle(color)
                 }
                 if !detail.isEmpty {
-                    Text(detail).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
         }
@@ -354,9 +354,9 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.t("macOS 键盘快捷键", "macOS Keyboard Shortcuts")).font(.title3.bold())
+                    Text(c.t("macOS 键盘快捷键", "macOS Keyboard Shortcuts")).font(.title2.bold())
                     Text(c.t("支持标准 macOS 菜单栏快捷键与单键工作台切换。", "Standard macOS menu shortcuts and quick workbench navigation."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(c.t("关闭", "Close")) { nav.showShortcuts = false }
@@ -420,10 +420,10 @@ import SwiftUI
                 ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
                     if idx > 0 { Divider() }
                     HStack(spacing: 8) {
-                        Text(row.1).font(.caption).lineLimit(2)
+                        Text(row.1).font(.callout).lineLimit(2)
                         Spacer(minLength: 8)
                         Text(row.0)
-                            .font(.system(.caption, design: .monospaced).bold())
+                            .font(.system(.callout, design: .monospaced).bold())
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))

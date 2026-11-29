@@ -335,10 +335,10 @@ import SwiftUI
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.t("分子生物学自动流水线（Pipelines）", "Automated Molecular Biology Pipelines"))
-                        .font(.title3.bold())
+                        .font(.title2.bold())
                     Text(c.t("100% 离线确定性串联设计、配液、测序核验与 RUO 汇总报告",
                              "100% offline deterministic end-to-end design, wet-lab prep, verification & RUO reports"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(c.t("关闭", "Close")) { nav.showPipelines = false }
@@ -386,7 +386,7 @@ import SwiftUI
 
                         if !st.errorText.isEmpty {
                             Text(st.errorText)
-                                .font(.caption)
+                                .font(.callout)
                                 .foregroundStyle(.red)
                                 .textSelection(.enabled)
                         }
@@ -428,7 +428,7 @@ import SwiftUI
                 }.frame(width: 150)
             }
             TextEditor(text: $st.g2pSequence)
-                .font(.system(.caption, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .frame(height: 82)
                 .border(Color.secondary.opacity(0.25))
             HStack {
@@ -458,7 +458,7 @@ import SwiftUI
             }
             Divider()
             Text(c.t("载体与克隆策略", "Vector & Cloning Strategy")).font(.headline)
-            Text(c.t("载体来源", "Vector Source")).font(.caption).foregroundStyle(.secondary)
+            Text(c.t("载体来源", "Vector Source")).font(.callout).foregroundStyle(.secondary)
             ScrollableStringTabBar(options: [
                 ("preset", c.t("内置经典载体", "Preset Vector")),
                 ("project", c.t("当前项目序列", "Active Project")),
@@ -474,7 +474,7 @@ import SwiftUI
                 Text(nav.sid.isEmpty
                      ? c.t("尚未在主窗口打开载体序列", "No sequence selected in main window")
                      : c.t("当前载体：", "Active vector: ") + str(nav.sequence, "name"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.secondary)
             }
             HStack {
                 Picker(c.t("克隆方式", "Method"), selection: $st.g2pCloningMethod) {
@@ -506,7 +506,7 @@ import SwiftUI
     private var mutagenesisForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(c.t("阶段与模板", "Stage & Template")).font(.headline)
-            Text(c.t("执行阶段", "Execution Stage")).font(.caption).foregroundStyle(.secondary)
+            Text(c.t("执行阶段", "Execution Stage")).font(.callout).foregroundStyle(.secondary)
             ScrollableStringTabBar(options: [
                 ("design", c.t("仅设计 (A)", "Design Only")),
                 ("verify", c.t("仅验收 (B)", "Verify Only")),
@@ -514,7 +514,7 @@ import SwiftUI
             ], selection: $st.m2vStage)
 
             if st.m2vStage != "verify" {
-                Text(c.t("模板来源", "Template Source")).font(.caption).foregroundStyle(.secondary)
+                Text(c.t("模板来源", "Template Source")).font(.callout).foregroundStyle(.secondary)
                 ScrollableStringTabBar(options: [
                     ("project", c.t("当前项目序列", "Active Seq")),
                     ("preset_puc19", "pUC19"),
@@ -522,7 +522,7 @@ import SwiftUI
                 ], selection: $st.m2vTemplateMode)
                 if st.m2vTemplateMode == "inline" {
                     TextEditor(text: $st.m2vInlineSequence)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.system(.callout, design: .monospaced))
                         .frame(height: 64)
                         .border(Color.secondary.opacity(0.25))
                 }
@@ -550,7 +550,7 @@ import SwiftUI
             if st.m2vStage != "design" {
                 Divider()
                 Text(c.t("阶段 B：回传测序证据", "Stage B: Returned Sequencing Evidence")).font(.headline)
-                Text(c.t("测序类型", "Evidence Type")).font(.caption).foregroundStyle(.secondary)
+                Text(c.t("测序类型", "Evidence Type")).font(.callout).foregroundStyle(.secondary)
                 ScrollableStringTabBar(options: [
                     ("sanger", "Sanger (.ab1)"),
                     ("whole_plasmid", c.t("全质粒 (.fastq/.fasta)", "Whole Plasmid")),
@@ -562,7 +562,7 @@ import SwiftUI
                             catch { st.errorText = error.localizedDescription }
                         }
                         Text(st.m2vSangerSummary.isEmpty ? c.t("未选择文件", "No files loaded") : st.m2vSangerSummary)
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                 } else {
                     HStack {
@@ -571,7 +571,7 @@ import SwiftUI
                             catch { st.errorText = error.localizedDescription }
                         }
                         Text(st.m2vWholePlasmidName.isEmpty ? c.t("未选择文件", "No file loaded") : st.m2vWholePlasmidName)
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Toggle(c.t("自动归档核验结果至 evidence_runs", "Archive verification to evidence_runs"), isOn: $st.m2vArchiveEvidence)
@@ -583,7 +583,7 @@ import SwiftUI
     private var qpcrForm: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(c.t("阶段与目标基因", "Stage & Target Assay")).font(.headline)
-            Text(c.t("执行阶段", "Execution Stage")).font(.caption).foregroundStyle(.secondary)
+            Text(c.t("执行阶段", "Execution Stage")).font(.callout).foregroundStyle(.secondary)
             ScrollableStringTabBar(options: [
                 ("design", c.t("仅设计 (A)", "Design Only")),
                 ("qc", c.t("仅质控 (B)", "QC Only")),
@@ -592,7 +592,7 @@ import SwiftUI
 
             if st.q2qStage != "qc" {
                 TextField(c.t("检测名称", "Assay name"), text: $st.q2qName)
-                Text(c.t("模板来源", "Template Source")).font(.caption).foregroundStyle(.secondary)
+                Text(c.t("模板来源", "Template Source")).font(.callout).foregroundStyle(.secondary)
                 ScrollableStringTabBar(options: [
                     ("catalog", c.t("内置转录本", "Catalog mRNA")),
                     ("project", c.t("当前项目序列", "Active Seq")),
@@ -602,7 +602,7 @@ import SwiftUI
                     TextField(c.t("参考转录本编号（如 NM_001101.5）", "Catalog accession (e.g. NM_001101.5)"), text: $st.q2qCatalogAccession)
                 } else if st.q2qTemplateMode == "inline" {
                     TextEditor(text: $st.q2qInlineSequence)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.system(.callout, design: .monospaced))
                         .frame(height: 60)
                         .border(Color.secondary.opacity(0.25))
                 }
@@ -622,7 +622,7 @@ import SwiftUI
             if st.q2qStage != "design" {
                 Divider()
                 Text(c.t("阶段 B：实测板与熔解曲线", "Stage B: Measured Plate & Melt Curves")).font(.headline)
-                Text(c.t("实测数据格式", "Plate Data Format")).font(.caption).foregroundStyle(.secondary)
+                Text(c.t("实测数据格式", "Plate Data Format")).font(.callout).foregroundStyle(.secondary)
                 ScrollableStringTabBar(options: [
                     ("json", "JSON"),
                     ("xlsx", "Excel .xlsx"),
@@ -630,7 +630,7 @@ import SwiftUI
                 ], selection: $st.q2qPlateSource)
                 if st.q2qPlateSource == "json" {
                     TextEditor(text: $st.q2qPlateJSON)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.system(.callout, design: .monospaced))
                         .frame(height: 70)
                         .border(Color.secondary.opacity(0.25))
                 } else if st.q2qPlateSource == "xlsx" {
@@ -639,10 +639,10 @@ import SwiftUI
                             do { try c.pickPipelineBinaryFile(st, kind: "xlsx") }
                             catch { st.errorText = error.localizedDescription }
                         }
-                        Text(st.q2qXlsxFilename.isEmpty ? c.t("未选择", "None") : st.q2qXlsxFilename).font(.caption).foregroundStyle(.secondary)
+                        Text(st.q2qXlsxFilename.isEmpty ? c.t("未选择", "None") : st.q2qXlsxFilename).font(.callout).foregroundStyle(.secondary)
                     }
                     TextEditor(text: $st.q2qXlsxMappingJSON)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.system(.callout, design: .monospaced))
                         .frame(height: 54)
                         .border(Color.secondary.opacity(0.25))
                 } else {
@@ -651,10 +651,10 @@ import SwiftUI
                             do { try c.pickPipelineBinaryFile(st, kind: "rdml") }
                             catch { st.errorText = error.localizedDescription }
                         }
-                        Text(st.q2qRdmlFilename.isEmpty ? c.t("未选择", "None") : st.q2qRdmlFilename).font(.caption).foregroundStyle(.secondary)
+                        Text(st.q2qRdmlFilename.isEmpty ? c.t("未选择", "None") : st.q2qRdmlFilename).font(.callout).foregroundStyle(.secondary)
                     }
                     TextEditor(text: $st.q2qRdmlSelectionJSON)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(.system(.callout, design: .monospaced))
                         .frame(height: 54)
                         .border(Color.secondary.opacity(0.25))
                 }
@@ -681,7 +681,7 @@ import SwiftUI
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(overall.uppercased())
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(statusColor.opacity(0.18))
                     .foregroundStyle(statusColor)
@@ -689,7 +689,7 @@ import SwiftUI
                 Text(str(st.result, "pipeline")).font(.headline)
                 Spacer()
                 Text("RUO · validation: " + str(st.result, "validation"))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
 
             Text(str(st.result, "summary_text"))
@@ -715,7 +715,7 @@ import SwiftUI
                 Toggle(c.t("原始 JSON", "Raw JSON"), isOn: $st.showRawJSON).toggleStyle(.checkbox)
             }
             if !st.exportNotice.isEmpty {
-                Text(st.exportNotice).font(.caption).foregroundStyle(.green)
+                Text(st.exportNotice).font(.callout).foregroundStyle(.green)
             }
 
             Divider()
@@ -731,10 +731,10 @@ import SwiftUI
                         .instantTooltip("\(str(step, "title")) (\(stStr)): \(str(step, "summary"))", owner: "pipeline-step-\(idx)")
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(str(step, "title")).font(.subheadline.bold())
-                            Text(stStr).font(.caption2).foregroundStyle(col)
+                            Text(str(step, "title")).font(.headline)
+                            Text(stStr).font(.subheadline).foregroundStyle(col)
                         }
-                        Text(str(step, "summary")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(str(step, "summary")).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                 }
                 .padding(6)
@@ -750,15 +750,15 @@ import SwiftUI
                 ForEach(Array(primers.enumerated()), id: \.offset) { _, p in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(str(p, "name")).font(.caption.bold())
-                            Text(str(p, "role")).font(.caption2).foregroundStyle(.secondary)
+                            Text(str(p, "name")).font(.callout.bold())
+                            Text(str(p, "role")).font(.subheadline).foregroundStyle(.secondary)
                             Spacer()
                             if let tm = (p["annealing_tm_c"] as? Double) ?? (p["tm_c"] as? Double) {
-                                Text(String(format: "Tm %.1f °C", tm)).font(.caption2.monospaced())
+                                Text(String(format: "Tm %.1f °C", tm)).font(.subheadline.monospaced())
                             }
                         }
                         Text(str(p, "sequence"))
-                            .font(.system(.caption2, design: .monospaced))
+                            .font(.system(.subheadline, design: .monospaced))
                             .textSelection(.enabled)
                     }
                     .padding(6)
@@ -771,7 +771,7 @@ import SwiftUI
                 Divider()
                 Text(c.t("告警与质控提示", "Warnings & QC Notices")).font(.headline).foregroundStyle(.orange)
                 ForEach(warnings, id: \.self) { w in
-                    Text("• " + w).font(.caption.monospaced()).foregroundStyle(.orange)
+                    Text("• " + w).font(.callout.monospaced()).foregroundStyle(.orange)
                 }
             }
 
@@ -779,7 +779,7 @@ import SwiftUI
                 Divider()
                 let clean: Object = st.result.filter { $0.key != "report_html" }
                 Text(pretty(clean))
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.system(.subheadline, design: .monospaced))
                     .textSelection(.enabled)
             }
         }

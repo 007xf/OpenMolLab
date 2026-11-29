@@ -105,7 +105,7 @@ import SwiftUI
             Text(c.t(
                 "对比任意两条 DNA 序列或同一序列的不同历史修订，精确展示碱基替换、插入/缺失及参考序列 CDS 翻译后的氨基酸影响。",
                 "Compare any two DNA sequences or two revisions of the same sequence to inspect substitutions, indels, and spliced-CDS amino-acid consequences."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(alignment: .top, spacing: 12) {
                 leftSelectorCard
@@ -113,7 +113,7 @@ import SwiftUI
             }
 
             HStack {
-                Toggle(c.t("仅显示含差异的比对块", "Show Only Blocks With Differences"), isOn: $diff.onlyDiffBlocks).font(.caption)
+                Toggle(c.t("仅显示含差异的比对块", "Show Only Blocks With Differences"), isOn: $diff.onlyDiffBlocks).font(.callout)
                 Spacer()
                 Button(c.t("交换 A/B", "Swap A/B")) {
                     swap(&diff.leftMode, &diff.rightMode)
@@ -139,7 +139,7 @@ import SwiftUI
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
-            Text(c.status).font(.caption).foregroundStyle(.secondary)
+            Text(c.status).font(.callout).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(minWidth: 740, idealWidth: 880, minHeight: 540, idealHeight: 620, alignment: .topLeading)
@@ -150,7 +150,7 @@ import SwiftUI
     private var leftSelectorCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(c.t("参考序列 (A / Left)", "Reference (A / Left)")).font(.caption.bold())
+                Text(c.t("参考序列 (A / Left)", "Reference (A / Left)")).font(.callout.bold())
                 Spacer()
                 Picker("", selection: $diff.leftMode) {
                     Text(c.t("项目序列", "Project Seq")).tag("sequence")
@@ -177,7 +177,7 @@ import SwiftUI
                     }.frame(width: 115)
                 }
             } else {
-                TextEditor(text: $diff.leftRaw).font(.system(.caption, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
+                TextEditor(text: $diff.leftRaw).font(.system(.callout, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
             }
         }
         .padding(8).frame(maxWidth: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -186,7 +186,7 @@ import SwiftUI
     private var rightSelectorCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(c.t("目标序列 (B / Right)", "Query (B / Right)")).font(.caption.bold())
+                Text(c.t("目标序列 (B / Right)", "Query (B / Right)")).font(.callout.bold())
                 Spacer()
                 Picker("", selection: $diff.rightMode) {
                     Text(c.t("项目序列", "Project Seq")).tag("sequence")
@@ -213,7 +213,7 @@ import SwiftUI
                     }.frame(width: 115)
                 }
             } else {
-                TextEditor(text: $diff.rightRaw).font(.system(.caption, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
+                TextEditor(text: $diff.rightRaw).font(.system(.callout, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
             }
         }
         .padding(8).frame(maxWidth: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -243,7 +243,7 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 10) {
                     if isIdentical {
                         Label(c.t("两条序列碱基 100% 完全一致。", "Both sequences are 100% nucleotide-identical."), systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(.green).font(.subheadline.bold())
+                            .foregroundStyle(.green).font(.headline)
                     } else {
                         diffVariantsList(diffs)
                     }
@@ -266,12 +266,12 @@ import SwiftUI
                 let lB = str(d, "left_bases"), rB = str(d, "right_bases")
                 let effects = d["cds_effects"] as? [Object] ?? []
                 HStack(alignment: .top, spacing: 8) {
-                    Text("#\(idx + 1)").font(.caption2).foregroundStyle(.secondary).frame(width: 24, alignment: .trailing)
-                    Text(kind.uppercased()).font(.caption2.bold())
+                    Text("#\(idx + 1)").font(.subheadline).foregroundStyle(.secondary).frame(width: 32, alignment: .trailing)
+                    Text(kind.uppercased()).font(.subheadline.bold())
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background((kind == "substitution" ? Color.orange : Color.red).opacity(0.16), in: Capsule())
                     Text("A[\(lSpan)] → B[\(rSpan)]: \(lB.isEmpty ? "∅" : String(lB.prefix(18))) → \(rB.isEmpty ? "∅" : String(rB.prefix(18))) (\(num(d, "length_bp")) bp)")
-                        .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                     Spacer()
                     if !effects.isEmpty {
                         HStack(spacing: 4) {
@@ -279,7 +279,7 @@ import SwiftUI
                                 let cons = str(eff, "consequence")
                                 let aa = (eff["amino_acid_changes"] as? [String] ?? []).joined(separator: ",")
                                 Text("\(str(eff, "cds_label")): \(cons)" + (aa.isEmpty ? "" : " (\(aa))"))
-                                    .font(.caption2.bold())
+                                    .font(.subheadline.bold())
                                     .foregroundStyle(consequenceColor(cons))
                                     .padding(.horizontal, 5).padding(.vertical, 1)
                                     .background(consequenceColor(cons).opacity(0.12), in: Capsule())
@@ -298,17 +298,19 @@ import SwiftUI
             ForEach(Array(shownBlocks.prefix(120).enumerated()), id: \.offset) { _, blk in
                 let mLine = str(blk, "match_line")
                 let hasDiff = (blk["has_difference"] as? Bool) == true
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("A [\(num(blk, "left_start"))–\(num(blk, "left_end"))]   vs   B [\(num(blk, "right_start"))–\(num(blk, "right_end"))]")
-                        .font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.secondary)
-                    Text(AttributedString("A  ") + styledDiffLine(str(blk, "left_seq"), matchLine: mLine, isLeft: true))
-                        .font(.system(size: 11, design: .monospaced))
-                    Text("   " + mLine).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
-                    Text(AttributedString("B  ") + styledDiffLine(str(blk, "right_seq"), matchLine: mLine, isLeft: false))
-                        .font(.system(size: 11, design: .monospaced))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("A [\(num(blk, "left_start"))–\(num(blk, "left_end"))]   vs   B [\(num(blk, "right_start"))–\(num(blk, "right_end"))]")
+                            .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                        Text(AttributedString("A  ") + styledDiffLine(str(blk, "left_seq"), matchLine: mLine, isLeft: true))
+                            .font(.system(size: 12.5, design: .monospaced))
+                        Text("   " + mLine).font(.system(size: 12.5, design: .monospaced)).foregroundStyle(.secondary)
+                        Text(AttributedString("B  ") + styledDiffLine(str(blk, "right_seq"), matchLine: mLine, isLeft: false))
+                            .font(.system(size: 12.5, design: .monospaced))
+                    }
                 }
                 .textSelection(.enabled)
-                .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                 .background((hasDiff ? Color.orange.opacity(0.06) : Color.clear), in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(hasDiff ? Color.orange.opacity(0.35) : Color.secondary.opacity(0.15), lineWidth: 0.8))
             }
@@ -317,8 +319,8 @@ import SwiftUI
 
     private func diffKpi(_ title: String, _ value: String, _ tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(value).font(.system(.subheadline, design: .rounded).bold()).foregroundStyle(tint)
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(value).font(.system(.callout, design: .rounded).bold()).foregroundStyle(tint)
         }
         .padding(.horizontal, 9).padding(.vertical, 6)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -421,7 +423,7 @@ import SwiftUI
             Text(c.t(
                 "统一检索本地所有项目、DNA/mRNA 序列与特征注释、已保存引物对与寡核苷酸序列、冻结报告及 Sanger/qPCR 实验归档。",
                 "Search across all local projects, DNA/mRNA sequences & feature annotations, saved primer pairs & oligo sequences, frozen reports, and Sanger/qPCR evidence archives."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 TextField(c.t("输入项目名、基因/特征名、引物序列、报告或实验标签…", "Search projects, genes/features, primer oligos, reports, or evidence labels…"), text: $s.query)
@@ -433,12 +435,12 @@ import SwiftUI
             }
 
             HStack(spacing: 12) {
-                Toggle(c.t("仅当前项目", "Current Project Only"), isOn: $s.currentProjectOnly).font(.caption).disabled(c.pid.isEmpty)
-                Toggle(c.t("包含已归档项目", "Include Archived"), isOn: $s.includeArchived).font(.caption)
+                Toggle(c.t("仅当前项目", "Current Project Only"), isOn: $s.currentProjectOnly).font(.callout).disabled(c.pid.isEmpty)
+                Toggle(c.t("包含已归档项目", "Include Archived"), isOn: $s.includeArchived).font(.callout)
                 Spacer()
                 if !s.searchedQuery.isEmpty {
                     Text(c.t("“\(s.searchedQuery)” 共匹配 \(s.total) 条记录", "Found \(s.total) match(es) for “\(s.searchedQuery)”"))
-                        .font(.caption.bold()).foregroundStyle(.secondary)
+                        .font(.callout.bold()).foregroundStyle(.secondary)
                 }
             }
 
@@ -451,7 +453,7 @@ import SwiftUI
                             s.filterType = cat.key
                         } label: {
                             Label("\(c.t(cat.zh, cat.en)) (\(cnt))", systemImage: cat.icon)
-                                .font(.caption)
+                                .font(.callout)
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(active ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.10), in: Capsule())
                         }.buttonStyle(.plain)
@@ -466,7 +468,7 @@ import SwiftUI
                         Text(s.searchedQuery.isEmpty
                              ? c.t("输入关键词并按回车执行跨项目检索。", "Enter a keyword and press Return to search across your workspace.")
                              : c.t("当前筛选分类下无匹配结果。", "No matches in the selected category."))
-                            .font(.caption).foregroundStyle(.secondary).padding(.vertical, 12)
+                            .font(.callout).foregroundStyle(.secondary).padding(.vertical, 12)
                     }
                     ForEach(Array(filtered.enumerated()), id: \.offset) { _, item in
                         let kind = str(item, "entity_type")
@@ -479,19 +481,19 @@ import SwiftUI
                                     .frame(width: 22)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text(str(item, "title")).font(.subheadline.bold()).foregroundStyle(.primary)
-                                        Text(kind).font(.caption2.bold())
+                                        Text(str(item, "title")).font(.headline).foregroundStyle(.primary)
+                                        Text(kind).font(.subheadline.bold())
                                             .padding(.horizontal, 5).padding(.vertical, 1)
                                             .background(badgeColor(kind).opacity(0.16), in: Capsule())
                                             .foregroundStyle(badgeColor(kind))
                                         if !str(item, "project_name").isEmpty && kind != "project" {
-                                            Text(str(item, "project_name")).font(.caption2).foregroundStyle(.secondary)
+                                            Text(str(item, "project_name")).font(.subheadline).foregroundStyle(.secondary)
                                         }
                                     }
-                                    Text(str(item, "subtitle")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(str(item, "subtitle")).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
-                                Text(str(item, "matched_in")).font(.caption2).foregroundStyle(.secondary)
+                                Text(str(item, "matched_in")).font(.subheadline).foregroundStyle(.secondary)
                                 Image(systemName: "arrow.right.circle").foregroundStyle(.secondary)
                             }
                             .padding(8)
@@ -502,7 +504,7 @@ import SwiftUI
                     }
                 }
             }
-            Text(c.status).font(.caption).foregroundStyle(.secondary)
+            Text(c.status).font(.callout).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: 560, alignment: .topLeading)

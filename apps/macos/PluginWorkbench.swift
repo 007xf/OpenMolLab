@@ -123,7 +123,7 @@ import UniformTypeIdentifiers
                     } else if !state.capabilities.isEmpty {
                         let ops = state.capabilities["operations"] as? [String] ?? []
                         Text(c.t("支持的声明式安全表操作", "Supported Declarative Table Operations"))
-                            .font(.subheadline.bold())
+                            .font(.headline)
                         if !ops.isEmpty {
                             HStack(spacing: 6) {
                                 ForEach(ops, id: \.self) { op in
@@ -150,7 +150,7 @@ import UniformTypeIdentifiers
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-            Text(c.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }.padding(14).frame(minWidth: 660, idealWidth: 740, minHeight: 420, idealHeight: 460, alignment: .topLeading).clipped()
         .onAppear { c.work(c.t("读取插件能力", "Load plugin capabilities")) { state.capabilities = try await c.api("/safe-plugins/capabilities") } }
     }

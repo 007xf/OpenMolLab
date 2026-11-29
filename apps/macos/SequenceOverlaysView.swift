@@ -81,13 +81,13 @@ struct EditableFeature: Identifiable {
             HStack {
                 Text(c.t("序列特征注释与质粒自动注释", "Sequence Feature Editor & Plasmid Auto-Annotate")).font(.title2.bold())
                 Spacer()
-                Text("\(str(nav.sequence, "name")) · Rev \(num(nav.sequence, "revision")) · \(seqLen) bp").font(.caption).foregroundStyle(.secondary)
+                Text("\(str(nav.sequence, "name")) · Rev \(num(nav.sequence, "revision")) · \(seqLen) bp").font(.callout).foregroundStyle(.secondary)
                 Button(c.t("关闭", "Close")) { nav.showFeatureEditor = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
                 "直接新增、修改、删除特征，或一键匹配内置离线质粒元件库（Ori、抗性基因、启动子、终止子、标签与荧光蛋白）并导入 GFF3 注释；每次操作都会写入新的不可变修订版本。",
                 "Add, edit, or delete features, run one-click offline plasmid auto-annotation (Ori, resistance, promoters, terminators, tags, reporters), or overlay GFF3 annotations. Every change commits an immutable new revision."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 Button(c.t("一键自动注释质粒元件", "Auto-Annotate Plasmid")) {
@@ -107,7 +107,7 @@ struct EditableFeature: Identifiable {
                     }
                 }.disabled(c.busy || nav.isMRNA)
                 if !f.autoAnnotateSummary.isEmpty {
-                    Text(f.autoAnnotateSummary).font(.caption).foregroundStyle(.teal).lineLimit(1)
+                    Text(f.autoAnnotateSummary).font(.callout).foregroundStyle(.teal).lineLimit(1)
                 }
                 Spacer()
             }
@@ -151,17 +151,17 @@ struct EditableFeature: Identifiable {
                 LazyVStack(alignment: .leading, spacing: 5) {
                     if f.items.isEmpty {
                         Text(c.t("当前序列尚无注释特征。可点击“一键自动注释质粒元件”或在上方手动添加特征。",
-                                 "No features yet. Click Auto-Annotate Plasmid above or add a feature manually.")).font(.caption).foregroundStyle(.secondary)
+                                 "No features yet. Click Auto-Annotate Plasmid above or add a feature manually.")).font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(f.items) { item in
                         HStack {
                             Text(item.strand >= 0 ? "▶" : "◀").foregroundStyle(.secondary)
-                            Text(item.type).font(.caption.bold()).frame(width: 98, alignment: .leading)
-                            Text(item.label).font(.caption).frame(width: 165, alignment: .leading)
+                            Text(item.type).font(.callout.bold()).frame(width: 112, alignment: .leading)
+                            Text(item.label).font(.callout).frame(width: 180, alignment: .leading)
                             Text("[\(item.start), \(item.end)) (\(item.end - item.start) bp)")
-                                .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                                .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                             if !item.note.isEmpty {
-                                Text(item.note).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                Text(item.note).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
                             if item.rawPreserved == nil {
@@ -175,7 +175,7 @@ struct EditableFeature: Identifiable {
                                     f.editStrand = item.strand
                                 }.controlSize(.mini)
                             } else {
-                                Text(c.t("复合注释", "Multi-seg")).font(.caption2).foregroundStyle(.secondary)
+                                Text(c.t("复合注释", "Multi-seg")).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Button(c.t("删除", "Delete")) {
                                 let delIdx = item.sourceIndex
@@ -192,7 +192,7 @@ struct EditableFeature: Identifiable {
 
             HStack {
                 Text(c.t("共 \(f.items.count) 条注释特征 · 当前修订 Rev \(num(nav.sequence, "revision"))",
-                         "\(f.items.count) feature(s) · Rev \(num(nav.sequence, "revision"))")).font(.caption).foregroundStyle(.secondary)
+                         "\(f.items.count) feature(s) · Rev \(num(nav.sequence, "revision"))")).font(.callout).foregroundStyle(.secondary)
                 Spacer()
             }
         }
@@ -216,13 +216,13 @@ struct EditableFeature: Identifiable {
                 Text(c.t("构筑物克隆血缘谱系", "Construct Cloning Lineage")).font(.title2.bold())
                 Spacer()
                 Text("\(str(lin, "name")) · Rev \(num(lin, "revision")) · \(String(str(lin, "sha256").prefix(12)))")
-                    .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                    .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                 Button(c.t("关闭", "Close")) { nav.showLineage = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
                 "追踪该构筑物的克隆来源（母本序列、扩增引物与反应参数）、多代上游祖先与下游衍生构筑物。",
                 "Tracks this construct's cloning provenance (parent sequences, amplification primers, and reaction parameters), multi-generation ancestors, and downstream derived constructs."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -230,26 +230,26 @@ struct EditableFeature: Identifiable {
                     if records.isEmpty {
                         Text(c.t("该序列为原始导入序列，尚无上游组装/双酶切/突变血缘记录。",
                                  "This sequence was imported directly and has no upstream cloning/assembly lineage records."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                     } else {
                         ForEach(Array(records.enumerated()), id: \.offset) { _, rec in
                             let parents = rec["parents"] as? [Object] ?? []
                             let primers = rec["primers"] as? [Object] ?? []
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text(str(rec, "operation").uppercased()).font(.caption.bold())
+                                    Text(str(rec, "operation").uppercased()).font(.callout.bold())
                                         .padding(.horizontal, 6).padding(.vertical, 2)
                                         .background(.blue.opacity(0.15), in: Capsule())
-                                    Text(str(rec, "method")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                                    Text(str(rec, "method")).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                                     Spacer()
-                                    Text(str(rec, "created_at")).font(.caption2).foregroundStyle(.secondary)
+                                    Text(str(rec, "created_at")).font(.subheadline).foregroundStyle(.secondary)
                                 }
-                                Text(c.t("母本序列 (\(parents.count))：", "Parent Sequences (\(parents.count)):")).font(.caption.bold())
+                                Text(c.t("母本序列 (\(parents.count))：", "Parent Sequences (\(parents.count)):")).font(.callout.bold())
                                 ForEach(Array(parents.enumerated()), id: \.offset) { _, p in
                                     let pSid = str(p, "sequence_id")
                                     HStack(spacing: 6) {
                                         Text("• [\(str(p, "role"))] \(str(p, "name")) (\(num(p, "length_bp")) bp)")
-                                            .font(.system(.caption, design: .monospaced))
+                                            .font(.system(.callout, design: .monospaced))
                                         if !pSid.isEmpty {
                                             Button(c.t("打开母本", "Open")) {
                                                 nav.showLineage = false
@@ -258,16 +258,16 @@ struct EditableFeature: Identifiable {
                                                 }
                                             }.controlSize(.mini)
                                         } else {
-                                            Text(c.t("内联 DNA", "Inline DNA")).font(.caption2).foregroundStyle(.secondary)
+                                            Text(c.t("内联 DNA", "Inline DNA")).font(.subheadline).foregroundStyle(.secondary)
                                         }
                                     }
                                 }
                                 if !primers.isEmpty {
-                                    Text(c.t("反应引物 (\(primers.count))：", "Reaction Primers (\(primers.count)):")).font(.caption.bold())
+                                    Text(c.t("反应引物 (\(primers.count))：", "Reaction Primers (\(primers.count)):")).font(.callout.bold())
                                     ForEach(Array(primers.prefix(16).enumerated()), id: \.offset) { _, pr in
                                         let tmStr = (pr["tm_c"] as? Double).map { String(format: " · Tm %.1f°C", $0) } ?? ""
                                         Text("  \(str(pr, "name")): \(str(pr, "sequence"))\(tmStr)")
-                                            .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                            .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                     }
                                 }
                             }
@@ -279,15 +279,15 @@ struct EditableFeature: Identifiable {
                     Divider()
                     Text(c.t("上游祖先谱系（\(ancestors.count) 项）", "Upstream Ancestors (\(ancestors.count))")).font(.headline)
                     if ancestors.isEmpty {
-                        Text(c.t("无", "None")).font(.caption).foregroundStyle(.secondary)
+                        Text(c.t("无", "None")).font(.callout).foregroundStyle(.secondary)
                     } else {
                         ForEach(Array(ancestors.enumerated()), id: \.offset) { _, anc in
                             let aSid = str(anc, "sequence_id")
                             HStack {
                                 Text(c.t("第 \(num(anc, "depth")) 代", "Gen -\(num(anc, "depth"))"))
-                                    .font(.caption2.bold()).foregroundStyle(.indigo).frame(width: 58, alignment: .leading)
-                                Text(str(anc, "name")).font(.caption.bold())
-                                Text("(\(num(anc, "length")) bp)").font(.caption).foregroundStyle(.secondary)
+                                    .font(.subheadline.bold()).foregroundStyle(.indigo).frame(width: 72, alignment: .leading)
+                                Text(str(anc, "name")).font(.callout.bold())
+                                Text("(\(num(anc, "length")) bp)").font(.callout).foregroundStyle(.secondary)
                                 Spacer()
                                 if !aSid.isEmpty {
                                     Button(c.t("跳转", "Open")) {
@@ -304,14 +304,14 @@ struct EditableFeature: Identifiable {
                     Divider()
                     Text(c.t("下游衍生构筑物（\(descendants.count) 项）", "Downstream Derived Constructs (\(descendants.count))")).font(.headline)
                     if descendants.isEmpty {
-                        Text(c.t("无下游衍生记录。", "No downstream derived constructs yet.")).font(.caption).foregroundStyle(.secondary)
+                        Text(c.t("无下游衍生记录。", "No downstream derived constructs yet.")).font(.callout).foregroundStyle(.secondary)
                     } else {
                         ForEach(Array(descendants.enumerated()), id: \.offset) { _, desc in
                             let dSid = str(desc, "sequence_id")
                             HStack {
-                                Text("→ \(str(desc, "name"))").font(.caption.bold())
-                                Text("[\(str(desc, "operation"))]").font(.caption2).foregroundStyle(.teal)
-                                Text(str(desc, "created_at")).font(.caption2).foregroundStyle(.secondary)
+                                Text("→ \(str(desc, "name"))").font(.callout.bold())
+                                Text("[\(str(desc, "operation"))]").font(.subheadline).foregroundStyle(.teal)
+                                Text(str(desc, "created_at")).font(.subheadline).foregroundStyle(.secondary)
                                 Spacer()
                                 if !dSid.isEmpty {
                                     Button(c.t("打开衍生体", "Open")) {

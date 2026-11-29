@@ -182,12 +182,12 @@ enum StudioTab: String, CaseIterable, Identifiable {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(c.t("分子生物学设计工作台", "Molecular Biology Design Studio"))
-                    .font(.title3.bold())
+                    .font(.title2.bold())
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 if !c.sid.isEmpty {
                     Text(c.t("当前序列：", "Active: ") + "\(str(c.nav.sequence, "name")) (\(num(c.nav.sequence, "length")) \(c.baseUnit) · \(str(c.nav.sequence, "topology")))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
                 } else {
@@ -244,13 +244,13 @@ enum StudioTab: String, CaseIterable, Identifiable {
             Divider()
             HStack {
                 if c.busy { ProgressView().controlSize(.small) }
-                Text(c.status).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                Text(c.status).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
                 Spacer()
             }
-            .frame(minHeight: 18)
+            .frame(minHeight: 20)
         }
         .padding(14)
-        .frame(minWidth: 880, idealWidth: 1080, minHeight: 640, idealHeight: 740, alignment: .topLeading)
+        .frame(minWidth: 920, idealWidth: 1120, minHeight: 660, idealHeight: 760, alignment: .topLeading)
         .clipped()
         .onAppear {
             if !c.design.selection.isEmpty && s.oligoF.isEmpty {
@@ -296,10 +296,10 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         Text("KAPA HiFi").tag("kapa_hifi")
                         Text("PrimeSTAR GXL").tag("primestar_gxl")
                     }.frame(width: 195)
-                    Text("DMSO %").font(.caption); TextField("0", text: $s.thermoDmso).frame(width: 38)
-                    Text(c.t("温度 °C", "Temp °C")).font(.caption); TextField("37", text: $s.tempC).frame(width: 44)
-                    Text(c.t("错配", "MM")).font(.caption); TextField("0", text: $s.pcrMaxMismatch).frame(width: 34)
-                    Text(c.t("产物≤", "Prod≤")).font(.caption); TextField("5000", text: $s.pcrProductMax).frame(width: 55)
+                    Text("DMSO %").font(.callout); TextField("0", text: $s.thermoDmso).frame(width: 42)
+                    Text(c.t("温度 °C", "Temp °C")).font(.callout); TextField("37", text: $s.tempC).frame(width: 48)
+                    Text(c.t("错配", "MM")).font(.callout); TextField("0", text: $s.pcrMaxMismatch).frame(width: 38)
+                    Text(c.t("产物≤", "Prod≤")).font(.callout); TextField("5000", text: $s.pcrProductMax).frame(width: 58)
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 8) {
@@ -339,8 +339,8 @@ enum StudioTab: String, CaseIterable, Identifiable {
             }
             HStack(spacing: 6) {
                 TextField(c.t("输入任意蛋白序列（单字母 AA）", "Or paste protein sequence (1-letter AA)"), text: $s.proteinInput)
-                    .font(.system(.caption, design: .monospaced))
-                Text("pH"); TextField("7.4", text: $s.proteinPH).frame(width: 36)
+                    .font(.system(.callout, design: .monospaced))
+                Text("pH"); TextField("7.4", text: $s.proteinPH).frame(width: 42)
                 Button(c.t("蛋白性质", "Analyze")) {
                     c.work(c.t("计算蛋白理化性质", "Protein biophysics")) { try await runProteinAnalysis(sequence: s.proteinInput, name: "CustomProtein") }
                 }.disabled(s.proteinInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
@@ -364,7 +364,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
             if !s.proteinProps.isEmpty || !s.sdsBands.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(spacing: 4) {
-                        VirtualSDSPageView(bands: s.sdsBands, lang: c.lang).frame(width: 122, height: 150)
+                        VirtualSDSPageView(bands: s.sdsBands, lang: c.lang).frame(width: 134, height: 168)
                         HStack(spacing: 4) {
                             Button("SVG") {
                                 let svg = VectorExporter.virtualSDSPageSVG(bands: s.sdsBands, title: str(c.nav.sequence, "name").isEmpty ? "SDS-PAGE" : str(c.nav.sequence, "name"))
@@ -381,7 +381,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         proteinSummaryCard
                     } else {
                         Text(c.t("点击上方 ORF 或输入蛋白序列以查看完整 ProtParam 理化性质卡片。",
-                                 "Click an ORF or enter a protein sequence to inspect full ProtParam properties.")).font(.caption).foregroundStyle(.secondary)
+                                 "Click an ORF or enter a protein sequence to inspect full ProtParam properties.")).font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -403,22 +403,22 @@ enum StudioTab: String, CaseIterable, Identifiable {
                 if !protSeq.isEmpty { try await runProteinAnalysis(sequence: protSeq, name: label) }
             }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(c.t("框 \(num(row, "frame")) · \(aa) aa (\(bp) bp) · \(mw)\(piStr)",
-                         "Frame \(num(row, "frame")) · \(aa) aa (\(bp) bp) · \(mw)\(piStr)")).font(.caption.bold())
+                         "Frame \(num(row, "frame")) · \(aa) aa (\(bp) bp) · \(mw)\(piStr)")).font(.body.bold())
                 Text(c.t("区间", "Span") + " [\(start), \(end)) · \(str(row, "start_codon"))…\(str(row, "stop_codon"))" + ((row["wraps_origin"] as? Bool == true) ? c.t(" · 跨原点", " · wraps origin") : ""))
-                    .font(.caption2).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
-        }.buttonStyle(.plain).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                    .font(.callout).foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 6)
+        }.buttonStyle(.plain).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
     }
 
     private var digestRightPane: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(c.t("限制酶切分析与虚拟电泳", "Restriction Digest & Virtual Gel")).font(.headline)
             HStack(spacing: 6) {
-                Toggle(c.t("单切酶", "Unique"), isOn: $s.restUnique).font(.caption).fixedSize()
-                Toggle("Type IIS", isOn: $s.restTypeIIS).font(.caption).fixedSize()
-                Text(c.t("≥", "≥")).font(.caption); TextField("6", text: $s.restMinLen).frame(width: 34)
+                Toggle(c.t("单切酶", "Unique"), isOn: $s.restUnique).font(.callout).fixedSize()
+                Toggle("Type IIS", isOn: $s.restTypeIIS).font(.callout).fixedSize()
+                Text(c.t("≥", "≥")).font(.callout); TextField("6", text: $s.restMinLen).frame(width: 38)
                 Spacer(minLength: 4)
                 Button(c.t("扫描酶切", "Scan Sites")) { c.work(c.t("限制酶扫描", "Scan restriction sites")) { try await runRestriction(digest: false) } }
                     .fixedSize(horizontal: true, vertical: false)
@@ -430,23 +430,24 @@ enum StudioTab: String, CaseIterable, Identifiable {
                     .disabled(c.sid.isEmpty || s.restDigestInput.trimmingCharacters(in: .whitespaces).isEmpty || c.busy)
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 4) {
+                LazyVStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(s.restSites.prefix(120).enumerated()), id: \.offset) { _, row in
                         let cuts = (row["cut_positions"] as? [Int] ?? []).map(String.init).joined(separator: ", ")
-                        HStack {
-                            Text(str(row, "enzyme")).bold().frame(width: 80, alignment: .leading)
-                            Text(str(row, "recognition_site")).font(.system(.caption, design: .monospaced)).frame(width: 85, alignment: .leading)
+                        HStack(spacing: 8) {
+                            Text(str(row, "enzyme")).font(.body.bold()).frame(width: 86, alignment: .leading).lineLimit(1)
+                            Text(str(row, "recognition_site")).font(.system(.callout, design: .monospaced)).frame(width: 108, alignment: .leading).lineLimit(1)
                             Text(c.t("\(num(row, "cut_count")) 切点 · \(str(row, "overhang")) · 位置 \(cuts)",
-                                     "\(num(row, "cut_count")) cuts · \(str(row, "overhang")) · pos \(cuts)")).font(.caption).foregroundStyle(.secondary)
-                            Spacer()
+                                     "\(num(row, "cut_count")) cuts · \(str(row, "overhang")) · pos \(cuts)")).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                            Spacer(minLength: 4)
                             Button(c.t("+酶切", "+Digest")) {
                                 let name = str(row, "enzyme")
                                 let existing = s.restDigestInput.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                                 if !existing.contains(name) {
                                     s.restDigestInput = (existing.filter { !$0.isEmpty } + [name]).joined(separator: ",")
                                 }
-                            }.controlSize(.mini)
+                            }.controlSize(.small)
                         }
+                        .padding(.horizontal, 6).padding(.vertical, 2)
                     }
                 }
             }.frame(minHeight: 140, maxHeight: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -454,7 +455,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
             if !s.digestFragments.isEmpty {
                 let gelSizes = s.digestFragments.map { num($0, "length_bp") }
                 HStack {
-                    Text(s.digestSummary).font(.caption.bold())
+                    Text(s.digestSummary).font(.callout.bold())
                     Spacer()
                     Button("SVG") {
                         let svg = VectorExporter.virtualGelSVG(sizes: gelSizes, title: str(c.nav.sequence, "name") + " Digest")
@@ -467,17 +468,17 @@ enum StudioTab: String, CaseIterable, Identifiable {
                     }.controlSize(.mini)
                 }
                 HStack(alignment: .top, spacing: 10) {
-                    VirtualGelView(sizes: gelSizes, lang: c.lang).frame(width: 155, height: 170)
+                    VirtualGelView(sizes: gelSizes, lang: c.lang).frame(width: 176, height: 186)
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 5) {
                             ForEach(Array(s.digestFragments.enumerated()), id: \.offset) { _, f in
                                 let left = (f["left_enzymes"] as? [String] ?? []).joined(separator: "/")
                                 let right = (f["right_enzymes"] as? [String] ?? []).joined(separator: "/")
                                 Text(c.t("片段", "Frag") + " #\(num(f, "index")) · \(num(f, "length_bp")) bp · [\(num(f, "start")), \(num(f, "end"))) · \(left) → \(right)")
-                                    .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                    .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.frame(height: 170)
+                    }.frame(height: 186)
                 }
             }
         }
@@ -498,33 +499,33 @@ enum StudioTab: String, CaseIterable, Identifiable {
         let charge = (p["net_charge_at_ph"] as? Double).map { String(format: "%+.2f", $0) } ?? "-"
         let groups = p["residue_groups"] as? Object ?? [:]
         return ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text(str(p, "name")).font(.caption.bold())
+                    Text(str(p, "name")).font(.headline)
                     Spacer()
-                    Text("\(num(p, "length_aa")) aa · \(mwKda)").font(.caption.bold()).foregroundStyle(.blue)
+                    Text("\(num(p, "length_aa")) aa · \(mwKda)").font(.callout.bold()).foregroundStyle(.blue)
                 }
                 Text(c.t("分子量：\(mwDa) · 等电点 pI：\(pi) · 净电荷(pH \(s.proteinPH))：\(charge)",
                          "MW: \(mwDa) · pI: \(pi) · Charge(pH \(s.proteinPH)): \(charge)"))
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Text(c.t("ε280 还原/氧化：\(epsRed) / \(epsOx) M⁻¹cm⁻¹",
                          "ε280 Red/Ox: \(epsRed) / \(epsOx) M⁻¹cm⁻¹"))
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Text(c.t("A280 (1 mg/mL) 还原/氧化：\(a280Red) / \(a280Ox)",
                          "A280 (1 mg/mL) Red/Ox: \(a280Red) / \(a280Ox)"))
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Text(c.t("GRAVY 疏水性：\(gravy) · 不稳定指数：\(instab)（\(stab)）",
                          "GRAVY: \(gravy) · Instability: \(instab) (\(stab))"))
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Text(c.t("残基：酸性(D/E) \(num(groups, "negatively_charged_de")) · 碱性(K/R) \(num(groups, "positively_charged_kr")) · 疏水 \(num(groups, "hydrophobic_ailmfwv")) · Cys \(num(p, "cysteine_count"))",
                          "Residues: Acidic(D/E) \(num(groups, "negatively_charged_de")) · Basic(K/R) \(num(groups, "positively_charged_kr")) · Hydrophobic \(num(groups, "hydrophobic_ailmfwv")) · Cys \(num(p, "cysteine_count"))"))
-                    .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                    .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
             }
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
         }
-        .frame(height: 175)
+        .frame(height: 192)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
     }
 
@@ -618,36 +619,36 @@ struct VirtualGelView: View {
                 let frac = (maxLog - v) / (maxLog - minLog)
                 return 22 + CGFloat(frac) * (size.height - 32)
             }
-            ctx.draw(Text("bp").font(.system(size: 7.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.65)),
-                     at: CGPoint(x: 16, y: 10))
-            ctx.draw(Text("M").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.8)),
-                     at: CGPoint(x: 47, y: 10))
-            ctx.draw(Text("Digest").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundColor(.cyan),
-                     at: CGPoint(x: 90, y: 10))
+            ctx.draw(Text("bp").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.75)),
+                     at: CGPoint(x: 18, y: 11))
+            ctx.draw(Text("M").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.85)),
+                     at: CGPoint(x: 54, y: 11))
+            ctx.draw(Text("Digest").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.cyan),
+                     at: CGPoint(x: 100, y: 11))
 
             var lastLadY: CGFloat = -100
             for bp in ladder {
                 let y = yPos(bp)
                 var p = Path()
-                p.move(to: CGPoint(x: 34, y: y)); p.addLine(to: CGPoint(x: 60, y: y))
+                p.move(to: CGPoint(x: 40, y: y)); p.addLine(to: CGPoint(x: 68, y: y))
                 ctx.stroke(p, with: .color(.white.opacity(bp == 3000 || bp == 1000 ? 0.85 : 0.45)), lineWidth: bp == 3000 || bp == 1000 ? 2.0 : 1.4)
-                if [10000, 3000, 1000, 500, 100].contains(bp) && (y - lastLadY >= 11) {
+                if [10000, 3000, 1000, 500, 100].contains(bp) && (y - lastLadY >= 13) {
                     let lbl = bp >= 1000 ? "\(bp / 1000)k" : "\(bp)"
-                    ctx.draw(Text(lbl).font(.system(size: 7.5, design: .monospaced)).foregroundColor(.white.opacity(0.7)),
-                             at: CGPoint(x: 30, y: y), anchor: .trailing)
+                    ctx.draw(Text(lbl).font(.system(size: 9.5, design: .monospaced)).foregroundColor(.white.opacity(0.78)),
+                             at: CGPoint(x: 36, y: y), anchor: .trailing)
                     lastLadY = y
                 }
             }
             let sortedSizes = sizes.sorted(by: >)
-            var lastSampleY: CGFloat = 14
+            var lastSampleY: CGFloat = 15
             for bp in sortedSizes {
                 let y = yPos(bp)
                 var p = Path()
-                p.move(to: CGPoint(x: 72, y: y)); p.addLine(to: CGPoint(x: 108, y: y))
+                p.move(to: CGPoint(x: 80, y: y)); p.addLine(to: CGPoint(x: 118, y: y))
                 ctx.stroke(p, with: .color(.cyan), lineWidth: 2.5)
-                let lblY = min(size.height - 8, max(lastSampleY + 11, y))
-                ctx.draw(Text("\(bp)").font(.system(size: 7.5, weight: .semibold, design: .monospaced)).foregroundColor(.cyan),
-                         at: CGPoint(x: 112, y: lblY), anchor: .leading)
+                let lblY = min(size.height - 9, max(lastSampleY + 13, y))
+                ctx.draw(Text("\(bp)").font(.system(size: 9.5, weight: .semibold, design: .monospaced)).foregroundColor(.cyan),
+                         at: CGPoint(x: 122, y: lblY), anchor: .leading)
                 lastSampleY = lblY
             }
         }
@@ -668,27 +669,27 @@ struct VirtualSDSPageView: View {
             func yPos(_ kda: Double) -> CGFloat {
                 let v = min(max(log10(max(kda, 8.0)), minLog), maxLog)
                 let frac = (maxLog - v) / (maxLog - minLog)
-                return 18 + CGFloat(frac) * (size.height - 28)
+                return 20 + CGFloat(frac) * (size.height - 30)
             }
-            ctx.draw(Text("kDa").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundColor(.secondary),
-                     at: CGPoint(x: 16, y: 9))
-            ctx.draw(Text("SDS-PAGE").font(.system(size: 8, weight: .bold)).foregroundColor(.indigo),
-                     at: CGPoint(x: size.width * 0.68, y: 9))
+            ctx.draw(Text("kDa").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundColor(.secondary),
+                     at: CGPoint(x: 18, y: 10))
+            ctx.draw(Text("SDS-PAGE").font(.system(size: 9.5, weight: .bold)).foregroundColor(.indigo),
+                     at: CGPoint(x: size.width * 0.68, y: 10))
             for kda in ladder {
                 let y = yPos(kda)
                 var lp = Path()
-                lp.move(to: CGPoint(x: 28, y: y)); lp.addLine(to: CGPoint(x: 52, y: y))
+                lp.move(to: CGPoint(x: 34, y: y)); lp.addLine(to: CGPoint(x: 58, y: y))
                 let isRef = (kda == 75 || kda == 25)
                 ctx.stroke(lp, with: .color(isRef ? .pink.opacity(0.85) : .indigo.opacity(0.55)), lineWidth: isRef ? 2.2 : 1.5)
                 if [250, 100, 50, 25, 10].contains(Int(kda)) {
-                    ctx.draw(Text("\(Int(kda))").font(.system(size: 7.5, design: .monospaced)).foregroundColor(.secondary),
-                             at: CGPoint(x: 13, y: y))
+                    ctx.draw(Text("\(Int(kda))").font(.system(size: 9.5, design: .monospaced)).foregroundColor(.secondary),
+                             at: CGPoint(x: 30, y: y), anchor: .trailing)
                 }
             }
             for band in bands {
                 let y = yPos(band.kda)
                 var bp = Path()
-                bp.move(to: CGPoint(x: 62, y: y)); bp.addLine(to: CGPoint(x: size.width - 8, y: y))
+                bp.move(to: CGPoint(x: 68, y: y)); bp.addLine(to: CGPoint(x: size.width - 8, y: y))
                 ctx.stroke(bp, with: .color(Color(red: 0.11, green: 0.30, blue: 0.72)), lineWidth: 3.0)
             }
         }

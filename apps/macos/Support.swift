@@ -41,11 +41,11 @@ extension Dictionary where Key == String, Value == Any {
                         selection = item
                     } label: {
                         Text(title(item))
-                            .font(.system(size: 12, weight: active ? .semibold : .medium))
+                            .font(.system(size: 13, weight: active ? .semibold : .medium))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5.5)
                             .foregroundStyle(active ? Color.white : Color.primary)
                             .background(
                                 active ? Color.accentColor : Color.secondary.opacity(0.12),
@@ -76,11 +76,11 @@ extension Dictionary where Key == String, Value == Any {
                         selection = opt.id
                     } label: {
                         Text(opt.title)
-                            .font(.caption.weight(active ? .semibold : .regular))
+                            .font(.system(size: 12.5, weight: active ? .semibold : .medium))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
                             .foregroundStyle(active ? Color.white : Color.primary)
                             .background(
                                 active ? Color.accentColor : Color.secondary.opacity(0.12),
@@ -110,16 +110,16 @@ extension Dictionary where Key == String, Value == Any {
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(.secondary.opacity(0.72))
             Text(title)
-                .font(.system(size: 14.5, weight: .semibold))
+                .font(.system(size: 15.5, weight: .semibold))
                 .foregroundStyle(.primary.opacity(0.88))
                 .multilineTextAlignment(.center)
             if !message.isEmpty {
                 Text(message)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13.5))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3.5)
-                    .frame(maxWidth: 480)
+                    .frame(maxWidth: 500)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -138,18 +138,18 @@ extension Dictionary where Key == String, Value == Any {
     var helpText: String = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(.headline, design: .rounded).bold()).foregroundStyle(tint).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1).truncationMode(.tail)
             Text(subtitle.isEmpty ? " " : subtitle)
-                .font(.caption2)
+                .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .opacity(subtitle.isEmpty ? 0 : 1)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .frame(minWidth: 112, minHeight: 62, maxHeight: 62, alignment: .leading)
+        .padding(.horizontal, 11).padding(.vertical, 8)
+        .frame(minWidth: 120, minHeight: 72, maxHeight: 72, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
         .help(helpText.isEmpty ? (subtitle.isEmpty ? "\(title): \(value)" : "\(title): \(value) · \(subtitle)") : helpText)
     }

@@ -49,13 +49,13 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
             .frame(height: 16)
 
             HStack {
-                Text("0 bp").font(.caption2).foregroundStyle(.secondary)
+                Text("0 bp").font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
                 if spans.isEmpty {
-                    Text(emptyLabel).font(.caption2).foregroundStyle(.secondary)
+                    Text(emptyLabel).font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
                 }
-                Text("\(totalLength) bp").font(.caption2).foregroundStyle(.secondary)
+                Text("\(totalLength) bp").font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .padding(8)
@@ -106,7 +106,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     } else {
                         Text(c.t("合并后的 Primer3 避让区间（共 \(regions.count) 处）",
                                  "Merged Primer3 Exclusion Spans (\(regions.count))"))
-                            .font(.subheadline.bold())
+                            .font(.headline)
                         ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
                             regionCard(idx: idx + 1, r: r)
                         }
@@ -155,13 +155,13 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 DisclosureGroup(c.t("查看局部发夹碱基配对图", "Show Hairpin Folding Diagram")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         Text(ascii)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.system(size: 12, design: .monospaced))
                             .textSelection(.enabled)
                             .padding(6)
                     }
                     .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 5))
                 }
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
             }
         }
@@ -224,7 +224,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     } else {
                         Text(c.t("优选简并引物对（\(cands.count) 组）",
                                  "Ranked Degenerate Primer Pairs (\(cands.count))"))
-                            .font(.subheadline.bold())
+                            .font(.headline)
                         ForEach(Array(cands.enumerated()), id: \.offset) { _, cand in
                             degeneratePairCard(cand)
                         }
@@ -243,7 +243,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(c.t("IUPAC 简并共识模板（紫色=简并碱基）", "IUPAC Degenerate Consensus (Purple = Degenerate Bases)"))
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                 Spacer()
                 Button(c.t("复制共识序列", "Copy Consensus")) {
                     pwCopy(c, iupac, "已复制 IUPAC 共识序列", "Copied IUPAC consensus")
@@ -260,7 +260,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                             .background(isExact ? Color.clear : Color.indigo.opacity(0.14), in: RoundedRectangle(cornerRadius: 2))
                     }
                     if iupac.count > 240 {
-                        Text(" … (\(iupac.count) bp)").font(.caption).foregroundStyle(.secondary)
+                        Text(" … (\(iupac.count) bp)").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
@@ -282,12 +282,12 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 Text(c.t("产物 \(num(cand, "product_length_bp")) bp", "Product \(num(cand, "product_length_bp")) bp"))
                     .font(.callout.bold())
                 Text(c.t("总简并度 ×\(num(cand, "combined_degeneracy"))", "Total Deg ×\(num(cand, "combined_degeneracy"))"))
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Color.indigo.opacity(0.14), in: Capsule())
                     .foregroundStyle(.indigo)
                 Text("ΔTm \(pwFmt(cand["delta_tm_mean_c"], "%.1f"))°C · Het \(hetDg) kcal")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(c.t("复制引物对", "Copy Pair")) {
                     pwCopy(c, "F: \(fSeq)\nR: \(rSeq)", "已复制简并引物对 #\(num(cand, "rank"))", "Copied degenerate pair #\(num(cand, "rank"))")
@@ -302,7 +302,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
     private func degenerateOligoRow(tag: String, tint: Color, oligo: Object) -> some View {
         HStack(spacing: 8) {
-            Text(tag).font(.caption.bold())
+            Text(tag).font(.callout.bold())
                 .frame(width: 22)
                 .padding(.vertical, 2)
                 .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
@@ -312,7 +312,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 .textSelection(.enabled)
             Spacer(minLength: 4)
             Text("×\(num(oligo, "degeneracy")) · \(num(oligo, "length_bp")) nt · Tm \(pwFmt(oligo["tm_min_c"], "%.1f"))–\(pwFmt(oligo["tm_max_c"], "%.1f"))°C · GC \(pwFmt(oligo["gc_min_percent"], "%.0f"))–\(pwFmt(oligo["gc_max_percent"], "%.0f"))%")
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
         }
     }
@@ -355,7 +355,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     walkingCoverageMap(totalLen: totalLen, fwd: fwdPrimers, rev: revPrimers)
 
                     Text(c.t("Sanger 测序引物订购清单（共 \(primers.count) 条）", "Sequencing Walking Oligo List (\(primers.count))"))
-                        .font(.subheadline.bold())
+                        .font(.headline)
 
                     ForEach(Array(primers.enumerated()), id: \.offset) { _, p in
                         walkingPrimerRow(p)
@@ -373,7 +373,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         VStack(alignment: .leading, spacing: 6) {
             Text(c.t("测序读段覆盖示意（蓝色=正向读段 ──▸ · 青色=反向读段 ◂──）",
                      "Sequencing Read Coverage Map (Blue = Forward ──▸ · Teal = Reverse ◂──)"))
-                .font(.caption.bold())
+                .font(.callout.bold())
             if !fwd.isEmpty {
                 LinearSpanTrackBar(
                     totalLength: totalLen,
@@ -408,7 +408,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 .font(.system(.callout, design: .monospaced).bold())
                 .frame(width: 92, alignment: .leading)
             Text(isFwd ? c.t("正向 F", "Fwd") : c.t("反向 R", "Rev"))
-                .font(.caption.bold())
+                .font(.callout.bold())
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background((isFwd ? Color.blue : Color.teal).opacity(0.16), in: Capsule())
                 .foregroundStyle(isFwd ? .blue : .teal)
@@ -417,7 +417,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("[\(num(p, "start"))–\(num(p, "end"))) · Tm \(pwFmt(p["tm_c"], "%.1f"))°C · GC \(pwFmt(p["gc_percent"], "%.0f"))%")
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
             if uniq {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help(c.t("模板唯一结合位点", "Unique on template"))
@@ -506,11 +506,11 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(c.t("巢式组合 #\(num(cand, "rank"))", "Nested Set #\(num(cand, "rank"))"))
-                    .font(.subheadline.bold()).foregroundStyle(.indigo)
+                    .font(.headline).foregroundStyle(.indigo)
                 Text(c.t("外扩增 \(oLen) bp ⊃ 内扩增 \(iLen) bp", "Outer \(oLen) bp ⊃ Inner \(iLen) bp"))
                     .font(.callout.bold())
                 Text(String(format: "跨对最差 ΔG %.2f kcal/mol", crossDg))
-                    .font(.caption)
+                    .font(.callout)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background((crossDg <= -6.0 ? Color.orange : Color.green).opacity(0.15), in: Capsule())
                     .foregroundStyle(crossDg <= -6.0 ? .orange : .green)
@@ -522,21 +522,21 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
             }
 
             // Visual schematic of outer enclosing inner
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(c.t("第一轮外扩增 (Outer)", "Round 1 Outer")).font(.caption2.bold()).foregroundStyle(.indigo).frame(width: 118, alignment: .leading)
-                    RoundedRectangle(cornerRadius: 4).fill(Color.indigo.opacity(0.28)).frame(height: 10)
-                        .overlay(Text("\(oLen) bp").font(.system(size: 8.5, weight: .bold)).foregroundStyle(.indigo))
+                    Text(c.t("第一轮外扩增 (Outer)", "Round 1 Outer")).font(.subheadline.bold()).foregroundStyle(.indigo).frame(width: 138, alignment: .leading)
+                    RoundedRectangle(cornerRadius: 4).fill(Color.indigo.opacity(0.28)).frame(height: 15)
+                        .overlay(Text("\(oLen) bp").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.indigo))
                 }
                 HStack {
-                    Text(c.t("第二轮内扩增 (Inner)", "Round 2 Inner")).font(.caption2.bold()).foregroundStyle(.green).frame(width: 118, alignment: .leading)
+                    Text(c.t("第二轮内扩增 (Inner)", "Round 2 Inner")).font(.subheadline.bold()).foregroundStyle(.green).frame(width: 138, alignment: .leading)
                     GeometryReader { geo in
                         let ratio = max(0.18, min(0.92, CGFloat(iLen) / CGFloat(max(1, oLen))))
                         RoundedRectangle(cornerRadius: 4).fill(Color.green.opacity(0.32))
-                            .frame(width: geo.size.width * ratio, height: 10)
-                            .overlay(Text("\(iLen) bp").font(.system(size: 8.5, weight: .bold)).foregroundStyle(.green))
+                            .frame(width: geo.size.width * ratio, height: 15)
+                            .overlay(Text("\(iLen) bp").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.green))
                             .frame(maxWidth: .infinity, alignment: .center)
-                    }.frame(height: 10)
+                    }.frame(height: 15)
                 }
             }
             .padding(6).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
@@ -553,11 +553,11 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
     private func nestedOligoRow(label: String, tint: Color, p: Object) -> some View {
         let seq = str(p, "sequence")
         return HStack(spacing: 8) {
-            Text(label).font(.caption.bold()).foregroundStyle(tint).frame(width: 92, alignment: .leading)
+            Text(label).font(.callout.bold()).foregroundStyle(tint).frame(width: 108, alignment: .leading)
             Text("5'-\(seq)-3'").font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             Spacer(minLength: 4)
             Text("[\(num(p, "start"))–\(num(p, "end"))) · Tm \(pwFmt(p["tm_c"], "%.1f"))°C · GC \(pwFmt(p["gc_percent"], "%.0f"))%")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary)
             Button(c.t("复制", "Copy")) {
                 pwCopy(c, seq, "已复制 \(label)", "Copied \(label)")
             }.controlSize(.mini)
@@ -600,7 +600,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     if !arms.isEmpty {
                         Text(c.t("ARMS-PCR 等位基因特异性分型引物（3′ 端精准锚定变异位点）",
                                  "ARMS-PCR Allele-Specific Assays (3′-Terminal SNP Anchor)"))
-                            .font(.subheadline.bold()).foregroundStyle(.indigo)
+                            .font(.headline).foregroundStyle(.indigo)
                         ForEach(Array(arms.enumerated()), id: \.offset) { idx, d in
                             armsDesignCard(idx: idx + 1, d: d, refBase: str(primary, "ref_base"), altBase: str(primary, "alt_base"))
                         }
@@ -609,7 +609,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     if !flanking.isEmpty {
                         Text(c.t("侧翼扩增分型引物（自动避开全部已知 SNP，适用于 Sanger / 熔解曲线）",
                                  "SNP Flanking Assays (Avoiding All Known SNPs)"))
-                            .font(.subheadline.bold()).foregroundStyle(.teal)
+                            .font(.headline).foregroundStyle(.teal)
                         ForEach(Array(flanking.enumerated()), id: \.offset) { idx, cand in
                             flankingCard(idx: idx + 1, cand: cand)
                         }
@@ -636,17 +636,17 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 Text(c.t("ARMS 方案 #\(idx) · \(orient)", "ARMS Assay #\(idx) · \(orient)"))
                     .font(.callout.bold())
                 Text(c.t("产物 \(num(comP, "product_length_bp")) bp", "Product \(num(comP, "product_length_bp")) bp"))
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Color.blue.opacity(0.14), in: Capsule())
                 Text(String(format: "热力学区分 ΔΔG %+.2f kcal/mol", ddg))
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background((ddg >= 1.5 ? Color.green : Color.orange).opacity(0.15), in: Capsule())
                     .foregroundStyle(ddg >= 1.5 ? .green : .orange)
                 if let off = mmOff {
                     Text(c.t("人工错配 -3′第\(off)位", "Destab. MM -\(off) from 3′"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(c.t("复制全部 3 条引物", "Copy 3 Primers")) {
@@ -667,14 +667,14 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
     private func armsPrimerLine(badge: String, tint: Color, seq: String, meta: String) -> some View {
         HStack(spacing: 8) {
-            Text(badge).font(.caption.bold())
+            Text(badge).font(.callout.bold())
                 .frame(width: 78, alignment: .center)
                 .padding(.vertical, 2)
                 .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                 .foregroundStyle(tint)
             Text("5'-\(seq)-3'").font(.system(.callout, design: .monospaced).bold()).textSelection(.enabled)
             Spacer(minLength: 4)
-            Text(meta).font(.caption).foregroundStyle(.secondary)
+            Text(meta).font(.callout).foregroundStyle(.secondary)
         }
     }
 
@@ -695,7 +695,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 }.controlSize(.small)
             }
             Text("F: 5'-\(fSeq)-3'  (Tm \(pwFmt(f["tm_c"], "%.1f"))°C)   |   R: 5'-\(rSeq)-3'  (Tm \(pwFmt(r["tm_c"], "%.1f"))°C)")
-                .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
         }
         .padding(8)
         .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
@@ -744,7 +744,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
                     if !regions.isEmpty {
                         Text(c.t("已屏蔽的高同源交叉区段（\(regions.count) 处）", "Masked Homologous Regions (\(regions.count))"))
-                            .font(.subheadline.bold()).foregroundStyle(.orange)
+                            .font(.headline).foregroundStyle(.orange)
                         ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
                             let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
                             HStack(spacing: 8) {
@@ -753,7 +753,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                     .font(.system(.callout, design: .monospaced).bold())
                                 Text(c.t("最高相似度 \(pwFmt(r["max_identity_percent"], "%.1f"))%", "Max ID \(pwFmt(r["max_identity_percent"], "%.1f"))%"))
                                     .font(.callout).foregroundStyle(.red)
-                                Text(subjs).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                                Text(subjs).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                                 Spacer()
                                 Button(c.t("定位", "Locate")) {
                                     pwJumpToRange(c, start: num(r, "start"), end: num(r, "end"))
@@ -765,7 +765,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
                     if !cands.isEmpty {
                         Text(c.t("避开同源区后的特异性引物对（共 \(cands.count) 对）", "Specific Primer Pairs Avoiding Homology (\(cands.count))"))
-                            .font(.subheadline.bold()).foregroundStyle(.green)
+                            .font(.headline).foregroundStyle(.green)
                         ForEach(Array(cands.enumerated()), id: \.offset) { idx, pair in
                             homologyPairCard(idx: idx + 1, pair: pair)
                         }
@@ -788,7 +788,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
             HStack(spacing: 8) {
                 Text("#\(idx)").font(.callout.bold()).foregroundStyle(.green)
                 Text(c.t("扩增子 \(num(pair, "product_length")) bp", "Amplicon \(num(pair, "product_length")) bp")).font(.callout.bold())
-                Text("F Tm \(pwFmt(f["tm_c"], "%.1f"))°C · R Tm \(pwFmt(r["tm_c"], "%.1f"))°C").font(.caption).foregroundStyle(.secondary)
+                Text("F Tm \(pwFmt(f["tm_c"], "%.1f"))°C · R Tm \(pwFmt(r["tm_c"], "%.1f"))°C").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(c.t("复制引物对", "Copy Pair")) {
                     pwCopy(c, "F: \(fSeq)\nR: \(rSeq)", "已复制特异性引物对 #\(idx)", "Copied specific pair #\(idx)")

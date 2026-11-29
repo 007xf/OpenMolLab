@@ -271,10 +271,10 @@ extension Client {
             } else {
                 HSplitView {
                     PlanListPane(c: c, nav: nav, s: s)
-                        .frame(minWidth: 245, idealWidth: 285, maxWidth: 340, maxHeight: .infinity)
+                        .frame(minWidth: 265, idealWidth: 310, maxWidth: 370, maxHeight: .infinity)
                         .clipped()
                     PlanDetailPane(c: c, nav: nav, s: s)
-                        .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 540, maxWidth: .infinity, maxHeight: .infinity)
                         .clipped()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -282,7 +282,7 @@ extension Client {
             footerStatusBar
         }
         .padding()
-        .frame(minWidth: 820, idealWidth: 1080, minHeight: 600, idealHeight: 740, alignment: .topLeading)
+        .frame(minWidth: 860, idealWidth: 1120, minHeight: 620, idealHeight: 760, alignment: .topLeading)
         .onAppear {
             guard !nav.pid.isEmpty else { return }
             Task {
@@ -294,14 +294,14 @@ extension Client {
 
     private var headerBar: some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(c.t("实验方案中心与多格式分发", "Experiment Plans & Multi-Format Distribution"))
-                    .font(.title3.bold())
+                    .font(.title2.bold())
                 Text(c.t(
                     "实时读取 AI 命令行（CLI / MCP）与自动流水线生成的全套实验方案（设计 + 湿实验配液 + 缓冲液 + 孔板），一键导出分发包。",
                     "Live view of full end-to-end protocols composed by AI CLI, MCP, or pipelines (design + wet-lab mixes + buffers + plates) with 1-click distribution exports."
                 ))
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
             }
@@ -328,15 +328,15 @@ extension Client {
                 .font(.system(size: 36))
                 .foregroundStyle(.secondary)
             Text(c.t("请先在主界面选择一个项目", "Select a Project First"))
-                .font(.headline)
+                .font(.title3.bold())
             Text(c.t(
                 "AI 通过 tools/openmollab-local plan compose 或 MCP compose_experiment_plan 创建的项目与实验方案会直接保存在本机共享数据库中，刷新工作区（⌘R）即可查看。",
                 "Projects and protocols generated via tools/openmollab-local plan compose or MCP compose_experiment_plan are stored in the shared local workspace. Press ⌘R to refresh."
             ))
-            .font(.caption)
+            .font(.callout)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-            .frame(maxWidth: 520)
+            .frame(maxWidth: 540)
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -347,7 +347,7 @@ extension Client {
             if s.loading || s.exporting { ProgressView().controlSize(.small) }
             if !s.feedback.isEmpty {
                 Text(s.feedback)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(s.feedbackIsError ? .orange : .green)
                     .lineLimit(1)
             } else {
@@ -355,17 +355,19 @@ extension Client {
                     "CLI 一键编排示例：tools/openmollab-local plan compose --project-name \"新实验\" --spec recipe.json",
                     "CLI example: tools/openmollab-local plan compose --project-name \"New Lab Plan\" --spec recipe.json"
                 ))
-                .font(.system(.caption2, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .truncationMode(.middle)
                 .textSelection(.enabled)
             }
             Spacer()
             Text("validation: untested")
-                .font(.system(.caption2, design: .monospaced))
-                .padding(.horizontal, 6).padding(.vertical, 2)
+                .font(.system(.subheadline, design: .monospaced))
+                .padding(.horizontal, 8).padding(.vertical, 2.5)
                 .background(Color.orange.opacity(0.16), in: Capsule())
         }
+        .frame(minHeight: 20)
     }
 }
 
@@ -378,22 +380,22 @@ extension Client {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(c.t("项目方案（\(s.plans.count)）", "Project Plans (\(s.plans.count))"))
-                    .font(.subheadline.bold())
+                    .font(.headline)
                 Spacer()
                 Text(str(nav.project, "name"))
-                    .font(.caption2)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             if s.plans.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(c.t("当前项目暂无持久化实验方案。", "No saved experiment plans in this project yet."))
-                        .font(.caption.bold())
+                        .font(.body.bold())
                     Text(c.t(
                         "你可以：\n1. 让 AI 通过命令行 `plan compose` 或 MCP `compose_experiment_plan` 直接生成并写入本项目；\n2. 在「自动流水线」(⌘2) 或命令行 `plan from-pipeline` 将标准流程保存为方案。",
                         "You can:\n1. Ask an AI agent to run CLI `plan compose` or MCP `compose_experiment_plan` directly into this project;\n2. Save any automated pipeline via `plan from-pipeline`."
                     ))
-                    .font(.caption2)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     Spacer()
                 }
@@ -405,15 +407,15 @@ extension Client {
                     ForEach(Array(s.plans.enumerated()), id: \.offset) { _, row in
                         let pid = str(row, "plan_id")
                         let isSelected = (pid == s.selectedPlanID)
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
                                 Text(str(row, "title"))
-                                    .font(.caption.bold())
+                                    .font(.body.bold())
                                     .lineLimit(2)
                                 Spacer(minLength: 4)
                                 Text(creatorBadge(str(row, "created_by")))
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(badgeColor(str(row, "created_by")).opacity(0.18), in: Capsule())
                                     .foregroundStyle(badgeColor(str(row, "created_by")))
                             }
@@ -422,7 +424,7 @@ extension Client {
                                     "\(num(row, "step_count")) 步 · \(num(row, "oligo_count")) 引物 · \(num(row, "reagent_table_count")) 配液",
                                     "\(num(row, "step_count")) steps · \(num(row, "oligo_count")) oligos"
                                 ))
-                                .font(.caption2)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 Spacer(minLength: 2)
                                 if let ts = row["todo_summary"] as? Object, num(ts, "total") > 0 {
@@ -431,21 +433,21 @@ extension Client {
                                     let allDone = doneC == totC
                                     HStack(spacing: 2) {
                                         Image(systemName: allDone ? "checkmark.circle.fill" : "checkmark.circle")
-                                            .font(.system(size: 9.5))
+                                            .font(.system(size: 11))
                                         Text("\(doneC)/\(totC)")
-                                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                            .font(.system(size: 11, weight: .semibold, design: .rounded))
                                     }
-                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .padding(.horizontal, 6).padding(.vertical, 1.5)
                                     .background((allDone ? Color.green : (doneC > 0 ? Color.teal : Color.secondary)).opacity(0.14), in: Capsule())
                                     .foregroundStyle(allDone ? .green : (doneC > 0 ? .teal : .secondary))
                                 }
                             }
                             Text(String(str(row, "created_at").prefix(19)).replacingOccurrences(of: "T", with: " "))
-                                .font(.system(.caption2, design: .monospaced))
+                                .font(.system(.subheadline, design: .monospaced))
                                 .foregroundStyle(.tertiary)
                         }
-                        .padding(.vertical, 3)
-                        .padding(.horizontal, 4)
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(isSelected ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
                         .contentShape(Rectangle())
@@ -704,29 +706,29 @@ extension Client {
         let warnings = plan["warnings"] as? [String] ?? []
         let tags = plan["tags"] as? [String] ?? []
         VStack(alignment: .leading, spacing: 6) {
-            Text(str(plan, "title")).font(.headline).textSelection(.enabled)
+            Text(str(plan, "title")).font(.title3.bold()).textSelection(.enabled)
             if !str(plan, "objective").isEmpty {
-                Text(str(plan, "objective")).font(.caption).textSelection(.enabled)
+                Text(str(plan, "objective")).font(.body).textSelection(.enabled)
             }
             if !str(plan, "summary").isEmpty {
-                Text(str(plan, "summary")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(str(plan, "summary")).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
             HStack(spacing: 8) {
-                Text("ID: \(String(str(plan, "plan_id").prefix(12)))").font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
-                Text("SHA256: \(String(str(plan, "plan_sha256").prefix(12)))").font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                Text("ID: \(String(str(plan, "plan_id").prefix(12)))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+                Text("SHA256: \(String(str(plan, "plan_sha256").prefix(12)))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                 ForEach(tags.prefix(6), id: \.self) { tag in
-                    Text(tag).font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
+                    Text(tag).font(.subheadline).padding(.horizontal, 7).padding(.vertical, 1.5)
                         .background(Color.accentColor.opacity(0.14), in: Capsule())
                 }
             }
             if !warnings.isEmpty {
                 Text(c.t("注意事项：", "Warnings: ") + warnings.joined(separator: " · "))
-                    .font(.caption2)
+                    .font(.callout)
                     .foregroundStyle(.orange)
                     .textSelection(.enabled)
             }
         }
-        .padding(10)
+        .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
     }
@@ -740,19 +742,19 @@ extension Client {
     var body: some View {
         if !seqs.isEmpty {
             GroupBox(c.t("关联项目序列与构筑物", "Linked Project Sequences & Constructs")) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(seqs.enumerated()), id: \.offset) { _, row in
                         HStack(spacing: 8) {
-                            Text(str(row, "name")).font(.caption.bold())
+                            Text(str(row, "name")).font(.body.bold())
                             Text("\(num(row, "length_bp")) bp · \(str(row, "topology")) · \(str(row, "role"))")
-                                .font(.caption2).foregroundStyle(.secondary)
+                                .font(.callout).foregroundStyle(.secondary)
                             Spacer()
                             Button(c.t("在主窗口打开", "Open in Editor")) {
                                 Task {
                                     do { try await c.jumpToLinkedSequence(sequenceID: str(row, "sequence_id")) }
                                     catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
                                 }
-                            }.controlSize(.mini)
+                            }.controlSize(.small)
                         }
                         .padding(.vertical, 2)
                     }
@@ -769,23 +771,23 @@ extension Client {
     var body: some View {
         if !oligos.isEmpty {
             GroupBox(c.t("引物订购与 TE 复溶总表（\(oligos.count) 条）", "Oligo Order & TE Resuspension Table (\(oligos.count))")) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(oligos.enumerated()), id: \.offset) { _, o in
                         let seq = str(o, "sequence")
                         let tm = (o["tm_c"] as? Double).map { String(format: "Tm %.1f°C", $0) } ?? ""
                         let te = (o["resuspension_buffer_ul"] as? Double).map { String(format: "+%.1f µL TE", $0) } ?? ""
                         HStack(spacing: 8) {
-                            Text(str(o, "name")).font(.caption.bold()).frame(width: 118, alignment: .leading).lineLimit(1)
-                            Text(seq).font(.system(.caption2, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                            Text("\(seq.count) nt").font(.caption2).foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
-                            if !tm.isEmpty { Text(tm).font(.caption2).foregroundStyle(.indigo) }
-                            if !te.isEmpty { Text(te).font(.system(.caption2, design: .monospaced).bold()).foregroundStyle(.blue) }
+                            Text(str(o, "name")).font(.callout.bold()).frame(width: 134, alignment: .leading).lineLimit(1)
+                            Text(seq).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(seq.count) nt").font(.subheadline).foregroundStyle(.secondary).frame(width: 54, alignment: .trailing)
+                            if !tm.isEmpty { Text(tm).font(.subheadline).foregroundStyle(.indigo) }
+                            if !te.isEmpty { Text(te).font(.system(.subheadline, design: .monospaced).bold()).foregroundStyle(.blue) }
                             Button(c.t("复制", "Copy")) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(seq, forType: .string)
-                            }.controlSize(.mini)
+                            }.controlSize(.small)
                         }
-                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                     }
                 }.padding(4)
@@ -804,23 +806,23 @@ extension Client {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(tables.enumerated()), id: \.offset) { _, tbl in
                         let rows = tbl["rows"] as? [Object] ?? []
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(str(tbl, "title")).font(.caption.bold()).foregroundStyle(.blue)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(str(tbl, "title")).font(.headline).foregroundStyle(.blue)
                             if !str(tbl, "notes").isEmpty {
-                                Text(str(tbl, "notes")).font(.caption2).foregroundStyle(.secondary)
+                                Text(str(tbl, "notes")).font(.callout).foregroundStyle(.secondary)
                             }
                             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                                 HStack(spacing: 8) {
-                                    Text(str(r, "component")).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                                    Text(str(r, "amount")).font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.primary)
+                                    Text(str(r, "component")).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(str(r, "amount")).font(.system(.body, design: .monospaced).bold()).foregroundStyle(.primary)
                                     if !str(r, "final_conc").isEmpty {
-                                        Text(str(r, "final_conc")).font(.caption2).foregroundStyle(.secondary)
+                                        Text(str(r, "final_conc")).font(.callout).foregroundStyle(.secondary)
                                     }
                                     if !str(r, "notes").isEmpty {
-                                        Text(str(r, "notes")).font(.caption2).foregroundStyle(.secondary)
+                                        Text(str(r, "notes")).font(.callout).foregroundStyle(.secondary)
                                     }
                                 }
-                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                             }
                         }
@@ -841,18 +843,18 @@ extension Client {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(programs.enumerated()), id: \.offset) { _, prog in
                         let steps = prog["steps"] as? [Object] ?? []
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(str(prog, "title")).font(.caption.bold()).foregroundStyle(.indigo)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(str(prog, "title")).font(.headline).foregroundStyle(.indigo)
                             ForEach(Array(steps.enumerated()), id: \.offset) { _, st in
                                 HStack {
-                                    Text(str(st, "step")).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(str(st, "step")).font(.body).frame(maxWidth: .infinity, alignment: .leading)
                                     let temp = (st["temp_c"] as? Double).map { String(format: "%.1f °C", $0) } ?? "—"
-                                    Text(temp).font(.system(.caption, design: .monospaced).bold()).frame(width: 68, alignment: .trailing)
+                                    Text(temp).font(.system(.body, design: .monospaced).bold()).frame(width: 82, alignment: .trailing)
                                     Text(st["duration_s"] == nil ? "∞" : "\(num(st, "duration_s")) s")
-                                        .font(.system(.caption, design: .monospaced)).frame(width: 56, alignment: .trailing)
-                                    Text("×\(num(st, "cycles"))").font(.caption2).foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+                                        .font(.system(.body, design: .monospaced)).frame(width: 68, alignment: .trailing)
+                                    Text("×\(num(st, "cycles"))").font(.callout).foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
                                 }
-                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
                             }
                         }
                     }
@@ -873,27 +875,27 @@ extension Client {
                     ForEach(Array(steps.enumerated()), id: \.offset) { _, st in
                         let insts = st["instructions"] as? [String] ?? []
                         let warns = st["warnings"] as? [String] ?? []
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
                                 Text("Step \(num(st, "index"))")
-                                    .font(.system(.caption2, design: .monospaced).bold())
-                                    .padding(.horizontal, 6).padding(.vertical, 1)
+                                    .font(.system(.subheadline, design: .monospaced).bold())
+                                    .padding(.horizontal, 7).padding(.vertical, 1.5)
                                     .background(Color.accentColor.opacity(0.16), in: Capsule())
-                                Text(str(st, "title")).font(.caption.bold())
+                                Text(str(st, "title")).font(.body.bold())
                                 Spacer()
-                                Text(str(st, "module")).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                                Text(str(st, "module")).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                             }
                             if !str(st, "summary").isEmpty {
-                                Text(str(st, "summary")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                                Text(str(st, "summary")).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                             }
                             ForEach(Array(insts.enumerated()), id: \.offset) { _, line in
-                                Text("☐ \(line)").font(.caption).textSelection(.enabled)
+                                Text("☐ \(line)").font(.body).textSelection(.enabled)
                             }
                             if !warns.isEmpty {
-                                Text("⚠️ " + warns.joined(separator: " · ")).font(.caption2).foregroundStyle(.orange)
+                                Text("⚠️ " + warns.joined(separator: " · ")).font(.callout).foregroundStyle(.orange)
                             }
                         }
-                        .padding(8)
+                        .padding(9)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     }
@@ -910,13 +912,13 @@ extension Client {
     var body: some View {
         if !checks.isEmpty {
             GroupBox(c.t("实验验收 QC 清单", "Experimental QC Acceptance Checklist")) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(checks.enumerated()), id: \.offset) { _, q in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("☐ \(str(q, "item")) (\(str(q, "target")))").font(.caption.bold())
-                            Text(str(q, "acceptance_criteria")).font(.caption2).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("☐ \(str(q, "item")) (\(str(q, "target")))").font(.body.bold())
+                            Text(str(q, "acceptance_criteria")).font(.callout).foregroundStyle(.secondary)
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                     }
                 }.padding(4)
             }
@@ -1127,8 +1129,8 @@ extension Client {
             s.todoFilter = id
         } label: {
             Text(label)
-                .font(.caption.weight(active ? .semibold : .regular))
-                .padding(.horizontal, 9).padding(.vertical, 4)
+                .font(.callout.weight(active ? .semibold : .regular))
+                .padding(.horizontal, 10).padding(.vertical, 4.5)
                 .foregroundStyle(active ? Color.white : Color.primary)
                 .background(active ? Color.accentColor : Color.secondary.opacity(0.12), in: Capsule())
         }
@@ -1138,13 +1140,13 @@ extension Client {
     private func phaseCard(phase: String, items: [Object]) -> some View {
         let tint = phaseTint(phase)
         let doneIn = items.filter { $0["done"] as? Bool == true }.count
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Circle().fill(tint).frame(width: 7, height: 7)
-                Text(phaseTitle(phase)).font(.subheadline.bold())
+                Circle().fill(tint).frame(width: 8, height: 8)
+                Text(phaseTitle(phase)).font(.headline)
                 Spacer()
                 Text("\(doneIn)/\(items.count)")
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.callout, design: .rounded).weight(.semibold))
                     .foregroundStyle(.secondary)
             }
             .padding(.bottom, 4)
@@ -1156,7 +1158,7 @@ extension Client {
                 todoRow(item: item, tint: tint)
             }
         }
-        .padding(11)
+        .padding(12)
         .background(.regularMaterial.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.06), lineWidth: 0.8))
     }
@@ -1186,18 +1188,18 @@ extension Client {
             .buttonStyle(.plain)
             .help(done ? c.t("点击取消勾选", "Mark as pending") : c.t("点击勾选完成", "Mark as completed"))
 
-            VStack(alignment: .leading, spacing: 2) {
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         Text(title)
-                            .font(.system(size: 13.5, weight: done ? .regular : .medium))
+                            .font(.system(size: 14, weight: done ? .regular : .medium))
                             .strikethrough(done, color: .secondary)
                             .foregroundStyle(done ? .secondary : .primary)
                             .fixedSize(horizontal: false, vertical: true)
                         if !badge.isEmpty {
                             Text(badge)
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 6).padding(.vertical, 1.5)
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 7).padding(.vertical, 2)
                                 .background(tint.opacity(done ? 0.08 : 0.14), in: Capsule())
                                 .foregroundStyle(done ? .secondary : tint)
                                 .fixedSize()
@@ -1205,7 +1207,7 @@ extension Client {
                     }
                     if !detail.isEmpty {
                         Text(detail)
-                            .font(.caption)
+                            .font(.callout)
                             .foregroundStyle(done ? .tertiary : .secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1226,7 +1228,7 @@ extension Client {
                             c.presentSheet { c.meas.showMeasurements = true }
                         } label: {
                             Label(c.t("实测归档：\(linkedEvSummary)", "Evidence: \(linkedEvSummary)"), systemImage: "checkmark.seal.fill")
-                                .font(.caption2.bold())
+                                .font(.subheadline.bold())
                                 .padding(.horizontal, 7).padding(.vertical, 2)
                                 .background(Color.green.opacity(0.14), in: Capsule())
                                 .foregroundStyle(.green)
@@ -1240,7 +1242,7 @@ extension Client {
                                 catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
                             }
                         } label: {
-                            Text(c.t("解绑", "Unlink")).font(.caption2).foregroundStyle(.secondary)
+                            Text(c.t("解绑", "Unlink")).font(.subheadline).foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
                     }
@@ -1272,7 +1274,7 @@ extension Client {
                 }
             } label: {
                 Image(systemName: linkedEvID.isEmpty ? "paperclip" : "checkmark.seal")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(linkedEvID.isEmpty ? Color.secondary.opacity(0.7) : Color.green)
                     .padding(4)
             }
@@ -1287,7 +1289,7 @@ extension Client {
                 }
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary.opacity(0.6))
                     .padding(5)
             }
@@ -1301,10 +1303,10 @@ extension Client {
         HStack(spacing: 8) {
             Image(systemName: "plus.circle.fill")
                 .foregroundStyle(Color.accentColor)
-                .font(.system(size: 15))
+                .font(.system(size: 16))
             TextField(c.t("添加新的实验待办事项…", "Add a custom bench to-do item…"), text: $s.newTodoTitle)
                 .textFieldStyle(.plain)
-                .font(.callout)
+                .font(.body)
                 .onSubmit {
                     Task {
                         do { try await c.addPlanTodo(planID: planID, title: s.newTodoTitle, phase: s.newTodoPhase) }

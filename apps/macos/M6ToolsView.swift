@@ -116,17 +116,17 @@ import SwiftUI
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(exact ? c.t("完全一致 (EXACT MATCH)", "EXACT MATCH") : status.uppercased())
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(badgeColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                     .foregroundStyle(badgeColor)
                 Text(c.t("validation: untested（仅计算比对，不自动代替实验签发）", "validation: untested (computational comparison only; not experimental sign-off)"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.secondary)
             }
             wpMetricsBlock
             if !warnings.isEmpty {
                 Text(c.t("告警：", "Warnings: ") + warnings.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(.orange)
                     .padding(6).background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
             }
             wpVariantsBlock(variants)
@@ -162,9 +162,9 @@ import SwiftUI
     @ViewBuilder private func wpVariantsBlock(_ variants: [Object]) -> some View {
         if variants.isEmpty {
             Text(c.t("未检出与预期质粒的碱基差异或结构变异。", "No base differences or structural variants detected relative to the expected plasmid."))
-                .font(.caption).foregroundStyle(.green)
+                .font(.callout).foregroundStyle(.green)
         } else {
-            Text(c.t("变异与结构事件列表（\(variants.count)）", "Variants & Structural Events (\(variants.count))")).font(.subheadline.bold())
+            Text(c.t("变异与结构事件列表（\(variants.count)）", "Variants & Structural Events (\(variants.count))")).font(.headline)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(variants.prefix(80).enumerated()), id: \.offset) { _, v in
                     wpVariantRow(v)
@@ -181,27 +181,27 @@ import SwiftUI
         let isSV = v["is_structural"] as? Bool == true
         let isHP = v["is_homopolymer_slip"] as? Bool == true
         return HStack(alignment: .top, spacing: 8) {
-            Text("#\(num(v, "index"))").font(.system(.caption2, design: .monospaced)).frame(width: 28, alignment: .trailing)
-            Text(str(v, "kind")).font(.system(.caption2, design: .monospaced).bold())
+            Text("#\(num(v, "index"))").font(.system(.subheadline, design: .monospaced)).frame(width: 34, alignment: .trailing)
+            Text(str(v, "kind")).font(.system(.subheadline, design: .monospaced).bold())
                 .foregroundStyle(isSV ? .red : (isHP ? .orange : .primary))
-                .frame(width: 112, alignment: .leading)
-            Text("[\(num(v, "ref_start")), \(num(v, "ref_end")))").font(.system(.caption2, design: .monospaced)).frame(width: 115, alignment: .leading)
-            Text("Δ\(num(v, "length_delta_bp"))bp").font(.system(.caption2, design: .monospaced)).frame(width: 58, alignment: .trailing)
+                .frame(width: 126, alignment: .leading)
+            Text("[\(num(v, "ref_start")), \(num(v, "ref_end")))").font(.system(.subheadline, design: .monospaced)).frame(width: 134, alignment: .leading)
+            Text("Δ\(num(v, "length_delta_bp"))bp").font(.system(.subheadline, design: .monospaced)).frame(width: 72, alignment: .trailing)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(str(v, "ref").prefix(24)) → \(str(v, "alt").prefix(24))")
-                    .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                    .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                 HStack(spacing: 6) {
                     if isHP {
                         Text(c.t(
                             "同聚物滑移 \(str(v, "homopolymer_base"))(\(num(v, "homopolymer_ref_len"))→\(num(v, "homopolymer_obs_len")))",
                             "Homopolymer \(str(v, "homopolymer_base"))(\(num(v, "homopolymer_ref_len"))→\(num(v, "homopolymer_obs_len")))"
-                        )).font(.caption2).foregroundStyle(.orange)
+                        )).font(.subheadline).foregroundStyle(.orange)
                     }
                     if let qm = v["obs_mean_phred"] as? Double {
-                        Text(String(format: "Q%.1f", qm)).font(.caption2).foregroundStyle(.secondary)
+                        Text(String(format: "Q%.1f", qm)).font(.subheadline).foregroundStyle(.secondary)
                     }
                     if !effects.isEmpty {
-                        Text(effects).font(.caption2.bold()).foregroundStyle(.red)
+                        Text(effects).font(.subheadline.bold()).foregroundStyle(.red)
                     }
                 }
             }
@@ -212,12 +212,12 @@ import SwiftUI
     }
 
     private func wpMetric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(.caption, design: .monospaced).bold()).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 13.5, weight: .bold, design: .monospaced)).lineLimit(1).truncationMode(.tail)
         }
-        .padding(.horizontal, 9).padding(.vertical, 6)
-        .frame(minWidth: 96, minHeight: 46, maxHeight: 46, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .frame(minWidth: 108, minHeight: 58, maxHeight: 58, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         .help("\(title): \(value)")
     }
@@ -234,11 +234,11 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.t("全质粒长读长测序核验 (Nanopore / Plasmidsaurus)", "Whole-Plasmid Long-Read Verification (Nanopore / Plasmidsaurus)")).font(.title3.bold())
+                    Text(c.t("全质粒长读长测序核验 (Nanopore / Plasmidsaurus)", "Whole-Plasmid Long-Read Verification (Nanopore / Plasmidsaurus)")).font(.title2.bold())
                     Text(c.t(
                         "当前预期设计质粒：\(str(nav.sequence, "name")) · \(str(nav.sequence, "topology")) · \(num(nav.sequence, "length")) bp",
                         "Expected plasmid: \(str(nav.sequence, "name")) · \(str(nav.sequence, "topology")) · \(num(nav.sequence, "length")) bp"
-                    )).font(.caption).foregroundStyle(.secondary)
+                    )).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(c.t("关闭", "Close")) { m.showWholePlasmid = false }.keyboardShortcut(.cancelAction)
@@ -250,7 +250,7 @@ import SwiftUI
                     catch { c.status = error.localizedDescription }
                 }
                 if !wp.consensusFilename.isEmpty {
-                    Text(wp.consensusFilename).font(.caption.bold()).foregroundStyle(.blue)
+                    Text(wp.consensusFilename).font(.callout.bold()).foregroundStyle(.blue)
                 }
                 Picker(c.t("格式", "Format"), selection: $wp.inputFormat) {
                     Text(c.t("自动识别", "Auto")).tag("auto")
@@ -258,7 +258,7 @@ import SwiftUI
                     Text("FASTQ").tag("fastq")
                     Text("Raw DNA").tag("raw")
                 }.frame(width: 150)
-                Text(c.t("SV 阈值 bp", "SV min bp")).font(.caption)
+                Text(c.t("SV 阈值 bp", "SV min bp")).font(.callout)
                 TextField("30", text: $wp.svMinBp).frame(width: 48)
                 Spacer()
                 Button(c.t("一键核验", "Verify")) {
@@ -268,13 +268,13 @@ import SwiftUI
                 }.disabled(c.busy || wp.consensusText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             TextEditor(text: $wp.consensusText)
-                .font(.system(.caption, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .frame(height: 95)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
             HStack(spacing: 8) {
                 TextField(c.t("归档名称（可选）", "Archive label (optional)"), text: $wp.archiveLabel).frame(width: 220)
                 TextField(c.t("仪器/服务商", "Instrument"), text: $wp.archiveInstrument).frame(width: 130)
-                Toggle(c.t("关联当前候选引物", "Link Selected Pair"), isOn: $wp.linkSelectedPair).disabled(d.selection.isEmpty).font(.caption)
+                Toggle(c.t("关联当前候选引物", "Link Selected Pair"), isOn: $wp.linkSelectedPair).disabled(d.selection.isEmpty).font(.callout)
                 Spacer()
                 Button(c.t("核验并归档至证据库", "Verify & Archive Evidence")) {
                     c.work(c.t("归档全质粒核验", "Archive whole-plasmid verification")) {
@@ -346,23 +346,23 @@ import SwiftUI
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.t("实验室通用测序引物一键匹配", "Universal Laboratory Sequencing Primer Match")).font(.title3.bold())
+                    Text(c.t("实验室通用测序引物一键匹配", "Universal Laboratory Sequencing Primer Match")).font(.title2.bold())
                     Text(c.t(
                         "目标序列：\(str(nav.sequence, "name")) · \(str(nav.sequence, "topology")) · \(num(nav.sequence, "length")) bp",
                         "Target: \(str(nav.sequence, "name")) · \(str(nav.sequence, "topology")) · \(num(nav.sequence, "length")) bp"
-                    )).font(.caption).foregroundStyle(.secondary)
+                    )).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(c.t("关闭", "Close")) { nav.showUniversalPrimers = false }.keyboardShortcut(.cancelAction)
             }
             HStack(spacing: 10) {
-                Text(c.t("允许错配", "Max MM")).font(.caption)
+                Text(c.t("允许错配", "Max MM")).font(.callout)
                 TextField("1", text: $s.maxMismatches).frame(width: 36)
-                Text(c.t("3′ 精确 bp", "3' exact")).font(.caption)
+                Text(c.t("3′ 精确 bp", "3' exact")).font(.callout)
                 TextField("6", text: $s.threePrimeExact).frame(width: 36)
-                Text(c.t("有效读长 bp", "Read bp")).font(.caption)
+                Text(c.t("有效读长 bp", "Read bp")).font(.callout)
                 TextField("750", text: $s.readLength).frame(width: 55)
-                Toggle(c.t("仅唯一位点", "Unique only"), isOn: $s.uniqueOnly).font(.caption)
+                Toggle(c.t("仅唯一位点", "Unique only"), isOn: $s.uniqueOnly).font(.callout)
                 Spacer()
                 Button(c.t("重新匹配", "Match Primers")) {
                     c.work(c.t("匹配通用测序引物", "Match universal primers")) {
@@ -372,10 +372,10 @@ import SwiftUI
             }
             if !s.result.isEmpty {
                 HStack(spacing: 14) {
-                    Text(c.t("可用唯一引物：\(num(s.result, "usable_primer_count")) 条", "Usable unique primers: \(num(s.result, "usable_primer_count"))")).font(.caption.bold()).foregroundStyle(.green)
-                    Text(c.t("多位点冲突：\(num(s.result, "non_unique_primer_count")) 条", "Multi-site: \(num(s.result, "non_unique_primer_count"))")).font(.caption).foregroundStyle(.orange)
-                    Text(c.t("预测 ≥1× 覆盖：\(percentage(cov["covered_1x_fraction"], c.lang))", "Predicted ≥1x cov: \(percentage(cov["covered_1x_fraction"], c.lang))")).font(.caption)
-                    Text(c.t("双向覆盖：\(percentage(cov["bidirectional_fraction"], c.lang))", "Bidirectional: \(percentage(cov["bidirectional_fraction"], c.lang))")).font(.caption)
+                    Text(c.t("可用唯一引物：\(num(s.result, "usable_primer_count")) 条", "Usable unique primers: \(num(s.result, "usable_primer_count"))")).font(.callout.bold()).foregroundStyle(.green)
+                    Text(c.t("多位点冲突：\(num(s.result, "non_unique_primer_count")) 条", "Multi-site: \(num(s.result, "non_unique_primer_count"))")).font(.callout).foregroundStyle(.orange)
+                    Text(c.t("预测 ≥1× 覆盖：\(percentage(cov["covered_1x_fraction"], c.lang))", "Predicted ≥1x cov: \(percentage(cov["covered_1x_fraction"], c.lang))")).font(.callout)
+                    Text(c.t("双向覆盖：\(percentage(cov["bidirectional_fraction"], c.lang))", "Bidirectional: \(percentage(cov["bidirectional_fraction"], c.lang))")).font(.callout)
                 }
                 .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
             }
@@ -397,23 +397,23 @@ import SwiftUI
                             let seqStr = str(m, "sequence")
                             HStack(spacing: 8) {
                                 Text(usable ? c.t("可用", "USABLE") : (uniq ? c.t("受限", "LIMITED") : c.t("非唯一", "MULTI")))
-                                    .font(.caption2.bold())
+                                    .font(.subheadline.bold())
                                     .padding(.horizontal, 6).padding(.vertical, 2)
                                     .background((usable ? Color.green : Color.orange).opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
                                     .foregroundStyle(usable ? .green : .orange)
                                     .frame(width: 58)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text(str(m, "name")).font(.subheadline.bold())
-                                        Text(strandTxt).font(.system(.caption, design: .monospaced)).foregroundStyle(.blue)
-                                        Text("[\(num(m, "start")), \(num(m, "end")))").font(.system(.caption, design: .monospaced))
-                                        Text(c.t("错配 \(num(m, "mismatches")) · 位点 \(num(m, "hit_count"))", "MM \(num(m, "mismatches")) · Hits \(num(m, "hit_count"))")).font(.caption).foregroundStyle(.secondary)
-                                        Text(String(format: "Tm %.1f°C", m["tm_c"] as? Double ?? 0)).font(.system(.caption, design: .monospaced))
+                                        Text(str(m, "name")).font(.headline)
+                                        Text(strandTxt).font(.system(.callout, design: .monospaced)).foregroundStyle(.blue)
+                                        Text("[\(num(m, "start")), \(num(m, "end")))").font(.system(.callout, design: .monospaced))
+                                        Text(c.t("错配 \(num(m, "mismatches")) · 位点 \(num(m, "hit_count"))", "MM \(num(m, "mismatches")) · Hits \(num(m, "hit_count"))")).font(.callout).foregroundStyle(.secondary)
+                                        Text(String(format: "Tm %.1f°C", m["tm_c"] as? Double ?? 0)).font(.system(.callout, design: .monospaced))
                                     }
                                     Text("5′-\(seqStr)-3′  ·  " + c.t(
                                         "预测有效读长覆盖 [\(num(m, "coverage_start")), \(num(m, "coverage_end"))) (\(num(m, "effective_read_length_bp")) bp)",
                                         "Predicted read coverage [\(num(m, "coverage_start")), \(num(m, "coverage_end"))) (\(num(m, "effective_read_length_bp")) bp)"
-                                    )).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                                    )).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
                                 }
                                 Spacer()
                                 Button(c.t("复制", "Copy")) {
@@ -495,11 +495,11 @@ struct IsoformDraftItem: Identifiable {
                 Text(c.t(
                     String(format: "虚拟琼脂糖凝胶电泳 (%.1f%% Agarose · 100 bp Ladder)", agar),
                     String(format: "Virtual Agarose Gel (%.1f%% Agarose · 100 bp Ladder)", agar)
-                )).font(.caption.bold())
+                )).font(.callout.bold())
                 Spacer()
                 if let md = minDiff {
                     Text(c.t("最小条带差：\(md) bp", "Min band Δ: \(md) bp") + (resolvable ? c.t(" · 可清晰区分", " · Resolvable") : ""))
-                        .font(.caption2.bold()).foregroundStyle(resolvable ? .green : .orange)
+                        .font(.subheadline.bold()).foregroundStyle(resolvable ? .green : .orange)
                 }
             }
             Canvas { ctx, size in
@@ -507,14 +507,14 @@ struct IsoformDraftItem: Identifiable {
                 ctx.fill(Path(bg), with: .color(Color(red: 0.08, green: 0.10, blue: 0.14)))
                 let padTop: CGFloat = 28
                 let padBot: CGFloat = 14
-                let padLeft: CGFloat = 34
+                let padLeft: CGFloat = 42
                 let gelH = max(40, size.height - padTop - padBot)
                 let colCount = max(2, lanes.count + 1)
-                let colW = max(56, (size.width - padLeft - 12) / CGFloat(colCount))
+                let colW = max(62, (size.width - padLeft - 12) / CGFloat(colCount))
 
                 // Ladder lane (column 0) — labels strictly on left margin so they never hit Lane 1
                 let lx = padLeft + colW * 0.5
-                ctx.draw(Text("Ladder").font(.caption2.bold()).foregroundStyle(.white), at: CGPoint(x: lx, y: 12))
+                ctx.draw(Text("Ladder").font(.subheadline.bold()).foregroundStyle(.white), at: CGPoint(x: lx, y: 12))
                 var lastLadderY: CGFloat = -100
                 for rung in ladder.sorted(by: { (num($0, "size_bp")) > (num($1, "size_bp")) }) {
                     let rf = CGFloat(rung["rf"] as? Double ?? 0.5)
@@ -523,8 +523,8 @@ struct IsoformDraftItem: Identifiable {
                     let bw = min(38, colW * 0.58)
                     let rect = CGRect(x: lx - bw / 2, y: y - 1.5, width: bw, height: 3)
                     ctx.fill(Path(rect), with: .color(Color.cyan.opacity(bp == 500 || bp == 1000 ? 0.95 : 0.6)))
-                    if (bp == 100 || bp == 200 || bp == 500 || bp == 1000 || bp == 2000) && (y - lastLadderY >= 11) {
-                        ctx.draw(Text("\(bp)").font(.system(size: 8, design: .monospaced)).foregroundStyle(.cyan),
+                    if (bp == 100 || bp == 200 || bp == 500 || bp == 1000 || bp == 2000) && (y - lastLadderY >= 13) {
+                        ctx.draw(Text("\(bp)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.cyan),
                                  at: CGPoint(x: padLeft - 4, y: y), anchor: .trailing)
                         lastLadderY = y
                     }
@@ -534,7 +534,7 @@ struct IsoformDraftItem: Identifiable {
                 for (idx, lane) in lanes.enumerated() {
                     let cx = padLeft + colW * (CGFloat(idx + 1) + 0.5)
                     let title = String(str(lane, "isoform").prefix(14))
-                    ctx.draw(Text(title).font(.caption2.bold()).foregroundStyle(.white), at: CGPoint(x: cx, y: 12))
+                    ctx.draw(Text(title).font(.subheadline.bold()).foregroundStyle(.white), at: CGPoint(x: cx, y: 12))
                     let well = CGRect(x: cx - 14, y: 21, width: 28, height: 5)
                     ctx.stroke(Path(well), with: .color(.white.opacity(0.35)), lineWidth: 1)
                     let bands = (lane["bands"] as? [Object] ?? []).sorted {
@@ -548,14 +548,14 @@ struct IsoformDraftItem: Identifiable {
                         let bw = min(46, colW * 0.65)
                         let rect = CGRect(x: cx - bw / 2, y: y - 2.2, width: bw, height: 4.4)
                         ctx.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Color(red: 0.35, green: 0.95, blue: 0.55)))
-                        let lblY = min(size.height - 8, max(lastLblY + 11, max(padTop + 9, y - 9)))
-                        ctx.draw(Text("\(bp) bp").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.white),
+                        let lblY = min(size.height - 9, max(lastLblY + 13, max(padTop + 10, y - 10)))
+                        ctx.draw(Text("\(bp) bp").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundStyle(.white),
                                  at: CGPoint(x: cx, y: lblY))
                         lastLblY = lblY
                     }
                 }
             }
-            .frame(height: 195)
+            .frame(height: 210)
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
@@ -574,7 +574,7 @@ struct IsoformDraftItem: Identifiable {
             Text(c.t(
                 "转录本异构体特异性 RT-PCR：特异性模式自动定位独有外显子/剪接接头并验证零交叉扩增；区分模式设计一对共同引物并生成虚拟琼脂糖电泳对照。",
                 "Isoform-Specific RT-PCR: Specific mode targets unique exons/splice junctions with zero cross-amplification; Discriminating mode designs one shared primer pair with resolvable virtual gel bands."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 Picker(c.t("模式", "Mode"), selection: $iso.mode) {
@@ -593,17 +593,17 @@ struct IsoformDraftItem: Identifiable {
             }
 
             HStack(spacing: 8) {
-                Text(c.t("产物 bp", "Prod bp")).font(.caption)
+                Text(c.t("产物 bp", "Prod bp")).font(.callout)
                 TextField("80", text: $iso.productMin).frame(width: 48)
                 Text("–")
                 TextField("600", text: $iso.productMax).frame(width: 54)
                 if iso.mode == "discriminating" {
-                    Text(c.t("最小长度差", "Min Δbp")).font(.caption)
+                    Text(c.t("最小长度差", "Min Δbp")).font(.callout)
                     TextField("40", text: $iso.minDiffBp).frame(width: 44)
-                    Text(c.t("胶浓度%", "Gel %")).font(.caption)
+                    Text(c.t("胶浓度%", "Gel %")).font(.callout)
                     TextField("2.0", text: $iso.gelPercent).frame(width: 40)
                 }
-                Text("Tm °C").font(.caption)
+                Text("Tm °C").font(.callout)
                 TextField("60", text: $iso.targetTm).frame(width: 42)
                 Spacer()
                 Button(c.t("设计异构体引物", "Design Isoform Primers")) {
@@ -627,7 +627,7 @@ struct IsoformDraftItem: Identifiable {
                     }.disabled(iso.selectedProjectSeqID.isEmpty).controlSize(.small)
                 }
                 TextField(c.t("异构体名", "Name"), text: $iso.newName).frame(width: 110)
-                TextField(c.t("粘贴 cDNA/mRNA 序列", "Paste cDNA/mRNA sequence"), text: $iso.newSeq).font(.system(.caption, design: .monospaced))
+                TextField(c.t("粘贴 cDNA/mRNA 序列", "Paste cDNA/mRNA sequence"), text: $iso.newSeq).font(.system(.callout, design: .monospaced))
                 Button(c.t("+ 添加", "+ Add")) {
                     let s = iso.newSeq.trimmingCharacters(in: .whitespacesAndNewlines)
                     if s.count >= 60 {
@@ -642,11 +642,11 @@ struct IsoformDraftItem: Identifiable {
                 HStack(spacing: 6) {
                     ForEach(Array(iso.items.enumerated()), id: \.element.id) { idx, item in
                         HStack(spacing: 4) {
-                            Text("\(idx + 1). \(item.name)").font(.caption2.bold())
+                            Text("\(idx + 1). \(item.name)").font(.subheadline.bold())
                             Button("×") {
                                 iso.items.remove(at: idx)
                                 if iso.targetIndex >= iso.items.count { iso.targetIndex = max(0, iso.items.count - 1) }
-                            }.buttonStyle(.plain).font(.caption2).foregroundStyle(.red)
+                            }.buttonStyle(.plain).font(.subheadline).foregroundStyle(.red)
                         }
                         .padding(.horizontal, 7).padding(.vertical, 3)
                         .background(Color.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
@@ -670,12 +670,12 @@ struct IsoformDraftItem: Identifiable {
                             Text(c.t(
                                 "识别到目标独有区段 \(uniqRegs.count) 处 · 独有剪接接头 \(uniqJuncs.count) 处 · 通过零交叉扩增验证候选 \(cands.count) 对",
                                 "Detected \(uniqRegs.count) unique exon region(s) · \(uniqJuncs.count) unique splice junction(s) · \(cands.count) verified zero-cross-amp pair(s)"
-                            )).font(.caption.bold()).foregroundStyle(cands.isEmpty ? .orange : .green)
+                            )).font(.callout.bold()).foregroundStyle(cands.isEmpty ? .orange : .green)
                         } else {
                             Text(c.t(
                                 "全异构体保守区段 \(num(iso.result, "conserved_block_count")) 处 · 可电泳区分候选 \(cands.count) 对",
                                 "Found \(num(iso.result, "conserved_block_count")) conserved block(s) across all isoforms · \(cands.count) discriminating pair(s)"
-                            )).font(.caption.bold()).foregroundStyle(cands.isEmpty ? .orange : .green)
+                            )).font(.callout.bold()).foregroundStyle(cands.isEmpty ? .orange : .green)
                         }
 
                         if let first = cands.first, let gel = first["virtual_gel"] as? Object {
@@ -688,29 +688,29 @@ struct IsoformDraftItem: Identifiable {
                             let amps = cand["amplicons_by_isoform"] as? [Object] ?? []
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(c.t("候选 #\(num(cand, "rank"))", "Pair #\(num(cand, "rank"))")).font(.subheadline.bold())
+                                    Text(c.t("候选 #\(num(cand, "rank"))", "Pair #\(num(cand, "rank"))")).font(.headline)
                                     if !str(cand, "specificity_mechanism").isEmpty {
-                                        Text(str(cand, "specificity_mechanism")).font(.caption2.bold())
+                                        Text(str(cand, "specificity_mechanism")).font(.subheadline.bold())
                                             .padding(.horizontal, 6).padding(.vertical, 2)
                                             .background(.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
                                     }
                                     if let prodLen = cand["product_length_bp"] as? Int {
-                                        Text("\(prodLen) bp").font(.system(.caption, design: .monospaced).bold())
+                                        Text("\(prodLen) bp").font(.system(.callout, design: .monospaced).bold())
                                     }
                                     if let md = cand["min_size_difference_bp"] as? Int {
-                                        Text(c.t("最小差 \(md) bp", "Min Δ \(md) bp")).font(.caption.bold()).foregroundStyle(.green)
+                                        Text(c.t("最小差 \(md) bp", "Min Δ \(md) bp")).font(.callout.bold()).foregroundStyle(.green)
                                     }
                                     Spacer()
                                     Text(String(format: "ΔTm %.1f°C · Het %.1f kcal/mol", cand["delta_tm_c"] as? Double ?? 0, cand["heterodimer_dg_kcal_mol"] as? Double ?? 0))
-                                        .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                                        .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                                 }
                                 Text("F: \(str(f, "sequence"))  (Tm \(String(format: "%.1f", f["tm_c"] as? Double ?? 0))°C, GC \(String(format: "%.1f", f["gc_percent"] as? Double ?? 0))%)")
-                                    .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                    .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                 Text("R: \(str(r, "sequence"))  (Tm \(String(format: "%.1f", r["tm_c"] as? Double ?? 0))°C, GC \(String(format: "%.1f", r["gc_percent"] as? Double ?? 0))%)")
-                                    .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                    .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                 if !amps.isEmpty {
                                     let bandText = amps.map { "\(str($0, "isoform")): \(num($0, "product_length_bp")) bp" }.joined(separator: "  |  ")
-                                    Text(bandText).font(.system(.caption2, design: .monospaced)).foregroundStyle(.blue)
+                                    Text(bandText).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.blue)
                                 }
                             }
                             .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))

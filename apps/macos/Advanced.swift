@@ -228,7 +228,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                     }.frame(minHeight:110,maxHeight:155)
                     HStack {
                         Button(c.t("上一页", "Prev")) { c.work(c.t("读取参考记录", "Load records")) { try await showVersion(state.activeVersion,offset: max(0,state.recordOffset-pageSize)) } }.disabled(state.recordOffset == 0)
-                        Text(c.t("共 \(state.recordTotal) 条 · 偏移 \(state.recordOffset)", "Total \(state.recordTotal) · Offset \(state.recordOffset)")).font(.caption)
+                        Text(c.t("共 \(state.recordTotal) 条 · 偏移 \(state.recordOffset)", "Total \(state.recordTotal) · Offset \(state.recordOffset)")).font(.callout)
                         Button(c.t("下一页", "Next")) { c.work(c.t("读取参考记录", "Load records")) { try await showVersion(state.activeVersion,offset:state.recordOffset+pageSize) } }.disabled(state.recordOffset+pageSize >= state.recordTotal)
                     }
                     ScrollView {
@@ -243,11 +243,11 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                             } else {
                                 HStack(spacing: 8) {
                                     Text(str(state.detail, "record_id")).font(.callout.bold())
-                                    Text("\(num(state.detail, "length")) bp").font(.caption.bold())
+                                    Text("\(num(state.detail, "length")) bp").font(.callout.bold())
                                         .padding(.horizontal, 6).padding(.vertical, 2)
                                         .background(Color.blue.opacity(0.14), in: Capsule())
                                     Text(c.t("注释 \(num(state.detail, "annotation_count")) 条", "\(num(state.detail, "annotation_count")) annotations"))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.callout).foregroundStyle(.secondary)
                                     Spacer()
                                 }
                                 if !str(state.detail, "description").isEmpty {
@@ -256,10 +256,10 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                                 let anns = state.detail["annotations"] as? [Object] ?? []
                                 ForEach(Array(anns.prefix(15).enumerated()), id: \.offset) { _, a in
                                     HStack(spacing: 6) {
-                                        Text(str(a, "type")).font(.caption2.bold()).foregroundStyle(.indigo)
-                                        Text(str(a, "label").isEmpty ? str(a, "name") : str(a, "label")).font(.caption).lineLimit(1)
+                                        Text(str(a, "type")).font(.subheadline.bold()).foregroundStyle(.indigo)
+                                        Text(str(a, "label").isEmpty ? str(a, "name") : str(a, "label")).font(.callout).lineLimit(1)
                                         Spacer()
-                                        Text("[\(num(a, "start"))–\(num(a, "end")))").font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                                        Text("[\(num(a, "start"))–\(num(a, "end")))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                                     }
                                 }
                                 RawJSONDisclosure(c: c, rawText: pretty(state.detail))
@@ -279,7 +279,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                 Picker(c.t("格式", "Format"),selection:$state.fileFormat) { Text("FASTA").tag("fasta"); Text("GenBank").tag("genbank") }.frame(width:130)
                 Button(c.t("从文件归档新版本…", "Archive New Version…")) { c.work(c.t("归档参考库", "Archive library")) { try await saveNewVersion() } }
             }
-            Text(c.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }.padding(14).frame(minWidth: 700, idealWidth: 800, minHeight: 480, idealHeight: 540, alignment: .topLeading).clipped()
         .onAppear { c.work(c.t("读取参考库", "Load reference library")) { try await refresh() } }
     }

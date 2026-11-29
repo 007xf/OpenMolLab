@@ -21,7 +21,7 @@ extension DesignStudioView {
                             }
                         }
                     }.disabled(c.nav.sequences.isEmpty)
-                    TextField(c.t("或粘贴载体 DNA", "Or paste Vector DNA"), text: $s.rcVectorRaw).font(.system(.caption, design: .monospaced))
+                    TextField(c.t("或粘贴载体 DNA", "Or paste Vector DNA"), text: $s.rcVectorRaw).font(.system(.callout, design: .monospaced))
                     Menu(s.rcInsertName.isEmpty ? c.t("选择插入片段", "Select Insert Seq") : c.t("插入：", "Ins: ") + s.rcInsertName) {
                         ForEach(Array(c.nav.sequences.enumerated()), id: \.offset) { _, row in
                             Button(str(row, "name") + " (\(num(row, "length")) bp)") {
@@ -29,19 +29,19 @@ extension DesignStudioView {
                             }
                         }
                     }.disabled(c.nav.sequences.isEmpty)
-                    TextField(c.t("或粘贴插入 DNA", "Or paste Insert DNA"), text: $s.rcInsertRaw).font(.system(.caption, design: .monospaced))
+                    TextField(c.t("或粘贴插入 DNA", "Or paste Insert DNA"), text: $s.rcInsertRaw).font(.system(.callout, design: .monospaced))
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
-                        Text(c.t("5′酶", "5′ Enz")).font(.caption); TextField(c.t("留空自动", "Auto"), text: $s.rcEnzyme5).frame(width: 78)
-                        Text(c.t("3′酶", "3′ Enz")).font(.caption); TextField(c.t("留空自动", "Auto"), text: $s.rcEnzyme3).frame(width: 78)
-                        Text(c.t("载体CDS", "Vec CDS")).font(.caption); TextField(c.t("起", "S"), text: $s.rcVectorCdsStart).frame(width: 48); TextField(c.t("止", "E"), text: $s.rcVectorCdsEnd).frame(width: 48)
+                        Text(c.t("5′酶", "5′ Enz")).font(.callout); TextField(c.t("留空自动", "Auto"), text: $s.rcEnzyme5).frame(width: 78)
+                        Text(c.t("3′酶", "3′ Enz")).font(.callout); TextField(c.t("留空自动", "Auto"), text: $s.rcEnzyme3).frame(width: 78)
+                        Text(c.t("载体CDS", "Vec CDS")).font(.callout); TextField(c.t("起", "S"), text: $s.rcVectorCdsStart).frame(width: 48); TextField(c.t("止", "E"), text: $s.rcVectorCdsEnd).frame(width: 48)
                         Spacer(minLength: 0)
                     }
                     HStack(spacing: 10) {
-                        Toggle(c.t("自动补框", "Fix Frame"), isOn: $s.rcAutoFixFrame).font(.caption)
-                        Toggle(c.t("环状", "Circular"), isOn: $s.cloneCircular).font(.caption)
-                        Toggle(c.t("保存到项目", "Save"), isOn: $s.saveConstruct).font(.caption).disabled(c.pid.isEmpty)
+                        Toggle(c.t("自动补框", "Fix Frame"), isOn: $s.rcAutoFixFrame).font(.callout)
+                        Toggle(c.t("环状", "Circular"), isOn: $s.cloneCircular).font(.callout)
+                        Toggle(c.t("保存到项目", "Save"), isOn: $s.saveConstruct).font(.callout).disabled(c.pid.isEmpty)
                         Spacer()
                         Button(c.t("设计双酶切克隆", "Design Restriction")) {
                             c.work(c.t("双酶切克隆设计", "Restriction-ligation design")) { try await runRestrictionCloning() }
@@ -80,7 +80,7 @@ extension DesignStudioView {
                         }
                     }.disabled(c.nav.sequences.isEmpty)
                     TextField(c.t("自定义部件名", "Part name"), text: $s.customPartName).frame(width: 100)
-                    TextField(c.t("或粘贴 DNA 序列", "Or paste DNA sequence"), text: $s.customPartSeq).font(.system(.caption, design: .monospaced))
+                    TextField(c.t("或粘贴 DNA 序列", "Or paste DNA sequence"), text: $s.customPartSeq).font(.system(.callout, design: .monospaced))
                     Button(c.t("加入部件", "Add Part")) {
                         let clean = s.customPartSeq.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !clean.isEmpty else { return }
@@ -91,12 +91,12 @@ extension DesignStudioView {
                     Button(c.t("清空", "Clear")) { s.cloneParts = [] }
                 }
                 HStack(spacing: 6) {
-                    Text(c.t("组装顺序（\(s.cloneParts.count) 部件）：", "Assembly order (\(s.cloneParts.count) parts):")).font(.caption).foregroundStyle(.secondary)
+                    Text(c.t("组装顺序（\(s.cloneParts.count) 部件）：", "Assembly order (\(s.cloneParts.count) parts):")).font(.callout).foregroundStyle(.secondary)
                     ScrollView(.horizontal) {
                         HStack {
                             ForEach(Array(s.cloneParts.enumerated()), id: \.offset) { i, part in
                                 HStack(spacing: 3) {
-                                    Text("\(i + 1). \(part.name)").font(.caption.bold())
+                                    Text("\(i + 1). \(part.name)").font(.callout.bold())
                                     Button("×") { s.cloneParts.remove(at: i) }.buttonStyle(.borderless)
                                 }.padding(.horizontal, 6).padding(.vertical, 2).background(.regularMaterial, in: Capsule())
                             }
@@ -105,13 +105,13 @@ extension DesignStudioView {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
-                        Toggle(c.t("环状", "Circular"), isOn: $s.cloneCircular).font(.caption).fixedSize()
+                        Toggle(c.t("环状", "Circular"), isOn: $s.cloneCircular).font(.callout).fixedSize()
                         if s.cloningKind == "gibson" {
-                            Toggle(c.t("自适应 Tm", "Adaptive Tm"), isOn: $s.gibsonAdaptive).font(.caption).fixedSize()
+                            Toggle(c.t("自适应 Tm", "Adaptive Tm"), isOn: $s.gibsonAdaptive).font(.callout).fixedSize()
                             if s.gibsonAdaptive {
-                                Text(c.t("目标重叠 Tm", "Overlap Tm")).font(.caption); TextField("54", text: $s.gibsonTargetOverlapTm).frame(width: 44)
+                                Text(c.t("目标重叠 Tm", "Overlap Tm")).font(.callout); TextField("54", text: $s.gibsonTargetOverlapTm).frame(width: 44)
                             } else {
-                                Text(c.t("固定重叠 bp", "Overlap bp")).font(.caption); TextField("24", text: $s.gibsonOverlap).frame(width: 44)
+                                Text(c.t("固定重叠 bp", "Overlap bp")).font(.callout); TextField("24", text: $s.gibsonOverlap).frame(width: 44)
                             }
                         } else {
                             Picker(c.t("酶", "Enzyme"), selection: $s.ggEnzyme) {
@@ -129,9 +129,9 @@ extension DesignStudioView {
                         Spacer(minLength: 0)
                     }
                     HStack(spacing: 8) {
-                        Text(c.t("退火 Tm", "Anneal Tm")).font(.caption); TextField("60", text: $s.cloneTm).frame(width: 44)
+                        Text(c.t("退火 Tm", "Anneal Tm")).font(.callout); TextField("60", text: $s.cloneTm).frame(width: 44)
                         TextField(c.t("产物名称", "Construct name"), text: $s.constructName).frame(width: 150)
-                        Toggle(c.t("保存到项目", "Save"), isOn: $s.saveConstruct).font(.caption).disabled(c.pid.isEmpty)
+                        Toggle(c.t("保存到项目", "Save"), isOn: $s.saveConstruct).font(.callout).disabled(c.pid.isEmpty)
                         Spacer()
                         Button(c.t("设计组装", "Design Assembly")) { c.work(c.t("克隆组装设计", "Assembly design")) { try await runAssembly() } }
                             .buttonStyle(.borderedProminent)
@@ -170,10 +170,10 @@ extension DesignStudioView {
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 8) {
-                    Text(c.t("GC%", "GC%")).font(.caption); TextField("45", text: $s.codonGcMin).frame(width: 38); Text("–"); TextField("55", text: $s.codonGcMax).frame(width: 38)
-                    Toggle(c.t("5′ 发夹优化", "5′ HP Opt"), isOn: $s.codonOpt5pHairpin).font(.caption)
-                    Toggle(c.t("含终止子", "Stop"), isOn: $s.codonIncludeStop).font(.caption)
-                    Text(c.t("避开酶切", "Avoid")).font(.caption); TextField("BsaI,EcoRI,BamHI", text: $s.codonAvoid).frame(minWidth: 130, maxWidth: 200)
+                    Text(c.t("GC%", "GC%")).font(.callout); TextField("45", text: $s.codonGcMin).frame(width: 38); Text("–"); TextField("55", text: $s.codonGcMax).frame(width: 38)
+                    Toggle(c.t("5′ 发夹优化", "5′ HP Opt"), isOn: $s.codonOpt5pHairpin).font(.callout)
+                    Toggle(c.t("含终止子", "Stop"), isOn: $s.codonIncludeStop).font(.callout)
+                    Text(c.t("避开酶切", "Avoid")).font(.callout); TextField("BsaI,EcoRI,BamHI", text: $s.codonAvoid).frame(minWidth: 130, maxWidth: 200)
                     Spacer(minLength: 0)
                 }
             }
@@ -183,7 +183,7 @@ extension DesignStudioView {
                 .border(.secondary.opacity(0.3))
             HStack(spacing: 8) {
                 TextField(c.t("保存名称", "Save name"), text: $s.codonName).frame(width: 150)
-                Toggle(c.t("保存到项目", "Save to Project"), isOn: $s.saveConstruct).font(.caption).disabled(c.pid.isEmpty)
+                Toggle(c.t("保存到项目", "Save to Project"), isOn: $s.saveConstruct).font(.callout).disabled(c.pid.isEmpty)
                 Spacer()
                 Button(c.t("合成复杂度自检", "Synthesis Check")) { c.work(c.t("合成复杂度自检", "Synthesis check")) { try await runSynthesisCheck() } }
                     .disabled(c.sid.isEmpty || c.busy)
@@ -234,8 +234,8 @@ extension DesignStudioView {
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 10) {
-                    Toggle(c.t("过滤 Pol III TTTT", "Filter TTTT"), isOn: $s.crisprFilterTTTT).font(.caption)
-                    Toggle(c.t("本地 BLAST+ & CFD 脱靶筛查", "BLAST+ & CFD Off-Target"), isOn: $s.crisprScreenBlast).font(.caption).disabled(c.design.refRelease.isEmpty)
+                    Toggle(c.t("过滤 Pol III TTTT", "Filter TTTT"), isOn: $s.crisprFilterTTTT).font(.callout)
+                    Toggle(c.t("本地 BLAST+ & CFD 脱靶筛查", "BLAST+ & CFD Off-Target"), isOn: $s.crisprScreenBlast).font(.callout).disabled(c.design.refRelease.isEmpty)
                     Spacer()
                     Button(c.t("设计 gRNA", "Design gRNAs")) { c.work(c.t("CRISPR gRNA 设计", "CRISPR design")) { try await runCrisprDesign() } }
                         .buttonStyle(.borderedProminent)
@@ -243,7 +243,7 @@ extension DesignStudioView {
                 }
             }
             if !s.crisprSummary.isEmpty {
-                Text(s.crisprSummary).font(.caption.bold())
+                Text(s.crisprSummary).font(.callout.bold())
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
@@ -271,9 +271,9 @@ extension DesignStudioView {
                                 Text(c.t(
                                     "#\(num(g, "rank")) · 评分 \(score) · \(str(g, "spacer")) [\(str(g, "pam"))] · 链 \(num(g, "strand") > 0 ? "+" : "-") · 切点 \(num(g, "cut_position")) · GC \(gc)\(otText)",
                                     "#\(num(g, "rank")) · Score \(score) · \(str(g, "spacer")) [\(str(g, "pam"))] · Strand \(num(g, "strand") > 0 ? "+" : "-") · Cut \(num(g, "cut_position")) · GC \(gc)\(otText)"
-                                )).font(.system(.caption, design: .monospaced).bold()).textSelection(.enabled)
+                                )).font(.system(.callout, design: .monospaced).bold()).textSelection(.enabled)
                                 Text("Top: \(topO)   |   Bottom: \(botO)")
-                                    .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
                             }
                             Spacer()
                             Button(c.t("复制退火引物", "Copy Oligos")) {
@@ -330,8 +330,8 @@ extension DesignStudioView {
                     Toggle(c.t("GC 增强", "GC Enh"), isOn: $s.wlGCEnhancer)
                 }
                 HStack {
-                    TextField(c.t("Forward 引物 5'-3'", "Forward primer 5'-3'"), text: $s.wlFwd).font(.system(.caption, design: .monospaced))
-                    TextField(c.t("Reverse 引物 5'-3'", "Reverse primer 5'-3'"), text: $s.wlRev).font(.system(.caption, design: .monospaced))
+                    TextField(c.t("Forward 引物 5'-3'", "Forward primer 5'-3'"), text: $s.wlFwd).font(.system(.callout, design: .monospaced))
+                    TextField(c.t("Reverse 引物 5'-3'", "Reverse primer 5'-3'"), text: $s.wlRev).font(.system(.callout, design: .monospaced))
                     Button(c.t("计算 PCR 配液", "Compute PCR Mix")) { c.work(c.t("PCR 配液计算", "PCR mix")) { try await runWetlabPCR() } }
                         .buttonStyle(.borderedProminent).disabled(s.wlFwd.isEmpty || s.wlRev.isEmpty || c.busy)
                 }
@@ -349,8 +349,8 @@ extension DesignStudioView {
                     Button(c.t("计算摩尔比加样", "Compute Assembly Mix")) { c.work(c.t("组装摩尔比计算", "Assembly mix")) { try await runWetlabAssembly() } }
                         .buttonStyle(.borderedProminent).disabled(c.busy)
                 }
-                Text(c.t("插入片段列表（每行：名称,长度bp,实测浓度ng/µL,摩尔比）：", "Inserts (one per line: name,length_bp,conc_ng_ul,molar_ratio):")).font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $s.wlInsLines).font(.system(.caption, design: .monospaced)).frame(height: 65).border(.secondary.opacity(0.3))
+                Text(c.t("插入片段列表（每行：名称,长度bp,实测浓度ng/µL,摩尔比）：", "Inserts (one per line: name,length_bp,conc_ng_ul,molar_ratio):")).font(.callout).foregroundStyle(.secondary)
+                TextEditor(text: $s.wlInsLines).font(.system(.callout, design: .monospaced)).frame(height: 65).border(.secondary.opacity(0.3))
             } else if s.wetlabMode == "oligos" {
                 HStack {
                     Text(c.t("母液 µM", "Stock µM")); TextField("100", text: $s.wlStockUM).frame(width: 55)
@@ -364,8 +364,8 @@ extension DesignStudioView {
                     Button(c.t("计算复溶体积与订购单", "Compute Resuspension")) { c.work(c.t("引物复溶计算", "Oligo resuspension")) { try await runWetlabOligos() } }
                         .buttonStyle(.borderedProminent).disabled(c.busy)
                 }
-                Text(c.t("引物列表（每行：名称,序列5'->3',合成量nmol）：", "Oligos (one per line: name,sequence_5to3,yield_nmol):")).font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $s.wlOligoLines).font(.system(.caption, design: .monospaced)).frame(height: 75).border(.secondary.opacity(0.3))
+                Text(c.t("引物列表（每行：名称,序列5'->3',合成量nmol）：", "Oligos (one per line: name,sequence_5to3,yield_nmol):")).font(.callout).foregroundStyle(.secondary)
+                TextEditor(text: $s.wlOligoLines).font(.system(.callout, design: .monospaced)).frame(height: 75).border(.secondary.opacity(0.3))
             } else {
                 HStack {
                     TextField(c.t("板图标题", "Plate title"), text: $s.wlPlateTitle).frame(width: 135)
@@ -391,15 +391,15 @@ extension DesignStudioView {
                 }
                 Text(c.t("孔板样本（每行：样本名,扩增项目,角色[sample/ntc/positive/standard],复孔数）：",
                          "Plate samples (one per line: sample_name,assay_name,role[sample/ntc/positive/standard],replicates):"))
-                    .font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $s.wlPlateSamples).font(.system(.caption, design: .monospaced)).frame(height: 68).border(.secondary.opacity(0.3))
+                    .font(.callout).foregroundStyle(.secondary)
+                TextEditor(text: $s.wlPlateSamples).font(.system(.callout, design: .monospaced)).frame(height: 68).border(.secondary.opacity(0.3))
                 if !s.wlPlateResult.isEmpty {
                     let card = s.wlPlateResult["thermocycler_card"] as? Object ?? [:]
                     HStack(spacing: 6) {
                         Text(c.t(
                             "已排布 \(num(s.wlPlateResult, "used_well_count"))/\(num(s.wlPlateResult, "capacity")) 孔 · Opentrons 移液 \(num(s.wlPlateResult, "opentrons_transfer_count")) 步",
                             "Assigned \(num(s.wlPlateResult, "used_well_count"))/\(num(s.wlPlateResult, "capacity")) wells · \(num(s.wlPlateResult, "opentrons_transfer_count")) Opentrons transfers"
-                        )).font(.caption.bold())
+                        )).font(.callout.bold())
                         Spacer()
                         Button(c.t("导出板图 SVG…", "Export SVG…")) {
                             do { try c.saveTextToDisk(str(s.wlPlateResult, "plate_svg"), suggested: "openmollab-plate.svg") }
@@ -445,7 +445,7 @@ extension DesignStudioView {
             Text(c.t(
                 "输入 2–20 条同源 DNA 序列（每行 `名称=序列` 或 FASTA 格式），执行本地 Biopython 多序列比对，识别保守区并一键调用 Primer3 设计通用引物。",
                 "Enter 2–20 homologous DNA sequences (`Name=SEQ` per line or FASTA) for local Biopython MSA, conserved block detection, and conserved Primer3 design."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button(c.t("载入当前项目全部序列", "Load Project Sequences")) {
                     c.work(c.t("载入项目序列到 MSA", "Load sequences for MSA")) { try await loadProjectSeqsForMSA() }
@@ -465,7 +465,7 @@ extension DesignStudioView {
                     .disabled(s.msaInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
             TextEditor(text: $s.msaInputText)
-                .font(.system(.caption, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .frame(height: 115)
                 .border(.secondary.opacity(0.3))
             MSAStructuredView(c: c, res: s.msaResult, rawText: s.msaOutput)
@@ -494,8 +494,8 @@ extension DesignStudioView {
                         c.work(c.t("SADDLE 面板优化", "SADDLE optimize")) { try await runSaddleOptimize() }
                     }.disabled(s.selectedPairIDs.count < 2 || c.busy)
                     Spacer(minLength: 8)
-                    Text(c.t("扩增子", "Amp")).font(.caption); TextField("400", text: $s.tileAmpSize).frame(width: 48)
-                    Text(c.t("池数", "Pools")).font(.caption); TextField("2", text: $s.tilePools).frame(width: 32)
+                    Text(c.t("扩增子", "Amp")).font(.callout); TextField("400", text: $s.tileAmpSize).frame(width: 48)
+                    Text(c.t("池数", "Pools")).font(.callout); TextField("2", text: $s.tilePools).frame(width: 32)
                     Button(c.t("平铺多重面板", "Tiled Panel")) {
                         c.work(c.t("平铺多重 PCR 设计", "Tiled multiplex")) { try await runTiledMultiplex() }
                     }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.busy)
@@ -503,8 +503,8 @@ extension DesignStudioView {
             }
             HStack {
                 TextField(c.t("新引物对名", "Pair name"), text: $s.customPairName).frame(width: 120)
-                TextField("Forward 5'-3'", text: $s.customPairF).font(.system(.caption, design: .monospaced))
-                TextField("Reverse 5'-3'", text: $s.customPairR).font(.system(.caption, design: .monospaced))
+                TextField("Forward 5'-3'", text: $s.customPairF).font(.system(.callout, design: .monospaced))
+                TextField("Reverse 5'-3'", text: $s.customPairR).font(.system(.callout, design: .monospaced))
                 TextField(c.t("标签(逗号分隔)", "Tags (csv)"), text: $s.customPairTags).frame(width: 110)
                 Button(c.t("手动录入", "Add Pair")) { c.work(c.t("保存自定义引物对", "Save primer pair")) { try await saveCustomPair() } }
                     .fixedSize(horizontal: true, vertical: false)
@@ -515,7 +515,7 @@ extension DesignStudioView {
                     LazyVStack(alignment: .leading, spacing: 6) {
                         if s.savedPairs.isEmpty {
                             Text(c.t("当前项目尚未保存引物对。设计引物后点击“保存报告”或在上方手动录入。",
-                                     "No saved primer pairs yet. Save a report after design or add a custom pair above.")).font(.caption).foregroundStyle(.secondary)
+                                     "No saved primer pairs yet. Save a report after design or add a custom pair above.")).font(.callout).foregroundStyle(.secondary)
                         }
                         ForEach(Array(s.savedPairs.enumerated()), id: \.offset) { _, row in
                             let id = str(row, "saved_pair_id")
@@ -526,8 +526,8 @@ extension DesignStudioView {
                                 )).labelsHidden()
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(str(row, "name")).bold()
-                                    Text("F: " + str(row, "forward_sequence")).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                                    Text("R: " + str(row, "reverse_sequence")).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                    Text("F: " + str(row, "forward_sequence")).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                                    Text("R: " + str(row, "reverse_sequence")).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                                 }
                             }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))

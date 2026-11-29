@@ -268,13 +268,13 @@ import UniformTypeIdentifiers
             HStack {
                 Text(c.t("Excel qPCR 可视化列映射向导", "Excel qPCR Visual Column Mapping Wizard")).font(.title2.bold())
                 Spacer()
-                Text(w.sourceURL?.lastPathComponent ?? "").font(.caption).foregroundStyle(.secondary)
+                Text(w.sourceURL?.lastPathComponent ?? "").font(.callout).foregroundStyle(.secondary)
                 Button(c.t("取消", "Cancel")) { c.showExcelWizard = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
                 "纯本地只读解析无公式 .xlsx，预览前 15 行并通过下拉菜单选择语义列，无需手写 JSON。",
                 "Parses formula-free .xlsx locally in read-only mode, previews the first 15 rows, and maps columns visually without hand-writing JSON."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
                 Picker(c.t("工作表", "Sheet"), selection: $w.selectedSheet) {
@@ -290,11 +290,11 @@ import UniformTypeIdentifiers
             ScrollView([.horizontal, .vertical]) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 2) {
-                        Text(c.t("行", "Row")).font(.caption2.bold()).frame(width: 34, alignment: .trailing).padding(3)
+                        Text(c.t("行", "Row")).font(.subheadline.bold()).frame(width: 42, alignment: .trailing).padding(3)
                         ForEach(Array(w.columns.enumerated()), id: \.offset) { _, col in
                             Text(str(col, "col_letter"))
-                                .font(.caption2.bold())
-                                .frame(width: 110, alignment: .leading)
+                                .font(.subheadline.bold())
+                                .frame(width: 128, alignment: .leading)
                                 .padding(3)
                                 .background(.secondary.opacity(0.15))
                         }
@@ -304,14 +304,14 @@ import UniformTypeIdentifiers
                         let isHdr = (rno == w.headerRow)
                         let cells = row["cells"] as? [Object] ?? []
                         HStack(spacing: 2) {
-                            Text("\(rno)").font(.system(.caption2, design: .monospaced))
-                                .frame(width: 34, alignment: .trailing).padding(3)
+                            Text("\(rno)").font(.system(.subheadline, design: .monospaced))
+                                .frame(width: 42, alignment: .trailing).padding(3)
                                 .foregroundStyle(isHdr ? .blue : .secondary)
                             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                                 Text(str(cell, "value"))
-                                    .font(.system(.caption, design: .monospaced))
+                                    .font(.system(.callout, design: .monospaced))
                                     .lineLimit(1)
-                                    .frame(width: 110, alignment: .leading)
+                                    .frame(width: 128, alignment: .leading)
                                     .padding(3)
                                     .background(isHdr ? Color.blue.opacity(0.16) : Color.clear)
                             }
@@ -372,7 +372,7 @@ import UniformTypeIdentifiers
             }
             if c.busy { ProgressView().controlSize(.small) }
             Spacer(minLength: 0)
-            Text(c.status).font(.caption).foregroundStyle(.secondary)
+            Text(c.status).font(.callout).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 580, alignment: .topLeading)
@@ -381,7 +381,7 @@ import UniformTypeIdentifiers
 
     private func colPicker(_ title: String, selection: Binding<String>, optional: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption)
+            Text(title).font(.callout)
             Picker("", selection: selection) {
                 if optional { Text(c.t("（未映射）", "(Unmapped)")).tag("") }
                 else { Text(c.t("请选择…", "Select…")).tag("") }
@@ -412,13 +412,13 @@ import UniformTypeIdentifiers
             HStack {
                 Text(c.t("RDML 可视化运行与对照选择", "RDML Run & Control Selector")).font(.title2.bold())
                 Spacer()
-                Text("RDML v\(w.rdmlVersion) · \(w.sourceURL?.lastPathComponent ?? "")").font(.caption).foregroundStyle(.secondary)
+                Text("RDML v\(w.rdmlVersion) · \(w.sourceURL?.lastPathComponent ?? "")").font(.callout).foregroundStyle(.secondary)
                 Button(c.t("取消", "Cancel")) { c.showRDMLWizard = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
                 "从 RDML 文件直接选择实验、运行、参考测定与校准样本，纯本地解析并归档。",
                 "Select experiment, run, reference assay, and calibrator sample directly from the RDML archive locally."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             Form {
                 Picker(c.t("实验 (experiment)", "Experiment"), selection: $w.selectedExp) {
@@ -449,7 +449,7 @@ import UniformTypeIdentifiers
             }.formStyle(.grouped)
 
             HStack {
-                Text(c.status).font(.caption).foregroundStyle(.secondary)
+                Text(c.status).font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(c.t("转换并预览归档", "Convert & Preview Archive")) {
                     c.work(c.t("转换 RDML qPCR", "Convert RDML qPCR")) { try await c.commitRDMLWizard() }

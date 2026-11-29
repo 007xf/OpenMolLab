@@ -68,7 +68,7 @@ import SwiftUI
         }
         .sheet(isPresented: $nav.showNewProject) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(c.t("新建项目", "New Project")).font(.headline)
+                Text(c.t("新建项目", "New Project")).font(.title3.bold())
                 TextField(c.t("输入项目名称", "Enter project name"), text: $nav.newProjectModalName)
                     .onSubmit {
                         let name = nav.newProjectModalName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -94,7 +94,7 @@ import SwiftUI
             }.padding(16).frame(width: 380)
         }
         .sheet(isPresented: $nav.showPaste) { VStack(alignment: .leading, spacing: 10) {
-            Text(c.t("粘贴序列", "Paste Sequence")).font(.headline)
+            Text(c.t("粘贴序列", "Paste Sequence")).font(.title3.bold())
             TextEditor(text: $nav.pasted).font(.system(.body, design: .monospaced)).frame(width: 520, height: 220)
             HStack {
                 Button(c.t("取消", "Cancel")) { nav.showPaste = false }.keyboardShortcut(.cancelAction)
@@ -105,9 +105,9 @@ import SwiftUI
             }
         }.padding() }
         .sheet(isPresented: $nav.showEdit) { VStack(alignment: .leading, spacing: 10) {
-            Text(c.t("保存为新修订", "Save as New Revision")).font(.headline)
+            Text(c.t("保存为新修订", "Save as New Revision")).font(.title3.bold())
             TextField(c.t("名称", "Name"), text: $nav.editName)
-            if nav.isMRNA { Text(c.t("mRNA 原始碱基与注释为只读。", "Original mRNA bases and annotations are read-only.")).font(.caption) }
+            if nav.isMRNA { Text(c.t("mRNA 原始碱基与注释为只读。", "Original mRNA bases and annotations are read-only.")).font(.callout) }
             else { TextEditor(text: $nav.editDNA).font(.system(.body, design: .monospaced)).frame(width: 520, height: 220) }
             HStack {
                 Button(c.t("取消", "Cancel")) { nav.showEdit = false }.keyboardShortcut(.cancelAction)
@@ -136,7 +136,7 @@ import SwiftUI
         .sheet(isPresented: $nav.showShortcuts) { KeyboardShortcutsSheetView(c: c, nav: nav) }
         .sheet(isPresented: $m.showWholePlasmid) { WholePlasmidVerifySheet(c: c, nav: nav, d: d, m: m, wp: c.wholePlasmidState) }
         .sheet(isPresented: $d.showCurve) { VStack(alignment: .leading, spacing: 10) {
-            Text(c.t("qPCR 质控：粘贴已测浓度 / Cq 数据（JSON）", "qPCR QC: Paste Measured Quantity / Cq Data (JSON)")).font(.headline)
+            Text(c.t("qPCR 质控：粘贴已测浓度 / Cq 数据（JSON）", "qPCR QC: Paste Measured Quantity / Cq Data (JSON)")).font(.title3.bold())
             TextEditor(text: $d.curveJSON).font(.system(.body, design: .monospaced)).frame(width: 550, height: 200)
             HStack {
                 Button(c.t("取消", "Cancel")) { d.showCurve = false }.keyboardShortcut(.cancelAction)
@@ -147,7 +147,7 @@ import SwiftUI
             }
         }.padding() }
         .sheet(isPresented: $d.showValidation) { VStack(alignment: .leading, spacing: 10) {
-            Text(c.t("保存已有实验复核", "Record Experimental Validation")).font(.headline)
+            Text(c.t("保存已有实验复核", "Record Experimental Validation")).font(.title3.bold())
             TextField(c.t("批次", "Batch"), text: $d.vBatch)
             TextField(c.t("方法", "Method"), text: $d.vMethod)
             TextField(c.t("日期 YYYY-MM-DD", "Date YYYY-MM-DD"), text: $d.vDate)

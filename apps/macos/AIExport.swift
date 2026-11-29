@@ -159,8 +159,8 @@ enum AIPacket {
             Text(c.t(
                 "已选 \(m.exportIDs.count + (m.exportCurrent ? 1 : 0)) 条 · 最多 20 条",
                 "Selected \(m.exportIDs.count + (m.exportCurrent ? 1 : 0)) · Max 20"
-            )).font(.caption)
-            Text(c.busy ? c.status : (m.exportMessage.isEmpty ? c.status : m.exportMessage)).font(.caption).textSelection(.enabled)
+            )).font(.callout)
+            Text(c.busy ? c.status : (m.exportMessage.isEmpty ? c.status : m.exportMessage)).font(.callout).textSelection(.enabled)
             HStack {
                 Button(c.t("关闭", "Close")) { m.showAI = false }.keyboardShortcut(.cancelAction)
                 Spacer()
@@ -343,13 +343,13 @@ enum AIPacket {
                 Label(c.t("审阅并批准 AI 实验设计提案", "Review & Approve AI Design Proposal"), systemImage: "checkmark.shield")
                     .font(.title2.bold())
                 Spacer()
-                Text("schema: openmollab.design-proposal/v1").font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                Text("schema: openmollab.design-proposal/v1").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                 Button(c.t("关闭", "Close")) { nav.showProposalReview = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
                 "所有构筑物 Diff、合成复杂度、Primer3 聚合酶 Tm/二聚体 ΔG 与定点突变引物均由 OpenMolLab 本机引擎独立重算；必须经人工复核勾选确认后才允许按 validation: untested 写入当前项目。",
                 "All construct diffs, synthesis complexity, Primer3 polymerase Tm/dimer ΔG, and mutagenesis primers are independently computed offline by OpenMolLab. Explicit human confirmation is required before committing as validation: untested."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 Button(c.t("选择提案 JSON 文件…", "Load Proposal JSON…")) { loadProposalFile() }.disabled(c.busy)
@@ -385,27 +385,27 @@ enum AIPacket {
 
             DisclosureGroup(c.t("提案原始 JSON（可粘贴或编辑）", "Proposal JSON Input (paste or edit)")) {
                 TextEditor(text: $p.proposalJSON)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                     .frame(height: 110)
                     .border(.secondary.opacity(0.3))
-            }.font(.caption)
+            }.font(.callout)
 
             if !prev.isEmpty {
                 HStack(spacing: 8) {
                     Text(str(prev, "title")).font(.headline)
-                    Text("validation: untested").font(.caption2.bold())
+                    Text("validation: untested").font(.subheadline.bold())
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.orange.opacity(0.18), in: Capsule()).foregroundStyle(.orange)
                     Spacer()
-                    Text("SHA-256: \(String(sha.prefix(16)))…").font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                    Text("SHA-256: \(String(sha.prefix(16)))…").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                 }
                 if !str(prev, "rationale").isEmpty {
-                    Text(str(prev, "rationale")).font(.caption).foregroundStyle(.secondary)
+                    Text(str(prev, "rationale")).font(.callout).foregroundStyle(.secondary)
                 }
                 if !warnings.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(warnings.prefix(8), id: \.self) { w in
-                            Text("⚠ " + w).font(.caption).foregroundStyle(.orange)
+                            Text("⚠ " + w).font(.callout).foregroundStyle(.orange)
                         }
                     }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
                 }
@@ -413,16 +413,16 @@ enum AIPacket {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if !constructs.isEmpty {
-                            Text(c.t("拟入库构筑物与序列 Diff（\(constructs.count) 项）", "Proposed Constructs & Sequence Diffs (\(constructs.count))")).font(.subheadline.bold())
+                            Text(c.t("拟入库构筑物与序列 Diff（\(constructs.count) 项）", "Proposed Constructs & Sequence Diffs (\(constructs.count))")).font(.headline)
                             ForEach(Array(constructs.enumerated()), id: \.offset) { _, row in
                                 let diff = row["diff"] as? Object
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
-                                        Text(str(row, "name")).font(.caption.bold())
-                                        Text(str(row, "mode")).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1).background(Color.blue.opacity(0.15), in: Capsule())
-                                        Text("\(num(row, "length_bp")) bp · \(str(row, "topology")) · GC \((row["gc_percent"] as? Double).map { String(format: "%.1f%%", $0) } ?? "—")").font(.caption2).foregroundStyle(.secondary)
+                                        Text(str(row, "name")).font(.callout.bold())
+                                        Text(str(row, "mode")).font(.subheadline).padding(.horizontal, 5).padding(.vertical, 1).background(Color.blue.opacity(0.15), in: Capsule())
+                                        Text("\(num(row, "length_bp")) bp · \(str(row, "topology")) · GC \((row["gc_percent"] as? Double).map { String(format: "%.1f%%", $0) } ?? "—")").font(.subheadline).foregroundStyle(.secondary)
                                         Spacer()
-                                        Text(c.t("可合成性：\(str(row, "synthesizability"))", "Synth: \(str(row, "synthesizability"))")).font(.caption2.bold())
+                                        Text(c.t("可合成性：\(str(row, "synthesizability"))", "Synth: \(str(row, "synthesizability"))")).font(.subheadline.bold())
                                             .foregroundStyle(str(row, "synthesizability") == "standard" ? .green : .orange)
                                     }
                                     if let d = diff {
@@ -430,14 +430,14 @@ enum AIPacket {
                                         Text(c.t(
                                             "对比 \(str(d, "target_name")) (Rev \(num(d, "target_revision")))：一致率 \(idPct) · 差异 \(num(d, "difference_count")) 处（错配 \(num(d, "mismatch_count")) / +\(num(d, "insertion_bp")) / -\(num(d, "deletion_bp")) bp）· 蛋白改变 \(num(d, "protein_altering_count")) 处",
                                             "Diff vs \(str(d, "target_name")) (Rev \(num(d, "target_revision"))): Identity \(idPct) · \(num(d, "difference_count")) diffs (\(num(d, "mismatch_count")) sub, +\(num(d, "insertion_bp")), -\(num(d, "deletion_bp")) bp) · \(num(d, "protein_altering_count")) protein-altering"
-                                        )).font(.system(.caption2, design: .monospaced)).foregroundStyle(.indigo)
+                                        )).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.indigo)
                                     }
                                 }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
 
                         if !pairs.isEmpty {
-                            Text(c.t("拟入库引物对（本地 Primer3 实测指标，\(pairs.count) 对）", "Proposed Primer Pairs (Locally Computed Primer3 Metrics, \(pairs.count))")).font(.subheadline.bold())
+                            Text(c.t("拟入库引物对（本地 Primer3 实测指标，\(pairs.count) 对）", "Proposed Primer Pairs (Locally Computed Primer3 Metrics, \(pairs.count))")).font(.headline)
                             ForEach(Array(pairs.enumerated()), id: \.offset) { _, row in
                                 let f = row["forward"] as? Object ?? [:]
                                 let r = row["reverse"] as? Object ?? [:]
@@ -445,29 +445,29 @@ enum AIPacket {
                                 let het = (row["heterodimer_dg_kcal_mol"] as? Double).map { String(format: "%.2f", $0) } ?? "—"
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack {
-                                        Text(str(row, "name")).font(.caption.bold())
-                                        Text(str(row, "polymerase")).font(.caption2).foregroundStyle(.indigo)
+                                        Text(str(row, "name")).font(.callout.bold())
+                                        Text(str(row, "polymerase")).font(.subheadline).foregroundStyle(.indigo)
                                         Spacer()
-                                        Text("ΔTm \(dtm) · Heterodimer ΔG \(het) kcal/mol").font(.caption2).foregroundStyle(.secondary)
+                                        Text("ΔTm \(dtm) · Heterodimer ΔG \(het) kcal/mol").font(.subheadline).foregroundStyle(.secondary)
                                     }
                                     Text("F: \(str(f, "sequence")) · Tm \((f["tm_c"] as? Double).map { String(format: "%.1f°C", $0) } ?? "—") · HP \((f["hairpin_dg_kcal_mol"] as? Double).map { String(format: "%.1f", $0) } ?? "0") kcal")
-                                        .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                        .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                     Text("R: \(str(r, "sequence")) · Tm \((r["tm_c"] as? Double).map { String(format: "%.1f°C", $0) } ?? "—") · HP \((r["hairpin_dg_kcal_mol"] as? Double).map { String(format: "%.1f", $0) } ?? "0") kcal")
-                                        .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                        .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                 }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
 
                         if !muts.isEmpty {
-                            Text(c.t("拟执行定点突变方案（\(muts.count) 项）", "Proposed Mutagenesis Plans (\(muts.count))")).font(.subheadline.bold())
+                            Text(c.t("拟执行定点突变方案（\(muts.count) 项）", "Proposed Mutagenesis Plans (\(muts.count))")).font(.headline)
                             ForEach(Array(muts.enumerated()), id: \.offset) { _, row in
                                 let pe = row["protein_effect"] as? Object
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("\(str(row, "name")) · \(str(row, "source_name")) [\(num(row, "start")), \(num(row, "end"))) → \"\(str(row, "replacement"))\" · \(num(row, "mutant_length_bp")) bp")
-                                        .font(.caption.bold())
+                                        .font(.callout.bold())
                                     if let pe {
                                         Text(c.t("蛋白效应：\(str(pe, "consequence"))", "Protein effect: \(str(pe, "consequence"))"))
-                                            .font(.caption2).foregroundStyle(.teal)
+                                            .font(.subheadline).foregroundStyle(.teal)
                                     }
                                 }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                             }
@@ -480,7 +480,7 @@ enum AIPacket {
                 HStack {
                     Toggle(c.t("我已人工复核上述本地计算的 Diff 与热力学指标，同意以 untested 状态写入当前项目",
                                "I have manually reviewed the local diffs & thermo metrics and approve committing as untested"), isOn: $p.confirmed)
-                        .font(.caption)
+                        .font(.callout)
                     Spacer()
                     Button(c.t("批准并入库", "Approve & Commit")) {
                         let parsed = p.parsedProposal
@@ -500,7 +500,7 @@ enum AIPacket {
                     Label(c.t(
                         "已人工批准并入库：新增序列 \(cCount) 条、更新修订 \(uCount) 条、保存引物对 \(pCount) 对（validation: untested）。",
                         "Approved & committed: \(cCount) created sequence(s), \(uCount) updated revision(s), \(pCount) saved primer pair(s) (validation: untested)."
-                    ), systemImage: "checkmark.circle.fill").font(.caption.bold()).foregroundStyle(.green)
+                    ), systemImage: "checkmark.circle.fill").font(.callout.bold()).foregroundStyle(.green)
                 }
             } else {
                 ReadableEmptyState(
@@ -511,7 +511,7 @@ enum AIPacket {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
-            Text(c.status).font(.caption).foregroundStyle(.secondary)
+            Text(c.status).font(.callout).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 610, alignment: .topLeading)

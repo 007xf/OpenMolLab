@@ -299,9 +299,9 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(str(nav.sequence, "name")).font(.title3.bold()).lineLimit(1).truncationMode(.tail)
+                    Text(str(nav.sequence, "name")).font(.title2.bold()).lineLimit(1).truncationMode(.tail)
                     Text("\(seqLength) \(c.baseUnit) · \(str(nav.sequence, "topology"))" + (v.hoveredInfo.isEmpty ? "" : " · \(v.hoveredInfo)"))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 mapZoomControls

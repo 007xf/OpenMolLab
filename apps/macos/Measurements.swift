@@ -253,7 +253,7 @@ enum Measurement: String, CaseIterable, Identifiable {
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing: 8) {
-                Text(c.t("已有数据质控", "Measured Data QC")).font(.title3.bold())
+                Text(c.t("已有数据质控", "Measured Data QC")).font(.title2.bold())
                 Spacer()
                 Button(c.t("导出给 AI…", "Export for AI…")) { m.showAI = true }.disabled(c.busy || (m.evidence.isEmpty && m.measurementResult.isEmpty))
                 Button(c.t("关闭", "Close")) { m.showMeasurements = false }.keyboardShortcut(.cancelAction)
@@ -280,11 +280,11 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Toggle(c.t("关联当前候选", "Link Selected Pair"),isOn:$m.pairChoice).disabled(!m.archiveChoice || d.selection.isEmpty || m.measurementChoice == .melt)
             }
             if c.busy { ProgressView().controlSize(.small) }
-            Text(c.status).font(.caption).textSelection(.enabled)
+            Text(c.status).font(.callout).textSelection(.enabled)
             Text(c.t(
                 "只分析已有仪器数据，不自动判定实验成功。未勾选归档时，不保存本次输入。",
                 "Analyzes measured instrument data only—never certifies experimental success. Inputs are not saved unless archiving is checked."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
             Divider()
             HSplitView {
                 VStack(alignment:.leading) {
@@ -297,7 +297,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                             } label: {
                                 VStack(alignment:.leading) {
                                     Text(str(row,"label")).lineLimit(2)
-                                    Text(str(row,"kind") + " · " + str(row,"created_at")).font(.caption).foregroundStyle(.secondary)
+                                    Text(str(row,"kind") + " · " + str(row,"created_at")).font(.callout).foregroundStyle(.secondary)
                                 }.frame(maxWidth:.infinity,alignment:.leading)
                             }.buttonStyle(.borderless)
                         }
@@ -356,10 +356,10 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Text(c.t(
                     "\(calls.count) 个碱基 · \(total) 个信号样点 · Q20 \(percentage(r["q20_fraction"], c.lang)) · 杂合双峰 \(hetPeaks.count) 处",
                     "\(calls.count) bases · \(total) trace samples · Q20 \(percentage(r["q20_fraction"], c.lang)) · Het double peaks: \(hetPeaks.count)"
-                )).font(.subheadline)
+                )).font(.callout)
                 Spacer()
-                Text(c.t("次峰阈值", "Het ratio")).font(.caption)
-                TextField("0.20", text: $m.sangerHetThreshold).frame(width: 44).font(.caption)
+                Text(c.t("次峰阈值", "Het ratio")).font(.callout)
+                TextField("0.20", text: $m.sangerHetThreshold).frame(width: 44).font(.callout)
                 Button(c.t("重算", "Re-scan")) {
                     c.work(c.t("重算次峰杂合位点", "Re-scan secondary peaks")) { try await c.reparseLastSanger() }
                 }.controlSize(.small).disabled(m.lastSangerRawData == nil || c.busy)
@@ -368,11 +368,11 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Text(c.t(
                     "⚠ 检测到连续密集次峰杂合区（疑似混菌或 CRISPR Indel），建议点击右上角“CRISPR 编辑分析 (ICE/TIDE)”做反卷积解析。",
                     "⚠ Dense overlapping secondary peaks detected (mixed clone or CRISPR indel). Use CRISPR Edit (ICE/TIDE) above for deconvolution."
-                )).font(.caption).foregroundStyle(.orange).padding(6).background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                )).font(.callout).foregroundStyle(.orange).padding(6).background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
             }
             HStack {
                 ForEach(["A","C","G","T"],id:\.self) { base in Text(base).bold().foregroundStyle(colors[base] ?? .primary) }
-                Spacer(); Text(c.t("样点 \(a)–\(max(a,b-1))", "Samples \(a)–\(max(a,b-1))")).font(.caption)
+                Spacer(); Text(c.t("样点 \(a)–\(max(a,b-1))", "Samples \(a)–\(max(a,b-1))")).font(.callout)
                 Button(c.t("上一段", "Prev")) { m.traceOffset = max(0,a-500) }.disabled(a == 0)
                 Button(c.t("下一段", "Next")) { m.traceOffset = b }.disabled(b >= total)
                 Button(c.t("峰图 SVG…", "SVG…")) {
@@ -395,7 +395,7 @@ enum Measurement: String, CaseIterable, Identifiable {
             if !hetPeaks.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
-                        Text(c.t("双峰杂合位点：", "Het double peaks:")).font(.caption2).foregroundStyle(.orange)
+                        Text(c.t("双峰杂合位点：", "Het double peaks:")).font(.subheadline).foregroundStyle(.orange)
                         ForEach(Array(hetPeaks.prefix(30).enumerated()), id: \.offset) { _, hp in
                             let pkLoc = num(hp, "peak_location")
                             let baseIdx = num(hp, "base_index")
@@ -408,7 +408,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     }
                 }
             }
-            Text((r["warnings"] as? [String] ?? []).joined(separator:" · ")).font(.caption)
+            Text((r["warnings"] as? [String] ?? []).joined(separator:" · ")).font(.callout)
             Button(c.t("与当前序列区间比对", "Align to Current Sequence Range")) { c.work(c.t("比对 AB1", "Align AB1")) { try await c.compareRead() } }.disabled(nav.sid.isEmpty || nav.isMRNA || c.busy)
             if !m.alignmentResult.isEmpty {
                 let x = m.alignmentResult["alignment"] as? Object ?? [:]
@@ -424,7 +424,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                 if !x.isEmpty {
                     alignmentBlocks(str(x,"aligned_reference"),str(x,"aligned_read_in_reference_direction"))
                     let differences = x["differences"] as? [Object] ?? []
-                    Text(c.t("差异 \(differences.count) 处 · 点击某项跳转到对应测序峰图并高亮", "\(differences.count) differences · click any item to jump & highlight its trace peak")).font(.caption)
+                    Text(c.t("差异 \(differences.count) 处 · 点击某项跳转到对应测序峰图并高亮", "\(differences.count) differences · click any item to jump & highlight its trace peak")).font(.callout)
                     ForEach(Array(differences.prefix(50).enumerated()),id:\.offset) { _,diffRow in
                         let readSpan = diffRow["read_span"] as? [Int] ?? []
                         let origReadIdx = peaks.isEmpty ? -1 : min(max(0, readSpan.first ?? 0), peaks.count - 1)
@@ -441,12 +441,12 @@ enum Measurement: String, CaseIterable, Identifiable {
                                 "↳ \(str(diffRow,"kind")) · 参考 \(span(diffRow["reference_span"])) · 读段 \(span(diffRow["read_span"])) (\(str(diffRow, "reference"))→\(str(diffRow, "read_in_reference_direction")))",
                                 "↳ \(str(diffRow,"kind")) · Ref \(span(diffRow["reference_span"])) · Read \(span(diffRow["read_span"])) (\(str(diffRow, "reference"))→\(str(diffRow, "read_in_reference_direction")))"
                             ))
-                            .font(.caption.monospaced())
+                            .font(.callout.monospaced())
                             .padding(.horizontal, 4).padding(.vertical, 1)
                             .background(isHighlighted ? Color.orange.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
                         }.buttonStyle(.plain).foregroundStyle(isHighlighted ? .orange : .blue)
                     }
-                    if differences.count > 50 { Text(c.t("这里只展示前 50 处差异。", "Showing first 50 differences only.")).font(.caption) }
+                    if differences.count > 50 { Text(c.t("这里只展示前 50 处差异。", "Showing first 50 differences only.")).font(.callout) }
                 }
             }
         }
@@ -458,7 +458,7 @@ enum Measurement: String, CaseIterable, Identifiable {
         return LazyVStack(alignment:.leading,spacing:6) {
             ForEach(Array(stride(from:0,to:min(a.count,b.count),by:60)),id:\.self) { offset in
                 let end = min(offset + 60,a.count,b.count)
-                Text(refLbl + String(a[offset..<end]) + "\n" + readLbl + String(b[offset..<end])).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
+                Text(refLbl + String(a[offset..<end]) + "\n" + readLbl + String(b[offset..<end])).font(.system(.callout,design:.monospaced)).textSelection(.enabled)
             }
         }
     }
@@ -473,26 +473,26 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Text(c.t(
                     "多内参几何平均归一化：\(refsUsed.joined(separator: " + "))",
                     "Multi-Reference Geometric Mean Normalization: \(refsUsed.joined(separator: " + "))"
-                )).font(.caption.bold()).foregroundStyle(.teal)
+                )).font(.callout.bold()).foregroundStyle(.teal)
             }
             if let plate = plateLayout, num(plate, "mapped_well_count") > 0 {
                 QpcrPlateHeatmapView(c: c, m: m, plate: plate)
             }
-            Text(c.t("技术重复", "Technical Replicates")).font(.subheadline.bold())
+            Text(c.t("技术重复", "Technical Replicates")).font(.headline)
             rows(r["groups"]) { row in
                 c.t(
                     "\(str(row,"sample_id")) / \(str(row,"assay")) · Cq \(decimal(row["mean_cq"], c.lang)) · SD \(decimal(row["sd_cq"], c.lang)) · 检出 \(num(row,"detected_wells"))/\(num(row,"total_wells"))",
                     "\(str(row,"sample_id")) / \(str(row,"assay")) · Cq \(decimal(row["mean_cq"], c.lang)) · SD \(decimal(row["sd_cq"], c.lang)) · Detected \(num(row,"detected_wells"))/\(num(row,"total_wells"))"
                 )
             }
-            Text(c.t("对照", "Controls")).font(.subheadline.bold())
+            Text(c.t("对照", "Controls")).font(.headline)
             rows(r["controls"]) { row in
                 c.t(
                     "\(str(row,"kind")) / \(str(row,"assay")) · 检出 \(num(row,"detected_wells"))/\(num(row,"total_wells")) · \(str(row,"assessment"))",
                     "\(str(row,"kind")) / \(str(row,"assay")) · Detected \(num(row,"detected_wells"))/\(num(row,"total_wells")) · \(str(row,"assessment"))"
                 )
             }
-            Text(c.t("相对定量", "Relative Quantification")).font(.subheadline.bold())
+            Text(c.t("相对定量", "Relative Quantification")).font(.headline)
             rows(r["comparisons"]) { row in
                 c.t(
                     "\(str(row,"sample_id")) / \(str(row,"target_assay")) · ΔΔCq \(decimal(row["delta_delta_cq"], c.lang)) · 倍数 \(decimal(row["fold_change"], c.lang))",
@@ -503,7 +503,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                 let gSums = bio["group_summaries"] as? [Object] ?? []
                 let contrasts = bio["contrasts"] as? [Object] ?? []
                 Divider()
-                Text(c.t("生物重复组统计（严格按独立生物样本 n 计算）", "Biological Replicate Statistics (Independent Samples)")).font(.subheadline.bold())
+                Text(c.t("生物重复组统计（严格按独立生物样本 n 计算）", "Biological Replicate Statistics (Independent Samples)")).font(.headline)
                 rows(gSums) { row in
                     let ci = (row["ci95_delta_cq"] as? [Double]).map { "[\(String(format: "%.2f", $0[0])), \(String(format: "%.2f", $0[1]))]" } ?? "-"
                     return c.t(
@@ -512,7 +512,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     )
                 }
                 if !contrasts.isEmpty {
-                    Text(c.t("组间统计检验（Welch t 检验 + Mann-Whitney U + 95% 置信区间）", "Between-Group Hypothesis Tests (Welch t + Mann-Whitney U + 95% CI)")).font(.subheadline.bold())
+                    Text(c.t("组间统计检验（Welch t 检验 + Mann-Whitney U + 95% 置信区间）", "Between-Group Hypothesis Tests (Welch t + Mann-Whitney U + 95% CI)")).font(.headline)
                     rows(contrasts) { row in
                         let fcCI = (row["ci95_fold_change"] as? [Double]).map { "[\(String(format: "%.2f", $0[0])), \(String(format: "%.2f", $0[1]))]" } ?? "-"
                         return c.t(
@@ -522,7 +522,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     }
                 }
             }
-            Text(((r["flags"] as? [String] ?? []) + (r["limitations"] as? [String] ?? [])).joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)
+            Text(((r["flags"] as? [String] ?? []) + (r["limitations"] as? [String] ?? [])).joined(separator:" · ")).font(.callout).foregroundStyle(.secondary)
         }
     }
 
@@ -535,7 +535,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     ForEach(Array(data.enumerated()),id:\.offset) { _,row in
                         let flags = ["flags","warnings","blocking_flags","blocking_reasons"].flatMap { row[$0] as? [String] ?? [] }
                         Text(describe(row)).textSelection(.enabled)
-                        if !flags.isEmpty { Text(flags.joined(separator:" · ")).font(.caption).foregroundStyle(.orange) }
+                        if !flags.isEmpty { Text(flags.joined(separator:" · ")).font(.callout).foregroundStyle(.orange) }
                     }
                 }
             }
@@ -561,10 +561,10 @@ enum Measurement: String, CaseIterable, Identifiable {
         let theoComp = current["theoretical_comparison"] as? Object
         return VStack(alignment:.leading, spacing: 8) {
             HStack(spacing: 8) {
-                Toggle(c.t("SG 平滑导数", "SG Smooth"), isOn: $m.meltEnableSmooth).font(.caption)
-                Toggle(c.t("基线校正", "Baseline"), isOn: $m.meltBaseline).font(.caption)
+                Toggle(c.t("SG 平滑导数", "SG Smooth"), isOn: $m.meltEnableSmooth).font(.callout)
+                Toggle(c.t("基线校正", "Baseline"), isOn: $m.meltBaseline).font(.callout)
                 TextField(c.t("可选：预期扩增子 DNA（理论 Tm 对照）", "Optional: amplicon DNA (theory Tm)"), text: $m.meltExpectedAmplicon)
-                    .font(.system(.caption, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Button(c.t("重算", "Re-run")) {
                     c.work(c.t("重算熔解曲线", "Re-analyze melt curve")) { try await c.reanalyzeLastMelt() }
                 }.controlSize(.small).disabled(m.lastMeltRawData == nil || c.busy)
@@ -577,7 +577,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     Text(c.t(
                         "温度 \(decimal(Double(first.x), c.lang))–\(decimal(Double(last.x), c.lang)) °C · 蓝=原始 −ΔF/ΔT" + (smoothedSamples.isEmpty ? "" : " · 橙=SG 平滑导数"),
                         "Temp \(decimal(Double(first.x), c.lang))–\(decimal(Double(last.x), c.lang)) °C · Blue=Raw −dF/dT" + (smoothedSamples.isEmpty ? "" : " · Orange=SG Smoothed")
-                    )).font(.caption)
+                    )).font(.callout)
                 }
                 SignalPlot(lines:plotLines,labels:[]).frame(height:180).accessibilityLabel(c.t("熔解曲线负斜率", "Melt curve negative derivative"))
             }
@@ -587,23 +587,23 @@ enum Measurement: String, CaseIterable, Identifiable {
                     "理论扩增子 Tm 对照：实测主峰 \(decimal(tc["observed_primary_tm_c"], c.lang)) °C vs 理论 \(decimal(tc["predicted_amplicon_tm_c"], c.lang)) °C · ΔTm = \(decimal(tc["delta_tm_c"], c.lang)) °C（\(ok ? "≤3 °C 吻合" : ">3 °C 偏离")）",
                     "Theoretical Amplicon Tm: Observed \(decimal(tc["observed_primary_tm_c"], c.lang)) °C vs Predicted \(decimal(tc["predicted_amplicon_tm_c"], c.lang)) °C · ΔTm = \(decimal(tc["delta_tm_c"], c.lang)) °C (\(ok ? "within ±3 °C" : ">3 °C deviation"))"
                 ))
-                .font(.caption.bold())
+                .font(.callout.bold())
                 .foregroundStyle(ok ? .green : .orange)
                 .padding(6).background((ok ? Color.green : Color.orange).opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
             }
             if let smPeaks = current["smoothed_peaks"] as? [Object], !smPeaks.isEmpty {
-                Text(c.t("Savitzky-Golay 平滑观测峰", "Savitzky-Golay Smoothed Peaks")).font(.subheadline.bold())
+                Text(c.t("Savitzky-Golay 平滑观测峰", "Savitzky-Golay Smoothed Peaks")).font(.headline)
                 rows(smPeaks) { row in
                     c.t("\(decimal(row["temperature_c"], c.lang)) °C · 峰高 \(decimal(row["height"], c.lang))",
                         "\(decimal(row["temperature_c"], c.lang)) °C · Height \(decimal(row["height"], c.lang))")
                 }
             }
-            Text(c.t("原始无平滑观测峰", "Raw Unsmoothed Peaks")).font(.subheadline.bold())
+            Text(c.t("原始无平滑观测峰", "Raw Unsmoothed Peaks")).font(.headline)
             rows(current["observed_local_peaks"]) { row in
                 c.t("\(decimal(row["temperature_c"], c.lang)) °C · 峰高 \(decimal(row["height"], c.lang))",
                     "\(decimal(row["temperature_c"], c.lang)) °C · Height \(decimal(row["height"], c.lang))")
             }
-            Text((m.measurementResult["limitations"] as? [String] ?? []).joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)
+            Text((m.measurementResult["limitations"] as? [String] ?? []).joined(separator:" · ")).font(.callout).foregroundStyle(.secondary)
         }
     }
 }
@@ -645,7 +645,7 @@ private struct SignalPlot: View {
             for (offset,label) in labels {
                 let xp = x(CGFloat(offset))
                 guard xp-last >= 12 else { continue }
-                ctx.draw(Text(label).font(.system(size:10,design:.monospaced)),at:CGPoint(x:xp,y:10))
+                ctx.draw(Text(label).font(.system(size:11,design:.monospaced)),at:CGPoint(x:xp,y:10))
                 last = xp
             }
         }.background(.regularMaterial,in:RoundedRectangle(cornerRadius:6))
@@ -678,13 +678,13 @@ private struct SignalPlot: View {
                 Text(c.t("Sanger 多读段自动拼接与构建全长核验", "Sanger Multi-Read Assembly & Construct Verification")).font(.title2.bold())
                 Spacer()
                 Text(c.t("参考序列：\(str(nav.sequence, "name")) (\(num(nav.sequence, "length")) bp)",
-                         "Reference: \(str(nav.sequence, "name")) (\(num(nav.sequence, "length")) bp)")).font(.caption).foregroundStyle(.secondary)
+                         "Reference: \(str(nav.sequence, "name")) (\(num(nav.sequence, "length")) bp)")).font(.callout).foregroundStyle(.secondary)
                 Button(c.t("关闭", "Close")) { m.showSangerAssembly = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
                 "自动执行 Mott 质量裁剪、正反向自动定向比对、质量加权一致性拼接、0× / 单向 1× / 双向 ≥2× 覆盖区间统计及 CDS 氨基酸变异效应注释。",
                 "Performs Mott quality trimming, auto-oriented forward/reverse alignment, quality-weighted consensus calling, 0× / 1× / bidirectional ≥2× coverage tracks, and CDS amino-acid consequence annotation."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 10) {
                 Button(c.t("从本机添加多个 .ab1 文件…", "Add Local .ab1 Files…")) {
@@ -739,7 +739,7 @@ private struct SignalPlot: View {
                         LazyVStack(alignment: .leading, spacing: 4) {
                             if archivedSanger.isEmpty {
                                 Text(c.t("当前项目暂无已归档 AB1；也可直接点击上方添加本机 .ab1 文件。",
-                                         "No archived AB1 reads in this project; add local .ab1 files above.")).font(.caption).foregroundStyle(.secondary)
+                                         "No archived AB1 reads in this project; add local .ab1 files above.")).font(.callout).foregroundStyle(.secondary)
                             }
                             ForEach(archivedSanger, id: \.idKey) { row in
                                 let id = str(row, "id")
@@ -756,7 +756,7 @@ private struct SignalPlot: View {
                         LazyVStack(alignment: .leading, spacing: 3) {
                             ForEach(s.localAB1Files, id: \.self) { url in
                                 HStack {
-                                    Text(url.lastPathComponent).font(.caption).lineLimit(1)
+                                    Text(url.lastPathComponent).font(.callout).lineLimit(1)
                                     Spacer()
                                     Button("×") { s.localAB1Files.removeAll { $0 == url } }.buttonStyle(.borderless)
                                 }
@@ -775,7 +775,7 @@ private struct SignalPlot: View {
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(6)
                 }.frame(minWidth: 380, idealWidth: 560, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).layoutPriority(1).clipped()
             }
-            Text(c.status).font(.caption).foregroundStyle(.secondary)
+            Text(c.status).font(.callout).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 620, alignment: .topLeading)
@@ -799,12 +799,12 @@ private struct SignalPlot: View {
             Text(c.t(
                 "覆盖度总览：已比对 \(num(res, "aligned_read_count"))/\(num(res, "read_count")) 条读段 · ≥1× \(percentage(cov["fraction_covered_1x"], c.lang)) · 双向 ≥2× \(percentage(cov["fraction_bidirectional_2x"], c.lang)) · 平均深度 \(decimal(cov["mean_depth"], c.lang))×",
                 "Coverage: \(num(res, "aligned_read_count"))/\(num(res, "read_count")) reads aligned · ≥1× \(percentage(cov["fraction_covered_1x"], c.lang)) · Bidirectional ≥2× \(percentage(cov["fraction_bidirectional_2x"], c.lang)) · Mean depth \(decimal(cov["mean_depth"], c.lang))×"
-            )).font(.subheadline.bold())
+            )).font(.headline)
 
             HStack(spacing: 12) {
-                Label(c.t("双向 ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)", "Bidirectional ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.green).font(.caption)
-                Label(c.t("单向覆盖 (\(num(cov, "single_strand_bp")) bp)", "Single-strand (\(num(cov, "single_strand_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.orange).font(.caption)
-                Label(c.t("未覆盖 0× (\(num(cov, "uncovered_bp")) bp)", "Uncovered 0× (\(num(cov, "uncovered_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.red).font(.caption)
+                Label(c.t("双向 ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)", "Bidirectional ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.green).font(.callout)
+                Label(c.t("单向覆盖 (\(num(cov, "single_strand_bp")) bp)", "Single-strand (\(num(cov, "single_strand_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.orange).font(.callout)
+                Label(c.t("未覆盖 0× (\(num(cov, "uncovered_bp")) bp)", "Uncovered 0× (\(num(cov, "uncovered_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.red).font(.callout)
             }
             Canvas { ctx, size in
                 let offset = (refObj["interval"] as? [Int])?.first ?? 0
@@ -825,7 +825,7 @@ private struct SignalPlot: View {
                 Text(c.t(
                     "\(str(r, "name")) · \(st) · 方向 \(str(r, "orientation").isEmpty ? "—" : str(r, "orientation")) · 裁剪 \(span(r["trimmed_span"])) · 参考 \(span(r["reference_span"])) · 一致率 \(percentage(r["identity_fraction"], c.lang))",
                     "\(str(r, "name")) · \(st) · Dir \(str(r, "orientation").isEmpty ? "—" : str(r, "orientation")) · Trim \(span(r["trimmed_span"])) · Ref \(span(r["reference_span"])) · Id \(percentage(r["identity_fraction"], c.lang))"
-                )).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                )).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             }
 
             Divider()
@@ -834,7 +834,7 @@ private struct SignalPlot: View {
                 "Consensus Variants (\(variants.count) total, \(num(res, "protein_altering_variant_count")) protein-altering)"
             )).font(.headline)
             if variants.isEmpty {
-                Text(c.t("已覆盖区间内未检出与参考构建体不一致的变异。", "No mismatches or indels detected across covered regions.")).foregroundStyle(.green).font(.caption)
+                Text(c.t("已覆盖区间内未检出与参考构建体不一致的变异。", "No mismatches or indels detected across covered regions.")).foregroundStyle(.green).font(.callout)
             } else {
                 ForEach(Array(variants.prefix(100).enumerated()), id: \.offset) { _, v in
                     let effects = (v["cds_effects"] as? [Object] ?? []).map { eff in
@@ -845,9 +845,9 @@ private struct SignalPlot: View {
                         Text(c.t(
                             "[\(span(v["reference_span"]))] \(str(v, "kind")) \(str(v, "reference_base"))→\(str(v, "consensus_base")) · 深度 \(num(v, "depth")) (F\(num(v, "forward_depth"))/R\(num(v, "reverse_depth"))) · Q\(decimal(v["mean_phred"], c.lang))",
                             "[\(span(v["reference_span"]))] \(str(v, "kind")) \(str(v, "reference_base"))→\(str(v, "consensus_base")) · Depth \(num(v, "depth")) (F\(num(v, "forward_depth"))/R\(num(v, "reverse_depth"))) · Q\(decimal(v["mean_phred"], c.lang))"
-                        )).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        )).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         if !effects.isEmpty {
-                            Text(effects).font(.caption.bold())
+                            Text(effects).font(.callout.bold())
                                 .foregroundStyle(effects.contains("silent") ? Color.secondary : Color.red)
                         }
                     }
@@ -891,9 +891,9 @@ private struct SignalPlot: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(c.t("\(fmt) 孔板 Cq / 熔解 / QC 热图",
-                         "\(fmt)-Well Plate Cq / Melt / QC Heatmap")).font(.subheadline.bold())
+                         "\(fmt)-Well Plate Cq / Melt / QC Heatmap")).font(.headline)
                 Spacer()
-                Text(c.t("红框=QC异常 · 紫=对照 · 灰=未检出", "Red ring=QC flag · Purple=Ctrl · Gray=Undet")).font(.caption2).foregroundStyle(.secondary)
+                Text(c.t("红框=QC异常 · 紫=对照 · 灰=未检出", "Red ring=QC flag · Purple=Ctrl · Gray=Undet")).font(.subheadline).foregroundStyle(.secondary)
             }
             ScrollView(.horizontal) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -950,7 +950,7 @@ private struct SignalPlot: View {
                 Text(c.t(
                     "孔 \(str(sel, "well_id")) · 样本 \(str(sel, "sample_id")) / \(str(sel, "assay")) (\(str(sel, "kind"))) · Cq \(decimal(sel["cq"], c.lang)) · 熔解峰 \(peaks.isEmpty ? "无" : peaks) · 状态 \(str(sel, "qc_status"))" + (fl.isEmpty ? "" : " · \(fl)"),
                     "Well \(str(sel, "well_id")) · \(str(sel, "sample_id")) / \(str(sel, "assay")) (\(str(sel, "kind"))) · Cq \(decimal(sel["cq"], c.lang)) · Melt \(peaks.isEmpty ? "none" : peaks) · Status \(str(sel, "qc_status"))" + (fl.isEmpty ? "" : " · \(fl)")
-                )).font(.system(.caption, design: .monospaced)).foregroundStyle(.primary).textSelection(.enabled)
+                )).font(.system(.callout, design: .monospaced)).foregroundStyle(.primary).textSelection(.enabled)
             }
         }
     }
@@ -991,7 +991,7 @@ private struct SignalPlot: View {
             Text(c.t(
                 "输入野生型对照（WT）与编辑样本的 .ab1 测序文件及 20 nt Guide 序列，离线执行 Mott 裁剪、上游对齐与非负最小二乘（NNLS）反卷积估算 Indel 分布与移码敲除率（validation: untested，建议结合 NGS/单克隆复核）。",
                 "Select wild-type control and edited .ab1 traces plus the 20-nt guide spacer for offline Mott trimming, upstream alignment, and NNLS indel deconvolution (validation: untested; confirm by NGS or clone sequencing)."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
                 Button(s.controlURL == nil ? c.t("选择野生型对照 .ab1…", "Choose WT Control .ab1…") : "WT: " + (s.controlURL?.lastPathComponent ?? "")) {
@@ -1026,27 +1026,27 @@ private struct SignalPlot: View {
                 let r2 = (res["model_fit_r_squared"] as? Double).map { String(format: "%.3f", $0) } ?? "-"
                 HStack(spacing: 10) {
                     VStack(alignment: .leading) {
-                        Text(c.t("总编辑效率 (Indel%)", "Editing Efficiency")).font(.caption).foregroundStyle(.secondary)
-                        Text(eff).font(.title3.bold()).foregroundStyle(.blue)
+                        Text(c.t("总编辑效率 (Indel%)", "Editing Efficiency")).font(.callout).foregroundStyle(.secondary)
+                        Text(eff).font(.title2.bold()).foregroundStyle(.blue)
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading) {
-                        Text(c.t("移码敲除率 (KO%)", "Frameshift KO%")).font(.caption).foregroundStyle(.secondary)
-                        Text(ko).font(.title3.bold()).foregroundStyle(.red)
+                        Text(c.t("移码敲除率 (KO%)", "Frameshift KO%")).font(.callout).foregroundStyle(.secondary)
+                        Text(ko).font(.title2.bold()).foregroundStyle(.red)
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading) {
-                        Text(c.t("野生型 (WT%)", "Wild-Type (0 bp)")).font(.caption).foregroundStyle(.secondary)
-                        Text(wt).font(.title3.bold()).foregroundStyle(.green)
+                        Text(c.t("野生型 (WT%)", "Wild-Type (0 bp)")).font(.callout).foregroundStyle(.secondary)
+                        Text(wt).font(.title2.bold()).foregroundStyle(.green)
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading) {
-                        Text(c.t("模型拟合 R²", "Model Fit R²")).font(.caption).foregroundStyle(.secondary)
-                        Text(r2).font(.title3.bold()).foregroundStyle(.primary)
+                        Text(c.t("模型拟合 R²", "Model Fit R²")).font(.callout).foregroundStyle(.secondary)
+                        Text(r2).font(.title2.bold()).foregroundStyle(.primary)
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     Spacer()
                 }
                 Text(c.t(
                     "定向：\(str(res, "edited_orientation")) · 上游基线不一致度 \(decimal(res["upstream_mean_discordance"], c.lang)) · 下游不一致度 \(decimal(res["downstream_mean_discordance"], c.lang)) · 状态 \(str(res, "validation"))",
                     "Orientation: \(str(res, "edited_orientation")) · Upstream discordance \(decimal(res["upstream_mean_discordance"], c.lang)) · Downstream \(decimal(res["downstream_mean_discordance"], c.lang)) · validation: \(str(res, "validation"))"
-                )).font(.caption).foregroundStyle(.secondary)
+                )).font(.callout).foregroundStyle(.secondary)
 
                 Text(c.t("Indel 贡献分布（NNLS 分解）", "Indel Contribution Spectrum (NNLS)")).font(.headline)
                 ScrollView {
@@ -1058,16 +1058,16 @@ private struct SignalPlot: View {
                             let barColor: Color = bp == 0 ? .green : (isFS ? .red : .blue)
                             HStack(spacing: 8) {
                                 Text(bp == 0 ? "WT (0)" : String(format: "%+d bp", bp))
-                                    .font(.system(.caption, design: .monospaced).bold()).frame(width: 60, alignment: .trailing)
+                                    .font(.system(.callout, design: .monospaced).bold()).frame(width: 74, alignment: .trailing)
                                 GeometryReader { geo in
                                     RoundedRectangle(cornerRadius: 3)
                                         .fill(barColor.opacity(0.8))
-                                        .frame(width: max(3, geo.size.width * CGFloat(min(1.0, pct / 100.0))), height: 14)
-                                }.frame(height: 14)
+                                        .frame(width: max(3, geo.size.width * CGFloat(min(1.0, pct / 100.0))), height: 15)
+                                }.frame(height: 15)
                                 Text(String(format: "%.1f%%", pct))
-                                    .font(.system(.caption, design: .monospaced)).frame(width: 48, alignment: .trailing)
+                                    .font(.system(.callout, design: .monospaced)).frame(width: 58, alignment: .trailing)
                                 Text(bp == 0 ? "WT" : (isFS ? c.t("移码", "FS") : c.t("整框", "In-frame")))
-                                    .font(.caption2).foregroundStyle(.secondary).frame(width: 48, alignment: .leading)
+                                    .font(.subheadline).foregroundStyle(.secondary).frame(width: 62, alignment: .leading)
                             }
                         }
                     }
@@ -1075,7 +1075,7 @@ private struct SignalPlot: View {
                 }
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                 Text(((res["warnings"] as? [String] ?? []) + (res["limitations"] as? [String] ?? [])).joined(separator: " · "))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary)
             } else {
                 ReadableEmptyState(
                     icon: "waveform.path.ecg",
@@ -1085,7 +1085,7 @@ private struct SignalPlot: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
-            Text(c.status).font(.caption).foregroundStyle(.secondary)
+            Text(c.status).font(.callout).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 520, idealHeight: 560, alignment: .topLeading)

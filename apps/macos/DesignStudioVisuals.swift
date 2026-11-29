@@ -23,7 +23,7 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
                     .controlSize(.mini)
                     ScrollView {
                         Text(rawText)
-                            .font(.system(.caption, design: .monospaced))
+                            .font(.system(.callout, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(6)
@@ -34,7 +34,7 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
                 .padding(.top, 4)
             } label: {
                 Label(c.t("查看底层代码 / 原始 JSON", "Raw JSON"), systemImage: "chevron.left.forwardslash.chevron.right")
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
             }
             .padding(.top, 4)
@@ -50,18 +50,18 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
     var helpText: String = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(.subheadline, design: .rounded).bold()).foregroundStyle(tint).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1).truncationMode(.tail)
             Text(subtitle.isEmpty ? " " : subtitle)
-                .font(.caption2)
+                .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .opacity(subtitle.isEmpty ? 0 : 1)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .frame(minWidth: 112, minHeight: 60, maxHeight: 60, alignment: .leading)
+        .padding(.horizontal, 11).padding(.vertical, 8)
+        .frame(minWidth: 120, minHeight: 72, maxHeight: 72, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
         .help(helpText.isEmpty ? (subtitle.isEmpty ? "\(title): \(value)" : "\(title): \(value) · \(subtitle)") : helpText)
     }
@@ -156,22 +156,22 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                             let shift = o["buffer_tm_shift_c"] as? Double ?? 0
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text(side.uppercased()).font(.caption.bold())
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                    Text(side.uppercased()).font(.callout.bold())
+                                        .padding(.horizontal, 7).padding(.vertical, 2)
                                         .background(Color.blue.opacity(0.15), in: Capsule())
-                                    Text("5'-\(str(o, "sequence"))-3'").font(.system(.caption, design: .monospaced).bold()).textSelection(.enabled)
+                                    Text("5'-\(str(o, "sequence"))-3'").font(.system(.body, design: .monospaced).bold()).textSelection(.enabled)
                                     Spacer()
                                     Button(c.t("复制", "Copy")) {
                                         NSPasteboard.general.clearContents()
                                         NSPasteboard.general.setString(str(o, "sequence"), forType: .string)
-                                    }.controlSize(.mini)
+                                    }.controlSize(.small)
                                 }
                                 HStack(spacing: 12) {
                                     Text(c.t("Tm \(fmtD(o["tm_c"]))°C（标准 \(fmtD(o["standard_tm_c"]))°C，偏移 \(String(format: "%+.1f", shift))°C）",
                                              "Tm \(fmtD(o["tm_c"]))°C (Std \(fmtD(o["standard_tm_c"]))°C, shift \(String(format: "%+.1f", shift))°C)"))
-                                        .font(.caption)
+                                        .font(.callout)
                                     Text("Len \(num(o, "length_bp")) nt · GC \(fmtD(o["gc_percent"], "%.1f"))% · MW \(fmtD(o["molecular_weight_da"], "%.0f")) Da")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.callout).foregroundStyle(.secondary)
                                 }
                                 HStack(alignment: .top, spacing: 10) {
                                     asciiStructBox(
@@ -202,7 +202,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                         )
                     }
                     if !warnings.isEmpty {
-                        Text(warnings.joined(separator: " · ")).font(.caption).foregroundStyle(.orange)
+                        Text(warnings.joined(separator: " · ")).font(.callout).foregroundStyle(.orange)
                     }
                 }
 
@@ -212,25 +212,25 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     Text(c.t("模拟 PCR 扩增产物（共 \(products.count) 条 · 引物结合位点 \(hits.count) 处）",
                              "In-Silico PCR Products (\(products.count) amplicons · \(hits.count) binding hits)")).font(.headline)
                     if products.isEmpty {
-                        Text(c.t("当前序列与参数下未产生扩增产物。", "No PCR products found with the current template and mismatch settings.")).font(.caption).foregroundStyle(.secondary)
+                        Text(c.t("当前序列与参数下未产生扩增产物。", "No PCR products found with the current template and mismatch settings.")).font(.callout).foregroundStyle(.secondary)
                     } else {
                         ForEach(Array(products.enumerated()), id: \.offset) { idx, prod in
                             HStack {
-                                Text("#\(idx + 1)").font(.caption.bold()).frame(width: 28, alignment: .leading)
-                                Text("\(num(prod, "length_bp")) bp").font(.caption.bold()).foregroundStyle(.blue).frame(width: 68, alignment: .leading)
-                                Text("[\(num(prod, "start")), \(num(prod, "end")))").font(.system(.caption, design: .monospaced)).frame(width: 110, alignment: .leading)
+                                Text("#\(idx + 1)").font(.callout.bold()).frame(width: 34, alignment: .leading)
+                                Text("\(num(prod, "length_bp")) bp").font(.callout.bold()).foregroundStyle(.blue).frame(width: 82, alignment: .leading)
+                                Text("[\(num(prod, "start")), \(num(prod, "end")))").font(.system(.callout, design: .monospaced)).frame(width: 132, alignment: .leading)
                                 Text("Tm \(fmtD(prod["amplicon_tm_c"], "%.1f"))°C · GC \(fmtD(prod["amplicon_gc_percent"], "%.1f"))% · MM \(num(prod, "total_mismatches"))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.callout).foregroundStyle(.secondary)
                                 Spacer()
                                 let amp = str(prod, "amplicon_sequence")
                                 if !amp.isEmpty {
                                     Button(c.t("复制产物", "Copy Amplicon")) {
                                         NSPasteboard.general.clearContents()
                                         NSPasteboard.general.setString(amp, forType: .string)
-                                    }.controlSize(.mini)
+                                    }.controlSize(.small)
                                 }
                             }
-                            .padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                            .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                         }
                     }
                 }
@@ -254,11 +254,11 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
     private func asciiStructBox(title: String, ascii: String, warn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption2.bold()).foregroundStyle(warn ? .orange : .secondary).lineLimit(1).truncationMode(.tail)
+            Text(title).font(.subheadline.bold()).foregroundStyle(warn ? .orange : .secondary).lineLimit(1).truncationMode(.tail)
             VStack(alignment: .leading, spacing: 0) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     Text(ascii.isEmpty ? c.t("无显著二级结构", "No significant structure") : ascii)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(ascii.isEmpty ? .secondary : .primary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: true, vertical: true)
@@ -338,12 +338,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(c.t("50 bp 滑窗 GC% 分布折线图（绿色阴影为目标区间 \(Int(targetGcMin))–\(Int(targetGcMax))%）",
-                                         "50 bp Sliding-Window GC% Profile (Green band: \(Int(targetGcMin))–\(Int(targetGcMax))% target)")).font(.caption.bold())
+                                         "50 bp Sliding-Window GC% Profile (Green band: \(Int(targetGcMin))–\(Int(targetGcMax))% target)")).font(.callout.bold())
                                 Spacer()
-                                Text("\(dna.count) bp").font(.caption2).foregroundStyle(.secondary)
+                                Text("\(dna.count) bp").font(.callout).foregroundStyle(.secondary)
                             }
                             Canvas { ctx, size in
-                                let padL: CGFloat = 32, padR: CGFloat = 10, padT: CGFloat = 10, padB: CGFloat = 18
+                                let padL: CGFloat = 38, padR: CGFloat = 10, padT: CGFloat = 10, padB: CGFloat = 18
                                 let w = max(1, size.width - padL - padR), h = max(1, size.height - padT - padB)
                                 let maxX = CGFloat(max(1, dna.count))
                                 func px(_ pos: Int) -> CGFloat { padL + w * CGFloat(pos) / maxX }
@@ -356,8 +356,8 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     let y = py(tick)
                                     var g = Path(); g.move(to: CGPoint(x: padL, y: y)); g.addLine(to: CGPoint(x: padL + w, y: y))
                                     ctx.stroke(g, with: .color(.secondary.opacity(0.25)), lineWidth: 0.7)
-                                    ctx.draw(Text("\(Int(tick))%").font(.system(size: 8.5, design: .monospaced)).foregroundColor(.secondary),
-                                             at: CGPoint(x: 15, y: y))
+                                    ctx.draw(Text("\(Int(tick))%").font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary),
+                                             at: CGPoint(x: 18, y: y))
                                 }
 
                                 if let first = windows.first {
@@ -369,14 +369,14 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     ctx.stroke(line, with: .color(.blue), lineWidth: 1.8)
                                 }
                             }
-                            .frame(height: 120)
+                            .frame(height: 124)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                         }
                     }
 
                     if !constraints.isEmpty {
-                        Text(c.t("约束求解满足报告", "Constraint Satisfaction Report")).font(.subheadline.bold())
-                        LazyVStack(alignment: .leading, spacing: 4) {
+                        Text(c.t("约束求解满足报告", "Constraint Satisfaction Report")).font(.headline)
+                        LazyVStack(alignment: .leading, spacing: 5) {
                             ForEach(Array(constraints.enumerated()), id: \.offset) { _, row in
                                 CodonConstraintRowView(c: c, row: row, targetGcMin: targetGcMin, targetGcMax: targetGcMax)
                             }
@@ -385,7 +385,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
                     if !dna.isEmpty {
                         HStack {
-                            Text(c.t("优化后 DNA 序列（\(dna.count) bp，已验证翻译 100% 一致）", "Optimized DNA (\(dna.count) bp, 100% back-translation verified)")).font(.caption.bold())
+                            Text(c.t("优化后 DNA 序列（\(dna.count) bp，已验证翻译 100% 一致）", "Optimized DNA (\(dna.count) bp, 100% back-translation verified)")).font(.callout.bold())
                             Spacer()
                             Button(c.t("复制优化 DNA", "Copy DNA")) {
                                 NSPasteboard.general.clearContents()
@@ -393,8 +393,8 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                 c.status = c.t("已复制优化后 DNA 序列", "Copied optimized DNA sequence")
                             }.controlSize(.small)
                         }
-                        Text(dna).font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
-                            .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(dna).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                     }
                 }
@@ -411,13 +411,13 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     }
                     ForEach(Array(issues.prefix(40).enumerated()), id: \.offset) { _, iss in
                         HStack {
-                            Text(str(iss, "severity").uppercased()).font(.caption2.bold())
-                                .foregroundStyle(str(iss, "severity") == "high" ? .red : .orange).frame(width: 50, alignment: .leading)
-                            Text(str(iss, "kind")).font(.caption.bold()).frame(width: 120, alignment: .leading)
-                            Text("[\(num(iss, "start")), \(num(iss, "end")))").font(.system(.caption, design: .monospaced)).frame(width: 90, alignment: .leading)
-                            Text(str(iss, "detail")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(str(iss, "severity").uppercased()).font(.subheadline.bold())
+                                .foregroundStyle(str(iss, "severity") == "high" ? .red : .orange).frame(width: 62, alignment: .leading)
+                            Text(str(iss, "kind")).font(.callout.bold()).frame(width: 142, alignment: .leading)
+                            Text("[\(num(iss, "start")), \(num(iss, "end")))").font(.system(.callout, design: .monospaced)).frame(width: 112, alignment: .leading)
+                            Text(str(iss, "detail")).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                             Spacer()
-                        }.padding(4).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                        }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                     }
                 }
 
@@ -520,17 +520,17 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
             Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(ok ? .green : .orange)
             Text(kind == "hard" ? c.t("硬约束", "HARD") : c.t("软目标", "SOFT"))
-                .font(.caption2.bold())
-                .padding(.horizontal, 5).padding(.vertical, 1.5)
+                .font(.subheadline.bold())
+                .padding(.horizontal, 6).padding(.vertical, 2)
                 .background((kind == "hard" ? Color.red : Color.indigo).opacity(0.13), in: Capsule())
                 .foregroundStyle(kind == "hard" ? .red : .indigo)
-                .frame(width: 48, alignment: .center)
+                .frame(width: 58, alignment: .center)
             Text(friendlyRuleTitle(name))
-                .font(.caption.bold())
-                .frame(width: 175, alignment: .leading)
+                .font(.callout.bold())
+                .frame(width: 196, alignment: .leading)
                 .lineLimit(1)
             Text("\(beforeStr) → \(afterStr)")
-                .font(.system(.caption, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .foregroundStyle(ok ? Color.secondary : Color.orange)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -609,11 +609,11 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     if !blocks.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
-                                Text(c.t("保守区段：", "Conserved blocks:")).font(.caption2.bold()).foregroundStyle(.teal)
+                                Text(c.t("保守区段：", "Conserved blocks:")).font(.callout.bold()).foregroundStyle(.teal)
                                 ForEach(Array(blocks.prefix(20).enumerated()), id: \.offset) { idx, b in
                                     Text("#\(idx + 1) [\(num(b, "start"))–\(num(b, "end"))] \(num(b, "length_bp")) bp")
-                                        .font(.system(.caption2, design: .monospaced))
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .font(.system(.subheadline, design: .monospaced))
+                                        .padding(.horizontal, 7).padding(.vertical, 2.5)
                                         .background(Color.teal.opacity(0.16), in: Capsule())
                                 }
                             }
@@ -622,53 +622,55 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(c.t("彩色碱基对齐矩阵（浅青底=保守区 · A绿 C蓝 G橙 T红）", "Color-Coded Alignment Matrix (Teal tint = Conserved · A/C/G/T)")).font(.caption.bold())
+                            Text(c.t("彩色碱基对齐矩阵（浅青底=保守区 · A绿 C蓝 G橙 T红）", "Color-Coded Alignment Matrix (Teal tint = Conserved · A/C/G/T)")).font(.callout.bold())
                             Spacer()
                             if alnLen > 1200 {
-                                Text(c.t("展示前 1,200 列", "Showing first 1,200 cols")).font(.caption2).foregroundStyle(.secondary)
+                                Text(c.t("展示前 1,200 列", "Showing first 1,200 cols")).font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                         ForEach(blockOffsets, id: \.self) { offset in
                             let end = min(offset + blockWidth, alnLen)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(String(repeating: " ", count: 14) + "\(offset)–\(end)").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.secondary)
-                                ForEach(Array(rowChars.enumerated()), id: \.offset) { _, row in
-                                    let paddedName = String(row.name.prefix(12)).padding(toLength: 13, withPad: " ", startingAt: 0)
-                                    if end <= row.chars.count {
-                                        Text(AttributedString(paddedName + " ") + styledAlignedSlice(row.chars[offset..<end], conservedFlags: consFlags[offset..<end]))
-                                            .font(.system(size: 11, design: .monospaced))
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(String(repeating: " ", count: 14) + "\(offset)–\(end)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                                    ForEach(Array(rowChars.enumerated()), id: \.offset) { _, row in
+                                        let paddedName = String(row.name.prefix(12)).padding(toLength: 13, withPad: " ", startingAt: 0)
+                                        if end <= row.chars.count {
+                                            Text(AttributedString(paddedName + " ") + styledAlignedSlice(row.chars[offset..<end], conservedFlags: consFlags[offset..<end]))
+                                                .font(.system(size: 12.5, design: .monospaced))
+                                        }
                                     }
-                                }
-                                if end <= consChars.count {
-                                    let stars = String((offset..<end).map { consFlags[$0] ? Character("*") : Character("·") })
-                                    Text("Consensus     " + String(consChars[offset..<end]))
-                                        .font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(.primary)
-                                    Text("Conserved     " + stars)
-                                        .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.teal)
+                                    if end <= consChars.count {
+                                        let stars = String((offset..<end).map { consFlags[$0] ? Character("*") : Character("·") })
+                                        Text("Consensus     " + String(consChars[offset..<end]))
+                                            .font(.system(size: 12.5, weight: .bold, design: .monospaced)).foregroundStyle(.primary)
+                                        Text("Conserved     " + stars)
+                                            .font(.system(size: 12, design: .monospaced)).foregroundStyle(.teal)
+                                    }
                                 }
                             }
                             .textSelection(.enabled)
-                            .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                         }
                     }
 
                     if !cands.isEmpty {
-                        Text(c.t("保守区通用引物候选（\(cands.count) 对）", "Universal Conserved Primer Candidates (\(cands.count))")).font(.subheadline.bold())
+                        Text(c.t("保守区通用引物候选（\(cands.count) 对）", "Universal Conserved Primer Candidates (\(cands.count))")).font(.headline)
                         ForEach(Array(cands.prefix(10).enumerated()), id: \.offset) { idx, pair in
                             let f = pair["forward"] as? Object ?? [:], r = pair["reverse"] as? Object ?? [:]
                             HStack {
-                                Text("#\(idx + 1)").font(.caption.bold()).frame(width: 26)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("F: \(str(f, "sequence")) (Tm \(fmtD(f["tm_c"], "%.1f"))°C)").font(.system(.caption, design: .monospaced))
-                                    Text("R: \(str(r, "sequence")) (Tm \(fmtD(r["tm_c"], "%.1f"))°C) · \(num(pair, "product_length")) bp").font(.system(.caption, design: .monospaced))
+                                Text("#\(idx + 1)").font(.callout.bold()).frame(width: 32)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("F: \(str(f, "sequence")) (Tm \(fmtD(f["tm_c"], "%.1f"))°C)").font(.system(.callout, design: .monospaced))
+                                    Text("R: \(str(r, "sequence")) (Tm \(fmtD(r["tm_c"], "%.1f"))°C) · \(num(pair, "product_length")) bp").font(.system(.callout, design: .monospaced))
                                 }
                                 Spacer()
                                 Button(c.t("复制", "Copy")) {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString("F: \(str(f, "sequence"))\nR: \(str(r, "sequence"))", forType: .string)
-                                }.controlSize(.mini)
-                            }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                                }.controlSize(.small)
+                            }.padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                         }
                     }
                 } else {
@@ -756,28 +758,28 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
             Spacer()
         }
         Text(c.t("跨对交叉二聚体 ΔG 热力矩阵（kcal/mol · 绿>-4 黄-4~-6 橙-6~-8 红≤-8）",
-                 "Cross-Pair Heterodimer ΔG Heatmap (kcal/mol · Green>-4, Yellow -4..-6, Orange -6..-8, Red ≤-8)")).font(.caption.bold())
+                 "Cross-Pair Heterodimer ΔG Heatmap (kcal/mol · Green>-4, Yellow -4..-6, Orange -6..-8, Red ≤-8)")).font(.callout.bold())
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 2) {
-                    Text("").frame(width: 78)
+                    Text("").frame(width: 92)
                     ForEach(cappedKeys, id: \.self) { colKey in
-                        Text(String(colKey.prefix(8))).font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                            .frame(width: 44).lineLimit(1)
+                        Text(String(colKey.prefix(8))).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .frame(width: 52).lineLimit(1)
                     }
                 }
                 ForEach(cappedKeys, id: \.self) { rowKey in
                     HStack(spacing: 2) {
-                        Text(String(rowKey.prefix(12))).font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                            .frame(width: 78, alignment: .trailing).lineLimit(1)
+                        Text(String(rowKey.prefix(12))).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .frame(width: 92, alignment: .trailing).lineLimit(1)
                         ForEach(cappedKeys, id: \.self) { colKey in
                             let val = matrix["\(rowKey)|\(colKey)"]
                             ZStack {
                                 RoundedRectangle(cornerRadius: 3).fill(rowKey == colKey ? Color.secondary.opacity(0.18) : dgColor(val))
                                 Text(rowKey == colKey ? "—" : (val.map { String(format: "%.1f", $0) } ?? "·"))
-                                    .font(.system(size: 8.5, design: .monospaced))
+                                    .font(.system(size: 10.5, design: .monospaced))
                             }
-                            .frame(width: 44, height: 22)
+                            .frame(width: 52, height: 26)
                         }
                     }
                 }
@@ -787,17 +789,17 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
 
         if !flagged.isEmpty {
-            Text(c.t("高风险跨对交互（\(flagged.count) 处）", "Flagged Risky Cross-Dimers (\(flagged.count))")).font(.subheadline.bold()).foregroundStyle(.red)
+            Text(c.t("高风险跨对交互（\(flagged.count) 处）", "Flagged Risky Cross-Dimers (\(flagged.count))")).font(.headline).foregroundStyle(.red)
             ForEach(Array(flagged.prefix(15).enumerated()), id: \.offset) { _, item in
                 let f = item["first"] as? Object ?? [:], s = item["second"] as? Object ?? [:]
                 let dm = item["dimer"] as? Object ?? [:]
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("\(str(f, "saved_pair_id")).\(str(f, "side")) × \(str(s, "saved_pair_id")).\(str(s, "side")) · ΔG \(fmtD(dm["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtD(dm["tm_c"], "%.1f"))°C")
-                        .font(.caption.bold())
+                        .font(.callout.bold())
                     if !str(dm, "structure").isEmpty {
-                        Text(str(dm, "structure")).font(.system(size: 9.5, design: .monospaced)).textSelection(.enabled)
+                        Text(str(dm, "structure")).font(.system(size: 11.5, design: .monospaced)).textSelection(.enabled)
                     }
-                }.padding(6).background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+                }.padding(7).background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
             }
         }
     }
@@ -825,12 +827,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
             VStack(alignment: .leading, spacing: 4) {
                 Text(c.t("池 #\(idx + 1) · \(sel.count) 对引物 · 最差 ΔG \(fmtD(pool["worst_verified_dimer_dg_kcal_mol"])) kcal/mol · 损失降幅 \(fmtD(pool["loss_reduction_percent"], "%.1f"))%",
                          "Pool #\(idx + 1) · \(sel.count) pairs · Worst ΔG \(fmtD(pool["worst_verified_dimer_dg_kcal_mol"])) kcal/mol · Loss -\(fmtD(pool["loss_reduction_percent"], "%.1f"))%"))
-                    .font(.caption.bold()).foregroundStyle(.blue)
+                    .font(.callout.bold()).foregroundStyle(.blue)
                 ForEach(Array(sel.prefix(30).enumerated()), id: \.offset) { _, p in
                     Text("• \(str(p, "target_name")): F \(str(p, "forward")) | R \(str(p, "reverse"))")
-                        .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                        .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                 }
-            }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+            }.padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
         }
     }
 }
@@ -916,10 +918,10 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
                     if !overhangs.isEmpty {
                         HStack(spacing: 5) {
-                            Text(c.t("粘性末端：", "Overhangs:")).font(.caption.bold())
+                            Text(c.t("粘性末端：", "Overhangs:")).font(.callout.bold())
                             ForEach(overhangs, id: \.self) { oh in
-                                Text(oh).font(.system(.caption, design: .monospaced).bold())
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                Text(oh).font(.system(.callout, design: .monospaced).bold())
+                                    .padding(.horizontal, 7).padding(.vertical, 2)
                                     .background(Color.indigo.opacity(0.15), in: Capsule())
                             }
                         }
@@ -927,7 +929,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
                     if !primers.isEmpty {
                         HStack {
-                            Text(c.t("克隆扩增引物表（\(primers.count) 条）", "Cloning Primers (\(primers.count))")).font(.subheadline.bold())
+                            Text(c.t("克隆扩增引物表（\(primers.count) 条）", "Cloning Primers (\(primers.count))")).font(.headline)
                             Spacer()
                             Button(c.t("一键复制全部引物 (TSV)", "Copy All Primers (TSV)")) {
                                 let tsv = "Name\tSequence_5to3\tLength\tCore_Tm\tFull_Tm\n" +
@@ -939,23 +941,23 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                         }
                         ForEach(Array(primers.enumerated()), id: \.offset) { _, pr in
                             HStack(spacing: 8) {
-                                Text(pr.name).font(.caption.bold()).frame(width: 110, alignment: .leading).lineLimit(1)
-                                Text(pr.seq).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                                Text("\(pr.seq.count) nt · Tm \(pr.coreTm)/\(pr.fullTm)°C").font(.caption2).foregroundStyle(.secondary)
-                                if !pr.note.isEmpty { Text(pr.note).font(.caption2).foregroundStyle(.teal) }
+                                Text(pr.name).font(.callout.bold()).frame(width: 124, alignment: .leading).lineLimit(1)
+                                Text(pr.seq).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(pr.seq.count) nt · Tm \(pr.coreTm)/\(pr.fullTm)°C").font(.subheadline).foregroundStyle(.secondary)
+                                if !pr.note.isEmpty { Text(pr.note).font(.subheadline).foregroundStyle(.teal) }
                                 Button(c.t("复制", "Copy")) {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString(pr.seq, forType: .string)
-                                }.controlSize(.mini)
-                            }.padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                                }.controlSize(.small)
+                            }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                         }
                     }
 
                     if !domPlans.isEmpty {
-                        Text(c.t("内切位点同义驯化方案（\(domPlans.count) 处）", "Silent Domestication Plans (\(domPlans.count))")).font(.subheadline.bold()).foregroundStyle(.orange)
+                        Text(c.t("内切位点同义驯化方案（\(domPlans.count) 处）", "Silent Domestication Plans (\(domPlans.count))")).font(.headline).foregroundStyle(.orange)
                         ForEach(Array(domPlans.enumerated()), id: \.offset) { _, dp in
                             Text("• \(str(dp, "part_name")) (\(str(dp, "enzyme"))): \(str(dp, "original_codon")) → \(str(dp, "suggested_codon")) (AA \(str(dp, "amino_acid")))")
-                                .font(.system(.caption, design: .monospaced))
+                                .font(.system(.callout, design: .monospaced))
                         }
                     }
                 } else {
@@ -1028,24 +1030,24 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 c.status = c.t("已复制 PCR 预混加样表", "Copied PCR master mix table")
             }.controlSize(.small)
         }
-        Text(c.t("PCR 预混液加样表", "PCR Master Mix Table")).font(.subheadline.bold())
+        Text(c.t("PCR 预混液加样表", "PCR Master Mix Table")).font(.headline)
         ForEach(Array(mm.enumerated()), id: \.offset) { _, row in
             HStack {
-                Text(str(row, "component")).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(fmtD(row["per_rxn_ul"], "%.2f")) µL").font(.system(.caption, design: .monospaced)).frame(width: 72, alignment: .trailing)
-                Text("\(fmtD(row["master_mix_ul"], "%.2f")) µL").font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 82, alignment: .trailing)
-                Text(str(row, "final_conc")).font(.caption2).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
-            }.padding(.horizontal, 6).padding(.vertical, 3).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                Text(str(row, "component")).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(fmtD(row["per_rxn_ul"], "%.2f")) µL").font(.system(.body, design: .monospaced)).frame(width: 88, alignment: .trailing)
+                Text("\(fmtD(row["master_mix_ul"], "%.2f")) µL").font(.system(.body, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 98, alignment: .trailing)
+                Text(str(row, "final_conc")).font(.callout).foregroundStyle(.secondary).frame(width: 108, alignment: .trailing)
+            }.padding(.horizontal, 8).padding(.vertical, 5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
         }
         if !proto.isEmpty {
-            Text(c.t("热循环程序", "Thermocycler Program")).font(.subheadline.bold())
+            Text(c.t("热循环程序", "Thermocycler Program")).font(.headline)
             ForEach(Array(proto.enumerated()), id: \.offset) { _, step in
                 HStack {
-                    Text(str(step, "step")).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(fmtD(step["temp_c"], "%.1f")) °C").font(.system(.caption, design: .monospaced).bold()).frame(width: 68, alignment: .trailing)
-                    Text(step["duration_s"] == nil ? "∞" : "\(num(step, "duration_s")) s").font(.system(.caption, design: .monospaced)).frame(width: 56, alignment: .trailing)
-                    Text("×\(num(step, "cycles"))").font(.caption2).foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
-                }.padding(.horizontal, 6).padding(.vertical, 2)
+                    Text(str(step, "step")).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("\(fmtD(step["temp_c"], "%.1f")) °C").font(.system(.body, design: .monospaced).bold()).frame(width: 82, alignment: .trailing)
+                    Text(step["duration_s"] == nil ? "∞" : "\(num(step, "duration_s")) s").font(.system(.body, design: .monospaced)).frame(width: 68, alignment: .trailing)
+                    Text("×\(num(step, "cycles"))").font(.callout).foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
+                }.padding(.horizontal, 8).padding(.vertical, 3.5)
             }
         }
     }
@@ -1058,32 +1060,32 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
             KpiCard(title: c.t("补水体积", "Water"), value: "\(fmtD(res["water_volume_ul"], "%.2f")) µL", tint: (res["volume_feasible"] as? Bool == true) ? .green : .red)
             Spacer()
         }
-        Text(c.t("载体 / 插入片段摩尔比加样表", "Vector & Insert Pipetting Table")).font(.subheadline.bold())
+        Text(c.t("载体 / 插入片段摩尔比加样表", "Vector & Insert Pipetting Table")).font(.headline)
         ForEach(Array(dnaRows.enumerated()), id: \.offset) { _, row in
             HStack {
-                Text(str(row, "role").uppercased()).font(.caption2.bold()).frame(width: 54, alignment: .leading)
-                Text(str(row, "name")).font(.caption.bold()).frame(width: 100, alignment: .leading)
-                Text("\(num(row, "length_bp")) bp").font(.caption2).frame(width: 62, alignment: .trailing)
-                Text("\(fmtD(row["amount_pmol"], "%.3f")) pmol").font(.system(.caption2, design: .monospaced)).frame(width: 78, alignment: .trailing)
-                Text("\(fmtD(row["required_ng"], "%.1f")) ng").font(.system(.caption2, design: .monospaced)).frame(width: 64, alignment: .trailing)
-                Text("\(fmtD(row["volume_ul"], "%.2f")) µL").font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 64, alignment: .trailing)
-                Text(str(row, "pipette_note")).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-            }.padding(4).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                Text(str(row, "role").uppercased()).font(.subheadline.bold()).frame(width: 64, alignment: .leading)
+                Text(str(row, "name")).font(.callout.bold()).frame(width: 114, alignment: .leading).lineLimit(1)
+                Text("\(num(row, "length_bp")) bp").font(.callout).frame(width: 72, alignment: .trailing)
+                Text("\(fmtD(row["amount_pmol"], "%.3f")) pmol").font(.system(.callout, design: .monospaced)).frame(width: 92, alignment: .trailing)
+                Text("\(fmtD(row["required_ng"], "%.1f")) ng").font(.system(.callout, design: .monospaced)).frame(width: 78, alignment: .trailing)
+                Text("\(fmtD(row["volume_ul"], "%.2f")) µL").font(.system(.callout, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 78, alignment: .trailing)
+                Text(str(row, "pipette_note")).font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
         }
         ForEach(Array(reagents.enumerated()), id: \.offset) { _, r in
             HStack {
-                Text(str(r, "component")).font(.caption)
+                Text(str(r, "component")).font(.body)
                 Spacer()
-                Text("\(fmtD(r["volume_ul"], "%.2f")) µL").font(.system(.caption, design: .monospaced).bold())
-            }.padding(.horizontal, 6)
+                Text("\(fmtD(r["volume_ul"], "%.2f")) µL").font(.system(.body, design: .monospaced).bold())
+            }.padding(.horizontal, 8).padding(.vertical, 2)
         }
-        Text(c.t("孵育条件：", "Incubation: ") + str(res, "incubation_protocol")).font(.caption).foregroundStyle(.secondary)
+        Text(c.t("孵育条件：", "Incubation: ") + str(res, "incubation_protocol")).font(.callout).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private func oligosSection(_ oligos: [Object]) -> some View {
         HStack {
             Text(c.t("引物复溶与稀释表（母液 \(fmtD(res["target_stock_um"], "%.0f")) µM）",
-                     "Oligo Resuspension & Working Dilution (\(fmtD(res["target_stock_um"], "%.0f")) µM Stock)")).font(.subheadline.bold())
+                     "Oligo Resuspension & Working Dilution (\(fmtD(res["target_stock_um"], "%.0f")) µM Stock)")).font(.headline)
             Spacer()
             Button(c.t("复制厂商订购表", "Copy Order Sheet")) {
                 NSPasteboard.general.clearContents()
@@ -1094,28 +1096,28 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         ForEach(Array(oligos.enumerated()), id: \.offset) { _, o in
             let wd = o["working_dilution"] as? Object ?? [:]
             HStack {
-                Text(str(o, "name")).font(.caption.bold()).frame(width: 95, alignment: .leading)
-                Text(str(o, "sequence")).font(.system(.caption2, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(fmtD(o["yield_nmol"], "%.1f")) nmol").font(.caption2).frame(width: 58, alignment: .trailing)
-                Text("+\(fmtD(o["resuspension_buffer_ul"], "%.1f")) µL TE").font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 82, alignment: .trailing)
+                Text(str(o, "name")).font(.callout.bold()).frame(width: 110, alignment: .leading).lineLimit(1)
+                Text(str(o, "sequence")).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(fmtD(o["yield_nmol"], "%.1f")) nmol").font(.callout).frame(width: 70, alignment: .trailing)
+                Text("+\(fmtD(o["resuspension_buffer_ul"], "%.1f")) µL TE").font(.system(.callout, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 98, alignment: .trailing)
                 Text(c.t("工作液 \(fmtD(wd["stock_ul"], "%.1f"))+\(fmtD(wd["water_ul"], "%.1f")) µL",
-                         "Work \(fmtD(wd["stock_ul"], "%.1f"))+\(fmtD(wd["water_ul"], "%.1f")) µL")).font(.caption2).foregroundStyle(.secondary)
-            }.padding(4).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                         "Work \(fmtD(wd["stock_ul"], "%.1f"))+\(fmtD(wd["water_ul"], "%.1f")) µL")).font(.subheadline).foregroundStyle(.secondary)
+            }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
         }
     }
 
     @ViewBuilder private func plateSection(_ wells: [Object]) -> some View {
-        Text(c.t("孔板排布明细（前 \(min(wells.count, 48)) / \(wells.count) 孔）", "Assigned Wells (showing \(min(wells.count, 48)) / \(wells.count))")).font(.subheadline.bold())
+        Text(c.t("孔板排布明细（前 \(min(wells.count, 48)) / \(wells.count) 孔）", "Assigned Wells (showing \(min(wells.count, 48)) / \(wells.count))")).font(.headline)
         ForEach(Array(wells.prefix(48).enumerated()), id: \.offset) { _, w in
             HStack {
-                Text(str(w, "well_id")).font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 36, alignment: .leading)
-                Text(str(w, "role").uppercased()).font(.caption2.bold()).frame(width: 62, alignment: .leading)
-                Text(str(w, "sample_name")).font(.caption).frame(width: 120, alignment: .leading)
-                Text(str(w, "assay_name")).font(.caption).foregroundStyle(.secondary).frame(width: 100, alignment: .leading)
+                Text(str(w, "well_id")).font(.system(.callout, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 44, alignment: .leading)
+                Text(str(w, "role").uppercased()).font(.subheadline.bold()).frame(width: 72, alignment: .leading)
+                Text(str(w, "sample_name")).font(.callout).frame(width: 132, alignment: .leading).lineLimit(1)
+                Text(str(w, "assay_name")).font(.callout).foregroundStyle(.secondary).frame(width: 112, alignment: .leading).lineLimit(1)
                 Text("MM \(fmtD(w["master_mix_ul"], "%.1f")) + Tpl \(fmtD(w["template_ul"], "%.1f")) = \(fmtD(w["total_ul"], "%.1f")) µL")
-                    .font(.system(.caption2, design: .monospaced))
+                    .font(.system(.callout, design: .monospaced))
                 Spacer()
-            }.padding(.horizontal, 6).padding(.vertical, 2).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+            }.padding(.horizontal, 8).padding(.vertical, 4).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
         }
     }
 }

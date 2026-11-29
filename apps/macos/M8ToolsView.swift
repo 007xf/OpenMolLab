@@ -295,11 +295,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
 
                 if m8.gelClickMode == "marker" {
-                    Text("bp").font(.caption)
-                    TextField("3000", text: $m8.gelNextMarkerBp).frame(width: 68).font(.system(.caption, design: .monospaced))
+                    Text("bp").font(.callout)
+                    TextField("3000", text: $m8.gelNextMarkerBp).frame(width: 68).font(.system(.callout, design: .monospaced))
                 } else if m8.gelClickMode == "sample" {
-                    TextField(c.t("泳道", "Lane"), text: $m8.gelNextSampleLane).frame(width: 72).font(.caption)
-                    TextField(c.t("名称", "Label"), text: $m8.gelNextSampleLabel).frame(width: 88).font(.caption)
+                    TextField(c.t("泳道", "Lane"), text: $m8.gelNextSampleLane).frame(width: 72).font(.callout)
+                    TextField(c.t("名称", "Label"), text: $m8.gelNextSampleLabel).frame(width: 88).font(.callout)
                 }
 
                 Spacer()
@@ -328,10 +328,10 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 Text(m8.gelImageName.isEmpty
                      ? c.t("拖入本地 PNG/JPEG 凝胶照片，或点击“打开凝胶照片”", "Drop local PNG/JPEG gel photo here, or click Open Gel Photo")
                      : "\(m8.gelImageName) · M:\(m8.gelMarkers.count) · S:\(m8.gelSamples.count)")
-                    .font(.caption.bold())
+                    .font(.callout.bold())
                     .lineLimit(1)
                 Spacer()
-                Text(c.t("图像仅存本机", "Local only")).font(.caption2).foregroundStyle(.secondary)
+                Text(c.t("图像仅存本机", "Local only")).font(.subheadline).foregroundStyle(.secondary)
             }
 
             ZStack {
@@ -358,12 +358,12 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                         .stroke(Color.yellow.opacity(0.85), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
 
                                         Text(c.t("加样孔 y₀", "Wells y₀"))
-                                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                             .foregroundStyle(.yellow)
-                                            .position(x: 36, y: max(10, CGFloat(m8.gelWellYNorm) * geo.size.height - 8))
+                                            .position(x: 42, y: max(11, CGFloat(m8.gelWellYNorm) * geo.size.height - 9))
 
                                         // Marker pins (cyan) with vertical label de-overlapping
-                                        let markerYs = relaxPinLabelYs(m8.gelMarkers.map { CGFloat($0.yNorm) * geo.size.height }, minY: 12, maxY: max(20, geo.size.height - 12), minGap: 13)
+                                        let markerYs = relaxPinLabelYs(m8.gelMarkers.map { CGFloat($0.yNorm) * geo.size.height }, minY: 13, maxY: max(22, geo.size.height - 13), minGap: 16)
                                         ForEach(Array(m8.gelMarkers.enumerated()), id: \.element.id) { idx, pin in
                                             let px = CGFloat(pin.xNorm) * geo.size.width
                                             let py = CGFloat(pin.yNorm) * geo.size.height
@@ -374,19 +374,19 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                             }
                                             .stroke(Color.cyan, lineWidth: 2.0)
                                             Text("\(pin.sizeBp)")
-                                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                                .padding(.horizontal, 3).padding(.vertical, 1)
+                                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 4).padding(.vertical, 1)
                                                 .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
                                                 .foregroundStyle(.cyan)
-                                                .position(x: min(geo.size.width - 26, px + 36), y: ly)
+                                                .position(x: min(geo.size.width - 30, px + 40), y: ly)
                                         }
 
                                         // Sample pins (bright green) + live estimated bp with vertical de-overlapping
-                                        let sampleYs = relaxPinLabelYs(m8.gelSamples.map { max(12, CGFloat($0.yNorm) * geo.size.height - 11) }, minY: 12, maxY: max(20, geo.size.height - 12), minGap: 14)
+                                        let sampleYs = relaxPinLabelYs(m8.gelSamples.map { max(13, CGFloat($0.yNorm) * geo.size.height - 12) }, minY: 13, maxY: max(22, geo.size.height - 13), minGap: 16)
                                         ForEach(Array(m8.gelSamples.enumerated()), id: \.element.id) { idx, pin in
                                             let px = CGFloat(pin.xNorm) * geo.size.width
                                             let py = CGFloat(pin.yNorm) * geo.size.height
-                                            let ly = idx < sampleYs.count ? sampleYs[idx] : max(12, py - 11)
+                                            let ly = idx < sampleYs.count ? sampleYs[idx] : max(13, py - 12)
                                             let estLabel: String = {
                                                 if idx < sizedList.count, let bp = sizedList[idx]["estimated_bp_int"] as? Int {
                                                     return "\(pin.label): \(bp) bp"
@@ -398,11 +398,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                                 .frame(width: 8, height: 8)
                                                 .position(x: px, y: py)
                                             Text(estLabel)
-                                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 5).padding(.vertical, 1.5)
                                                 .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
                                                 .foregroundStyle(.green)
-                                                .position(x: min(geo.size.width - 46, max(46, px)), y: ly)
+                                                .position(x: min(geo.size.width - 52, max(52, px)), y: ly)
                                         }
                                     }
                                     .allowsHitTesting(false)
@@ -422,7 +422,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                         Text(c.t(
                             "拖拽本地 PNG / JPEG 电泳凝胶照片到此处\n或点击上方“打开凝胶照片” / “载入示例凝胶”",
                             "Drag a local PNG / JPEG agarose gel photo here\nor click Open Gel Photo / Demo Gel above"
-                        )).font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                        )).font(.callout).multilineTextAlignment(.center).foregroundStyle(.secondary)
                     }.padding()
                 }
             }
@@ -449,30 +449,30 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
             // Expected bands comparison bar
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(c.t("预期条带比对", "Expected Compare")).font(.caption.bold()).fixedSize()
+                    Text(c.t("预期条带比对", "Expected Compare")).font(.callout.bold()).fixedSize()
                     ScrollableStringTabBar(options: [
                         ("manual", c.t("手动 bp", "Manual bp")),
                         ("digest", c.t("虚拟酶切", "Digest")),
                         ("pcr", "PCR"),
                     ], selection: $m8.gelExpectedMode)
-                    Text("±%").font(.caption).fixedSize()
-                    TextField("10", text: $m8.gelTolerancePct).frame(width: 36).font(.caption)
+                    Text("±%").font(.callout).fixedSize()
+                    TextField("10", text: $m8.gelTolerancePct).frame(width: 36).font(.callout)
                 }
                 if m8.gelExpectedMode == "manual" {
                     TextField(c.t("逗号分隔预期大小 (bp)，如 2686, 1500, 800（可留空）", "Comma-separated expected bp, e.g. 2686, 1500, 800 (optional)"),
-                              text: $m8.gelExpectedManual).font(.system(.caption, design: .monospaced))
+                              text: $m8.gelExpectedManual).font(.system(.callout, design: .monospaced))
                 } else if m8.gelExpectedMode == "digest" {
                     HStack {
-                        Text(c.t("限制酶", "Enzymes")).font(.caption)
-                        TextField("EcoRI,PstI", text: $m8.gelExpectedEnzymes).font(.system(.caption, design: .monospaced))
+                        Text(c.t("限制酶", "Enzymes")).font(.callout)
+                        TextField("EcoRI,PstI", text: $m8.gelExpectedEnzymes).font(.system(.callout, design: .monospaced))
                         if c.sid.isEmpty {
-                            Text(c.t("（请先在主窗打开序列）", "(Open a sequence first)")).font(.caption2).foregroundStyle(.orange)
+                            Text(c.t("（请先在主窗打开序列）", "(Open a sequence first)")).font(.subheadline).foregroundStyle(.orange)
                         }
                     }
                 } else {
                     HStack {
-                        TextField("Forward 5'-3'", text: $m8.gelExpectedFwd).font(.system(.caption, design: .monospaced))
-                        TextField("Reverse 5'-3'", text: $m8.gelExpectedRev).font(.system(.caption, design: .monospaced))
+                        TextField("Forward 5'-3'", text: $m8.gelExpectedFwd).font(.system(.callout, design: .monospaced))
+                        TextField("Reverse 5'-3'", text: $m8.gelExpectedRev).font(.system(.callout, design: .monospaced))
                     }
                 }
             }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -483,7 +483,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text(c.t(
                         "使用步骤：\n1. 打开或拖入凝胶照片（或点“载入示例凝胶”体验）。\n2. 在图上标出至少 3 条 Marker 条带（自动按 Ladder 预设步进 bp）和任意样本条带。\n3. 点击“计算条带大小”获取校准 R²、实测 bp 及与预期酶切/PCR 条带的偏差。",
                         "Quick Guide:\n1. Open or drop a local gel photo (or click Demo Gel).\n2. Click at least 3 Marker bands (auto-advancing through your chosen Ladder) and any Sample bands.\n3. Click Size Bands to compute calibration R², estimated bp, and expected digest/PCR deltas."
-                    )).font(.caption).foregroundStyle(.secondary)
+                    )).font(.callout).foregroundStyle(.secondary)
                     Spacer()
                 }.padding(8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -515,19 +515,19 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
 
                 if !warnings.isEmpty {
                     Text(warnings.joined(separator: " · "))
-                        .font(.caption2.bold()).foregroundStyle(.orange)
+                        .font(.subheadline.bold()).foregroundStyle(.orange)
                         .padding(5).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
                 }
                 if !expList.isEmpty {
                     Text(c.t("预期条带 (\(str(expObj, "source"))): ", "Expected (\(str(expObj, "source"))): ")
                          + expList.map(String.init).joined(separator: ", ") + " bp")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(c.t("样本条带测算结果（\(sized.count) 条）", "Sized Sample Bands (\(sized.count))")).font(.caption.bold())
+                        Text(c.t("样本条带测算结果（\(sized.count) 条）", "Sized Sample Bands (\(sized.count))")).font(.callout.bold())
                         ForEach(Array(sized.enumerated()), id: \.offset) { _, row in
                             let est = (row["estimated_bp"] as? Double).map { String(format: "%.1f bp", $0) } ?? "—"
                             let extrap = (row["extrapolated"] as? Bool) == true
@@ -535,15 +535,15 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             let dPct = row["delta_percent"] as? Double
                             let ok = row["within_tolerance"] as? Bool
                             HStack(spacing: 6) {
-                                Text("\(str(row, "lane")) · \(str(row, "label"))").font(.caption.bold())
+                                Text("\(str(row, "lane")) · \(str(row, "label"))").font(.callout.bold())
                                 Spacer()
-                                Text(est).font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.green)
+                                Text(est).font(.system(.callout, design: .monospaced).bold()).foregroundStyle(.green)
                                 if extrap {
-                                    Text(c.t("外推", "EXTRAP")).font(.caption2.bold()).foregroundStyle(.orange)
+                                    Text(c.t("外推", "EXTRAP")).font(.subheadline.bold()).foregroundStyle(.orange)
                                 }
                                 if let expBp, let dPct {
                                     Text(String(format: "vs %d bp (%+.1f%%)", expBp, dPct))
-                                        .font(.system(.caption2, design: .monospaced))
+                                        .font(.system(.subheadline, design: .monospaced))
                                         .foregroundStyle(ok == true ? .green : .orange)
                                 }
                             }
@@ -556,10 +556,10 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                     let fitBp = (r["linear_fit_bp"] as? Double).map { String(format: "%.0f", $0) } ?? "—"
                                     let pct = (r["residual_percent"] as? Double).map { String(format: "%+.1f%%", $0) } ?? "—"
                                     Text("#\(num(r, "index"))  \(num(r, "standard_bp")) bp  (y=\(String(format: "%.1f", r["y"] as? Double ?? 0)))  fit=\(fitBp) bp  Δ=\(pct)")
-                                        .font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+                                        .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                 }
                             }
-                        }.font(.caption)
+                        }.font(.callout)
 
                         RawJSONDisclosure(c: c, rawText: pretty(m8.gelResult))
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
@@ -589,12 +589,12 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     }
 
     private func gelMetricBox(_ title: String, _ val: String, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            Text(val).font(.system(.caption, design: .monospaced).bold()).foregroundStyle(accent).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            Text(val).font(.system(size: 13.5, weight: .bold, design: .monospaced)).foregroundStyle(accent).lineLimit(1).truncationMode(.tail)
         }
-        .padding(.horizontal, 9).padding(.vertical, 5)
-        .frame(minWidth: 88, minHeight: 44, maxHeight: 44, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .frame(minWidth: 100, minHeight: 56, maxHeight: 56, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         .help("\(title): \(val)")
     }
@@ -770,7 +770,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                 benchMetric(c.t("称量质量 (mg)", "Mass (mg)"), String(format: "%.3f mg", m8.solResult["mass_mg"] as? Double ?? 0), .green)
                                 benchMetric(c.t("摩尔量 (mol)", "Moles"), String(format: "%.4e", m8.solResult["moles"] as? Double ?? 0), .purple)
                             }
-                            Text(str(m8.solResult, "instruction")).font(.caption).textSelection(.enabled)
+                            Text(str(m8.solResult, "instruction")).font(.callout).textSelection(.enabled)
                         } else if mode == "c1v1" {
                             HStack(spacing: 12) {
                                 benchMetric(c.t("母液体积 V₁", "Stock V₁"), String(format: "%.2f µL (%.4f mL)", m8.solResult["stock_volume_ul"] as? Double ?? 0, m8.solResult["stock_volume_ml"] as? Double ?? 0), .blue)
@@ -781,17 +781,17 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             Text(c.t(
                                 "Tube 1 初始配制 \(String(format: "%.2f", m8.solResult["tube1_initial_volume_ul"] as? Double ?? 0)) µL；后续每管先加 \(String(format: "%.2f", m8.solResult["diluent_per_tube_ul"] as? Double ?? 0)) µL 稀释液，再从上一管移取 \(String(format: "%.2f", m8.solResult["transfer_volume_ul"] as? Double ?? 0)) µL 混匀。",
                                 "Start Tube 1 with \(String(format: "%.2f", m8.solResult["tube1_initial_volume_ul"] as? Double ?? 0)) µL; add \(String(format: "%.2f", m8.solResult["diluent_per_tube_ul"] as? Double ?? 0)) µL diluent to subsequent tubes and transfer \(String(format: "%.2f", m8.solResult["transfer_volume_ul"] as? Double ?? 0)) µL serially."
-                            )).font(.caption.bold())
+                            )).font(.callout.bold())
                             ForEach(Array(series.enumerated()), id: \.offset) { _, row in
                                 Text("\(str(row, "tube")) · \(String(format: "%.4g", row["concentration"] as? Double ?? 0)) \(str(row, "unit")) (\(String(format: "%.4g", row["fold_from_start"] as? Double ?? 1))×) · transfer \(String(format: "%.2f", row["transfer_from_prev_ul"] as? Double ?? 0)) µL + diluent \(String(format: "%.2f", row["diluent_ul"] as? Double ?? 0)) µL → remain \(String(format: "%.2f", row["remaining_volume_ul"] as? Double ?? 0)) µL")
-                                    .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                    .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             }
                         }
                         rawJSONDisclosure(m8.solResult)
                     } else {
                         Text(c.t("设置参数后点击上方按钮，查看称量质量、母液稀释或梯度移液步骤表。",
                                  "Configure parameters and click Compute to calculate reagent mass, C₁V₁ dilution, or serial transfer steps."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -854,13 +854,13 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                         }
                         if !warns.isEmpty {
                             Text(c.t("纯度提示：", "Purity warnings: ") + warns.joined(separator: " · "))
-                                .font(.caption.bold()).foregroundStyle(.orange)
+                                .font(.callout.bold()).foregroundStyle(.orange)
                         }
                         rawJSONDisclosure(m8.ndResult)
                     } else {
                         Text(c.t("输入 NanoDrop A260/A280/A230 或浓度后点击计算，查看纯度警告、摩尔浓度与拷贝数/µL。",
                                  "Enter NanoDrop A260/A280/A230 or concentration and click Compute for purity warnings, molarity, and copies/µL."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -916,7 +916,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     } else {
                         Text(c.t("设置菌液 OD₆₀₀ 或涂板菌落参数后点击计算，查看稀释方案或转化效率（CFU/µg DNA）。",
                                  "Enter OD₆₀₀ or colony counts and click Compute for dilution volumes or transformation efficiency (CFU/µg DNA)."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -936,16 +936,16 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                         .buttonStyle(.borderedProminent).disabled(c.busy)
                 }
                 HStack(spacing: 8) {
-                    Text(c.t("转子半径 r (cm)", "Radius (cm)")).font(.caption); TextField("8.4", text: $m8.cfgRadiusCm).frame(width: 55)
+                    Text(c.t("转子半径 r (cm)", "Radius (cm)")).font(.callout); TextField("8.4", text: $m8.cfgRadiusCm).frame(width: 55)
                     Menu(c.t("常用转子", "Rotors")) {
                         Button(c.t("台式微量离心机 (8.4 cm)", "Microcentrifuge 24×1.5mL (8.4 cm)")) { m8.cfgRadiusCm = "8.4" }
                         Button(c.t("96孔微板转子 (12.5 cm)", "Microplate Rotor (12.5 cm)")) { m8.cfgRadiusCm = "12.5" }
                         Button(c.t("50 mL 水平转子 (16.0 cm)", "50 mL Swinging Bucket (16.0 cm)")) { m8.cfgRadiusCm = "16.0" }
                     }.fixedSize(horizontal: true, vertical: false)
                     if m8.cfgDirection == "rpm_to_rcf" {
-                        Text("RPM").font(.caption); TextField("13000", text: $m8.cfgRPM).frame(width: 72)
+                        Text("RPM").font(.callout); TextField("13000", text: $m8.cfgRPM).frame(width: 72)
                     } else {
-                        Text("RCF (g)").font(.caption); TextField("15871", text: $m8.cfgRCF).frame(width: 72)
+                        Text("RCF (g)").font(.callout); TextField("15871", text: $m8.cfgRCF).frame(width: 72)
                     }
                     Spacer(minLength: 0)
                 }
@@ -958,12 +958,12 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             benchMetric("RCF (×g)", String(format: "%.1f × g", m8.cfgResult["rcf_g"] as? Double ?? 0), .green)
                             benchMetric(c.t("半径", "Radius"), String(format: "%.1f cm", m8.cfgResult["radius_cm"] as? Double ?? 0), .purple)
                         }
-                        Text(str(m8.cfgResult, "formula")).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                        Text(str(m8.cfgResult, "formula")).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                         rawJSONDisclosure(m8.cfgResult)
                     } else {
                         Text(c.t("选择转子半径并输入 RPM 或 RCF 后点击换算。",
                                  "Choose rotor radius and enter RPM or RCF, then click Convert."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -1012,12 +1012,12 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                     .font(.system(.body, design: .monospaced).bold()).foregroundStyle(.blue)
                             }.padding(5).background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
                         }
-                        Text(str(m8.bufResult, "notes")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(str(m8.bufResult, "notes")).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                         rawJSONDisclosure(m8.bufResult)
                     } else {
                         Text(c.t("选择常用标准缓冲液与配制体积后点击“按体积缩放配方”，支持一键复制称量清单。",
                                  "Select a standard buffer/media and target volume, then click Scale Recipe."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(.secondary)
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -1025,12 +1025,12 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     }
 
     private func benchMetric(_ title: String, _ value: String, _ accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(.callout, design: .monospaced).bold()).foregroundStyle(accent).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 13.5, weight: .bold, design: .monospaced)).foregroundStyle(accent).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .frame(minWidth: 100, minHeight: 48, maxHeight: 48, alignment: .leading)
+        .padding(.horizontal, 11).padding(.vertical, 7)
+        .frame(minWidth: 110, minHeight: 58, maxHeight: 58, alignment: .leading)
         .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
         .help("\(title): \(value)")
     }
@@ -1129,7 +1129,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(c.t("本地自动热备与轮转快照管理", "Local SQLite Hot Backups & Rotation")).font(.title3.bold())
+                Text(c.t("本地自动热备与轮转快照管理", "Local SQLite Hot Backups & Rotation")).font(.title2.bold())
                 Spacer()
                 Button(c.t("刷新", "Refresh")) { c.work(c.t("读取热备列表", "List hot backups")) { try await refreshBackups() } }
                 Button(c.t("关闭", "Close")) { nav.showHotBackups = false }.keyboardShortcut(.cancelAction)
@@ -1138,11 +1138,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
             Text(c.t(
                 "基于在线 sqlite3.backup() 无锁热备并校验全部 SHA-256，快照保存在工作区同级隔离目录，恢复严格写入全新目录，绝不覆盖当前活跃数据。",
                 "Uses online sqlite3.backup() with full SHA-256 verification into a sibling directory; restores strictly to a new folder and never overwrites the active workspace."
-            )).font(.caption).foregroundStyle(.secondary)
+            )).font(.callout).foregroundStyle(.secondary)
 
             if !m8.backupDir.isEmpty {
                 Text(c.t("热备目录：", "Backup dir: ") + m8.backupDir)
-                    .font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
             }
 
             HStack {
@@ -1155,7 +1155,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
             }
 
             if !m8.backupMessage.isEmpty {
-                Text(m8.backupMessage).font(.caption).foregroundStyle(.green)
+                Text(m8.backupMessage).font(.callout).foregroundStyle(.green)
             }
 
             ScrollView {
@@ -1176,9 +1176,9 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                         let kb = String(format: "%.1f KB", Double(bytes) / 1024.0)
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(str(row, "name")).font(.system(.caption, design: .monospaced).bold())
+                                Text(str(row, "name")).font(.system(.callout, design: .monospaced).bold())
                                 Text("\(str(row, "created_at")) · \(num(row, "files")) files · \(kb) · db:\(String(str(row, "db_sha256").prefix(12)))")
-                                    .font(.caption2).foregroundStyle(.secondary)
+                                    .font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button(c.t("恢复到新目录…", "Restore to New Folder…")) {
