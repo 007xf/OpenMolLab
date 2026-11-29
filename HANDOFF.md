@@ -1,6 +1,6 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.13.1，2026-11-29（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环、App 内零浏览器原生打印与 PDF 导出、11 格式分发包 + Primer Premier 6 风格单/双侧联动引物微调、智能体调优与一键入库 + 环状质粒缩放平移与双链序列拖拽框选 + 全应用零裸 JSON 结构化可视化 + 80 ms 极速原生悬浮提示 + 后端/前端大文件模块化拆分 + 无 `primer3-py` 可选引擎友好降级全部落地）。** 此目录是 OneDrive 上的源码工作目录，已初始化**仅本地 Git 仓库**（无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.13.1，2026-11-29（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环、App 内零浏览器原生打印与 PDF 导出、11 格式分发包 + Primer Premier 6 风格单/双侧联动引物微调、智能体调优与一键入库 + 环状质粒缩放平移与双链序列拖拽框选 + 全应用零裸 JSON 结构化可视化 + 80 ms 极速原生悬浮提示 + 后端/前端大文件模块化拆分 + 无 `primer3-py` 可选引擎友好降级 + 10万 bp 重复模板模拟 PCR 有界加速 + 全仓 BLAST+ 中文/空格路径兼容 + 47 项独立黑盒验收 0 问题全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
 
 ## 产品目标
 
@@ -84,8 +84,14 @@ rm -rf "$qa"
   - `mypy openmollab`（全部 **69** 个 Python 源码文件）：**0 错误、0 `# type: ignore`**；
   - Swift 5 `xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors`（全部 **28** 个 Swift 文件，冷缓存）：**0 告警、0 错误**；
   - 完整 `pytest -q`（含 14 项架构契约守卫 + `test_r5_baseline.py` + `test_optional_engines.py` + `test_experiment_plans.py`（含 To-Do↔实测归档闭环全链路）+ `test_m3_extensions.py` + `test_pipelines.py` + `test_m5_distribution.py` + 真实 `Primer3 2.6.1`、`BLAST+ 2.17.0+`、`MAFFT v7.526`、`cryptography 46.0.7`）：**290/290 全部通过**（0 失败、0 跳过）；
-  - `services/api/scripts/smoke_backend.py`：**`"status": "ok"`**；`tools/build-source-archive.py`：**202 源文件归档完整性 PASS**；`openapi.json`：**155 条路径与在线应用字节级一致**；
-  - **`OpenMolLab 0.13.1 Dev.app` 实包终验**：`codesign --verify --strict` **PASS**（build `18`，共享开发工作区 `~/.local/share/openmollab-dev-0.13`）；隔离 `/tmp` 中英双语 `--smoke --lang zh` 与 `--smoke --lang en` 均 **PASS**；临时 `.venv` 与所有缓存已清理。
+  - `services/api/scripts/smoke_backend.py`：**`"status": "ok"`**；`services/api/scripts/smoke_ui.mjs`（Headless Chrome Web UI）：**`"status": "ok"`**；`tools/build-source-archive.py`：**202 源文件归档完整性 PASS**；`openapi.json`：**155 条路径与在线应用字节级一致**；
+  - **收尾修复项（均已回归与黑盒复测通过）**：
+    - ORF & 酶切页 `HSplitView` 顶部对齐与弹性列表高度修复（`apps/macos/DesignStudio.swift`）；
+    - 10 万 bp 串联重复序列模拟 PCR 有界化与热力学缓存（`engines.py`：`MAX_PCR_HITS_PER_STRAND=500` / `MAX_PCR_PRODUCTS=200` + `bisect_left`，耗时从 `>45s` 超时降至 `0.027s`）；
+    - 全仓 BLAST+ 中文与空格路径兼容（`references.py` 新增 `_is_blast_safe_path` / `blast_db_prefix`，覆盖 `make_index`、`indexed_search`、`primer_workflows.py`、`rna_regulation.py`、`crispr.py`）；
+    - `GET /api/v1/capabilities` 与 `experiment_plans.SUPPORTED_EXPORT_FORMATS` 统一暴露完整 11 种导出格式（含 `todo_html` / `todo_markdown` / `todo_csv`，并同步更新 `test_experiment_plans.py`）；
+  - **独立黑盒验收套件（`acceptance/`）**：新增不触碰项目自带测试的黑盒验收脚本（`acceptance/run_all.py` + `acceptance/REPORT.md`），实测 **47/47 全部通过、0 失败、0 遗留问题**（覆盖 A 启动/空目录/OS 级 `sandbox-exec` 断网、B 10 条经典引物与 `primer3-py` 最大 `|ΔTm|=0.0005 °C` 及 HTTP/CLI/MCP 三入口逐字段一致、C 26 项异常输入与 7 项中文+空格路径含 `makeblastdb`+`blastn`、D 实时计数与 5 项 README 功能、E 500 次连续压测 RSS 净增 `+0.05 MB` 与 `SIGKILL` 恢复、F 全部 35 组细分功能矩阵）；
+  - **`OpenMolLab 0.13.1 Dev.app` 实包终验**：位于本地 `~/Developer/OpenMolLab/OpenMolLab 0.13.1 Dev.app`，`find ... -flags +dataless` 为 **`0`**，`codesign --verify --deep --strict` **PASS**（build `18`，共享开发工作区 `~/.local/share/openmollab-dev-0.13`）；隔离 `/tmp` 中英双语 `--smoke`（`OPENMOLLAB_LANGUAGE=zh|en`）均 **PASS**；临时 `.venv` 与所有缓存已清理。
 
 ## 发布前最后两项待办（所有者决策与实机验收）
 

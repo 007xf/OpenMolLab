@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_APP = Path.home() / "Developer" / "OpenMolLab-build" / "OpenMolLab 0.13.1 Dev.app"
+DEFAULT_APP = Path(os.environ.get("OPENMOLLAB_ACCEPTANCE_APP") or (REPO_ROOT / "OpenMolLab 0.13.1 Dev.app"))
 APP_BINARY = DEFAULT_APP / "Contents" / "MacOS" / "OpenMolLab"
 APP_PYTHON = DEFAULT_APP / "Contents" / "Resources" / "PythonRuntime" / "bin" / "python3.13"
 BLAST_BIN_DIR = Path.home() / ".local" / "share" / "openmollab-tools" / "blast-2.17.0" / "bin"

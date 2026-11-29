@@ -14,7 +14,7 @@
 
 ## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
 
-OneDrive 项目目录中的现行开发版为 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。
+当前项目目录中的现行开发版为 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。
 
 本应用采用**零成本开源本地 ad-hoc 签名**（不使用付费 Apple Developer ID 签名与 Apple 公证）。在新 Mac 上通过 `.dmg` 或 `.app` 首次打开时，如遇 macOS Gatekeeper 提示“无法验证开发者”或“已损坏”，请按以下任一方式放行：
 
