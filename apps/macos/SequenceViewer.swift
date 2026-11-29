@@ -500,14 +500,14 @@ enum SequenceSearchEngine {
             Text(c.t("1 框 (+1)", "1 Frame (+1)")).tag(1)
             Text(c.t("3 框 (+1/+2/+3)", "3 Frames (+1/+2/+3)")).tag(3)
             Text(c.t("6 框 (±1..±3)", "6 Frames (±1..±3)")).tag(6)
-        }.frame(width: 170)
+        }.frame(width: 198)
     }
 
     private var rowWidthPicker: some View {
         Picker(c.t("每行", "Row"), selection: $v.basesPerRow) {
             Text("60 bp").tag(60)
             Text("90 bp").tag(90)
-        }.frame(width: 102)
+        }.frame(width: 120)
     }
 
     var body: some View {

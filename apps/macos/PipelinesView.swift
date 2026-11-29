@@ -488,14 +488,14 @@ import SwiftUI
                         Text("BsmBI").tag("BsmBI")
                         Text("BbsI").tag("BbsI")
                         Text("Esp3I").tag("Esp3I")
-                    }.frame(width: 120)
+                    }.frame(width: 136)
                 }
                 Picker(c.t("聚合酶", "Poly"), selection: $st.g2pPolymerase) {
                     Text("Q5").tag("Q5")
                     Text("Phusion").tag("Phusion")
                     Text("KAPA HiFi").tag("KAPA_HiFi")
                     Text("Taq").tag("Taq")
-                }.frame(width: 120)
+                }.frame(width: 156)
             }
             TextField(c.t("构筑物名称（可选）", "Construct name (optional)"), text: $st.g2pConstructName)
             Toggle(c.t("自动保存构筑物与血缘到当前项目", "Save assembled construct & lineage to active project"), isOn: $st.g2pSaveToProject)
@@ -541,7 +541,7 @@ import SwiftUI
                         Text("Q5").tag("Q5")
                         Text("Phusion").tag("Phusion")
                         Text("KAPA HiFi").tag("KAPA_HiFi")
-                    }.frame(width: 120)
+                    }.frame(width: 156)
                 }
                 Toggle(c.t("保存预期突变体构筑物到当前项目", "Save expected mutant construct to active project"), isOn: $st.m2vSaveMutant)
                     .disabled(nav.pid.isEmpty)

@@ -403,7 +403,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                             Button("#\(baseIdx) \(str(hp, "iupac_code")) (\(str(hp, "primary_base"))/\(str(hp, "secondary_base")) \(ratioStr))") {
                                 m.traceOffset = max(0, min(max(0, total - 500), pkLoc - 220))
                                 m.traceHighlightSample = pkLoc
-                            }.buttonStyle(.bordered).controlSize(.mini).tint(.orange)
+                            }.buttonStyle(.bordered).controlSize(.small).tint(.orange)
                         }
                     }
                 }
@@ -702,7 +702,7 @@ private struct SignalPlot: View {
                 Picker(c.t("裁剪阈值", "Cutoff"), selection: $s.errorCutoff) {
                     Text("Q13 (p=0.05)").tag(0.05)
                     Text("Q20 (p=0.01)").tag(0.01)
-                }.frame(width: 150).disabled(!s.enableTrim)
+                }.frame(width: 174).disabled(!s.enableTrim)
                 Spacer()
                 Button(c.t("拼接并核验", "Assemble & Verify")) {
                     let ids = Array(s.selectedArchivedIDs).sorted()

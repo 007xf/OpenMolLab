@@ -138,19 +138,28 @@ extension Dictionary where Key == String, Value == Any {
     var helpText: String = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1).truncationMode(.tail)
-            Text(subtitle.isEmpty ? " " : subtitle)
-                .font(.system(size: 11.5))
+        VStack(alignment: .center, spacing: 4) {
+            Text(title)
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+            Text(value)
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
                 .truncationMode(.tail)
-                .opacity(subtitle.isEmpty ? 0 : 1)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
-        .padding(.horizontal, 11).padding(.vertical, 8)
-        .frame(minWidth: 120, minHeight: 72, maxHeight: 72, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .frame(minWidth: 128, minHeight: 72, maxHeight: 76, alignment: .center)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .help(helpText.isEmpty ? (subtitle.isEmpty ? "\(title): \(value)" : "\(title): \(value) · \(subtitle)") : helpText)
     }
 }

@@ -212,13 +212,13 @@ import SwiftUI
     }
 
     private func wpMetric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(size: 13.5, weight: .bold, design: .monospaced)).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .center, spacing: 3) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .bold, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.82).truncationMode(.tail)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .frame(minWidth: 108, minHeight: 58, maxHeight: 58, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(minWidth: 114, minHeight: 62, maxHeight: 62, alignment: .center)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
         .help("\(title): \(value)")
     }
 }
@@ -580,7 +580,7 @@ struct IsoformDraftItem: Identifiable {
                 Picker(c.t("模式", "Mode"), selection: $iso.mode) {
                     Text(c.t("特异性模式（仅扩增目标）", "Specific (Target Only)")).tag("specific")
                     Text(c.t("区分模式（共同引物电泳区分）", "Discriminating (Shared Primers + Gel)")).tag("discriminating")
-                }.frame(width: 290)
+                }.frame(width: 332)
                 if iso.mode == "specific" && !iso.items.isEmpty {
                     Picker(c.t("目标异构体", "Target"), selection: $iso.targetIndex) {
                         ForEach(Array(iso.items.enumerated()), id: \.offset) { idx, item in

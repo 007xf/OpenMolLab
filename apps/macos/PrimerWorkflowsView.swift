@@ -314,7 +314,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Picker("", selection: $w.manualStrand) {
                     Text(c.t("正链 (+)", "Fwd (+)")).tag(1)
                     Text(c.t("反链 (-)", "Rev (-)")).tag(-1)
-                }.labelsHidden().frame(width: 88).onChange(of: w.manualStrand) { _, _ in
+                }.labelsHidden().frame(width: 104).onChange(of: w.manualStrand) { _, _ in
                     if !c.sid.isEmpty && !c.busy {
                         c.work(c.t("切换链向评估", "Eval strand")) { try await runManualEval() }
                     }
@@ -342,7 +342,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Text("±30 bp").tag("30")
                 Text("±60 bp").tag("60")
                 Text("±100 bp").tag("100")
-            }.labelsHidden().frame(width: 74)
+            }.labelsHidden().frame(width: 102)
 
             Button {
                 c.work(c.t("智能搜索最高分引物", "Auto-optimize primer")) { try await runManualOptimize(targetReverse: false) }
@@ -370,7 +370,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Text("Taq").tag("taq")
                 Text("KAPA HiFi").tag("kapa_hifi")
                 Text("PrimeSTAR").tag("primestar_gxl")
-            }.frame(width: 122)
+            }.frame(width: 152)
             Text(c.t("目标 Tm", "Tm")).font(.callout).fixedSize()
             TextField("60", text: $w.manualTargetTm).frame(width: 38).font(.callout)
             Text(c.t("错配≤", "MM≤")).font(.callout).fixedSize()
@@ -448,7 +448,7 @@ struct ManualPrimerSnapshot: Equatable {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString("F: \(pair.forward)\nR: \(pair.reverse)", forType: .string)
                 c.status = c.t("已复制 F+R 引物对", "Copied F+R primer pair")
-            }.controlSize(.mini).fixedSize()
+            }.controlSize(.small).fixedSize()
         }
         .padding(.horizontal, 9).padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -472,7 +472,7 @@ struct ManualPrimerSnapshot: Equatable {
                     } else {
                         jumpManual(start: st, length: ln, strand: strnd)
                     }
-                }.controlSize(.mini)
+                }.controlSize(.small)
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
@@ -558,7 +558,7 @@ struct ManualPrimerSnapshot: Equatable {
                     Text(c.t("蛋白反译", "Protein")).tag("protein")
                     Text("IUPAC DNA").tag("iupac")
                     Text(c.t("多序列 (FASTA/NAME=SEQ)", "MSA Sequences")).tag("msa")
-                }.frame(width: 225)
+                }.frame(width: 258)
                 Text(c.t("最大简并度", "Max Deg")); TextField("64", text: $w.degMaxDegeneracy).frame(width: 48)
                 Text(c.t("3′ 锚定 bp", "3′ Anchor")); TextField("5", text: $w.degThreePrimeExact).frame(width: 38)
                 Text(c.t("目标 Tm", "Tm")); TextField("58", text: $w.degTargetTm).frame(width: 42)
@@ -587,7 +587,7 @@ struct ManualPrimerSnapshot: Equatable {
                     Text(c.t("双链全覆盖", "Bidirectional")).tag("both")
                     Text(c.t("仅正向", "Forward Only")).tag("forward")
                     Text(c.t("仅反向", "Reverse Only")).tag("reverse")
-                }.frame(width: 170)
+                }.frame(width: 192)
                 Text(c.t("目标 Tm", "Tm")); TextField("58", text: $w.walkTargetTm).frame(width: 44)
                 Spacer()
                 if !w.walkOrderCSV.isEmpty {
@@ -619,7 +619,7 @@ struct ManualPrimerSnapshot: Equatable {
                         Text(c.t("全巢式 (Nested)", "Full Nested")).tag("nested")
                         Text(c.t("半巢式 (共用正向)", "Semi-Nested (Fwd)")).tag("semi_nested_forward")
                         Text(c.t("半巢式 (共用反向)", "Semi-Nested (Rev)")).tag("semi_nested_reverse")
-                    }.frame(width: 210)
+                    }.frame(width: 236)
                     Spacer()
                     Button(c.t("设计巢式引物", "Design Nested PCR")) {
                         c.work(c.t("巢式 PCR 设计", "Nested PCR")) { try await runNested() }
@@ -648,13 +648,13 @@ struct ManualPrimerSnapshot: Equatable {
                     Text(c.t("侧翼 + 等位基因特异", "Both (Flanking + ARMS)")).tag("both")
                     Text(c.t("仅侧翼扩增", "Flanking Only")).tag("flanking")
                     Text(c.t("仅 ARMS 等位基因特异", "ARMS Allele-Specific")).tag("allele_specific")
-                }.frame(width: 215)
+                }.frame(width: 254)
                 Picker(c.t("人工错配", "Destab. MM"), selection: $w.snpMismatch) {
                     Text(c.t("自动 (-2/-3)", "Auto (-2/-3)")).tag("auto")
                     Text(c.t("倒数第 2 位 (-2)", "Penultimate (-2)")).tag("penultimate_2")
                     Text(c.t("倒数第 3 位 (-3)", "Antepenultimate (-3)")).tag("antepenultimate_3")
                     Text(c.t("无额外错配", "None")).tag("none")
-                }.frame(width: 175)
+                }.frame(width: 212)
                 Spacer()
                 Button(c.t("设计 SNP 分型引物", "Design SNP Primers")) {
                     c.work(c.t("SNP 分型引物设计", "SNP genotyping")) { try await runSNP() }
@@ -1281,7 +1281,7 @@ struct ManualPrimerSnapshot: Equatable {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(seqStr, forType: .string)
                     c.status = c.t("已复制引物序列", "Copied primer sequence")
-                }.controlSize(.mini).fixedSize()
+                }.controlSize(.small).fixedSize()
             }
             if let onQuickOptimize {
                 Button {
@@ -1289,7 +1289,7 @@ struct ManualPrimerSnapshot: Equatable {
                 } label: {
                     Label(c.t("调优", "Opt"), systemImage: "sparkles")
                 }
-                .controlSize(.mini)
+                .controlSize(.small)
                 .disabled(c.busy)
                 .fixedSize()
             }
@@ -1356,37 +1356,40 @@ struct ManualPrimerSnapshot: Equatable {
     }
 
     private var nudgeControlsBar: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 3) {
-                Text("5′").font(.subheadline.bold()).foregroundStyle(.secondary)
-                Button(c.t("◀ 延伸", "◀ Ext")) {
-                    if strand >= 0 { onNudge(-1, 1) } else { onNudge(0, 1) }
-                }.controlSize(.mini)
-                Button(c.t("缩短 ▶", "Trim ▶")) {
-                    if strand >= 0 { onNudge(1, -1) } else { onNudge(0, -1) }
-                }.controlSize(.mini).disabled(length <= 8)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    Text("5′").font(.callout.bold()).foregroundStyle(.secondary)
+                    Button(c.t("◀ 延伸", "◀ Ext")) {
+                        if strand >= 0 { onNudge(-1, 1) } else { onNudge(0, 1) }
+                    }.controlSize(.small)
+                    Button(c.t("缩短 ▶", "Trim ▶")) {
+                        if strand >= 0 { onNudge(1, -1) } else { onNudge(0, -1) }
+                    }.controlSize(.small).disabled(length <= 8)
+                }
+                Divider().frame(height: 16)
+                HStack(spacing: 4) {
+                    Text(c.t("滑动", "Slide")).font(.callout.bold()).foregroundStyle(.secondary)
+                    Button("◀◀ -5") { onNudge(-5, 0) }.controlSize(.small)
+                    Button("◀ -1") { onNudge(-1, 0) }.controlSize(.small)
+                    Button("+1 ▶") { onNudge(1, 0) }.controlSize(.small)
+                    Button("+5 ▶▶") { onNudge(5, 0) }.controlSize(.small)
+                }
+                Divider().frame(height: 16)
+                HStack(spacing: 4) {
+                    Text("3′").font(.callout.bold()).foregroundStyle(.green)
+                    Button(c.t("◀ 缩短", "◀ Trim")) {
+                        if strand >= 0 { onNudge(0, -1) } else { onNudge(1, -1) }
+                    }.controlSize(.small).disabled(length <= 8)
+                    Button(c.t("延伸 ▶", "Ext ▶")) {
+                        if strand >= 0 { onNudge(0, 1) } else { onNudge(-1, 1) }
+                    }.controlSize(.small)
+                }
+                Divider().frame(height: 16)
+                Text(c.t("点击任意碱基定位 · 深色=3′ 5bp 锚定区", "Click any base to jump · Dark=3′ 5bp anchor"))
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
-            Divider().frame(height: 14)
-            HStack(spacing: 3) {
-                Text(c.t("滑动", "Slide")).font(.subheadline.bold()).foregroundStyle(.secondary)
-                Button("◀◀ -5") { onNudge(-5, 0) }.controlSize(.mini)
-                Button("◀ -1") { onNudge(-1, 0) }.controlSize(.mini)
-                Button("+1 ▶") { onNudge(1, 0) }.controlSize(.mini)
-                Button("+5 ▶▶") { onNudge(5, 0) }.controlSize(.mini)
-            }
-            Divider().frame(height: 14)
-            HStack(spacing: 3) {
-                Text("3′").font(.subheadline.bold()).foregroundStyle(.green)
-                Button(c.t("◀ 缩短", "◀ Trim")) {
-                    if strand >= 0 { onNudge(0, -1) } else { onNudge(1, -1) }
-                }.controlSize(.mini).disabled(length <= 8)
-                Button(c.t("延伸 ▶", "Ext ▶")) {
-                    if strand >= 0 { onNudge(0, 1) } else { onNudge(-1, 1) }
-                }.controlSize(.mini)
-            }
-            Spacer(minLength: 4)
-            Text(c.t("点击任意碱基定位 · 深色=3′ 5bp 锚定区", "Click any base to jump · Dark=3′ 5bp anchor"))
-                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            .padding(.vertical, 1)
         }
     }
 }
@@ -1554,12 +1557,12 @@ struct ManualPrimerSnapshot: Equatable {
                         let rSt = num(r, "start")
                         let rLn = max(8, str(r, "sequence").count)
                         onLoadPairToDual(fSt, fLn, rSt, rLn)
-                    }.controlSize(.mini).buttonStyle(.borderedProminent).tint(.teal)
+                    }.controlSize(.small).buttonStyle(.borderedProminent).tint(.teal)
                     Button(c.t("复制引物对", "Copy Pair")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString("F: \(str(f, "sequence"))\nR: \(str(r, "sequence"))", forType: .string)
                         c.status = c.t("已复制反配对引物", "Copied matched primer pair")
-                    }.controlSize(.mini)
+                    }.controlSize(.small)
                 }
                 Text("F: \(str(f, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                 Text("R: \(str(r, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)

@@ -340,7 +340,7 @@ import UniformTypeIdentifiers
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 4) {
                                     ForEach(w.assayHints.prefix(10), id: \.self) { a in
-                                        Button(a) { w.referenceAssay = a }.controlSize(.mini)
+                                        Button(a) { w.referenceAssay = a }.controlSize(.small)
                                     }
                                 }
                             }.frame(height: 22)
@@ -352,7 +352,7 @@ import UniformTypeIdentifiers
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 4) {
                                     ForEach(w.sampleHints.prefix(10), id: \.self) { s in
-                                        Button(s) { w.calibratorSample = s }.controlSize(.mini)
+                                        Button(s) { w.calibratorSample = s }.controlSize(.small)
                                     }
                                 }
                             }.frame(height: 22)

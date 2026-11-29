@@ -275,13 +275,13 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Picker(c.t("Marker 预设", "Ladder"), selection: $m8.gelLadderPreset) {
                         ForEach(M8ToolsState.ladderPresets, id: \.id) { Text($0.name).tag($0.id) }
                         Text(c.t("自定义 Ladder", "Custom Ladder")).tag("custom")
-                    }.frame(width: 215).onChange(of: m8.gelLadderPreset) { _, _ in m8.syncNextMarkerBp() }
+                    }.frame(width: 242).onChange(of: m8.gelLadderPreset) { _, _ in m8.syncNextMarkerBp() }
                     Picker(c.t("校准", "Fit"), selection: $m8.gelMethod) {
                         Text(c.t("自动 (PCHIP)", "Auto (PCHIP)")).tag("auto")
                         Text("PCHIP").tag("piecewise_monotone")
                         Text(c.t("对数线性", "Log-Linear")).tag("log_linear")
                         Text(c.t("对数二次", "Log-Quad")).tag("log_quadratic")
-                    }.frame(width: 150)
+                    }.frame(width: 176)
                     Spacer(minLength: 0)
                 }
             }
@@ -589,13 +589,13 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     }
 
     private func gelMetricBox(_ title: String, _ val: String, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-            Text(val).font(.system(size: 13.5, weight: .bold, design: .monospaced)).foregroundStyle(accent).lineLimit(1).truncationMode(.tail)
+        VStack(alignment: .center, spacing: 3) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            Text(val).font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.82).truncationMode(.tail)
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .frame(minWidth: 100, minHeight: 56, maxHeight: 56, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(minWidth: 114, minHeight: 62, maxHeight: 62, alignment: .center)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
         .help("\(title): \(val)")
     }
 
@@ -726,11 +726,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text(c.t("目标浓度", "Conc")); TextField("50", text: $m8.solTargetConc).frame(width: 60)
                     Picker("", selection: $m8.solTargetConcUnit) {
                         ForEach(["M", "mM", "uM", "nM"], id: \.self) { Text($0).tag($0) }
-                    }.frame(width: 68)
+                    }.labelsHidden().frame(width: 78)
                     Text(c.t("体积", "Vol")); TextField("500", text: $m8.solTargetVol).frame(width: 60)
                     Picker("", selection: $m8.solTargetVolUnit) {
                         ForEach(["L", "mL", "uL"], id: \.self) { Text($0).tag($0) }
-                    }.frame(width: 66)
+                    }.labelsHidden().frame(width: 78)
                     Spacer()
                     Button(c.t("计算称量质量", "Compute Mass")) { c.work(c.t("溶液称量计算", "Solution mass")) { try await runSolution() } }
                         .buttonStyle(.borderedProminent).disabled(c.busy)
@@ -738,11 +738,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
             } else if m8.solMode == "c1v1" {
                 HStack {
                     Text("C₁"); TextField("1", text: $m8.solC1).frame(width: 55)
-                    Picker("", selection: $m8.solC1Unit) { ForEach(["M", "mM", "uM", "nM"], id: \.self) { Text($0).tag($0) } }.frame(width: 66)
+                    Picker("", selection: $m8.solC1Unit) { ForEach(["M", "mM", "uM", "nM"], id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(width: 78)
                     Text("→ C₂"); TextField("50", text: $m8.solC2).frame(width: 55)
-                    Picker("", selection: $m8.solC2Unit) { ForEach(["M", "mM", "uM", "nM"], id: \.self) { Text($0).tag($0) } }.frame(width: 66)
+                    Picker("", selection: $m8.solC2Unit) { ForEach(["M", "mM", "uM", "nM"], id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(width: 78)
                     Text("V₂"); TextField("100", text: $m8.solV2).frame(width: 55)
-                    Picker("", selection: $m8.solV2Unit) { ForEach(["L", "mL", "uL"], id: \.self) { Text($0).tag($0) } }.frame(width: 66)
+                    Picker("", selection: $m8.solV2Unit) { ForEach(["L", "mL", "uL"], id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(width: 78)
                     Spacer()
                     Button(c.t("计算稀释体积", "Compute C₁V₁")) { c.work(c.t("C1V1 稀释计算", "C1V1 dilution")) { try await runSolution() } }
                         .buttonStyle(.borderedProminent).disabled(c.busy)
@@ -807,7 +807,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text("RNA (40)").tag("RNA")
                     Text("ssOligo (33)").tag("ssOligo")
                     Text(c.t("蛋白 A280", "Protein A280")).tag("protein_a280")
-                }.frame(width: 155)
+                }.frame(width: 192)
                 Text("A260"); TextField("2.0", text: $m8.ndA260).frame(width: 48)
                 Text("A280"); TextField("1.08", text: $m8.ndA280).frame(width: 48)
                 Text("A230"); TextField("0.95", text: $m8.ndA230).frame(width: 48)
@@ -1025,13 +1025,13 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     }
 
     private func benchMetric(_ title: String, _ value: String, _ accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(size: 13.5, weight: .bold, design: .monospaced)).foregroundStyle(accent).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+        VStack(alignment: .center, spacing: 3) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.82).truncationMode(.tail).textSelection(.enabled)
         }
-        .padding(.horizontal, 11).padding(.vertical, 7)
-        .frame(minWidth: 110, minHeight: 58, maxHeight: 58, alignment: .leading)
-        .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(minWidth: 116, minHeight: 62, maxHeight: 62, alignment: .center)
+        .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
         .help("\(title): \(value)")
     }
 

@@ -276,7 +276,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
             HStack {
                 TextField(c.t("库标识", "Key"),text:$state.draftKey).frame(width:110)
                 TextField(c.t("库标题", "Title"),text:$state.draftTitle)
-                Picker(c.t("格式", "Format"),selection:$state.fileFormat) { Text("FASTA").tag("fasta"); Text("GenBank").tag("genbank") }.frame(width:130)
+                Picker(c.t("格式", "Format"),selection:$state.fileFormat) { Text("FASTA").tag("fasta"); Text("GenBank").tag("genbank") }.frame(width:156)
                 Button(c.t("从文件归档新版本…", "Archive New Version…")) { c.work(c.t("归档参考库", "Archive library")) { try await saveNewVersion() } }
             }
             Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)

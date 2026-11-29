@@ -60,7 +60,7 @@ extension DesignStudioView {
                         Text(c.t("双向均生成", "Both")).tag("both")
                         Text(c.t("背靠背 Q5", "Back-to-Back (Q5)")).tag("back_to_back")
                         Text(c.t("重叠 QuikChange", "Overlapping (QuikChange)")).tag("overlapping")
-                    }.frame(width: 190)
+                    }.frame(width: 238)
                 }
                 HStack {
                     Text(c.t("可选 CDS 校验起止", "Optional CDS [start, end)")); TextField(c.t("起", "Start"), text: $s.mutCdsStart).frame(width: 60); TextField(c.t("止", "End"), text: $s.mutCdsEnd).frame(width: 60)
@@ -116,11 +116,11 @@ extension DesignStudioView {
                         } else {
                             Picker(c.t("酶", "Enzyme"), selection: $s.ggEnzyme) {
                                 ForEach(["BsaI", "BsmBI", "Esp3I", "BbsI", "PaqCI", "SapI"], id: \.self) { Text($0).tag($0) }
-                            }.frame(width: 112)
+                            }.frame(width: 130)
                             Picker(c.t("模式", "Mode"), selection: $s.ggMode) {
                                 Text(c.t("标准高保真", "High-Fidelity")).tag("scarred")
                                 Text(c.t("无缝", "Seamless")).tag("seamless")
-                            }.frame(width: 130)
+                            }.frame(width: 160)
                             TextField("6", text: $s.ggOptCount).frame(width: 34)
                             Button(c.t("优选末端", "Opt Overhangs")) {
                                 c.work(c.t("Pryor 256×256 末端优选", "Optimize GG overhangs")) { try await runOptimizeGGOverhangs() }
@@ -155,18 +155,18 @@ extension DesignStudioView {
                     Picker(c.t("输入类型", "Input"), selection: $s.codonInputIsDNA) {
                         Text(c.t("蛋白质氨基酸序列", "Protein (AA)")).tag(false)
                         Text(c.t("DNA 编码序列 (CDS)", "DNA CDS")).tag(true)
-                    }.frame(width: 205)
+                    }.frame(width: 236)
                     Picker(c.t("宿主", "Host"), selection: $s.codonHost) {
                         Text("E. coli").tag("ecoli")
                         Text("Yeast").tag("yeast")
                         Text("Human").tag("human")
                         Text("Mouse").tag("mouse")
                         Text("CHO").tag("cho")
-                    }.frame(width: 125)
+                    }.frame(width: 145)
                     Picker(c.t("求解器", "Solver"), selection: $s.codonSolver) {
                         Text("DP+SA").tag("dp_sa")
                         Text(c.t("贪心", "Greedy")).tag("greedy")
-                    }.frame(width: 125)
+                    }.frame(width: 150)
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 8) {
@@ -214,7 +214,7 @@ extension DesignStudioView {
                         Text("SpCas9 (NGG)").tag("SpCas9")
                         Text("SaCas9 (NNGRRT)").tag("SaCas9")
                         Text("Cas12a (TTTV)").tag("Cas12a")
-                    }.frame(width: 185)
+                    }.frame(width: 215)
                     .onChange(of: s.crisprNuclease) { _, next in
                         if next == "Cas12a" && s.crisprVector != "cas12a_bbsi" {
                             s.crisprVector = "cas12a_bbsi"
@@ -226,11 +226,11 @@ extension DesignStudioView {
                         Text("pX330 / BbsI").tag("px330_bbsi")
                         Text("lentiCRISPR / BsmBI").tag("lenticrispr_bsmbi")
                         Text("Cas12a / BbsI").tag("cas12a_bbsi")
-                    }.frame(width: 175)
+                    }.frame(width: 216)
                     Picker("tracrRNA", selection: $s.crisprTracr) {
                         Text("Chen2013").tag("Chen2013")
                         Text("Hsu2013").tag("Hsu2013")
-                    }.frame(width: 145)
+                    }.frame(width: 165)
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 10) {
@@ -359,7 +359,7 @@ extension DesignStudioView {
                         Text(c.t("通用 CSV", "Generic CSV")).tag("generic")
                         Text("IDT TSV").tag("idt")
                         Text("GenScript CSV").tag("genscript")
-                    }.frame(width: 170)
+                    }.frame(width: 212)
                     Spacer()
                     Button(c.t("计算复溶体积与订购单", "Compute Resuspension")) { c.work(c.t("引物复溶计算", "Oligo resuspension")) { try await runWetlabOligos() } }
                         .buttonStyle(.borderedProminent).disabled(c.busy)
@@ -372,17 +372,17 @@ extension DesignStudioView {
                     Picker(c.t("规格", "Format"), selection: $s.wlPlateFormat) {
                         Text(c.t("96 孔板", "96-well")).tag("96")
                         Text(c.t("384 孔板", "384-well")).tag("384")
-                    }.frame(width: 110)
+                    }.frame(width: 140)
                     Picker(c.t("排布", "Fill"), selection: $s.wlPlateFillOrder) {
                         Text(c.t("按行", "Row")).tag("row")
                         Text(c.t("按列", "Column")).tag("column")
-                    }.frame(width: 98)
+                    }.frame(width: 126)
                     Picker(c.t("酶", "Pol"), selection: $s.wlPoly) {
                         Text("Q5").tag("Q5")
                         Text("Phusion").tag("Phusion")
                         Text("Taq").tag("Taq")
                         Text("KAPA").tag("KAPA_HiFi")
-                    }.frame(width: 110)
+                    }.frame(width: 132)
                     Text("Ta°C"); TextField("62", text: $s.wlPlateAnnealTm).frame(width: 38)
                     Spacer()
                     Button(c.t("生成板图与工作站表", "Generate Plate")) {
@@ -456,7 +456,7 @@ extension DesignStudioView {
                     Text("MUSCLE v5").tag("muscle")
                     Text(c.t("内置 UPGMA 渐进迭代", "Built-in UPGMA Progressive")).tag("progressive")
                     Text("Center-Star").tag("center_star")
-                }.frame(width: 240)
+                }.frame(width: 286)
                 Spacer()
                 Button(c.t("执行多序列比对", "Run MSA")) { c.work(c.t("多序列比对", "Run MSA")) { try await runMSA(designPrimers: false) } }
                     .disabled(s.msaInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)

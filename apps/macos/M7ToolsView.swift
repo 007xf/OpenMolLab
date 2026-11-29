@@ -145,13 +145,13 @@ enum M7SubTab: String, CaseIterable, Identifiable {
     }
 
     private func metricPill(_ label: String, _ value: String, color: Color = .primary) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.system(size: 13.5, weight: .bold)).foregroundStyle(color).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+        VStack(alignment: .center, spacing: 3) {
+            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.82).truncationMode(.tail).textSelection(.enabled)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .frame(minWidth: 108, minHeight: 58, maxHeight: 58, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(minWidth: 114, minHeight: 62, maxHeight: 62, alignment: .center)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
         .help("\(label): \(value)")
     }
 
@@ -196,7 +196,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Picker("", selection: $m7.bsStrand) {
                     Text(c.t("正链", "Sense")).tag("sense")
                     Text(c.t("反链", "Anti")).tag("antisense")
-                }.frame(width: 82)
+                }.labelsHidden().frame(width: 98)
                 Text("Tm").font(.callout); TextField("58", text: $m7.bsTargetTm).frame(width: 40)
                 Spacer(minLength: 4)
                 Button(c.t("设计 BSP/MSP 引物", "Design Primers")) {
@@ -264,12 +264,12 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 HStack {
                     Text("M: " + String(mSeq.prefix(95)) + (mSeq.count > 95 ? "…" : "")).font(.system(.subheadline, design: .monospaced))
                     Spacer()
-                    Button(c.t("复制 M", "Copy M")) { copyText(mSeq) }.controlSize(.mini)
+                    Button(c.t("复制 M", "Copy M")) { copyText(mSeq) }.controlSize(.small)
                 }
                 HStack {
                     Text("U: " + String(uSeq.prefix(95)) + (uSeq.count > 95 ? "…" : "")).font(.system(.subheadline, design: .monospaced))
                     Spacer()
-                    Button(c.t("复制 U", "Copy U")) { copyText(uSeq) }.controlSize(.mini)
+                    Button(c.t("复制 U", "Copy U")) { copyText(uSeq) }.controlSize(.small)
                 }
             }
             .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -298,7 +298,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Text("#\(num(cand, "rank")) BSP · \(num(cand, "amplicon_length_bp")) bp · \(num(cand, "cpg_sites_in_amplicon_count")) CpGs").font(.callout.bold())
                 Spacer()
                 Text(String(format: "ΔTm %.2f°C · Het %.2f kcal/mol", cand["delta_tm_c"] as? Double ?? 0, cand["heterodimer_dg_kcal_mol"] as? Double ?? 0)).font(.subheadline).foregroundStyle(.secondary)
-                Button(c.t("复制", "Copy")) { copyText("BSP_F\t\(str(f, "sequence"))\nBSP_R\t\(str(r, "sequence"))") }.controlSize(.mini)
+                Button(c.t("复制", "Copy")) { copyText("BSP_F\t\(str(f, "sequence"))\nBSP_R\t\(str(r, "sequence"))") }.controlSize(.small)
             }
             Text("F (CpG=\(num(f, "cpg_count")), C→T=\(num(f, "non_cpg_converted_count")), Tm \(String(format: "%.1f", f["tm_c"] as? Double ?? 0))°C): \(str(f, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
             Text("R (CpG=\(num(r, "cpg_count")), C→T=\(num(r, "non_cpg_converted_count")), Tm \(String(format: "%.1f", r["tm_c"] as? Double ?? 0))°C): \(str(r, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
@@ -320,7 +320,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Spacer()
                 Button(c.t("复制 4 条", "Copy 4")) {
                     copyText("MSP_MF\t\(str(mf, "sequence"))\nMSP_MR\t\(str(mr, "sequence"))\nMSP_UF\t\(str(uf, "sequence"))\nMSP_UR\t\(str(ur, "sequence"))")
-                }.controlSize(.mini)
+                }.controlSize(.small)
             }
             Text("M-F (\(num(mp, "amplicon_length_bp")) bp, 3'CpG@\(num(mf, "closest_cpg_from_3p_nt"))): \(str(mf, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.blue).textSelection(.enabled)
             Text("M-R (3'CpG@\(num(mr, "closest_cpg_from_3p_nt"))): \(str(mr, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.blue).textSelection(.enabled)
@@ -359,7 +359,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                     Picker(c.t("FIP/BIP 连接子", "Linker"), selection: $m7.lampLinker) {
                         Text(c.t("无 (直接拼接)", "None")).tag("")
                         Text("TTTT").tag("TTTT")
-                    }.frame(width: 175)
+                    }.frame(width: 225)
                     Spacer()
                     Button(c.t("设计 LAMP 引物组", "Design LAMP Set")) {
                         c.work(c.t("LAMP 引物设计", "LAMP primer design")) { try await runLamp() }
@@ -401,7 +401,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                                         var lines = ["RPA_F\t\(str(f, "sequence"))", "RPA_R\t\(str(r, "sequence"))"]
                                         if let probe { lines.append("RPA_EXO_PROBE\t\(str(probe, "annotated_sequence"))") }
                                         copyText(lines.joined(separator: "\n"))
-                                    }.controlSize(.mini)
+                                    }.controlSize(.small)
                                 }
                                 Text("F (GC \(String(format: "%.0f", f["gc_percent"] as? Double ?? 0))%, HP \(String(format: "%.1f", f["hairpin_dg_kcal_mol"] as? Double ?? 0))): \(str(f, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
                                 Text("R (GC \(String(format: "%.0f", r["gc_percent"] as? Double ?? 0))%, HP \(String(format: "%.1f", r["hairpin_dg_kcal_mol"] as? Double ?? 0))): \(str(r, "sequence"))").font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
@@ -647,12 +647,12 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Picker(c.t("长度", "Len"), selection: $m7.siLength) {
                     Text("19 nt").tag(19)
                     Text("21 nt").tag(21)
-                }.frame(width: 105)
+                }.frame(width: 126)
                 Picker(c.t("载体", "Vector"), selection: $m7.siVector) {
                     Text("pLKO.1 (AgeI/EcoRI)").tag("plko1_agei_ecori")
                     Text("pSUPER (BglII/HindIII)").tag("psuper_bglii_hindiii")
                     Text(c.t("自定义", "Custom")).tag("custom")
-                }.frame(width: 195)
+                }.frame(width: 235)
                 Toggle("Pol III TTTT", isOn: $m7.siFilterPol3).font(.callout)
                 Spacer(minLength: 0)
             }
@@ -660,7 +660,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 TextField(c.t("BLAST 参考库 ID（留空跳过）", "BLAST release_id (optional)"), text: $m7.siReleaseID)
                     .font(.system(.callout, design: .monospaced)).frame(minWidth: 160, maxWidth: 240)
                 if !c.design.refRelease.isEmpty && m7.siReleaseID.isEmpty {
-                    Button(c.t("用当前库", "Use Active Ref")) { m7.siReleaseID = c.design.refRelease }.controlSize(.mini)
+                    Button(c.t("用当前库", "Use Active Ref")) { m7.siReleaseID = c.design.refRelease }.controlSize(.small)
                 }
                 Spacer()
                 Button(c.t("设计 siRNA/shRNA", "Design")) {
@@ -723,7 +723,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Spacer()
                 Button(c.t("复制 shRNA 对", "Copy shRNA")) {
                     copyText("shRNA_\(num(cand, "rank"))_Top\t\(str(shrna, "top_oligo_5to3"))\nshRNA_\(num(cand, "rank"))_Bottom\t\(str(shrna, "bottom_oligo_5to3"))")
-                }.controlSize(.mini)
+                }.controlSize(.small)
             }
             Text("Sense RNA: 5'-\(str(cand, "sense_rna_5to3"))-3'  ·  Guide RNA: 5'-\(str(cand, "antisense_guide_rna_5to3"))-3'")
                 .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
@@ -770,7 +770,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                     if let lf { lines.append("LF\t\(str(lf, "sequence"))") }
                     if let lb { lines.append("LB\t\(str(lb, "sequence"))") }
                     copyText(lines.joined(separator: "\n"))
-                }.controlSize(.mini)
+                }.controlSize(.small)
             }
             Text("F3  (Tm \(String(format: "%.1f", f3["tm_c"] as? Double ?? 0))°C, 3'ΔG \(String(format: "%.1f", f3["terminal_5nt_dg_kcal_mol"] as? Double ?? 0))): \(str(f3, "sequence"))")
                 .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)

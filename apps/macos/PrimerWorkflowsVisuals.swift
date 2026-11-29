@@ -247,7 +247,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 Spacer()
                 Button(c.t("复制共识序列", "Copy Consensus")) {
                     pwCopy(c, iupac, "已复制 IUPAC 共识序列", "Copied IUPAC consensus")
-                }.controlSize(.mini)
+                }.controlSize(.small)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
@@ -371,8 +371,8 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
     private func walkingCoverageMap(totalLen: Int, fwd: [Object], rev: [Object]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(c.t("测序读段覆盖示意（蓝色=正向读段 ──▸ · 青色=反向读段 ◂──）",
-                     "Sequencing Read Coverage Map (Blue = Forward ──▸ · Teal = Reverse ◂──)"))
+            Text(c.t("测序读段覆盖示意（蓝色 = 正向读段 → · 青色 = 反向读段 ←）",
+                     "Sequencing Read Coverage Map (Blue = Forward → · Teal = Reverse ←)"))
                 .font(.callout.bold())
             if !fwd.isEmpty {
                 LinearSpanTrackBar(
@@ -424,7 +424,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
             }
             Button(c.t("复制", "Copy")) {
                 pwCopy(c, seq, "已复制 \(str(p, "name"))", "Copied \(str(p, "name"))")
-            }.controlSize(.mini)
+            }.controlSize(.small)
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
@@ -560,7 +560,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 .font(.callout).foregroundStyle(.secondary)
             Button(c.t("复制", "Copy")) {
                 pwCopy(c, seq, "已复制 \(label)", "Copied \(label)")
-            }.controlSize(.mini)
+            }.controlSize(.small)
         }
     }
 }
@@ -757,7 +757,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                 Spacer()
                                 Button(c.t("定位", "Locate")) {
                                     pwJumpToRange(c, start: num(r, "start"), end: num(r, "end"))
-                                }.controlSize(.mini)
+                                }.controlSize(.small)
                             }
                             .padding(7).background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
                         }

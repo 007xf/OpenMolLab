@@ -97,10 +97,10 @@ enum VectorExporter {
         let labelPitch = 20.0
         var rowRightEdge = Array(repeating: -1_000_000.0, count: 6)
         var usedLabelRows = 1
-        var labelEntries: [(f: ExportFeatureItem, anchorX: Double, arrowBottomY: Double, labelX: Double, labelY: Double, display: String)] = []
+        var labelEntries: [(f: ExportFeatureItem, anchorX: Double, arrowBottomY: Double, labelX: Double, labelY: Double, estW: Double, display: String)] = []
         for a in arrowEntries {
             let display = a.f.label.count > 28 ? String(a.f.label.prefix(27)) + "…" : a.f.label
-            let estW = Double(display.count) * 5.9 + 12.0
+            let estW = Double(display.count) * 6.2 + 12.0
             let anchorX = (a.x1 + a.x2) / 2.0
             let labelX = min(max(anchorX, pad + estW / 2.0), w - pad - estW / 2.0)
             let leftE = labelX - estW / 2.0
@@ -115,7 +115,7 @@ enum VectorExporter {
             if chosenRow >= 0 {
                 rowRightEdge[chosenRow] = max(rowRightEdge[chosenRow], rightE)
                 usedLabelRows = max(usedLabelRows, chosenRow + 1)
-                labelEntries.append((a.f, anchorX, a.y + arrowHalfH, labelX, labelBandTopY + Double(chosenRow) * labelPitch, display))
+                labelEntries.append((a.f, anchorX, a.y + arrowHalfH, labelX, labelBandTopY + Double(chosenRow) * labelPitch, estW, display))
             }
         }
 
@@ -165,15 +165,18 @@ enum VectorExporter {
             }
         }
 
-        // Leader lines
+        // Leader lines (straight vertical whenever anchor sits over label span; smooth cubic Bézier otherwise)
         for lbl in labelEntries {
-            let kneeY = lbl.labelY - 11.0
-            if abs(lbl.labelX - lbl.anchorX) > 3.0 {
-                parts.append(String(format: "<polyline points=\"%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f\" fill=\"none\" stroke=\"%@\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>",
-                                    lbl.anchorX, lbl.arrowBottomY, lbl.anchorX, kneeY, lbl.labelX, kneeY, lbl.labelX, lbl.labelY - 8.5, lbl.f.hexColor))
-            } else {
+            let labelLeft = lbl.labelX - lbl.estW / 2.0
+            let labelRight = lbl.labelX + lbl.estW / 2.0
+            let labelTop = lbl.labelY - 8.5
+            if lbl.anchorX >= labelLeft + 4.0 && lbl.anchorX <= labelRight - 4.0 {
                 parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"%@\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>",
-                                    lbl.anchorX, lbl.arrowBottomY, lbl.anchorX, lbl.labelY - 9.0, lbl.f.hexColor))
+                                    lbl.anchorX, lbl.arrowBottomY, lbl.anchorX, labelTop, lbl.f.hexColor))
+            } else {
+                let midY = (lbl.arrowBottomY + labelTop) / 2.0
+                parts.append(String(format: "<path d=\"M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f\" fill=\"none\" stroke=\"%@\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>",
+                                    lbl.anchorX, lbl.arrowBottomY, lbl.anchorX, midY, lbl.labelX, midY, lbl.labelX, labelTop, lbl.f.hexColor))
             }
         }
 

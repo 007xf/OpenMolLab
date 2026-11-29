@@ -123,7 +123,7 @@ struct EditableFeature: Identifiable {
                 Picker(c.t("链", "Strand"), selection: $f.editStrand) {
                     Text("+").tag(1)
                     Text("-").tag(-1)
-                }.frame(width: 68)
+                }.frame(width: 98)
                 Button(f.selectedIndex == nil ? c.t("新增", "Add") : c.t("保存修改", "Update")) {
                     guard let sVal = Int(f.editStart), let eVal = Int(f.editEnd), sVal >= 0, eVal > sVal, eVal <= seqLen else {
                         c.status = c.t("特征起止坐标须满足 0 ≤ start < end ≤ \(seqLen)。", "Coordinates must satisfy 0 ≤ start < end ≤ \(seqLen).")
@@ -173,7 +173,7 @@ struct EditableFeature: Identifiable {
                                     f.editStart = String(item.start)
                                     f.editEnd = String(item.end)
                                     f.editStrand = item.strand
-                                }.controlSize(.mini)
+                                }.controlSize(.small)
                             } else {
                                 Text(c.t("复合注释", "Multi-seg")).font(.subheadline).foregroundStyle(.secondary)
                             }
@@ -183,7 +183,7 @@ struct EditableFeature: Identifiable {
                                     try await c.deleteFeature(index: delIdx)
                                     f.load(from: nav.sequence)
                                 }
-                            }.controlSize(.mini).foregroundStyle(.red).disabled(c.busy || nav.isMRNA)
+                            }.controlSize(.small).foregroundStyle(.red).disabled(c.busy || nav.isMRNA)
                         }
                         .padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                     }
@@ -256,7 +256,7 @@ struct EditableFeature: Identifiable {
                                                 c.work(c.t("打开母本序列", "Open parent sequence")) {
                                                     try await c.selectSequence(["id": pSid])
                                                 }
-                                            }.controlSize(.mini)
+                                            }.controlSize(.small)
                                         } else {
                                             Text(c.t("内联 DNA", "Inline DNA")).font(.subheadline).foregroundStyle(.secondary)
                                         }
@@ -295,7 +295,7 @@ struct EditableFeature: Identifiable {
                                         c.work(c.t("打开祖先序列", "Open ancestor sequence")) {
                                             try await c.selectSequence(["id": aSid])
                                         }
-                                    }.controlSize(.mini)
+                                    }.controlSize(.small)
                                 }
                             }.padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                         }
@@ -319,7 +319,7 @@ struct EditableFeature: Identifiable {
                                         c.work(c.t("打开衍生构筑物", "Open derived construct")) {
                                             try await c.selectSequence(["id": dSid])
                                         }
-                                    }.controlSize(.mini)
+                                    }.controlSize(.small)
                                 }
                             }.padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                         }

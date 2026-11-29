@@ -1321,7 +1321,7 @@ extension Client {
                 Text(c.t("自定义", "Custom")).tag("custom")
             }
             .labelsHidden()
-            .frame(width: 82)
+            .frame(width: 98)
             .controlSize(.small)
 
             Button(c.t("添加", "Add")) {

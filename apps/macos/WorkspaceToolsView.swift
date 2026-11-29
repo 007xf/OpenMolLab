@@ -174,7 +174,7 @@ import SwiftUI
                         ForEach(Array(diff.leftRevisions.enumerated()), id: \.offset) { _, r in
                             Text("Rev \(num(r, "revision"))").tag(num(r, "revision"))
                         }
-                    }.frame(width: 115)
+                    }.frame(width: 132)
                 }
             } else {
                 TextEditor(text: $diff.leftRaw).font(.system(.callout, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
@@ -210,7 +210,7 @@ import SwiftUI
                         ForEach(Array(diff.rightRevisions.enumerated()), id: \.offset) { _, r in
                             Text("Rev \(num(r, "revision"))").tag(num(r, "revision"))
                         }
-                    }.frame(width: 115)
+                    }.frame(width: 132)
                 }
             } else {
                 TextEditor(text: $diff.rightRaw).font(.system(.callout, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
@@ -318,12 +318,13 @@ import SwiftUI
     }
 
     private func diffKpi(_ title: String, _ value: String, _ tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
-            Text(value).font(.system(.callout, design: .rounded).bold()).foregroundStyle(tint)
+        VStack(alignment: .center, spacing: 3) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.82)
         }
-        .padding(.horizontal, 9).padding(.vertical, 6)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(minWidth: 112, minHeight: 62, maxHeight: 62, alignment: .center)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
     }
 }
 

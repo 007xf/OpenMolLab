@@ -69,10 +69,9 @@ import SwiftUI
             if isCircular {
                 circularCanvas(width: 640, height: 420)
             } else {
-                let pad: CGFloat = 20
-                let backboneY: CGFloat = 48
-                let plan = layoutLinearMap(pad: pad, usable: 860 - 2 * pad, canvasW: 860, height: 220, backboneY: backboneY)
-                linearCanvas(canvasW: 860, height: 220, plan: plan, backboneY: backboneY, pad: pad)
+                let pad: CGFloat = 24
+                let plan = layoutLinearMap(pad: pad, usable: 860 - 2 * pad, canvasW: 860, height: 228)
+                linearCanvas(canvasW: 860, height: 228, plan: plan, pad: pad)
             }
         }
         .padding(18)
@@ -168,7 +167,7 @@ import SwiftUI
         Text(isCircular
              ? c.t("交互式环状质粒图谱", "Interactive Circular Plasmid Map")
              : c.t("交互式线性序列图谱", "Interactive Linear Sequence Map"))
-            .font(.caption.bold())
+            .font(.callout.bold())
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
@@ -238,7 +237,7 @@ import SwiftUI
 
         Toggle(c.t("单切限制酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
             .toggleStyle(.checkbox)
-            .font(.caption)
+            .font(.callout)
             .fixedSize()
             .onChange(of: ed.showMapRestriction) { _, enabled in
                 if enabled && ed.mapRestrictionSites.isEmpty && !c.sid.isEmpty {
@@ -309,7 +308,7 @@ import SwiftUI
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 mapZoomControls
                 Toggle(c.t("单切限制酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
-                    .toggleStyle(.checkbox).font(.caption).fixedSize()
+                    .toggleStyle(.checkbox).font(.callout).fixedSize()
                 Menu(c.t("导出图谱", "Export")) {
                     Button(c.t("导出高清矢量 SVG…", "Export Vector SVG…")) { exportMapSVG() }
                     Button(c.t("导出论文级 PDF…", "Export Vector PDF…")) { exportMapPDF() }
@@ -354,7 +353,7 @@ import SwiftUI
                 mapTitleText
                 Spacer(minLength: 6)
                 Text(v.hoveredInfo.isEmpty ? " " : v.hoveredInfo)
-                    .font(.caption2)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -374,22 +373,22 @@ import SwiftUI
                 c.t("已标出模板高稳定发夹区：\(ed.templateStructureRegions.count) 处",
                     "Highlighted template hairpin regions: \(ed.templateStructureRegions.count)"),
                 systemImage: "waveform.path.ecg"
-            ).font(.caption2).foregroundStyle(.orange)
+            ).font(.subheadline).foregroundStyle(.orange)
             Spacer()
-            Button(c.t("清除高亮", "Clear")) { ed.templateStructureRegions = [] }.controlSize(.mini)
+            Button(c.t("清除高亮", "Clear")) { ed.templateStructureRegions = [] }.controlSize(.small)
         }
     }
 
     private var featuresRibbon: some View {
         let feats = Array(parsedFeatures.prefix(80))
         return HStack(spacing: 6) {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Button {
                     stepSelectedFeature(delta: -1)
                 } label: {
                     Image(systemName: "chevron.left")
                 }
-                .controlSize(.mini)
+                .controlSize(.small)
                 .buttonStyle(.bordered)
                 .help(c.t("上一个特征 (←)", "Previous feature (←)"))
 
@@ -398,30 +397,30 @@ import SwiftUI
                 } label: {
                     Image(systemName: "chevron.right")
                 }
-                .controlSize(.mini)
+                .controlSize(.small)
                 .buttonStyle(.bordered)
                 .help(c.t("下一个特征 (→)", "Next feature (→)"))
 
                 if let sel = v.selectedFeatureIndex, sel < feats.count {
                     Text("\(sel + 1)/\(feats.count)")
-                        .font(.system(.caption2, design: .monospaced).bold())
+                        .font(.system(.callout, design: .monospaced).bold())
                         .monospacedDigit()
                         .foregroundStyle(Color.accentColor)
                         .lineLimit(1)
-                        .frame(minWidth: 42, alignment: .center)
+                        .frame(minWidth: 50, alignment: .center)
                 } else {
                     Text(c.t("特征:", "Features:"))
-                        .font(.caption2)
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .frame(minWidth: 42, alignment: .center)
+                        .frame(minWidth: 50, alignment: .center)
                 }
             }
             .fixedSize()
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         ForEach(Array(feats.enumerated()), id: \.element.id) { idx, feat in
                             let isSelected = (v.selectedFeatureIndex == idx)
                             featurePillButton(feat: feat, idx: idx, isSelected: isSelected)
@@ -446,7 +445,7 @@ import SwiftUI
         let btn = Button("\(feat.strand < 0 ? "◀" : "▶") \(feat.label) [\(feat.start)–\(feat.end)]") {
             selectFeature(at: idx)
         }
-        .controlSize(.mini)
+        .controlSize(.small)
         .tint(feat.color)
         .contextMenu {
             Button(c.t("以此特征设计 PCR 引物", "Design PCR Primers for Feature")) { designPrimersForFeature(feat) }
@@ -471,8 +470,8 @@ import SwiftUI
 
     private var uniqueCuttersRibbon: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
-                Text(c.t("单切酶位点：", "Unique cutters:")).font(.caption2).foregroundStyle(.purple)
+            HStack(spacing: 6) {
+                Text(c.t("单切酶位点：", "Unique cutters:")).font(.callout).foregroundStyle(.purple)
                 ForEach(Array(sortedUniqueSites.prefix(28).enumerated()), id: \.offset) { _, site in
                     Button("\(site.enzyme) (\(site.pos))") {
                         ed.start = String(max(0, site.pos - 3))
@@ -481,7 +480,7 @@ import SwiftUI
                         v.hoveredInfo = c.t("单切限制酶 \(site.enzyme) @ \(site.pos) bp", "Unique cutter \(site.enzyme) @ \(site.pos) bp")
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.mini)
+                    .controlSize(.small)
                     .tint(.purple)
                     .contextMenu {
                         Button(c.t("设为双酶切克隆 5′ 酶", "Set as 5′ Restriction Cloning Enzyme")) { assignRestrictionEnzyme(site.enzyme, asFivePrime: true) }
@@ -515,7 +514,9 @@ import SwiftUI
     private struct LinearMapPlan {
         let arrows: [LinearArrowLayout]
         let callouts: [LinearCalloutLayout]
+        let backboneY: CGFloat
         let arrowHalfH: CGFloat
+        let scale: CGFloat
     }
 
     private struct CircularArcLayout {
@@ -542,22 +543,23 @@ import SwiftUI
     /// 1) Feature arrow tracks are assigned strictly from genomic [start, end] bp coordinates,
     ///    so arrows NEVER jump vertically between tracks when zooming 1.0× ↔ 5.0×.
     /// 2) Feature labels live in a dedicated staggered callout band beneath the arrow tracks with
-    ///    crisp leader lines — always legible at 1.0× overview, never flipping inside/outside arrows,
-    ///    and anchoring periodic labels along ultra-wide zoomed bars so names stay in view.
-    private func layoutLinearMap(pad: CGFloat, usable: CGFloat, canvasW: CGFloat, height: CGFloat, backboneY: CGFloat) -> LinearMapPlan {
+    ///    clean straight-vertical (or smooth curved) connectors — never flipping inside/outside arrows,
+    ///    and scaling + vertically centering gracefully inside the enlarged modal window.
+    private func layoutLinearMap(pad: CGFloat, usable: CGFloat, canvasW: CGFloat, height: CGFloat) -> LinearMapPlan {
+        let isExpanded = height > 260.0
+        let scale: CGFloat = isExpanded ? 1.32 : 1.0
         let n = Double(max(1, seqLength))
         func xFor(_ bp: Int) -> CGFloat { pad + CGFloat(Double(bp) / n) * usable }
         let sorted = parsedFeatures.sorted { ($0.start, -($0.end - $0.start)) < ($1.start, -($1.end - $1.start)) }
-        let arrowTopY = backboneY + 28.0
-        let arrowPitch: CGFloat = 19.0
-        let arrowHalfH: CGFloat = 6.5
+        let arrowPitch: CGFloat = 20.0 * scale
+        let arrowHalfH: CGFloat = 7.0 * scale
         let maxArrowTracks = 4
         let bpGap = max(1, Int(Double(seqLength) * 0.004))
         var trackEndBp = Array(repeating: Int.min / 4, count: maxArrowTracks)
         var usedTracks = 1
 
-        var arrows: [LinearArrowLayout] = []
-        arrows.reserveCapacity(sorted.count)
+        var trackAssign: [(feat: MapFeatureSpan, x1: CGFloat, x2: CGFloat, track: Int)] = []
+        trackAssign.reserveCapacity(sorted.count)
         for feat in sorted {
             var chosen = -1
             for t in 0..<maxArrowTracks {
@@ -572,25 +574,19 @@ import SwiftUI
             trackEndBp[chosen] = max(trackEndBp[chosen], feat.end)
             usedTracks = max(usedTracks, chosen + 1)
             let x1 = xFor(feat.start)
-            let x2 = max(x1 + 5.0, xFor(feat.end))
-            arrows.append(LinearArrowLayout(
-                feat: feat,
-                x1: x1,
-                x2: x2,
-                y: arrowTopY + CGFloat(chosen) * arrowPitch,
-                track: chosen
-            ))
+            let x2 = max(x1 + 5.0 * scale, xFor(feat.end))
+            trackAssign.append((feat, x1, x2, chosen))
         }
 
-        // Dedicated staggered callout band below the deepest arrow track
-        let deepestArrowBottom = arrowTopY + CGFloat(usedTracks - 1) * arrowPitch + arrowHalfH
-        let labelBandTopY = deepestArrowBottom + 20.0
-        let labelPitch: CGFloat = 19.0
-        let maxLabelRows = max(2, Int(floor((height - labelBandTopY - 8.0) / labelPitch)) + 1)
-        var rowRightEdge = Array(repeating: CGFloat(-1_000_000), count: maxLabelRows)
+        // Compute horizontal callout rows first so enlarged sheets can vertically balance the whole diagram.
+        let charW: CGFloat = 6.5 * scale
+        let labelPitch: CGFloat = 20.0 * scale
+        let maxCandidateRows = isExpanded ? 12 : 5
+        var rowRightEdge = Array(repeating: CGFloat(-1_000_000), count: maxCandidateRows)
 
         struct RawAnchor {
-            let arrow: LinearArrowLayout
+            let feat: MapFeatureSpan
+            let track: Int
             let anchorX: CGFloat
             let idealX: CGFloat
             let estW: CGFloat
@@ -599,61 +595,99 @@ import SwiftUI
         }
 
         var rawAnchors: [RawAnchor] = []
-        rawAnchors.reserveCapacity(arrows.count)
-        for arrow in arrows {
-            let feat = arrow.feat
-            let barW = arrow.x2 - arrow.x1
+        rawAnchors.reserveCapacity(trackAssign.count)
+        let repeatThreshold: CGFloat = 440.0 * scale
+        let repeatStride: CGFloat = 360.0 * scale
+        for entry in trackAssign {
+            let feat = entry.feat
+            let barW = entry.x2 - entry.x1
             let display = feat.label.count > 28 ? String(feat.label.prefix(27)) + "…" : feat.label
-            let estW = CGFloat(display.count) * 5.8 + 12.0
+            let estW = CGFloat(display.count) * charW + 14.0 * scale
             let isSel = (v.selectedFeatureIndex == feat.id)
-            if barW > 440.0 {
-                // Zoomed-in ultra-wide bar: repeat labels along the bar so the name stays visible anywhere in the viewport.
-                let leadOffset = min(barW * 0.25, max(estW / 2.0 + 16.0, 72.0))
-                let trailMargin = max(estW / 2.0 + 12.0, 48.0)
-                var ax = arrow.x1 + leadOffset
-                while ax <= arrow.x2 - trailMargin {
+            if barW > repeatThreshold {
+                let leadOffset = min(barW * 0.25, max(estW / 2.0 + 16.0 * scale, 72.0 * scale))
+                let trailMargin = max(estW / 2.0 + 12.0 * scale, 48.0 * scale)
+                var ax = entry.x1 + leadOffset
+                while ax <= entry.x2 - trailMargin {
                     let idealX = min(max(ax, pad + estW / 2.0), canvasW - pad - estW / 2.0)
-                    rawAnchors.append(RawAnchor(arrow: arrow, anchorX: ax, idealX: idealX, estW: estW, display: display, isSelected: isSel))
-                    ax += 360.0
+                    rawAnchors.append(RawAnchor(feat: feat, track: entry.track, anchorX: ax, idealX: idealX, estW: estW, display: display, isSelected: isSel))
+                    ax += repeatStride
                 }
             } else {
-                let midX = (arrow.x1 + arrow.x2) / 2.0
+                let midX = (entry.x1 + entry.x2) / 2.0
                 let idealX = min(max(midX, pad + estW / 2.0), canvasW - pad - estW / 2.0)
-                rawAnchors.append(RawAnchor(arrow: arrow, anchorX: midX, idealX: idealX, estW: estW, display: display, isSelected: isSel))
+                rawAnchors.append(RawAnchor(feat: feat, track: entry.track, anchorX: midX, idealX: idealX, estW: estW, display: display, isSelected: isSel))
             }
         }
-        rawAnchors.sort { ($0.idealX, $0.arrow.track) < ($1.idealX, $1.arrow.track) }
+        rawAnchors.sort { ($0.idealX, $0.track) < ($1.idealX, $1.track) }
 
-        var callouts: [LinearCalloutLayout] = []
-        callouts.reserveCapacity(rawAnchors.count)
+        var assignedCallouts: [(raw: RawAnchor, row: Int)] = []
+        assignedCallouts.reserveCapacity(rawAnchors.count)
+        var usedLabelRows = 1
         for raw in rawAnchors {
             let leftEdge = raw.idealX - raw.estW / 2.0
             let rightEdge = raw.idealX + raw.estW / 2.0
             var chosenRow = -1
-            for r in 0..<maxLabelRows {
-                if leftEdge >= rowRightEdge[r] + 10.0 {
+            for r in 0..<maxCandidateRows {
+                if leftEdge >= rowRightEdge[r] + 10.0 * scale {
                     chosenRow = r
                     break
                 }
             }
             if chosenRow == -1 && raw.isSelected {
-                chosenRow = (0..<maxLabelRows).min(by: { rowRightEdge[$0] < rowRightEdge[$1] }) ?? 0
+                chosenRow = (0..<maxCandidateRows).min(by: { rowRightEdge[$0] < rowRightEdge[$1] }) ?? 0
             }
             guard chosenRow >= 0 else { continue }
             rowRightEdge[chosenRow] = max(rowRightEdge[chosenRow], rightEdge)
+            usedLabelRows = max(usedLabelRows, chosenRow + 1)
+            assignedCallouts.append((raw, chosenRow))
+        }
+
+        // Vertically balance inside enlarged sheets instead of gluing to the top with dead space below.
+        let topZone: CGFloat = ed.showMapRestriction ? (44.0 * scale) : (20.0 * scale)
+        let rulerToArrow: CGFloat = 30.0 * scale
+        let arrowsBlockH = CGFloat(usedTracks - 1) * arrowPitch + arrowHalfH
+        let labelGap: CGFloat = 22.0 * scale
+        let labelsBlockH = CGFloat(usedLabelRows - 1) * labelPitch + 12.0 * scale
+        let totalDiagramH = topZone + rulerToArrow + arrowsBlockH + labelGap + labelsBlockH
+        let backboneY: CGFloat = isExpanded
+            ? max(topZone + 12.0, (height - totalDiagramH) * 0.42 + topZone)
+            : 46.0
+
+        let arrowTopY = backboneY + rulerToArrow
+        let arrows: [LinearArrowLayout] = trackAssign.map { entry in
+            LinearArrowLayout(
+                feat: entry.feat,
+                x1: entry.x1,
+                x2: entry.x2,
+                y: arrowTopY + CGFloat(entry.track) * arrowPitch,
+                track: entry.track
+            )
+        }
+
+        let deepestArrowBottom = arrowTopY + CGFloat(usedTracks - 1) * arrowPitch + arrowHalfH
+        let labelBandTopY = deepestArrowBottom + labelGap
+        let maxVisibleRows = max(1, Int(floor((height - labelBandTopY - 8.0) / labelPitch)) + 1)
+
+        var callouts: [LinearCalloutLayout] = []
+        callouts.reserveCapacity(assignedCallouts.count)
+        for item in assignedCallouts {
+            guard item.row < maxVisibleRows || item.raw.isSelected else { continue }
+            let clampedRow = min(item.row, maxVisibleRows - 1)
+            let arrowY = arrowTopY + CGFloat(item.raw.track) * arrowPitch
             callouts.append(LinearCalloutLayout(
-                feat: raw.arrow.feat,
-                anchorX: raw.anchorX,
-                arrowBottomY: raw.arrow.y + arrowHalfH,
-                labelX: raw.idealX,
-                labelY: labelBandTopY + CGFloat(chosenRow) * labelPitch,
-                estW: raw.estW,
-                display: raw.display,
-                isSelected: raw.isSelected
+                feat: item.raw.feat,
+                anchorX: item.raw.anchorX,
+                arrowBottomY: arrowY + arrowHalfH,
+                labelX: item.raw.idealX,
+                labelY: labelBandTopY + CGFloat(clampedRow) * labelPitch,
+                estW: item.raw.estW,
+                display: item.raw.display,
+                isSelected: item.raw.isSelected
             ))
         }
 
-        return LinearMapPlan(arrows: arrows, callouts: callouts, arrowHalfH: arrowHalfH)
+        return LinearMapPlan(arrows: arrows, callouts: callouts, backboneY: backboneY, arrowHalfH: arrowHalfH, scale: scale)
     }
 
     private func layoutCircularArcs(radius: CGFloat) -> (arcs: [CircularArcLayout], maxOuterR: CGFloat) {
@@ -752,8 +786,13 @@ import SwiftUI
         return [l1, l2]
     }
 
-    private func linearCanvas(canvasW: CGFloat, height: CGFloat, plan: LinearMapPlan, backboneY: CGFloat, pad: CGFloat) -> some View {
+    private func linearCanvas(canvasW: CGFloat, height: CGFloat, plan: LinearMapPlan, pad: CGFloat) -> some View {
         let usable = max(1, canvasW - 2 * pad)
+        let backboneY = plan.backboneY
+        let scale = plan.scale
+        let tickFontSize: CGFloat = scale > 1.1 ? 12.0 : 10.5
+        let labelFontSize: CGFloat = scale > 1.1 ? 13.0 : 11.0
+        let enzymeFontSize: CGFloat = scale > 1.1 ? 11.0 : 9.5
 
         return Canvas { ctx, size in
             let n = Double(max(1, seqLength))
@@ -773,28 +812,28 @@ import SwiftUI
                 let rs = num(reg, "start"), re = num(reg, "end")
                 if re > rs {
                     let rx = xFor(rs), rw = max(3, xFor(re) - rx)
-                    ctx.fill(Path(CGRect(x: rx, y: backboneY - 19, width: rw, height: 12)), with: .color(.orange.opacity(0.36)))
-                    ctx.stroke(Path(CGRect(x: rx, y: backboneY - 19, width: rw, height: 12)), with: .color(.orange), lineWidth: 1)
+                    ctx.fill(Path(CGRect(x: rx, y: backboneY - 19 * scale, width: rw, height: 12 * scale)), with: .color(.orange.opacity(0.36)))
+                    ctx.stroke(Path(CGRect(x: rx, y: backboneY - 19 * scale, width: rw, height: 12 * scale)), with: .color(.orange), lineWidth: 1)
                 }
             }
 
             var line = Path()
             line.move(to: CGPoint(x: pad, y: backboneY))
             line.addLine(to: CGPoint(x: size.width - pad, y: backboneY))
-            ctx.stroke(line, with: .color(.secondary), lineWidth: 1.6)
+            ctx.stroke(line, with: .color(.secondary), lineWidth: 1.6 * min(1.25, scale))
 
-            let tickCount = max(5, min(28, Int(canvasW / 85)))
+            let tickCount = max(5, min(28, Int(canvasW / (88 * min(1.2, scale)))))
             var lastTickX: CGFloat = -100
             for i in 0...tickCount {
                 let bp = Int((Double(i) / Double(tickCount)) * n)
                 let x = xFor(bp)
                 var tick = Path()
-                tick.move(to: CGPoint(x: x, y: backboneY - 4))
-                tick.addLine(to: CGPoint(x: x, y: backboneY + 4))
+                tick.move(to: CGPoint(x: x, y: backboneY - 4.5 * scale))
+                tick.addLine(to: CGPoint(x: x, y: backboneY + 4.5 * scale))
                 ctx.stroke(tick, with: .color(.secondary.opacity(0.75)), lineWidth: 1)
-                if x - lastTickX >= 42 || i == tickCount {
-                    ctx.draw(Text("\(bp)").font(.system(size: 9.5, design: .monospaced)).foregroundColor(.secondary),
-                             at: CGPoint(x: x, y: backboneY + 12))
+                if x - lastTickX >= 46 * min(1.2, scale) || i == tickCount {
+                    ctx.draw(Text("\(bp)").font(.system(size: tickFontSize, design: .monospaced)).foregroundColor(.secondary),
+                             at: CGPoint(x: x, y: backboneY + 13.0 * scale))
                     lastTickX = x
                 }
             }
@@ -804,36 +843,43 @@ import SwiftUI
                 for (enz, pos) in sortedUniqueSites.prefix(60) {
                     let x = xFor(pos)
                     var cut = Path()
-                    cut.move(to: CGPoint(x: x, y: backboneY - 14))
+                    cut.move(to: CGPoint(x: x, y: backboneY - 15 * scale))
                     cut.addLine(to: CGPoint(x: x, y: backboneY))
                     ctx.stroke(cut, with: .color(.purple.opacity(0.75)), lineWidth: 1)
-                    let estW = CGFloat(enz.count) * 5.6 + 8.0
+                    let estW = CGFloat(enz.count) * (5.8 * scale) + 10.0
                     let leftX = x - estW / 2.0
                     let chosenRow: Int? = leftX >= rowRightEdge[0] + 4 ? 0 : (leftX >= rowRightEdge[1] + 4 ? 1 : nil)
                     if let r = chosenRow {
-                        let y: CGFloat = (r == 0) ? 13.0 : 25.0
-                        ctx.draw(Text(enz).font(.system(size: 9.0, weight: .semibold)).foregroundColor(.purple),
+                        let y: CGFloat = backboneY - (r == 0 ? 33.0 : 21.0) * scale
+                        ctx.draw(Text(enz).font(.system(size: enzymeFontSize, weight: .semibold)).foregroundColor(.purple),
                                  at: CGPoint(x: min(max(x, pad + estW / 2), size.width - pad - estW / 2), y: y))
                         rowRightEdge[r] = x + estW / 2.0
                     }
                 }
             }
 
-            // 1) Draw leader lines behind arrows & labels so they connect cleanly without clutter
+            // 1) Draw clean straight-vertical connectors whenever anchorX lies above the label span
+            //    (zero ugly horizontal staircases!), falling back to a silky cubic Bézier curve otherwise.
             for callout in plan.callouts {
-                let kneeY = callout.labelY - 8.5
+                let labelLeft = callout.labelX - callout.estW / 2.0
+                let labelRight = callout.labelX + callout.estW / 2.0
+                let labelTopY = callout.labelY - 7.5 * scale
                 var leader = Path()
-                leader.move(to: CGPoint(x: callout.anchorX, y: callout.arrowBottomY))
-                if abs(callout.labelX - callout.anchorX) > 3.0 {
-                    leader.addLine(to: CGPoint(x: callout.anchorX, y: kneeY))
-                    leader.addLine(to: CGPoint(x: callout.labelX, y: kneeY))
-                    leader.addLine(to: CGPoint(x: callout.labelX, y: callout.labelY - 6.0))
+                if callout.anchorX >= labelLeft + 4.0 && callout.anchorX <= labelRight - 4.0 {
+                    leader.move(to: CGPoint(x: callout.anchorX, y: callout.arrowBottomY))
+                    leader.addLine(to: CGPoint(x: callout.anchorX, y: labelTopY))
                 } else {
-                    leader.addLine(to: CGPoint(x: callout.anchorX, y: callout.labelY - 6.5))
+                    let midY = (callout.arrowBottomY + labelTopY) / 2.0
+                    leader.move(to: CGPoint(x: callout.anchorX, y: callout.arrowBottomY))
+                    leader.addCurve(
+                        to: CGPoint(x: callout.labelX, y: labelTopY),
+                        control1: CGPoint(x: callout.anchorX, y: midY),
+                        control2: CGPoint(x: callout.labelX, y: midY)
+                    )
                 }
                 ctx.stroke(leader,
-                           with: .color(callout.feat.color.opacity(callout.isSelected ? 0.92 : 0.45)),
-                           lineWidth: callout.isSelected ? 1.6 : 0.9)
+                           with: .color(callout.feat.color.opacity(callout.isSelected ? 0.92 : 0.48)),
+                           lineWidth: callout.isSelected ? 1.7 : 1.0)
             }
 
             // 2) Draw zoom-invariant directional feature arrows on their genomic tracks
@@ -842,7 +888,7 @@ import SwiftUI
                 let feat = item.feat
                 let x1 = item.x1, x2 = item.x2, y = item.y
                 let w = max(5, x2 - x1)
-                let arrowHead = min(8.5, w * 0.35)
+                let arrowHead = min(9.5 * scale, w * 0.35)
                 var arrow = Path()
                 if feat.strand >= 0 {
                     arrow.move(to: CGPoint(x: x1, y: y - halfH))
@@ -861,9 +907,9 @@ import SwiftUI
                 }
                 let isSelFeat = (v.selectedFeatureIndex == feat.id)
                 if isSelFeat {
-                    ctx.stroke(arrow, with: .color(feat.color.opacity(0.35)), lineWidth: 5.0)
+                    ctx.stroke(arrow, with: .color(feat.color.opacity(0.35)), lineWidth: 5.0 * min(1.2, scale))
                 }
-                ctx.fill(arrow, with: .color(feat.color.opacity(isSelFeat ? 1.0 : 0.86)))
+                ctx.fill(arrow, with: .color(feat.color.opacity(isSelFeat ? 1.0 : 0.88)))
                 if isSelFeat {
                     ctx.stroke(arrow, with: .color(.primary), lineWidth: 1.8)
                 }
@@ -872,18 +918,19 @@ import SwiftUI
             // 3) Draw dedicated callout labels cleanly in the label band below
             for callout in plan.callouts {
                 if callout.isSelected {
+                    let pillH = 15.0 * scale
                     let pill = CGRect(
                         x: callout.labelX - callout.estW / 2.0,
-                        y: callout.labelY - 7.0,
+                        y: callout.labelY - pillH / 2.0,
                         width: callout.estW,
-                        height: 14.0
+                        height: pillH
                     )
-                    ctx.fill(Path(roundedRect: pill, cornerRadius: 3.5), with: .color(callout.feat.color.opacity(0.18)))
-                    ctx.stroke(Path(roundedRect: pill, cornerRadius: 3.5), with: .color(callout.feat.color), lineWidth: 1.0)
+                    ctx.fill(Path(roundedRect: pill, cornerRadius: 4.0), with: .color(callout.feat.color.opacity(0.18)))
+                    ctx.stroke(Path(roundedRect: pill, cornerRadius: 4.0), with: .color(callout.feat.color), lineWidth: 1.0)
                 }
                 ctx.draw(
                     Text(callout.display)
-                        .font(.system(size: callout.isSelected ? 10.0 : 9.5, weight: callout.isSelected ? .bold : .semibold))
+                        .font(.system(size: callout.isSelected ? (labelFontSize + 0.5) : labelFontSize, weight: callout.isSelected ? .bold : .semibold))
                         .foregroundColor(callout.feat.color),
                     at: CGPoint(x: callout.labelX, y: callout.labelY)
                 )
@@ -934,11 +981,12 @@ import SwiftUI
             if rect.contains(point) { return arrow.feat.id }
         }
         for callout in plan.callouts {
+            let hitH = 18.0 * plan.scale
             let rect = CGRect(
                 x: callout.labelX - callout.estW / 2.0 - 4.0,
-                y: callout.labelY - 9.0,
+                y: callout.labelY - hitH / 2.0,
                 width: callout.estW + 8.0,
-                height: 18.0
+                height: hitH
             )
             if rect.contains(point) { return callout.feat.id }
         }
@@ -946,8 +994,7 @@ import SwiftUI
     }
 
     private var linearMap: some View {
-        let pad: CGFloat = 20
-        let backboneY: CGFloat = 48
+        let pad: CGFloat = 24
         return LinearMapZoomContainer(
             c: c,
             ed: ed,
@@ -956,12 +1003,12 @@ import SwiftUI
             seqLength: seqLength,
             canvasBuilder: { canvasW, canvasH in
                 let usable = max(1, canvasW - 2 * pad)
-                let plan = layoutLinearMap(pad: pad, usable: usable, canvasW: canvasW, height: canvasH, backboneY: backboneY)
-                return linearCanvas(canvasW: canvasW, height: canvasH, plan: plan, backboneY: backboneY, pad: pad)
+                let plan = layoutLinearMap(pad: pad, usable: usable, canvasW: canvasW, height: canvasH)
+                return linearCanvas(canvasW: canvasW, height: canvasH, plan: plan, pad: pad)
             },
             onTapLocation: { pt, canvasW, canvasH in
                 let usable = max(1, canvasW - 2 * pad)
-                let plan = layoutLinearMap(pad: pad, usable: usable, canvasW: canvasW, height: canvasH, backboneY: backboneY)
+                let plan = layoutLinearMap(pad: pad, usable: usable, canvasW: canvasW, height: canvasH)
                 if let featIdx = hitTestLinearFeature(at: pt, plan: plan) {
                     selectFeature(at: featIdx)
                 }
@@ -1334,10 +1381,10 @@ import SwiftUI
                 pan.reset()
             }
             .buttonStyle(.plain)
-            .font(.system(.caption2, design: .monospaced).weight(pan.zoom > 1.0 ? .semibold : .regular))
+            .font(.system(.subheadline, design: .monospaced).weight(pan.zoom > 1.0 ? .semibold : .regular))
             .monospacedDigit()
             .foregroundStyle(pan.zoom > 1.0 ? Color.accentColor : Color.secondary)
-            .frame(width: 34, alignment: .center)
+            .frame(width: 40, alignment: .center)
             .help(c.t("点击恢复 1.0× 并居中 (⌘0)", "Click to reset to 1.0× & center (⌘0)"))
 
             if isCircular {
@@ -1348,8 +1395,8 @@ import SwiftUI
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 58)
-                .controlSize(.mini)
+                .frame(width: 64)
+                .controlSize(.small)
                 .disabled(!zoomed)
                 .opacity(zoomed ? 1.0 : 0.45)
                 .help(!zoomed
@@ -1385,7 +1432,7 @@ import SwiftUI
                         DragGesture(minimumDistance: 0)
                             .onChanged { val in
                                 guard abs(val.translation.width) >= 4 else { return }
-                                let pad: CGFloat = 20
+                                let pad: CGFloat = 24
                                 let usable = max(1, canvasW - 2 * pad)
                                 let startBp = Int(round(min(max(0, (val.startLocation.x - pad) / usable), 1.0) * Double(seqLength)))
                                 let curBp = Int(round(min(max(0, (val.location.x - pad) / usable), 1.0) * Double(seqLength)))

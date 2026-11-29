@@ -430,9 +430,9 @@ enum AIPacket {
                                         Text(c.t(
                                             "对比 \(str(d, "target_name")) (Rev \(num(d, "target_revision")))：一致率 \(idPct) · 差异 \(num(d, "difference_count")) 处（错配 \(num(d, "mismatch_count")) / +\(num(d, "insertion_bp")) / -\(num(d, "deletion_bp")) bp）· 蛋白改变 \(num(d, "protein_altering_count")) 处",
                                             "Diff vs \(str(d, "target_name")) (Rev \(num(d, "target_revision"))): Identity \(idPct) · \(num(d, "difference_count")) diffs (\(num(d, "mismatch_count")) sub, +\(num(d, "insertion_bp")), -\(num(d, "deletion_bp")) bp) · \(num(d, "protein_altering_count")) protein-altering"
-                                        )).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.indigo)
+                                        )).font(.system(.callout, design: .monospaced)).foregroundStyle(.indigo)
                                     }
-                                }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                                }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
 
@@ -443,18 +443,18 @@ enum AIPacket {
                                 let r = row["reverse"] as? Object ?? [:]
                                 let dtm = (row["delta_tm_c"] as? Double).map { String(format: "%.1f°C", $0) } ?? "—"
                                 let het = (row["heterodimer_dg_kcal_mol"] as? Double).map { String(format: "%.2f", $0) } ?? "—"
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     HStack {
-                                        Text(str(row, "name")).font(.callout.bold())
-                                        Text(str(row, "polymerase")).font(.subheadline).foregroundStyle(.indigo)
+                                        Text(str(row, "name")).font(.body.bold())
+                                        Text(str(row, "polymerase")).font(.callout).foregroundStyle(.indigo)
                                         Spacer()
-                                        Text("ΔTm \(dtm) · Heterodimer ΔG \(het) kcal/mol").font(.subheadline).foregroundStyle(.secondary)
+                                        Text("ΔTm \(dtm) · Heterodimer ΔG \(het) kcal/mol").font(.callout).foregroundStyle(.secondary)
                                     }
                                     Text("F: \(str(f, "sequence")) · Tm \((f["tm_c"] as? Double).map { String(format: "%.1f°C", $0) } ?? "—") · HP \((f["hairpin_dg_kcal_mol"] as? Double).map { String(format: "%.1f", $0) } ?? "0") kcal")
-                                        .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
+                                        .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                                     Text("R: \(str(r, "sequence")) · Tm \((r["tm_c"] as? Double).map { String(format: "%.1f°C", $0) } ?? "—") · HP \((r["hairpin_dg_kcal_mol"] as? Double).map { String(format: "%.1f", $0) } ?? "0") kcal")
-                                        .font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
-                                }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                                        .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                                }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
 

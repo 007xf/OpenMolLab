@@ -295,7 +295,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         Text("Taq").tag("taq")
                         Text("KAPA HiFi").tag("kapa_hifi")
                         Text("PrimeSTAR GXL").tag("primestar_gxl")
-                    }.frame(width: 195)
+                    }.frame(width: 226)
                     Text("DMSO %").font(.callout); TextField("0", text: $s.thermoDmso).frame(width: 42)
                     Text(c.t("温度 °C", "Temp °C")).font(.callout); TextField("37", text: $s.tempC).frame(width: 48)
                     Text(c.t("错配", "MM")).font(.callout); TextField("0", text: $s.pcrMaxMismatch).frame(width: 38)
@@ -369,12 +369,12 @@ enum StudioTab: String, CaseIterable, Identifiable {
                             Button("SVG") {
                                 let svg = VectorExporter.virtualSDSPageSVG(bands: s.sdsBands, title: str(c.nav.sequence, "name").isEmpty ? "SDS-PAGE" : str(c.nav.sequence, "name"))
                                 do { try c.saveTextToDisk(svg, suggested: "openmollab-sds-page.svg") } catch { c.status = error.localizedDescription }
-                            }.controlSize(.mini)
+                            }.controlSize(.small)
                             Button("PDF") {
                                 if let pdf = VectorExporter.renderVectorPDF(VirtualSDSPageView(bands: s.sdsBands, lang: c.lang), width: 240, height: 340) {
                                     do { try c.saveDataToDisk(pdf, suggested: "openmollab-sds-page.pdf") } catch { c.status = error.localizedDescription }
                                 }
-                            }.controlSize(.mini)
+                            }.controlSize(.small)
                         }
                     }
                     if !s.proteinProps.isEmpty {
@@ -460,12 +460,12 @@ enum StudioTab: String, CaseIterable, Identifiable {
                     Button("SVG") {
                         let svg = VectorExporter.virtualGelSVG(sizes: gelSizes, title: str(c.nav.sequence, "name") + " Digest")
                         do { try c.saveTextToDisk(svg, suggested: "openmollab-gel.svg") } catch { c.status = error.localizedDescription }
-                    }.controlSize(.mini)
+                    }.controlSize(.small)
                     Button("PDF") {
                         if let pdf = VectorExporter.renderVectorPDF(VirtualGelView(sizes: gelSizes, lang: c.lang), width: 240, height: 320) {
                             do { try c.saveDataToDisk(pdf, suggested: "openmollab-gel.pdf") } catch { c.status = error.localizedDescription }
                         }
-                    }.controlSize(.mini)
+                    }.controlSize(.small)
                 }
                 HStack(alignment: .top, spacing: 10) {
                     VirtualGelView(sizes: gelSizes, lang: c.lang).frame(width: 176, height: 186)
