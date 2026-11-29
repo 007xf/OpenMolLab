@@ -84,12 +84,76 @@ struct MapFeatureSpan: Identifiable {
     let color: Color
 }
 
+@MainActor final class MapRenderState: ObservableObject {
+    @Published var renderedZoom: Double = 1.0
+}
+
 @MainActor final class MapPanState: ObservableObject {
+    @Published var zoom: Double = 1.0
+    @Published var settledZoom: Double = 1.0
     @Published var offset: CGSize = .zero
+    weak var renderState: MapRenderState?
+    private var settleTask: Task<Void, Never>?
+
+    func setLiveZoom(_ raw: Double, debounceCommit: Bool = true) {
+        let clamped = min(5.0, max(1.0, raw))
+        let prev = max(1.0, zoom)
+        if clamped <= 1.001 {
+            zoom = 1.0
+            if offset != .zero { offset = .zero }
+        } else {
+            let ratio = CGFloat(clamped / prev)
+            zoom = clamped
+            if offset != .zero {
+                offset = CGSize(width: offset.width * ratio, height: offset.height * ratio)
+            }
+        }
+        if debounceCommit {
+            scheduleSettle()
+        }
+    }
+
+    func commitZoomNow() {
+        settleTask?.cancel()
+        settleTask = nil
+        let target = zoom <= 1.001 ? 1.0 : zoom
+        if zoom != target { zoom = target }
+        if target <= 1.0 && offset != .zero { offset = .zero }
+        if settledZoom != target {
+            settledZoom = target
+        }
+        if let rs = renderState, rs.renderedZoom != target {
+            rs.renderedZoom = target
+        }
+    }
+
+    func setDiscreteZoom(_ raw: Double) {
+        setLiveZoom(raw, debounceCommit: false)
+        commitZoomNow()
+    }
+
+    func stepZoom(by delta: Double) {
+        let stepped = ((zoom + delta) * 4.0).rounded() / 4.0
+        setDiscreteZoom(stepped)
+    }
 
     func reset() {
-        if offset != .zero {
-            offset = .zero
+        settleTask?.cancel()
+        settleTask = nil
+        if zoom != 1.0 { zoom = 1.0 }
+        if settledZoom != 1.0 { settledZoom = 1.0 }
+        if offset != .zero { offset = .zero }
+        if let rs = renderState, rs.renderedZoom != 1.0 {
+            rs.renderedZoom = 1.0
+        }
+    }
+
+    private func scheduleSettle() {
+        settleTask?.cancel()
+        settleTask = Task {
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            guard !Task.isCancelled else { return }
+            commitZoomNow()
         }
     }
 }
@@ -103,9 +167,14 @@ struct MapFeatureSpan: Identifiable {
     @Published var showExpandedMap = false
     @Published var mapDragMode: String = "pan" // "pan" (default when zoomed) or "select"
     let mapPan = MapPanState()
+    let mapRender = MapRenderState()
     var pinchStartZoom: CGFloat?
     var seqDragAnchor: Int?
     var keyMonitor: Any?
+
+    init() {
+        mapPan.renderState = mapRender
+    }
 
     func resetPan() {
         mapPan.reset()

@@ -217,54 +217,7 @@ import SwiftUI
     }
 
     private var mapZoomControls: some View {
-        HStack(spacing: 4) {
-            Button {
-                ed.mapZoom = max(1.0, ((ed.mapZoom - 0.25) * 4).rounded() / 4)
-            } label: {
-                Image(systemName: "minus.magnifyingglass")
-            }
-            .buttonStyle(.borderless)
-            .controlSize(.small)
-            .disabled(ed.mapZoom <= 1.0)
-            .help(c.t("缩小图谱 (⌘-)", "Zoom Out (⌘-)"))
-
-            Slider(value: $ed.mapZoom, in: 1.0...5.0, step: 0.25)
-                .frame(width: 72)
-
-            Button {
-                ed.mapZoom = min(5.0, ((ed.mapZoom + 0.25) * 4).rounded() / 4)
-            } label: {
-                Image(systemName: "plus.magnifyingglass")
-            }
-            .buttonStyle(.borderless)
-            .controlSize(.small)
-            .disabled(ed.mapZoom >= 5.0)
-            .help(c.t("放大图谱 (⌘+)", "Zoom In (⌘+)"))
-
-            Button(String(format: "%.1f×", ed.mapZoom)) {
-                ed.mapZoom = 1.0
-                v.resetPan()
-            }
-            .buttonStyle(.plain)
-            .font(.system(.caption2, design: .monospaced).weight(ed.mapZoom > 1.0 ? .semibold : .regular))
-            .foregroundStyle(ed.mapZoom > 1.0 ? Color.accentColor : Color.secondary)
-            .fixedSize()
-            .help(c.t("点击恢复 1.0× 并居中 (⌘0)", "Click to reset to 1.0× & center (⌘0)"))
-
-            if ed.mapZoom > 1.0 && isCircular {
-                Picker("", selection: $v.mapDragMode) {
-                    Image(systemName: "hand.draw").tag("pan")
-                    Image(systemName: "selection.pin.in.out").tag("select")
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 58)
-                .controlSize(.mini)
-                .help(v.mapDragMode == "pan"
-                      ? c.t("当前：拖拽平移图谱（切换右侧图标可拖拽选区）", "Mode: Drag to pan map (switch icon to drag-select arc)")
-                      : c.t("当前：拖拽环状选区（切换左侧图标可平移图谱）", "Mode: Drag to select arc (switch icon to pan map)"))
-            }
-        }
+        MapZoomControlsView(c: c, v: v, pan: v.mapPan, isCircular: isCircular)
     }
 
     @ViewBuilder
@@ -335,13 +288,7 @@ import SwiftUI
         .onChange(of: c.sid) { _, _ in
             v.hoveredInfo = ""
             v.selectedFeatureIndex = nil
-            ed.mapZoom = 1.0
             v.resetPan()
-        }
-        .onChange(of: ed.mapZoom) { _, newZoom in
-            if newZoom <= 1.0 {
-                v.resetPan()
-            }
         }
         .sheet(isPresented: $v.showExpandedMap) {
             expandedMapSheet
@@ -861,39 +808,13 @@ import SwiftUI
     }
 
     private var linearMap: some View {
-        GeometryReader { geo in
-            let baseW = max(geo.size.width, 320)
-            let canvasW = baseW * ed.mapZoom
-            ScrollView(.horizontal) {
-                linearCanvas(canvasW: canvasW, height: 182)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { val in
-                            let pad: CGFloat = 20
-                            let usable = max(1, canvasW - 2 * pad)
-                            let bp = Int(round(min(max(0, (val.location.x - pad) / usable), 1.0) * Double(seqLength)))
-                            if v.dragAnchor == nil { v.dragAnchor = bp }
-                            let a = min(v.dragAnchor ?? bp, bp)
-                            let b = max(v.dragAnchor ?? bp, bp)
-                            if b > a {
-                                ed.start = String(a)
-                                ed.end = String(b)
-                                v.hoveredInfo = c.t("选区 [\(a), \(b)) · \(b - a) bp", "Selection [\(a), \(b)) · \(b - a) bp")
-                            }
-                        }
-                        .onEnded { _ in v.dragAnchor = nil }
-                )
-            }
-        }
-        .simultaneousGesture(
-            MagnifyGesture()
-                .onChanged { val in
-                    if v.pinchStartZoom == nil { v.pinchStartZoom = ed.mapZoom }
-                    let base = v.pinchStartZoom ?? 1.0
-                    ed.mapZoom = min(5.0, max(1.0, (base * val.magnification * 20).rounded() / 20))
-                }
-                .onEnded { _ in v.pinchStartZoom = nil }
+        LinearMapZoomContainer(
+            c: c,
+            ed: ed,
+            v: v,
+            pan: v.mapPan,
+            seqLength: seqLength,
+            canvasBuilder: { canvasW in linearCanvas(canvasW: canvasW, height: 182) }
         )
         .accessibilityLabel(c.t("可缩放拖拽选区的交互式线性序列图谱", "Interactive zoomable linear sequence map"))
     }
@@ -1158,31 +1079,26 @@ import SwiftUI
         GeometryReader { geo in
             let baseW = max(geo.size.width, 360)
             let baseH = max(geo.size.height, 274)
-            let zoom = max(1.0, ed.mapZoom)
-            let canvasW = baseW * zoom
-            let canvasH = baseH * zoom
-            let maxPanX = max(0, (canvasW - baseW) / 2.0 + 48.0)
-            let maxPanY = max(0, (canvasH - baseH) / 2.0 + 48.0)
-            let isPanActive = (zoom > 1.0 && v.mapDragMode == "pan")
+            let dragMode = v.mapDragMode
             let n = Double(seqLength)
 
             ZStack {
                 PannableCircularViewport(
                     pan: v.mapPan,
                     viewportSize: geo.size,
-                    maxPanX: maxPanX,
-                    maxPanY: maxPanY,
-                    useMetalCache: (canvasW * canvasH) <= 6_000_000
+                    baseSize: CGSize(width: baseW, height: baseH)
                 ) {
-                    circularCanvas(width: canvasW, height: canvasH, zoom: zoom)
-                        .allowsHitTesting(false)
+                    SettledCircularCanvasHost(
+                        render: v.mapRender,
+                        baseSize: CGSize(width: baseW, height: baseH)
+                    ) { rZoom in
+                        circularCanvas(width: baseW * rZoom, height: baseH * rZoom, zoom: rZoom)
+                            .allowsHitTesting(false)
+                    }
                 }
                 CircularMapInteractionLayer(
                     pan: v.mapPan,
-                    isPanActive: isPanActive,
-                    zoom: zoom,
-                    maxPanX: maxPanX,
-                    maxPanY: maxPanY,
+                    dragMode: dragMode,
                     onSelectDrag: { pt, viewSize, currentPan, isEnd in
                         if isEnd {
                             v.dragAnchor = nil
@@ -1203,14 +1119,6 @@ import SwiftUI
                             let wrapTag = bp < anchor ? c.t("（跨原点）", " (wraps origin)") : ""
                             v.hoveredInfo = c.t("质粒选区 [\(anchor), \(bp)) · \(spanLen) bp", "Plasmid arc [\(anchor), \(bp)) · \(spanLen) bp") + wrapTag
                         }
-                    },
-                    onMagnify: { delta in
-                        let next = ed.mapZoom * (1.0 + delta)
-                        ed.mapZoom = min(5.0, max(1.0, next))
-                    },
-                    onDoubleClick: {
-                        ed.mapZoom = 1.0
-                        v.resetPan()
                     }
                 )
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -1223,60 +1131,189 @@ import SwiftUI
     }
 }
 
-/// Leaf viewport that alone observes `MapPanState`, translating the cached plasmid canvas on the GPU
-/// without invalidating `InteractiveSequenceMap`, `circularCanvas`, or `DoubleStrandSequenceView`.
+/// Isolated zoom toolbar observing only `MapPanState` so scrubbing zoom never invalidates
+/// `InteractiveSequenceMap`, `DoubleStrandSequenceView`, or `Workspace`.
+@MainActor private struct MapZoomControlsView: View {
+    @ObservedObject var c: Client
+    @ObservedObject var v: SequenceViewerState
+    @ObservedObject var pan: MapPanState
+    let isCircular: Bool
+
+    private var zoomBinding: Binding<Double> {
+        Binding(
+            get: { pan.zoom },
+            set: { pan.setLiveZoom($0, debounceCommit: true) }
+        )
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button {
+                pan.stepZoom(by: -0.25)
+            } label: {
+                Image(systemName: "minus.magnifyingglass")
+            }
+            .buttonStyle(.borderless)
+            .controlSize(.small)
+            .disabled(pan.zoom <= 1.0)
+            .help(c.t("缩小图谱 (⌘-)", "Zoom Out (⌘-)"))
+
+            Slider(value: zoomBinding, in: 1.0...5.0, onEditingChanged: { editing in
+                if !editing {
+                    pan.commitZoomNow()
+                }
+            })
+            .frame(width: 72)
+
+            Button {
+                pan.stepZoom(by: 0.25)
+            } label: {
+                Image(systemName: "plus.magnifyingglass")
+            }
+            .buttonStyle(.borderless)
+            .controlSize(.small)
+            .disabled(pan.zoom >= 5.0)
+            .help(c.t("放大图谱 (⌘+)", "Zoom In (⌘+)"))
+
+            Button(String(format: "%.1f×", pan.zoom)) {
+                pan.reset()
+            }
+            .buttonStyle(.plain)
+            .font(.system(.caption2, design: .monospaced).weight(pan.zoom > 1.0 ? .semibold : .regular))
+            .foregroundStyle(pan.zoom > 1.0 ? Color.accentColor : Color.secondary)
+            .fixedSize()
+            .help(c.t("点击恢复 1.0× 并居中 (⌘0)", "Click to reset to 1.0× & center (⌘0)"))
+
+            if pan.zoom > 1.0 && isCircular {
+                Picker("", selection: $v.mapDragMode) {
+                    Image(systemName: "hand.draw").tag("pan")
+                    Image(systemName: "selection.pin.in.out").tag("select")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 58)
+                .controlSize(.mini)
+                .help(v.mapDragMode == "pan"
+                      ? c.t("当前：拖拽平移图谱（切换右侧图标可拖拽选区）", "Mode: Drag to pan map (switch icon to drag-select arc)")
+                      : c.t("当前：拖拽环状选区（切换左侧图标可平移图谱）", "Mode: Drag to select arc (switch icon to pan map)"))
+            }
+        }
+    }
+}
+
+/// Isolated zoom container for linear sequence maps so zoom changes only re-render the linear canvas.
+@MainActor private struct LinearMapZoomContainer<Content: View>: View {
+    @ObservedObject var c: Client
+    @ObservedObject var ed: SequenceEditorState
+    @ObservedObject var v: SequenceViewerState
+    @ObservedObject var pan: MapPanState
+    let seqLength: Int
+    let canvasBuilder: (CGFloat) -> Content
+
+    var body: some View {
+        GeometryReader { geo in
+            let baseW = max(geo.size.width, 320)
+            let canvasW = baseW * CGFloat(max(1.0, pan.zoom))
+            ScrollView(.horizontal) {
+                canvasBuilder(canvasW)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { val in
+                                let pad: CGFloat = 20
+                                let usable = max(1, canvasW - 2 * pad)
+                                let bp = Int(round(min(max(0, (val.location.x - pad) / usable), 1.0) * Double(seqLength)))
+                                if v.dragAnchor == nil { v.dragAnchor = bp }
+                                let a = min(v.dragAnchor ?? bp, bp)
+                                let b = max(v.dragAnchor ?? bp, bp)
+                                if b > a {
+                                    ed.start = String(a)
+                                    ed.end = String(b)
+                                    v.hoveredInfo = c.t("选区 [\(a), \(b)) · \(b - a) bp", "Selection [\(a), \(b)) · \(b - a) bp")
+                                }
+                            }
+                            .onEnded { _ in v.dragAnchor = nil }
+                    )
+            }
+        }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .onChanged { val in
+                    if v.pinchStartZoom == nil { v.pinchStartZoom = CGFloat(pan.zoom) }
+                    let base = Double(v.pinchStartZoom ?? 1.0)
+                    pan.setLiveZoom(base * Double(val.magnification), debounceCommit: true)
+                }
+                .onEnded { _ in
+                    v.pinchStartZoom = nil
+                    pan.commitZoomNow()
+                }
+        )
+    }
+}
+
+/// Re-rasterizes the vector plasmid `Canvas` ONLY when `MapRenderState.renderedZoom` settles
+/// (after pinch/slider ends or on discrete step clicks), never during 120fps pinch/pan frames.
+@MainActor private struct SettledCircularCanvasHost<Content: View>: View {
+    @ObservedObject var render: MapRenderState
+    let baseSize: CGSize
+    let build: (CGFloat) -> Content
+
+    var body: some View {
+        let rZoom = CGFloat(max(1.0, render.renderedZoom))
+        let useMetalCache = (baseSize.width * rZoom * baseSize.height * rZoom) <= 6_000_000
+        Group {
+            if useMetalCache {
+                build(rZoom).drawingGroup()
+            } else {
+                build(rZoom)
+            }
+        }
+    }
+}
+
+/// Leaf viewport observing ONLY `MapPanState` to perform pure GPU `.scaleEffect` and `.offset`
+/// during active pinch zoom, slider scrubbing, drag pan, and two-finger trackpad scrolling.
 @MainActor private struct PannableCircularViewport<Content: View>: View {
     @ObservedObject var pan: MapPanState
     let viewportSize: CGSize
-    let maxPanX: CGFloat
-    let maxPanY: CGFloat
-    let useMetalCache: Bool
+    let baseSize: CGSize
     let content: Content
 
     init(
         pan: MapPanState,
         viewportSize: CGSize,
-        maxPanX: CGFloat,
-        maxPanY: CGFloat,
-        useMetalCache: Bool,
+        baseSize: CGSize,
         @ViewBuilder content: () -> Content
     ) {
         self.pan = pan
         self.viewportSize = viewportSize
-        self.maxPanX = maxPanX
-        self.maxPanY = maxPanY
-        self.useMetalCache = useMetalCache
+        self.baseSize = baseSize
         self.content = content()
     }
 
     var body: some View {
+        let liveZoom = CGFloat(max(1.0, pan.zoom))
+        let baseZoom = CGFloat(max(1.0, pan.settledZoom))
+        let liveScale = liveZoom / baseZoom
+        let maxPanX = max(0, (baseSize.width * liveZoom - baseSize.width) / 2.0 + 48.0)
+        let maxPanY = max(0, (baseSize.height * liveZoom - baseSize.height) / 2.0 + 48.0)
         let cx = min(maxPanX, max(-maxPanX, pan.offset.width))
         let cy = min(maxPanY, max(-maxPanY, pan.offset.height))
-        Group {
-            if useMetalCache {
-                content.drawingGroup()
-            } else {
-                content
-            }
-        }
-        .offset(x: cx, y: cy)
-        .frame(width: viewportSize.width, height: viewportSize.height)
-        .clipped()
+        content
+            .scaleEffect(liveScale)
+            .offset(x: cx, y: cy)
+            .frame(width: viewportSize.width, height: viewportSize.height)
+            .clipped()
     }
 }
 
 /// Native AppKit interaction overlay for the circular plasmid map.
 /// Handles click-drag panning, two-finger trackpad scroll panning, arc selection,
-/// pinch zoom, double-click reset, and open/closed-hand cursors without SwiftUI gesture conflicts.
+/// smooth GPU pinch zoom with settle-on-release, double-click reset, and hand cursors.
 @MainActor private struct CircularMapInteractionLayer: NSViewRepresentable {
     var pan: MapPanState
-    var isPanActive: Bool
-    var zoom: CGFloat
-    var maxPanX: CGFloat
-    var maxPanY: CGFloat
+    var dragMode: String
     var onSelectDrag: (CGPoint, CGSize, CGSize, Bool) -> Void
-    var onMagnify: (CGFloat) -> Void
-    var onDoubleClick: () -> Void
 
     func makeNSView(context: Context) -> CircularMapInteractionNSView {
         let view = CircularMapInteractionNSView()
@@ -1285,7 +1322,7 @@ import SwiftUI
     }
 
     func updateNSView(_ nsView: CircularMapInteractionNSView, context: Context) {
-        let modeChanged = (nsView.isPanActive != isPanActive)
+        let modeChanged = (nsView.dragMode != dragMode)
         apply(to: nsView)
         if modeChanged {
             nsView.window?.invalidateCursorRects(for: nsView)
@@ -1294,25 +1331,15 @@ import SwiftUI
 
     private func apply(to view: CircularMapInteractionNSView) {
         view.pan = pan
-        view.isPanActive = isPanActive
-        view.zoom = zoom
-        view.maxPanX = maxPanX
-        view.maxPanY = maxPanY
+        view.dragMode = dragMode
         view.onSelectDrag = onSelectDrag
-        view.onMagnify = onMagnify
-        view.onDoubleClick = onDoubleClick
     }
 }
 
 private final class CircularMapInteractionNSView: NSView {
     var pan: MapPanState?
-    var isPanActive: Bool = false
-    var zoom: CGFloat = 1.0
-    var maxPanX: CGFloat = 0
-    var maxPanY: CGFloat = 0
+    var dragMode: String = "pan"
     var onSelectDrag: ((CGPoint, CGSize, CGSize, Bool) -> Void)?
-    var onMagnify: ((CGFloat) -> Void)?
-    var onDoubleClick: (() -> Void)?
 
     private var dragStartPoint: CGPoint?
     private var dragStartPan: CGSize = .zero
@@ -1335,14 +1362,23 @@ private final class CircularMapInteractionNSView: NSView {
         return bounds.contains(local) ? self : nil
     }
 
+    private var effectivePanActive: Bool {
+        (pan?.zoom ?? 1.0) > 1.0 && dragMode == "pan"
+    }
+
     override func resetCursorRects() {
         super.resetCursorRects()
-        let cursor: NSCursor = isPanActive ? .openHand : .crosshair
+        let cursor: NSCursor = effectivePanActive ? .openHand : .crosshair
         addCursorRect(bounds, cursor: cursor)
     }
 
     private func clamped(_ raw: CGSize) -> CGSize {
-        CGSize(
+        let baseW = max(bounds.width, 360)
+        let baseH = max(bounds.height, 274)
+        let z = CGFloat(max(1.0, pan?.zoom ?? 1.0))
+        let maxPanX = max(0, (baseW * z - baseW) / 2.0 + 48.0)
+        let maxPanY = max(0, (baseH * z - baseH) / 2.0 + 48.0)
+        return CGSize(
             width: min(maxPanX, max(-maxPanX, raw.width)),
             height: min(maxPanY, max(-maxPanY, raw.height))
         )
@@ -1354,7 +1390,7 @@ private final class CircularMapInteractionNSView: NSView {
         dragStartPoint = pt
         dragStartPan = cur
         didMoveDuringDrag = false
-        if isPanActive {
+        if effectivePanActive {
             NSCursor.closedHand.set()
         } else if event.clickCount < 2 {
             onSelectDrag?(pt, bounds.size, cur, false)
@@ -1369,7 +1405,7 @@ private final class CircularMapInteractionNSView: NSView {
         if hypot(dx, dy) >= 2.0 {
             didMoveDuringDrag = true
         }
-        if isPanActive {
+        if effectivePanActive {
             pan?.offset = clamped(CGSize(width: dragStartPan.width + dx, height: dragStartPan.height + dy))
         } else {
             onSelectDrag?(pt, bounds.size, clamped(pan?.offset ?? .zero), false)
@@ -1381,18 +1417,19 @@ private final class CircularMapInteractionNSView: NSView {
         let wasDrag = didMoveDuringDrag
         dragStartPoint = nil
         didMoveDuringDrag = false
-        if isPanActive {
+        if effectivePanActive {
             NSCursor.openHand.set()
         } else {
             onSelectDrag?(pt, bounds.size, clamped(pan?.offset ?? .zero), true)
         }
         if event.clickCount == 2 && !wasDrag {
-            onDoubleClick?()
+            pan?.reset()
+            window?.invalidateCursorRects(for: self)
         }
     }
 
     override func scrollWheel(with event: NSEvent) {
-        if zoom > 1.0, let pan {
+        if let pan, pan.zoom > 1.0 {
             let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1.0 : 14.0
             let cur = clamped(pan.offset)
             pan.offset = clamped(CGSize(
@@ -1405,7 +1442,18 @@ private final class CircularMapInteractionNSView: NSView {
     }
 
     override func magnify(with event: NSEvent) {
-        onMagnify?(event.magnification)
+        guard let pan else { return }
+        let wasZoomed = pan.zoom > 1.0
+        let next = pan.zoom * (1.0 + Double(event.magnification))
+        if event.phase == .ended || event.phase == .cancelled {
+            pan.setLiveZoom(next, debounceCommit: false)
+            pan.commitZoomNow()
+        } else {
+            pan.setLiveZoom(next, debounceCommit: true)
+        }
+        if (pan.zoom > 1.0) != wasZoomed {
+            window?.invalidateCursorRects(for: self)
+        }
     }
 }
 

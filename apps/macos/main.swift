@@ -158,15 +158,15 @@ import SwiftUI
     }
 
     @objc func triggerZoomIn() {
-        client.ed.mapZoom = min(6.0, (client.ed.mapZoom * 2 + 1).rounded() / 2)
+        client.viewerState.mapPan.stepZoom(by: 0.5)
     }
 
     @objc func triggerZoomOut() {
-        client.ed.mapZoom = max(1.0, (client.ed.mapZoom * 2 - 1).rounded() / 2)
+        client.viewerState.mapPan.stepZoom(by: -0.5)
     }
 
     @objc func triggerZoomReset() {
-        client.ed.mapZoom = 1.0
+        client.viewerState.mapPan.reset()
     }
 
     @objc func triggerRefreshWorkspace() {

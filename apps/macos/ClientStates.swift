@@ -59,7 +59,6 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var translate = false
     @Published var sequenceViewMode = "dsdna"
     @Published var translationFrames = 3
-    @Published var mapZoom: Double = 1.0
     @Published var showMapRestriction = false
     @Published var mapRestrictionSites: [Object] = []
     @Published var templateStructureRegions: [Object] = []
