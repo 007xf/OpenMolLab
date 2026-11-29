@@ -62,9 +62,64 @@ enum VectorExporter {
         hairpins: [Object],
         searchMatches: [SequenceSearchMatch]
     ) -> String {
-        let w = 960.0, h = 280.0, pad = 42.0, usable = w - 2.0 * pad, backboneY = 128.0
+        let w = 960.0, pad = 42.0, usable = w - 2.0 * pad, backboneY = 108.0
         let n = Double(max(1, length))
         func xFor(_ bp: Int) -> Double { pad + (Double(bp) / n) * usable }
+
+        // 1) Assign genomic-coordinate arrow tracks (decoupled from label width)
+        let sortedFeatures = features.sorted { ($0.start, -($0.end - $0.start)) < ($1.start, -($1.end - $1.start)) }
+        let arrowTopY = backboneY + 34.0
+        let arrowPitch = 22.0
+        let arrowHalfH = 7.0
+        let bpGap = max(1, Int(Double(max(1, length)) * 0.004))
+        var trackEndBp = [Int.min / 4, Int.min / 4, Int.min / 4, Int.min / 4]
+        var usedTracks = 1
+        var arrowEntries: [(f: ExportFeatureItem, x1: Double, x2: Double, y: Double)] = []
+        for f in sortedFeatures {
+            var chosen = -1
+            for t in 0..<4 {
+                if f.start >= trackEndBp[t] + bpGap {
+                    chosen = t
+                    break
+                }
+            }
+            if chosen == -1 {
+                chosen = (0..<4).min(by: { trackEndBp[$0] < trackEndBp[$1] }) ?? 0
+            }
+            trackEndBp[chosen] = max(trackEndBp[chosen], f.end)
+            usedTracks = max(usedTracks, chosen + 1)
+            let x1 = xFor(f.start), x2 = max(x1 + 6.0, xFor(f.end))
+            arrowEntries.append((f, x1, x2, arrowTopY + Double(chosen) * arrowPitch))
+        }
+
+        // 2) Assign staggered callout label rows cleanly beneath arrow tracks
+        let labelBandTopY = arrowTopY + Double(usedTracks - 1) * arrowPitch + arrowHalfH + 22.0
+        let labelPitch = 20.0
+        var rowRightEdge = Array(repeating: -1_000_000.0, count: 6)
+        var usedLabelRows = 1
+        var labelEntries: [(f: ExportFeatureItem, anchorX: Double, arrowBottomY: Double, labelX: Double, labelY: Double, display: String)] = []
+        for a in arrowEntries {
+            let display = a.f.label.count > 28 ? String(a.f.label.prefix(27)) + "…" : a.f.label
+            let estW = Double(display.count) * 5.9 + 12.0
+            let anchorX = (a.x1 + a.x2) / 2.0
+            let labelX = min(max(anchorX, pad + estW / 2.0), w - pad - estW / 2.0)
+            let leftE = labelX - estW / 2.0
+            let rightE = labelX + estW / 2.0
+            var chosenRow = -1
+            for r in 0..<6 {
+                if leftE >= rowRightEdge[r] + 10.0 {
+                    chosenRow = r
+                    break
+                }
+            }
+            if chosenRow >= 0 {
+                rowRightEdge[chosenRow] = max(rowRightEdge[chosenRow], rightE)
+                usedLabelRows = max(usedLabelRows, chosenRow + 1)
+                labelEntries.append((a.f, anchorX, a.y + arrowHalfH, labelX, labelBandTopY + Double(chosenRow) * labelPitch, display))
+            }
+        }
+
+        let h = max(260.0, labelBandTopY + Double(usedLabelRows) * labelPitch + 18.0)
 
         var parts = [
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(Int(w))\" height=\"\(Int(h))\" viewBox=\"0 0 \(Int(w)) \(Int(h))\">",
@@ -94,65 +149,54 @@ enum VectorExporter {
             parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#475569\">%d</text>", x, backboneY + 18, bp))
         }
 
-        var rowRightEdge = [-100.0, -100.0]
+        var siteRowRight = [-100.0, -100.0]
         for site in restrictionSites.sorted(by: { $0.pos < $1.pos }).prefix(60) {
             let x = xFor(site.pos)
             parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#7c3aed\" stroke-width=\"1\"/>", x, backboneY - 20, x, backboneY))
             let txt = "\(site.enzyme) (\(site.pos))"
             let estW = Double(txt.count) * 5.8 + 10.0
             let leftX = x - estW / 2.0
-            let row = leftX >= rowRightEdge[0] + 6 ? 0 : (leftX >= rowRightEdge[1] + 6 ? 1 : -1)
+            let row = leftX >= siteRowRight[0] + 6 ? 0 : (leftX >= siteRowRight[1] + 6 ? 1 : -1)
             if row >= 0 {
-                let y = row == 0 ? 58.0 : 74.0
+                let y = row == 0 ? 52.0 : 68.0
                 let clampedX = min(max(x, pad + estW / 2.0), w - pad - estW / 2.0)
                 parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"9.5\" font-weight=\"600\" fill=\"#6d28d9\">%@</text>", clampedX, y, xmlEscape(txt)))
-                rowRightEdge[row] = clampedX + estW / 2.0
+                siteRowRight[row] = clampedX + estW / 2.0
             }
         }
 
-        let sortedFeatures = features.sorted { ($0.start, -($0.end - $0.start)) < ($1.start, -($1.end - $1.start)) }
-        var laneEnds = [-1_000_000.0, -1_000_000.0, -1_000_000.0]
-        for f in sortedFeatures {
-            let x1 = xFor(f.start), x2 = max(x1 + 6.0, xFor(f.end))
-            let fw = x2 - x1
-            let estLabelW = Double(min(f.label.count, 28)) * 5.9 + 10.0
-            let inside = fw >= estLabelW + 14.0
-            let rawCenter = (x1 + x2) / 2.0
-            let lx = min(max(rawCenter, pad + estLabelW / 2.0), w - pad - estLabelW / 2.0)
-            let occL = inside ? x1 : min(x1, lx - estLabelW / 2.0)
-            let occR = inside ? x2 : max(x2, lx + estLabelW / 2.0)
-            var chosen = -1
-            for lane in 0..<3 {
-                if occL >= laneEnds[lane] + 8.0 {
-                    chosen = lane
-                    break
-                }
+        // Leader lines
+        for lbl in labelEntries {
+            let kneeY = lbl.labelY - 11.0
+            if abs(lbl.labelX - lbl.anchorX) > 3.0 {
+                parts.append(String(format: "<polyline points=\"%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f\" fill=\"none\" stroke=\"%@\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>",
+                                    lbl.anchorX, lbl.arrowBottomY, lbl.anchorX, kneeY, lbl.labelX, kneeY, lbl.labelX, lbl.labelY - 8.5, lbl.f.hexColor))
+            } else {
+                parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"%@\" stroke-opacity=\"0.55\" stroke-width=\"1\"/>",
+                                    lbl.anchorX, lbl.arrowBottomY, lbl.anchorX, lbl.labelY - 9.0, lbl.f.hexColor))
             }
-            var drawLabel = true
-            if chosen == -1 {
-                chosen = (0..<3).min(by: { laneEnds[$0] < laneEnds[$1] }) ?? 0
-                drawLabel = inside || (occL >= laneEnds[chosen] + 3.0)
-            }
-            laneEnds[chosen] = max(laneEnds[chosen], drawLabel ? occR : x2)
+        }
+
+        // Feature arrows
+        for a in arrowEntries {
+            let fw = a.x2 - a.x1
             let head = min(9.0, fw * 0.35)
-            let y = backboneY + 52.0 + Double(chosen) * 32.0
+            let y = a.y
             let pts: String
-            if f.strand >= 0 {
+            if a.f.strand >= 0 {
                 pts = String(format: "%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f",
-                             x1, y - 7.5, x2 - head, y - 7.5, x2, y, x2 - head, y + 7.5, x1, y + 7.5)
+                             a.x1, y - arrowHalfH, a.x2 - head, y - arrowHalfH, a.x2, y, a.x2 - head, y + arrowHalfH, a.x1, y + arrowHalfH)
             } else {
                 pts = String(format: "%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f",
-                             x2, y - 7.5, x1 + head, y - 7.5, x1, y, x1 + head, y + 7.5, x2, y + 7.5)
+                             a.x2, y - arrowHalfH, a.x1 + head, y - arrowHalfH, a.x1, y, a.x1 + head, y + arrowHalfH, a.x2, y + arrowHalfH)
             }
-            parts.append("<polygon points=\"\(pts)\" fill=\"\(f.hexColor)\" fill-opacity=\"0.88\" stroke=\"#1e293b\" stroke-width=\"0.6\"/>")
-            if drawLabel {
-                let display = f.label.count > 28 ? String(f.label.prefix(27)) + "…" : f.label
-                if inside {
-                    parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"9.5\" font-weight=\"700\" fill=\"#ffffff\">%@</text>", rawCenter, y + 3.2, xmlEscape(display)))
-                } else {
-                    parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"9.5\" font-weight=\"600\" fill=\"%@\">%@</text>", lx, y - 11.0, f.hexColor, xmlEscape(display)))
-                }
-            }
+            parts.append("<polygon points=\"\(pts)\" fill=\"\(a.f.hexColor)\" fill-opacity=\"0.88\" stroke=\"#1e293b\" stroke-width=\"0.6\"/>")
+        }
+
+        // Callout labels
+        for lbl in labelEntries {
+            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"10\" font-weight=\"600\" fill=\"%@\">%@</text>",
+                                lbl.labelX, lbl.labelY + 3.0, lbl.f.hexColor, xmlEscape(lbl.display)))
         }
 
         if let prod = selection["product"] as? Object {
