@@ -299,11 +299,11 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(str(nav.sequence, "name")).font(.title3.bold()).lineLimit(1)
+                    Text(str(nav.sequence, "name")).font(.title3.bold()).lineLimit(1).truncationMode(.tail)
                     Text("\(seqLength) \(c.baseUnit) · \(str(nav.sequence, "topology"))" + (v.hoveredInfo.isEmpty ? "" : " · \(v.hoveredInfo)"))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 }
-                Spacer(minLength: 8)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 mapZoomControls
                 Toggle(c.t("单切限制酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
                     .toggleStyle(.checkbox).font(.caption).fixedSize()
@@ -344,26 +344,22 @@ import SwiftUI
     }
 
     private var mapHeaderBar: some View {
-        ViewThatFits(in: .horizontal) {
+        // Fixed 2-row header so changing hovered/selected feature names or zoom level
+        // NEVER flips between 1-row and 2-row layout and shifts the map vertically.
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 mapTitleText
                 Spacer(minLength: 6)
-                if !v.hoveredInfo.isEmpty {
-                    Text(v.hoveredInfo).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                }
-                mapControlsGroup
+                Text(v.hoveredInfo.isEmpty ? " " : v.hoveredInfo)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(v.hoveredInfo)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    mapTitleText
-                    Spacer(minLength: 6)
-                    if !v.hoveredInfo.isEmpty {
-                        Text(v.hoveredInfo).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                    }
-                }
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     mapControlsGroup
-                    Spacer(minLength: 0)
                 }
             }
         }
@@ -406,11 +402,16 @@ import SwiftUI
                 if let sel = v.selectedFeatureIndex, sel < feats.count {
                     Text("\(sel + 1)/\(feats.count)")
                         .font(.system(.caption2, design: .monospaced).bold())
+                        .monospacedDigit()
                         .foregroundStyle(Color.accentColor)
-                        .fixedSize()
+                        .lineLimit(1)
+                        .frame(minWidth: 42, alignment: .center)
                 } else {
                     Text(c.t("特征:", "Features:"))
-                        .font(.caption2).foregroundStyle(.secondary).fixedSize()
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(minWidth: 42, alignment: .center)
                 }
             }
             .fixedSize()
@@ -1184,11 +1185,13 @@ import SwiftUI
             }
             .buttonStyle(.plain)
             .font(.system(.caption2, design: .monospaced).weight(pan.zoom > 1.0 ? .semibold : .regular))
+            .monospacedDigit()
             .foregroundStyle(pan.zoom > 1.0 ? Color.accentColor : Color.secondary)
-            .fixedSize()
+            .frame(width: 34, alignment: .center)
             .help(c.t("点击恢复 1.0× 并居中 (⌘0)", "Click to reset to 1.0× & center (⌘0)"))
 
-            if pan.zoom > 1.0 && isCircular {
+            if isCircular {
+                let zoomed = pan.zoom > 1.0
                 Picker("", selection: $v.mapDragMode) {
                     Image(systemName: "hand.draw").tag("pan")
                     Image(systemName: "selection.pin.in.out").tag("select")
@@ -1197,9 +1200,14 @@ import SwiftUI
                 .labelsHidden()
                 .frame(width: 58)
                 .controlSize(.mini)
-                .help(v.mapDragMode == "pan"
-                      ? c.t("当前：拖拽平移图谱（切换右侧图标可拖拽选区）", "Mode: Drag to pan map (switch icon to drag-select arc)")
-                      : c.t("当前：拖拽环状选区（切换左侧图标可平移图谱）", "Mode: Drag to select arc (switch icon to pan map)"))
+                .disabled(!zoomed)
+                .opacity(zoomed ? 1.0 : 0.45)
+                .help(!zoomed
+                      ? c.t("放大 (>1.0×) 后可切换拖拽平移 / 环状选区模式（1.0× 时可直接拖拽选区）",
+                            "Zoom in (>1.0×) to toggle pan vs. arc-select drag modes (drag-select works directly at 1.0×)")
+                      : (v.mapDragMode == "pan"
+                         ? c.t("当前：拖拽平移图谱（切换右侧图标可拖拽选区）", "Mode: Drag to pan map (switch icon to drag-select arc)")
+                         : c.t("当前：拖拽环状选区（切换左侧图标可平移图谱）", "Mode: Drag to select arc (switch icon to pan map)")))
             }
         }
     }

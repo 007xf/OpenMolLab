@@ -185,11 +185,13 @@ enum StudioTab: String, CaseIterable, Identifiable {
                     .font(.title3.bold())
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 8)
                 if !c.sid.isEmpty {
                     Text(c.t("当前序列：", "Active: ") + "\(str(c.nav.sequence, "name")) (\(num(c.nav.sequence, "length")) \(c.baseUnit) · \(str(c.nav.sequence, "topology")))")
                         .font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    Spacer(minLength: 8)
                 }
                 Menu {
                     Button {
@@ -245,6 +247,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                 Text(c.status).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
                 Spacer()
             }
+            .frame(minHeight: 18)
         }
         .padding(14)
         .frame(minWidth: 880, idealWidth: 1080, minHeight: 640, idealHeight: 740, alignment: .topLeading)

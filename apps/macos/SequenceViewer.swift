@@ -299,26 +299,19 @@ enum SequenceSearchEngine {
     }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
+        // Fixed 2-row compact search bar so typing a query or changing hit counts
+        // never flips between 1-row and 2-row layout and shifts views below.
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
                 findInputField
-                    .frame(minWidth: 160, maxWidth: .infinity)
-                    .layoutPriority(1)
-                findModePicker
-                findMatchControls
                 findCloseButton
             }
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    findInputField
-                    findCloseButton
-                }
-                HStack(spacing: 8) {
-                    findModePicker
-                    Spacer(minLength: 4)
-                    findMatchControls
-                }
+            HStack(spacing: 8) {
+                findModePicker
+                Spacer(minLength: 4)
+                findMatchControls
             }
+            .frame(minHeight: 20)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .background(Color.pink.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
@@ -356,7 +349,10 @@ enum SequenceSearchEngine {
                 Text(c.t("0 匹配", "0 hits")).font(.caption2.bold()).foregroundStyle(.orange).fixedSize()
             } else {
                 Text("\(ed.findCurrentIndex + 1)/\(ed.findMatches.count)")
-                    .font(.system(.caption2, design: .monospaced).bold()).foregroundStyle(.pink).fixedSize()
+                    .font(.system(.caption2, design: .monospaced).bold())
+                    .monospacedDigit()
+                    .foregroundStyle(.pink)
+                    .fixedSize()
                 Button("◀") {
                     guard !ed.findMatches.isEmpty else { return }
                     ed.findCurrentIndex = (ed.findCurrentIndex - 1 + ed.findMatches.count) % ed.findMatches.count
@@ -514,42 +510,39 @@ enum SequenceSearchEngine {
         }.frame(width: 102)
     }
 
-    @ViewBuilder
-    private func paginationControls(clampedStart: Int, pageEnd: Int) -> some View {
-        if seqLen > pageSize {
-            Text(c.t("显示 \(clampedStart)–\(pageEnd) / \(seqLen) bp", "Showing \(clampedStart)–\(pageEnd) / \(seqLen) bp"))
-                .font(.caption2).foregroundStyle(.secondary).fixedSize()
-            Button(c.t("上页", "Prev")) { v.pageStart = max(0, clampedStart - pageSize) }.controlSize(.mini).fixedSize().disabled(clampedStart == 0)
-            Button(c.t("下页", "Next")) { v.pageStart = min(max(0, seqLen - pageSize), clampedStart + pageSize) }.controlSize(.mini).fixedSize().disabled(pageEnd >= seqLen)
-        }
-        Button(c.t("跳转到选区", "Jump to Selection")) {
-            v.pageStart = (selStart / pageSize) * pageSize
-        }.controlSize(.mini).fixedSize().disabled(seqLen == 0)
-    }
-
     var body: some View {
         let clampedStart = min(v.pageStart, max(0, seqLen - 1))
         let pageEnd = min(seqLen, clampedStart + pageSize)
         let rowStarts = Array(stride(from: clampedStart, to: pageEnd, by: v.basesPerRow))
 
         VStack(alignment: .leading, spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    framesPicker
-                    rowWidthPicker
-                    Spacer(minLength: 6)
-                    paginationControls(clampedStart: clampedStart, pageEnd: pageEnd)
+            // Static-width primary controls stay on 1 line; pagination sits on its own
+            // dedicated bar for long sequences so changing page digit counts never jumps rows.
+            HStack(spacing: 8) {
+                framesPicker
+                rowWidthPicker
+                Spacer(minLength: 4)
+                Button(c.t("跳转到选区", "Jump to Selection")) {
+                    v.pageStart = (selStart / pageSize) * pageSize
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        framesPicker
-                        rowWidthPicker
-                        Spacer(minLength: 0)
-                    }
-                    HStack(spacing: 6) {
-                        paginationControls(clampedStart: clampedStart, pageEnd: pageEnd)
-                        Spacer(minLength: 0)
-                    }
+                .controlSize(.mini)
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(seqLen == 0)
+            }
+
+            if seqLen > pageSize {
+                HStack(spacing: 6) {
+                    Text(c.t("显示 \(clampedStart)–\(pageEnd) / \(seqLen) bp", "Showing \(clampedStart)–\(pageEnd) / \(seqLen) bp"))
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 4)
+                    Button(c.t("上页", "Prev")) { v.pageStart = max(0, clampedStart - pageSize) }
+                        .controlSize(.mini).fixedSize().disabled(clampedStart == 0)
+                    Button(c.t("下页", "Next")) { v.pageStart = min(max(0, seqLen - pageSize), clampedStart + pageSize) }
+                        .controlSize(.mini).fixedSize().disabled(pageEnd >= seqLen)
                 }
             }
 
@@ -558,7 +551,10 @@ enum SequenceSearchEngine {
                     Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
                              "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
                         .font(.system(.caption, design: .monospaced).bold())
+                        .monospacedDigit()
                         .foregroundStyle(Color.accentColor)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer(minLength: 4)
                     Button(c.t("设为设计目标", "Set as Design Target")) {
                         c.design.useTarget = true
@@ -567,6 +563,7 @@ enum SequenceSearchEngine {
                     }
                     .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
+                    .fixedSize(horizontal: true, vertical: false)
                     Button(c.t("复制序列", "Copy DNA")) {
                         let dna = selectedDNA()
                         NSPasteboard.general.clearContents()
@@ -574,11 +571,13 @@ enum SequenceSearchEngine {
                         c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
                     }
                     .controlSize(.mini)
+                    .fixedSize(horizontal: true, vertical: false)
                     Button(c.t("全选重置", "Reset")) {
                         ed.start = "0"
                         ed.end = String(seqLen)
                     }
                     .controlSize(.mini)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))

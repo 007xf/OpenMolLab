@@ -46,7 +46,8 @@ import SwiftUI
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .textSelection(.enabled)
-                Spacer(minLength: 8)
+                    .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(0)
                 ViewThatFits(in: .horizontal) {
                     Text(c.t("⌘K 检索 · ⌘1 工作台 · ⌘, 设置 · ⌘/ 快捷键", "⌘K Search · ⌘1 Studio · ⌘, Settings · ⌘/ Shortcuts"))
                         .font(.caption2)
@@ -60,7 +61,10 @@ import SwiftUI
                         .fixedSize(horizontal: true, vertical: false)
                     EmptyView()
                 }
-            }.padding(.horizontal, 12).padding(.vertical, 7)
+                .layoutPriority(1)
+            }
+            .frame(minHeight: 18)
+            .padding(.horizontal, 12).padding(.vertical, 7)
         }
         .sheet(isPresented: $nav.showNewProject) {
             VStack(alignment: .leading, spacing: 12) {
@@ -464,7 +468,13 @@ import SwiftUI
 
             if !nav.sid.isEmpty { InteractiveSequenceMap(c: c, nav: nav, ed: ed, d: d, v: c.viewerState) }
             if !ed.metrics.isEmpty {
-                Text(ed.metrics).font(.caption).lineLimit(2).foregroundStyle(.secondary)
+                Text(ed.metrics)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .help(ed.metrics)
             }
             if !nav.sid.isEmpty && ed.sequenceViewMode == "dsdna" {
                 DoubleStrandSequenceView(c: c, nav: nav, ed: ed, v: c.viewerState)
