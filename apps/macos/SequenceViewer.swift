@@ -84,6 +84,16 @@ struct MapFeatureSpan: Identifiable {
     let color: Color
 }
 
+@MainActor final class MapPanState: ObservableObject {
+    @Published var offset: CGSize = .zero
+
+    func reset() {
+        if offset != .zero {
+            offset = .zero
+        }
+    }
+}
+
 @MainActor final class SequenceViewerState: ObservableObject {
     @Published var dragAnchor: Int?
     @Published var hoveredInfo = ""
@@ -91,18 +101,14 @@ struct MapFeatureSpan: Identifiable {
     @Published var pageStart = 0
     @Published var selectedFeatureIndex: Int?
     @Published var showExpandedMap = false
-    @Published var mapPanX: CGFloat = 0
-    @Published var mapPanY: CGFloat = 0
     @Published var mapDragMode: String = "pan" // "pan" (default when zoomed) or "select"
+    let mapPan = MapPanState()
     var pinchStartZoom: CGFloat?
-    var panStartOffset: CGSize?
     var seqDragAnchor: Int?
     var keyMonitor: Any?
 
     func resetPan() {
-        mapPanX = 0
-        mapPanY = 0
-        panStartOffset = nil
+        mapPan.reset()
     }
 }
 

@@ -1163,38 +1163,33 @@ import SwiftUI
             let canvasH = baseH * zoom
             let maxPanX = max(0, (canvasW - baseW) / 2.0 + 48.0)
             let maxPanY = max(0, (canvasH - baseH) / 2.0 + 48.0)
-            let clampedPanX = min(maxPanX, max(-maxPanX, v.mapPanX))
-            let clampedPanY = min(maxPanY, max(-maxPanY, v.mapPanY))
             let isPanActive = (zoom > 1.0 && v.mapDragMode == "pan")
             let n = Double(seqLength)
 
             ZStack {
-                circularCanvas(width: canvasW, height: canvasH, zoom: zoom)
-                    .offset(x: clampedPanX, y: clampedPanY)
-                    .allowsHitTesting(false)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
+                PannableCircularViewport(
+                    pan: v.mapPan,
+                    viewportSize: geo.size,
+                    maxPanX: maxPanX,
+                    maxPanY: maxPanY,
+                    useMetalCache: (canvasW * canvasH) <= 6_000_000
+                ) {
+                    circularCanvas(width: canvasW, height: canvasH, zoom: zoom)
+                        .allowsHitTesting(false)
+                }
                 CircularMapInteractionLayer(
+                    pan: v.mapPan,
                     isPanActive: isPanActive,
                     zoom: zoom,
-                    panX: clampedPanX,
-                    panY: clampedPanY,
-                    onPan: { nx, ny in
-                        v.mapPanX = min(maxPanX, max(-maxPanX, nx))
-                        v.mapPanY = min(maxPanY, max(-maxPanY, ny))
-                    },
-                    onScrollPan: { dx, dy in
-                        guard ed.mapZoom > 1.0 else { return }
-                        v.mapPanX = min(maxPanX, max(-maxPanX, v.mapPanX + dx))
-                        v.mapPanY = min(maxPanY, max(-maxPanY, v.mapPanY + dy))
-                    },
-                    onSelectDrag: { pt, viewSize, isEnd in
+                    maxPanX: maxPanX,
+                    maxPanY: maxPanY,
+                    onSelectDrag: { pt, viewSize, currentPan, isEnd in
                         if isEnd {
                             v.dragAnchor = nil
                             return
                         }
-                        let cx = viewSize.width / 2.0 + clampedPanX
-                        let cy = viewSize.height / 2.0 + clampedPanY
+                        let cx = viewSize.width / 2.0 + currentPan.width
+                        let cy = viewSize.height / 2.0 + currentPan.height
                         let dx = pt.x - cx
                         let dy = pt.y - cy
                         var a = atan2(dy, dx) + .pi / 2.0
@@ -1228,17 +1223,58 @@ import SwiftUI
     }
 }
 
+/// Leaf viewport that alone observes `MapPanState`, translating the cached plasmid canvas on the GPU
+/// without invalidating `InteractiveSequenceMap`, `circularCanvas`, or `DoubleStrandSequenceView`.
+@MainActor private struct PannableCircularViewport<Content: View>: View {
+    @ObservedObject var pan: MapPanState
+    let viewportSize: CGSize
+    let maxPanX: CGFloat
+    let maxPanY: CGFloat
+    let useMetalCache: Bool
+    let content: Content
+
+    init(
+        pan: MapPanState,
+        viewportSize: CGSize,
+        maxPanX: CGFloat,
+        maxPanY: CGFloat,
+        useMetalCache: Bool,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.pan = pan
+        self.viewportSize = viewportSize
+        self.maxPanX = maxPanX
+        self.maxPanY = maxPanY
+        self.useMetalCache = useMetalCache
+        self.content = content()
+    }
+
+    var body: some View {
+        let cx = min(maxPanX, max(-maxPanX, pan.offset.width))
+        let cy = min(maxPanY, max(-maxPanY, pan.offset.height))
+        Group {
+            if useMetalCache {
+                content.drawingGroup()
+            } else {
+                content
+            }
+        }
+        .offset(x: cx, y: cy)
+        .frame(width: viewportSize.width, height: viewportSize.height)
+        .clipped()
+    }
+}
+
 /// Native AppKit interaction overlay for the circular plasmid map.
 /// Handles click-drag panning, two-finger trackpad scroll panning, arc selection,
 /// pinch zoom, double-click reset, and open/closed-hand cursors without SwiftUI gesture conflicts.
 @MainActor private struct CircularMapInteractionLayer: NSViewRepresentable {
+    var pan: MapPanState
     var isPanActive: Bool
     var zoom: CGFloat
-    var panX: CGFloat
-    var panY: CGFloat
-    var onPan: (CGFloat, CGFloat) -> Void
-    var onScrollPan: (CGFloat, CGFloat) -> Void
-    var onSelectDrag: (CGPoint, CGSize, Bool) -> Void
+    var maxPanX: CGFloat
+    var maxPanY: CGFloat
+    var onSelectDrag: (CGPoint, CGSize, CGSize, Bool) -> Void
     var onMagnify: (CGFloat) -> Void
     var onDoubleClick: () -> Void
 
@@ -1257,12 +1293,11 @@ import SwiftUI
     }
 
     private func apply(to view: CircularMapInteractionNSView) {
+        view.pan = pan
         view.isPanActive = isPanActive
         view.zoom = zoom
-        view.panX = panX
-        view.panY = panY
-        view.onPan = onPan
-        view.onScrollPan = onScrollPan
+        view.maxPanX = maxPanX
+        view.maxPanY = maxPanY
         view.onSelectDrag = onSelectDrag
         view.onMagnify = onMagnify
         view.onDoubleClick = onDoubleClick
@@ -1270,18 +1305,17 @@ import SwiftUI
 }
 
 private final class CircularMapInteractionNSView: NSView {
+    var pan: MapPanState?
     var isPanActive: Bool = false
     var zoom: CGFloat = 1.0
-    var panX: CGFloat = 0
-    var panY: CGFloat = 0
-    var onPan: ((CGFloat, CGFloat) -> Void)?
-    var onScrollPan: ((CGFloat, CGFloat) -> Void)?
-    var onSelectDrag: ((CGPoint, CGSize, Bool) -> Void)?
+    var maxPanX: CGFloat = 0
+    var maxPanY: CGFloat = 0
+    var onSelectDrag: ((CGPoint, CGSize, CGSize, Bool) -> Void)?
     var onMagnify: ((CGFloat) -> Void)?
     var onDoubleClick: (() -> Void)?
 
     private var dragStartPoint: CGPoint?
-    private var dragStartPan: CGPoint = .zero
+    private var dragStartPan: CGSize = .zero
     private var didMoveDuringDrag: Bool = false
 
     override var isFlipped: Bool { true }
@@ -1307,15 +1341,23 @@ private final class CircularMapInteractionNSView: NSView {
         addCursorRect(bounds, cursor: cursor)
     }
 
+    private func clamped(_ raw: CGSize) -> CGSize {
+        CGSize(
+            width: min(maxPanX, max(-maxPanX, raw.width)),
+            height: min(maxPanY, max(-maxPanY, raw.height))
+        )
+    }
+
     override func mouseDown(with event: NSEvent) {
         let pt = convert(event.locationInWindow, from: nil)
+        let cur = clamped(pan?.offset ?? .zero)
         dragStartPoint = pt
-        dragStartPan = CGPoint(x: panX, y: panY)
+        dragStartPan = cur
         didMoveDuringDrag = false
         if isPanActive {
             NSCursor.closedHand.set()
         } else if event.clickCount < 2 {
-            onSelectDrag?(pt, bounds.size, false)
+            onSelectDrag?(pt, bounds.size, cur, false)
         }
     }
 
@@ -1328,10 +1370,9 @@ private final class CircularMapInteractionNSView: NSView {
             didMoveDuringDrag = true
         }
         if isPanActive {
-            NSCursor.closedHand.set()
-            onPan?(dragStartPan.x + dx, dragStartPan.y + dy)
+            pan?.offset = clamped(CGSize(width: dragStartPan.width + dx, height: dragStartPan.height + dy))
         } else {
-            onSelectDrag?(pt, bounds.size, false)
+            onSelectDrag?(pt, bounds.size, clamped(pan?.offset ?? .zero), false)
         }
     }
 
@@ -1343,7 +1384,7 @@ private final class CircularMapInteractionNSView: NSView {
         if isPanActive {
             NSCursor.openHand.set()
         } else {
-            onSelectDrag?(pt, bounds.size, true)
+            onSelectDrag?(pt, bounds.size, clamped(pan?.offset ?? .zero), true)
         }
         if event.clickCount == 2 && !wasDrag {
             onDoubleClick?()
@@ -1351,9 +1392,13 @@ private final class CircularMapInteractionNSView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        if zoom > 1.0 {
+        if zoom > 1.0, let pan {
             let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1.0 : 14.0
-            onScrollPan?(event.scrollingDeltaX * scale, event.scrollingDeltaY * scale)
+            let cur = clamped(pan.offset)
+            pan.offset = clamped(CGSize(
+                width: cur.width + event.scrollingDeltaX * scale,
+                height: cur.height + event.scrollingDeltaY * scale
+            ))
         } else {
             super.scrollWheel(with: event)
         }
