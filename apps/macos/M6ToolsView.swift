@@ -297,7 +297,7 @@ import SwiftUI
                         .padding(.top, 6)
                 }
             }
-        }.padding(14).frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 640).clipped()
+        }.padding(14).frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 640, alignment: .topLeading).clipped()
     }
 }
 
@@ -427,7 +427,7 @@ import SwiftUI
                     }
                 }
             }
-        }.padding(14).frame(minWidth: 740, idealWidth: 840, minHeight: 500, idealHeight: 560).clipped()
+        }.padding(14).frame(minWidth: 740, idealWidth: 840, minHeight: 500, idealHeight: 560, alignment: .topLeading).clipped()
     }
 }
 

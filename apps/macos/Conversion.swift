@@ -371,10 +371,11 @@ import UniformTypeIdentifiers
                 }
             }
             if c.busy { ProgressView().controlSize(.small) }
+            Spacer(minLength: 0)
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 580)
+        .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 580, alignment: .topLeading)
         .clipped()
     }
 

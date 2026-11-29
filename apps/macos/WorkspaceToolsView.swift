@@ -129,6 +129,7 @@ import SwiftUI
 
             if !diff.result.isEmpty {
                 diffResultsSection
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 ReadableEmptyState(
                     icon: "arrow.left.arrow.right.square",
@@ -136,11 +137,12 @@ import SwiftUI
                     message: c.t("选择两条项目序列（或同一序列的旧版与最新版）后点击“执行序列对比”，将逐位展示 SNP、插入/缺失与蛋白错义效应。",
                                  "Choose two sequences (or two revisions of the active sequence) and click Run Sequence Diff.")
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(minWidth: 740, idealWidth: 880, minHeight: 540, idealHeight: 620)
+        .frame(minWidth: 740, idealWidth: 880, minHeight: 540, idealHeight: 620, alignment: .topLeading)
         .clipped()
         .onAppear { bootstrapIfNeeded() }
     }
@@ -503,7 +505,7 @@ import SwiftUI
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: 560)
+        .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: 560, alignment: .topLeading)
         .clipped()
     }
 }

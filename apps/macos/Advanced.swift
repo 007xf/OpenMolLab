@@ -280,7 +280,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                 Button(c.t("从文件归档新版本…", "Archive New Version…")) { c.work(c.t("归档参考库", "Archive library")) { try await saveNewVersion() } }
             }
             Text(c.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-        }.padding(14).frame(minWidth: 700, idealWidth: 800, minHeight: 480, idealHeight: 540).clipped()
+        }.padding(14).frame(minWidth: 700, idealWidth: 800, minHeight: 480, idealHeight: 540, alignment: .topLeading).clipped()
         .onAppear { c.work(c.t("读取参考库", "Load reference library")) { try await refresh() } }
     }
 }
