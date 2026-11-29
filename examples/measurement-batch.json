@@ -1,0 +1,8 @@
+{
+  "schema": "openmollab.measurement-batch/v1",
+  "jobs": [
+    {"id": "A", "kind": "qpcr", "file": "qpcr-batch-a.json"},
+    {"id": "B", "kind": "qpcr", "file": "qpcr-batch-b.json"},
+    {"id": "MELT", "kind": "melt", "file": "melt-synthetic.json"}
+  ]
+}

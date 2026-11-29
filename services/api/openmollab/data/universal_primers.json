@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "library_name": "openmollab-universal-sequencing-primers-v1",
+  "description": "Curated offline library of standard laboratory universal Sanger sequencing primers (5'->3') across bacterial, mammalian, lentiviral, and fusion-tag vectors.",
+  "primers": [
+    {
+      "id": "m13_f_20",
+      "name": "M13F (-20)",
+      "sequence": "GTAAAACGACGGCCAGT",
+      "category": "bacterial",
+      "typical_vectors": ["pUC19", "pBluescript", "pCR2.1-TOPO", "pGEM"],
+      "direction_hint": "forward",
+      "note": "Universal M13 forward (-20) primer flanking lacZ-alpha MCS."
+    },
+    {
+      "id": "m13_f_40",
+      "name": "M13F (-40)",
+      "sequence": "GTTTTCCCAGTCACGAC",
+      "category": "bacterial",
+      "typical_vectors": ["pUC19", "pUC18", "M13mp18"],
+      "direction_hint": "forward",
+      "note": "Universal M13 forward (-40) sequencing primer."
+    },
+    {
+      "id": "m13_f_47",
+      "name": "M13F (-47)",
+      "sequence": "CGCCAGGGTTTTCCCAGTCACGAC",
+      "category": "bacterial",
+      "typical_vectors": ["pUC19", "pBluescript", "pGEM"],
+      "direction_hint": "forward",
+      "note": "Extended 24-nt M13 forward (-47) primer with higher annealing Tm."
+    },
+    {
+      "id": "m13_r",
+      "name": "M13R",
+      "sequence": "CAGGAAACAGCTATGAC",
+      "category": "bacterial",
+      "typical_vectors": ["pUC19", "pBluescript", "pCR2.1-TOPO", "pGEM"],
+      "direction_hint": "reverse",
+      "note": "Standard M13 reverse primer reading across MCS toward lacZ-alpha."
+    },
+    {
+      "id": "m13_r_48",
+      "name": "M13R (-48)",
+      "sequence": "AGCGGATAACAATTTCACACAGGA",
+      "category": "bacterial",
+      "typical_vectors": ["pUC19", "pUC18", "pBluescript"],
+      "direction_hint": "reverse",
+      "note": "Extended 24-nt M13 reverse (-48) primer overlapping lac operator."
+    },
+    {
+      "id": "t7",
+      "name": "T7",
+      "sequence": "TAATACGACTCACTATAGGG",
+      "category": "bacterial",
+      "typical_vectors": ["pET-28a(+)", "pcDNA3.1(+)", "pGEM-T", "pBluescript"],
+      "direction_hint": "forward",
+      "note": "Bacteriophage T7 promoter forward sequencing primer."
+    },
+    {
+      "id": "t7_term",
+      "name": "T7-Term",
+      "sequence": "GCTAGTTATTGCTCAGCGG",
+      "category": "bacterial",
+      "typical_vectors": ["pET-28a(+)", "pET-21a(+)", "pET-15b"],
+      "direction_hint": "reverse",
+      "note": "Standard pET T7 terminator reverse sequencing primer."
+    },
+    {
+      "id": "t3",
+      "name": "T3",
+      "sequence": "ATTAACCCTCACTAAAGGGA",
+      "category": "bacterial",
+      "typical_vectors": ["pBluescript", "pCR-Blunt"],
+      "direction_hint": "forward",
+      "note": "Bacteriophage T3 promoter sequencing primer."
+    },
+    {
+      "id": "sp6",
+      "name": "SP6",
+      "sequence": "ATTTAGGTGACACTATAG",
+      "category": "bacterial",
+      "typical_vectors": ["pGEM-T", "pcDNA3", "pCS2+"],
+      "direction_hint": "reverse",
+      "note": "Bacteriophage SP6 promoter sequencing primer."
+    },
+    {
+      "id": "cmv_f",
+      "name": "CMV-F",
+      "sequence": "CGCAAATGGGCGGTAGGCGTG",
+      "category": "mammalian",
+      "typical_vectors": ["pcDNA3.1(+)", "pEGFP-N1", "pEGFP-C1", "pCMV"],
+      "direction_hint": "forward",
+      "note": "Human CMV immediate-early promoter forward sequencing primer."
+    },
+    {
+      "id": "bgh_r",
+      "name": "BGH-R",
+      "sequence": "TAGAAGGCACAGTCGAGG",
+      "category": "mammalian",
+      "typical_vectors": ["pcDNA3.1(+)", "pcDNA3.1(-)", "pCAG"],
+      "direction_hint": "reverse",
+      "note": "Bovine growth hormone poly(A) reverse sequencing primer."
+    },
+    {
+      "id": "u6_f",
+      "name": "U6-F",
+      "sequence": "GAGGGCCTATTTCCCATGATT",
+      "category": "viral_crispr",
+      "typical_vectors": ["pX330", "lentiCRISPRv2", "pLKO.1", "pU6-EF1a-CRISPR"],
+      "direction_hint": "forward",
+      "note": "Human U6 promoter forward sequencing primer for gRNA/shRNA cassettes."
+    },
+    {
+      "id": "lko1_5p",
+      "name": "LKO.1-5'",
+      "sequence": "GACTATCATATGCTTACCGT",
+      "category": "viral_crispr",
+      "typical_vectors": ["pLKO.1", "pX330", "lentiGuide-Puro"],
+      "direction_hint": "forward",
+      "note": "Proximal hU6 sequencing primer reading directly into sgRNA/shRNA spacer."
+    },
+    {
+      "id": "ef1a_f",
+      "name": "EF1a-F",
+      "sequence": "TCAAGCCTCAGACAGTGGTTC",
+      "category": "mammalian",
+      "typical_vectors": ["pEF1a", "pLVX-EF1a", "pU6-EF1a-CRISPR"],
+      "direction_hint": "forward",
+      "note": "Human EF-1alpha promoter downstream forward sequencing primer."
+    },
+    {
+      "id": "sv40_pa_r",
+      "name": "SV40-pA-R",
+      "sequence": "GAAATTTGTGATGCTATTGC",
+      "category": "mammalian",
+      "typical_vectors": ["pcDNA3.1(+)", "pEGFP-C1", "pCI-neo"],
+      "direction_hint": "reverse",
+      "note": "SV40 late poly(A) reverse sequencing primer."
+    },
+    {
+      "id": "wpre_r",
+      "name": "WPRE-R",
+      "sequence": "CATAGCGTAAAAGGAGCAACA",
+      "category": "viral_crispr",
+      "typical_vectors": ["pLVX", "pLenti", "pFUGW"],
+      "direction_hint": "reverse",
+      "note": "Woodchuck hepatitis virus posttranscriptional regulatory element reverse primer."
+    },
+    {
+      "id": "pgex_5p",
+      "name": "pGEX-5'",
+      "sequence": "GGGCTGGCAAGCCACGTTTGGTG",
+      "category": "bacterial",
+      "typical_vectors": ["pGEX-4T-1", "pGEX-6P-1"],
+      "direction_hint": "forward",
+      "note": "GST C-terminal junction forward primer for pGEX vectors."
+    },
+    {
+      "id": "pgex_3p",
+      "name": "pGEX-3'",
+      "sequence": "CCGGGAGCTGCATGTGTCAGAGG",
+      "category": "bacterial",
+      "typical_vectors": ["pGEX-4T-1", "pGEX-6P-1"],
+      "direction_hint": "reverse",
+      "note": "pGEX vector reverse sequencing primer downstream of MCS."
+    },
+    {
+      "id": "pbad_f",
+      "name": "pBAD-F",
+      "sequence": "ATGCCATAGCATTTTTATCC",
+      "category": "bacterial",
+      "typical_vectors": ["pBAD/His", "pBAD/Myc-His"],
+      "direction_hint": "forward",
+      "note": "araBAD promoter forward sequencing primer."
+    },
+    {
+      "id": "egfp_n_r",
+      "name": "EGFP-N-R",
+      "sequence": "CGTCGCCGTCCAGCTCGACCAG",
+      "category": "tag_reporter",
+      "typical_vectors": ["pEGFP-N1", "pEGFP-N3"],
+      "direction_hint": "reverse",
+      "note": "Internal EGFP 5' reverse primer reading upstream into fused CDS."
+    },
+    {
+      "id": "egfp_c_f",
+      "name": "EGFP-C-F",
+      "sequence": "CATGGTCCTGCTGGAGTTCGTG",
+      "category": "tag_reporter",
+      "typical_vectors": ["pEGFP-C1", "pEGFP-C3"],
+      "direction_hint": "forward",
+      "note": "Internal EGFP 3' forward primer reading downstream into fused CDS."
+    }
+  ]
+}

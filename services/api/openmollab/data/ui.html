@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenMolLab</title><link rel="stylesheet" href="/ui/style.css">
+<header><strong>OpenMolLab</strong><span data-i18n="subtitle">离线实验记录与引物分析</span><label><span data-i18n="tokenLabel">会话令牌</span> <input id="token" type="password" autocomplete="off"></label><button id="connect" data-i18n="connect">连接本机</button><select id="lang" aria-label="Language"><option value="zh">中文</option><option value="en">English</option></select></header>
+<main>
+<aside><h2 data-i18n="projects">项目</h2><form id="new-project"><label><span data-i18n="projectName">项目名</span> <input name="name" maxlength="128" required></label><button data-i18n="create">新建</button></form>
+<ul id="projects"></ul><h2 data-i18n="sequences">序列</h2><ul id="sequences"></ul><button id="demo" data-i18n="importDemo">导入 ACTB 演示序列</button>
+<form id="import"><label><span data-i18n="format">格式</span> <select name="format"><option value="raw" data-i18n="fmtRaw">DNA 文本</option><option value="fasta">FASTA</option><option value="genbank">GenBank</option></select></label>
+<label><span data-i18n="openFile">打开文件</span> <input name="file" type="file"></label><label><span data-i18n="orPaste">或粘贴</span> <textarea name="text" rows="4"></textarea></label><button data-i18n="importIntoProject">导入当前项目</button></form></aside>
+<section aria-labelledby="sequence-title"><h1 id="sequence-title" data-i18n="openSequence">打开一个序列</h1><p id="sequence-meta"></p>
+<form id="inspect"><label><span data-i18n="start">起点</span> <input name="start" type="number" min="0" value="0"></label><label><span data-i18n="end">终点</span> <input name="end" type="number" min="0" value="0"></label>
+<label><span data-i18n="strand">方向</span> <select name="strand"><option value="1" data-i18n="strandFwd">正链</option><option value="-1" data-i18n="strandRev">反链</option></select></label><label><input name="translate" type="checkbox"><span data-i18n="translate">翻译</span></label><button data-i18n="inspectRange">查看区段</button></form>
+<p id="stats"></p><pre id="sequence"></pre>
+<details><summary data-i18n="revisionsSummary">修订历史与编辑</summary>
+<label><span data-i18n="viewRevision">查看修订</span> <select id="revisions"></select></label>
+<button id="restore" data-i18n="restoreRevision">把所选旧版恢复为新修订</button>
+<form id="edit-sequence"><label><span data-i18n="name">名称</span> <input name="name" maxlength="256" required></label><label>DNA <textarea name="text" rows="4"></textarea></label><button data-i18n="saveRevision">保存为新修订</button></form></details><details><summary data-i18n="features">注释</summary><pre id="features"></pre></details>
+<div class="actions"><button data-seq-format="fasta">FASTA</button><button data-seq-format="genbank">GenBank</button><button data-seq-format="original" data-i18n="original">原件</button></div>
+<h2 data-i18n="candidates">候选引物</h2><form id="design"><label><span data-i18n="profile">预设</span> <select name="profile"><option value="standard-pcr-v1" data-i18n="profStd">常规 PCR</option><option value="short-qpcr-v1" data-i18n="profQpcr">短扩增子</option></select></label>
+<label><span data-i18n="polymerase">聚合酶</span> <select name="polymerase"><option value="standard" data-i18n="polyStd">标准盐校正</option><option value="neb_q5">NEB Q5</option><option value="phusion_hf">Phusion HF</option><option value="phusion_gc">Phusion GC</option><option value="taq">Taq</option><option value="kapa_hifi">KAPA HiFi</option><option value="primestar_gxl">PrimeSTAR GXL</option></select></label>
+<label><span data-i18n="limit">上限</span> <input name="count" type="number" min="1" max="50" value="5"></label><label><input name="target" type="checkbox"><span data-i18n="useTarget">使用上方正链区段作目标</span></label><label><input name="avoidHairpins" type="checkbox"><span data-i18n="avoidHairpins">避让模板发夹</span></label><button data-i18n="runPrimer3">运行 Primer3</button></form>
+<p data-i18n="primerNote">支持任意线性/环状 DNA 与 cDNA 序列的本地 Primer3 引物设计、热力学、PCR 模拟与自定义 BLAST 面板匹配。</p><ol id="candidates"></ol>
+</section>
+<section aria-labelledby="review-title"><h2 id="review-title" data-i18n="reviewTitle">复核与报告</h2><p id="selected" data-i18n="noCandidate">还未选择候选</p>
+<div class="actions"><button id="thermo" data-i18n="thermo">热力学</button><button id="pcr" data-i18n="pcr">模板模拟</button><button id="reference" data-i18n="reference">建立/载入内置面板</button><button id="specificity" data-i18n="specificity">面板匹配</button></div>
+<p id="reference-status"></p><pre id="results"></pre>
+<details><summary data-i18n="validationSummary">记录实验复核</summary><form id="validation">
+<label><span data-i18n="batch">批次</span> <input name="batch" maxlength="200" required></label><label><span data-i18n="method">方法</span> <input name="method" maxlength="200" required></label>
+<label><span data-i18n="date">实验日期</span> <input name="date" type="date" required></label>
+<label><span data-i18n="conclusion">人工结论</span> <select name="status"><option value="untested" data-i18n="stUntested">未验证</option><option value="passed" data-i18n="stPassed">通过</option><option value="failed" data-i18n="stFailed">未通过</option><option value="review" data-i18n="stReview">待复核</option></select></label>
+<label><span data-i18n="notes">备注</span> <textarea name="notes" maxlength="8192"></textarea></label><button data-i18n="saveBatch">保存批次记录</button></form></details>
+<button id="report" data-i18n="generateReport">保存候选并生成报告</button><div class="actions" id="downloads" hidden><button data-report-format="json">JSON</button><button data-report-format="html">HTML</button><button data-report-format="csv">CSV</button><button data-report-format="fasta">FASTA</button></div>
+<h3 data-i18n="reportHistory">项目历史报告</h3><ul id="reports"></ul>
+<p data-i18n="scopeNote">范围：已有版本的本地小面板，非全基因组特异性或实验结论。</p></section>
+</main>
+<footer id="status" role="status" aria-live="polite" data-i18n="initialStatus">请在上方填入本机数据目录里的 session-token。</footer>
+<script src="/ui/main.js" defer></script></html>

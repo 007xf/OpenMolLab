@@ -1,0 +1,47 @@
+#!/bin/sh
+# Call the same owner's private API and free sequence design CLI as the native app. No cloud connection.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -n "${OPENMOLLAB_PYTHON:-}" ] && [ -x "$OPENMOLLAB_PYTHON" ]; then
+    runtime="$OPENMOLLAB_PYTHON"
+elif [ -x "$root/OpenMolLab 0.13.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.13.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.13}"
+elif [ -x "$root/OpenMolLab 0.13.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.13.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.13}"
+elif [ -x "$root/OpenMolLab 0.12.2 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.12.2 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.12}"
+elif [ -x "$root/OpenMolLab 0.12.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.12.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.12}"
+elif [ -x "$root/OpenMolLab 0.12.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.12.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.12}"
+elif [ -x "$root/OpenMolLab 0.11.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.11.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.11}"
+elif [ -x "$root/OpenMolLab 0.10.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.10.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.10}"
+elif [ -x "$root/OpenMolLab 0.9.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.9.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.9}"
+elif [ -x "$root/OpenMolLab 0.9.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.9.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.9}"
+elif [ -x "$root/OpenMolLab 0.8.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.8.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.8}"
+elif [ -x "$root/OpenMolLab 0.7.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.7.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.7}"
+elif [ -x "$root/OpenMolLab 0.6.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.6.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.6}"
+else
+    printf '%s\n' 'Use the bundled OpenMolLab Dev.app, set OPENMOLLAB_PYTHON, or run python -m openmollab.cli with a source runtime.' >&2
+    exit 1
+fi
+exec "$runtime" -I -B -m openmollab.cli "$@"

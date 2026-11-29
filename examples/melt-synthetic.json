@@ -1,0 +1,29 @@
+{
+  "curves": [
+    {
+      "well_id": "A1",
+      "points": [
+        {
+          "temperature_c": 60,
+          "fluorescence": 120
+        },
+        {
+          "temperature_c": 61,
+          "fluorescence": 118
+        },
+        {
+          "temperature_c": 63,
+          "fluorescence": 110
+        },
+        {
+          "temperature_c": 64,
+          "fluorescence": 106
+        },
+        {
+          "temperature_c": 65,
+          "fluorescence": 105
+        }
+      ]
+    }
+  ]
+}

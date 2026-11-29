@@ -1,0 +1,51 @@
+name: OpenMolLab macOS
+on: [push, pull_request]
+jobs:
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.13 --extra engines
+      - run: uv run ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/openmollab-ai
+      - run: uv run mypy openmollab
+      - run: uv run pytest -m 'contract or recovery'
+      - name: Install official pinned BLAST+
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          case "$(uname -m)" in
+            arm64) arch=aarch64 ;;
+            x86_64) arch=x64 ;;
+            *) exit 1 ;;
+          esac
+          src=https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.17.0
+          file="ncbi-blast-2.17.0+-${arch}-macosx.tar.gz"
+          curl -fsSLO "$src/$file"
+          curl -fsSLO "$src/$file.md5"
+          actual="$(md5 -q "$file")"
+          expected="$(awk '{print $1}' "$file.md5")"
+          test "$actual" = "$expected"
+          tar -xzf "$file" ncbi-blast-2.17.0+/bin/blastn ncbi-blast-2.17.0+/bin/makeblastdb
+          echo "OPENMOLLAB_BLAST_BIN_DIR=$RUNNER_TEMP/ncbi-blast-2.17.0+/bin" >> "$GITHUB_ENV"
+      - run: uv run --extra engines pytest -m real_engine
+      - run: uv run --extra engines python scripts/smoke_backend.py
+      - name: Run Web UI smoke test
+        run: |
+          set -euo pipefail
+          ui_dir="$(mktemp -d "$RUNNER_TEMP/openmollab-ui-smoke.XXXXXX")"
+          uv run --extra engines openmollab --data-dir "$ui_dir" serve --port 0 &
+          srv_pid=$!
+          trap 'kill "$srv_pid" 2>/dev/null || true; wait "$srv_pid" 2>/dev/null || true; rm -rf "$ui_dir"' EXIT
+          for _ in $(seq 1 80); do
+            if [ -f "$ui_dir/session-endpoint.json" ] && [ -f "$ui_dir/session-token" ]; then break; fi
+            sleep 0.25
+          done
+          port="$(uv run python -c 'import json, sys; print(json.load(open(sys.argv[1]))["port"])' "$ui_dir/session-endpoint.json")"
+          node scripts/smoke_ui.mjs "http://127.0.0.1:$port" "$ui_dir/session-token"
+      - run: ../../apps/macos/build.sh "$RUNNER_TEMP/OpenMolLab.app"
+      - run: codesign --verify --strict "$RUNNER_TEMP/OpenMolLab.app"

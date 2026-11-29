@@ -1,0 +1,4 @@
+#!/bin/sh
+# Local offline Model Context Protocol (MCP) stdio server sharing OpenMolLab's SQLite workspace.
+set -eu
+exec "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/openmollab-local" mcp "$@"

@@ -1,0 +1,338 @@
+"""Consistent SQLite snapshot, verified offline workspace copy, and rotating local hot backup."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import secrets
+import shutil
+import sqlite3
+import tempfile
+import threading
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Request
+from filelock import FileLock
+from pydantic import Field
+
+from .bio import StrictModel
+from .storage import (
+    DIGEST,
+    SCHEMA_VERSION,
+    ApiError,
+    Store,
+    canonical,
+    sha256,
+    store_for,
+)
+
+router = APIRouter(tags=["Local hot backups"])
+LOG = logging.getLogger("openmollab")
+
+DB = "workspace.sqlite3"
+MANIFEST = "backup-manifest.json"
+SAFE = re.compile(r"(?:workspace\.sqlite3|blobs/[a-f0-9]{64}|references/[a-f0-9]{32}/panel\.[a-z0-9]+)")
+BACKUP_PREFIX = "openmollab-backup-"
+_BACKUP_THREAD_LOCK = threading.Lock()
+_LABEL_SAFE = re.compile(r"[^A-Za-z0-9_-]+")
+
+
+def verify_db(path):
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if not 1 <= version <= SCHEMA_VERSION:
+            raise ValueError("Backup database schema is not supported")
+        if db.execute("PRAGMA quick_check").fetchall() != [("ok",)] or db.execute("PRAGMA foreign_key_check").fetchone():
+            raise ValueError("Backup database failed integrity checks")
+        blob_hashes = {row[0] for row in db.execute("SELECT original_sha256 FROM sequence_imports")}
+        for query, field in (("SELECT files FROM report_snapshots", "reports"),
+                             ("SELECT attachments FROM validations", "attachments")):
+            for (entry,) in db.execute(query):
+                parsed = json.loads(entry)
+                values = parsed.values() if field == "reports" else parsed
+                blob_hashes.update(item["sha256"] for item in values)
+        for (entry,) in db.execute("SELECT result_json FROM analysis_runs"):
+            blob_hashes.update(item["sha256"] for item in json.loads(entry).get("artifacts", {}).values())
+        if version >= 2:
+            blob_hashes.update(row[0] for row in db.execute(
+                "SELECT input_sha256 FROM evidence_runs UNION SELECT result_sha256 FROM evidence_runs"
+            ))
+        if version >= 3:
+            blob_hashes.update(row[0] for row in db.execute("SELECT source_sha256 FROM imported_reports"))
+        if version >= 4:
+            blob_hashes.update(row[0] for row in db.execute("SELECT original_sha256 FROM library_versions"))
+        refs = {rid: json.loads(info)["files"] for rid, info in db.execute("SELECT id,manifest_json FROM reference_releases")}
+    expected = {f"blobs/{d}": d for d in blob_hashes}
+    expected.update({f"references/{rid}/{name}": d for rid, files in refs.items() for name, d in files.items()})
+    if any(not SAFE.fullmatch(name) or not DIGEST.fullmatch(d) for name, d in expected.items()):
+        raise ValueError("Invalid backup data manifest")
+    return expected
+
+
+def copy_verified(source, target, digest):
+    if source.is_symlink() or any(p.is_symlink() for p in (source.parent, source.parent.parent)):
+        raise ValueError("Symlinks are not accepted in backup artifacts")
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    shutil.copyfile(source, target)
+    if sha256(target.read_bytes()) != digest:
+        raise ValueError(f"Checksum mismatch for {target.name}")
+
+
+def transfer(source: Path, destination: Path, *, restoring=False):
+    source, destination = source.expanduser().resolve(), destination.expanduser().resolve()
+    if destination.exists() or destination.is_relative_to(source):
+        raise ValueError("Choose a new destination outside the source")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".openmollab-", dir=destination.parent) as work:
+        staging = Path(work) / "workspace"
+        staging.mkdir(mode=0o700)
+        if restoring:
+            raw = json.loads((source / MANIFEST).read_text("utf-8"))
+            if raw.get("version") != 1 or not DIGEST.fullmatch(raw["files"][DB]):
+                raise ValueError("Invalid backup manifest")
+            copy_verified(source / DB, staging / DB, raw["files"][DB])
+        else:
+            if not (source / DB).is_file():
+                raise ValueError("Source workspace does not exist")
+            origin = Store(source).connect()
+            target = sqlite3.connect(staging / DB)
+            try:
+                origin.backup(target)
+            finally:
+                target.close()
+                origin.close()
+        files = verify_db(staging / DB)
+        manifest = {DB: sha256((staging / DB).read_bytes()), **files}
+        if restoring and raw["files"] != manifest:
+            raise ValueError("Backup manifest does not match its database references")
+        for name, digest in files.items():
+            copy_verified(source / name, staging / name, digest)
+        for folder in ("blobs", "references"):
+            (staging / folder).mkdir(mode=0o700, exist_ok=True)
+        if not restoring:
+            (staging / MANIFEST).write_text(canonical({"version": 1, "files": manifest}) + "\n", encoding="utf-8")
+        if destination.exists():
+            raise ValueError("Destination appeared during transfer")
+        staging.rename(destination)
+    return {"status": "ok", "files": len(manifest)}
+
+
+def default_auto_backup_dir(workspace_root: Path) -> Path:
+    """Return the safe sibling backup folder outside the active workspace directory."""
+    env_dir = os.environ.get("OPENMOLLAB_AUTO_BACKUP_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    resolved = workspace_root.expanduser().resolve()
+    return resolved.parent / f"{resolved.name}-backups"
+
+
+def _sanitize_label(label: str) -> str:
+    cleaned = _LABEL_SAFE.sub("-", label.strip()).strip("-")[:24]
+    return cleaned or "auto"
+
+
+def _dir_size_bytes(folder: Path) -> int:
+    total = 0
+    for p in folder.rglob("*"):
+        if p.is_file() and not p.is_symlink():
+            total += p.stat().st_size
+    return total
+
+
+def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[str, Any]:
+    """List verified timestamped local hot backups for a workspace."""
+    bdir = (backup_dir.expanduser().resolve() if backup_dir is not None else default_auto_backup_dir(source))
+    items: list[dict[str, Any]] = []
+    if bdir.is_dir():
+        candidates = sorted(
+            [p for p in bdir.iterdir() if p.is_dir() and not p.is_symlink() and p.name.startswith(BACKUP_PREFIX)],
+            key=lambda p: p.name,
+            reverse=True,
+        )
+        for entry in candidates:
+            manifest_path = entry / MANIFEST
+            if not manifest_path.is_file() or manifest_path.is_symlink():
+                continue
+            try:
+                raw = json.loads(manifest_path.read_text("utf-8"))
+                files_map = raw.get("files") if isinstance(raw, dict) else None
+                if not isinstance(files_map, dict) or DB not in files_map:
+                    continue
+                mtime = datetime.fromtimestamp(entry.stat().st_mtime, tz=UTC).isoformat()
+                items.append({
+                    "name": entry.name,
+                    "path": str(entry),
+                    "created_at": mtime,
+                    "files": len(files_map),
+                    "db_sha256": str(files_map[DB]),
+                    "total_bytes": _dir_size_bytes(entry),
+                })
+            except (OSError, ValueError, TypeError):
+                continue
+    return {
+        "backup_dir": str(bdir),
+        "count": len(items),
+        "items": items,
+    }
+
+
+def create_hot_backup(
+    source: Path,
+    *,
+    backup_dir: Path | None = None,
+    keep_last: int = 5,
+    label: str = "auto",
+) -> dict[str, Any]:
+    """Perform an online sqlite3.backup() hot snapshot into a sibling directory and rotate old snapshots."""
+    if not (1 <= keep_last <= 50):
+        raise ValueError("keep_last must be between 1 and 50")
+    src = source.expanduser().resolve()
+    bdir = (backup_dir.expanduser().resolve() if backup_dir is not None else default_auto_backup_dir(src))
+    if bdir.is_relative_to(src):
+        raise ValueError("Backup directory must be located outside the active workspace directory")
+    bdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    # Serialize snapshot creation and rotation across both threads and processes (CLI + HTTP + scheduler).
+    with _BACKUP_THREAD_LOCK, FileLock(str(bdir / ".backup.lock"), timeout=30):
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S_%fZ")
+        tag = _sanitize_label(label)
+        name = f"{BACKUP_PREFIX}{stamp}-{secrets.token_hex(3)}-{tag}"
+        dest = bdir / name
+        res = transfer(src, dest, restoring=False)
+
+        # Rotate older verified snapshots beyond keep_last (never touch unrelated directories or the just-created snapshot).
+        existing_pairs: list[tuple[int, str, Path]] = []
+        for p in bdir.iterdir():
+            if not (p.is_dir() and not p.is_symlink() and p.name.startswith(BACKUP_PREFIX)):
+                continue
+            if not (p / MANIFEST).is_file():
+                continue
+            try:
+                existing_pairs.append((p.stat().st_mtime_ns, p.name, p))
+            except FileNotFoundError:
+                continue
+        existing_pairs.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        existing = [item[2] for item in existing_pairs]
+        pruned: list[str] = []
+        for stale in existing[keep_last:]:
+            if stale.resolve() == dest.resolve():
+                continue
+            if stale.resolve().parent == bdir and not stale.is_symlink():
+                try:
+                    shutil.rmtree(stale)
+                    pruned.append(stale.name)
+                except FileNotFoundError:
+                    continue
+
+        return {
+            "status": "ok",
+            "backup_name": name,
+            "backup_path": str(dest),
+            "backup_dir": str(bdir),
+            "created_at": datetime.now(UTC).isoformat(),
+            "files": res["files"],
+            "keep_last": keep_last,
+            "kept_count": min(len(existing), keep_last),
+            "pruned_count": len(pruned),
+            "pruned_names": pruned,
+        }
+
+
+def restore_hot_backup(backup_path: Path, destination: Path) -> dict[str, Any]:
+    """Restore a verified hot backup strictly into a new non-existent workspace directory."""
+    return transfer(backup_path, destination, restoring=True)
+
+
+class AutoBackupScheduler:
+    """Periodic offline SQLite hot-backup scheduler attached to FastAPI lifespan."""
+
+    def __init__(
+        self,
+        workspace_root: Path,
+        *,
+        interval_minutes: int = 0,
+        keep_last: int = 5,
+        run_on_start: bool = False,
+        backup_dir: Path | None = None,
+    ) -> None:
+        self.workspace_root = workspace_root
+        self.interval_minutes = max(0, interval_minutes)
+        self.keep_last = max(1, min(50, keep_last))
+        self.run_on_start = run_on_start
+        self.backup_dir = backup_dir
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self.interval_minutes <= 0 and not self.run_on_start:
+            return
+        self._thread = threading.Thread(target=self._loop, name="openmollab-autobackup", daemon=True)
+        self._thread.start()
+
+    def _run_once(self) -> None:
+        try:
+            if (self.workspace_root / DB).is_file():
+                create_hot_backup(
+                    self.workspace_root,
+                    backup_dir=self.backup_dir,
+                    keep_last=self.keep_last,
+                    label="auto",
+                )
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            LOG.warning("Automatic hot backup skipped: %s", exc)
+
+    def _loop(self) -> None:
+        if self.run_on_start:
+            self._run_once()
+        if self.interval_minutes <= 0:
+            return
+        wait_s = float(self.interval_minutes * 60)
+        while not self._stop.wait(wait_s):
+            self._run_once()
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+
+
+class HotBackupRunInput(StrictModel):
+    keep_last: int = Field(default=5, ge=1, le=50)
+    label: str = Field(default="manual", min_length=1, max_length=24)
+
+
+@router.get("/workspace/backups")
+def api_list_backups(request: Request) -> dict[str, Any]:
+    """List verified local hot backups stored alongside the active workspace."""
+    store = store_for(request)
+    info = list_hot_backups(store.root)
+    interval_raw = os.environ.get("OPENMOLLAB_AUTO_BACKUP_INTERVAL_MIN", "0")
+    keep_raw = os.environ.get("OPENMOLLAB_AUTO_BACKUP_KEEP", "5")
+    try:
+        interval_min = max(0, int(interval_raw))
+    except ValueError:
+        interval_min = 0
+    try:
+        keep_n = max(1, min(50, int(keep_raw)))
+    except ValueError:
+        keep_n = 5
+    return {
+        **info,
+        "auto_backup_interval_min": interval_min,
+        "auto_backup_keep_last": keep_n,
+        "restore_policy": "new_directory_only_never_overwrites",
+    }
+
+
+@router.post("/workspace/backups/run", status_code=201)
+def api_run_hot_backup(body: HotBackupRunInput, request: Request) -> dict[str, Any]:
+    """Trigger an immediate verified SQLite online hot backup with automatic rotation."""
+    store = store_for(request)
+    try:
+        return create_hot_backup(store.root, keep_last=body.keep_last, label=body.label)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        raise ApiError(422, "HOT_BACKUP_FAILED", str(exc)) from None

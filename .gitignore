@@ -1,0 +1,51 @@
+# macOS & OS artifacts
+.DS_Store
+._*
+
+# Python & tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+build/
+dist/
+
+# App bundles, installers, staging bundles & archives
+*.app/
+*.dmg
+*.zip
+*.omlp
+.openmollab-bundle.*
+
+# Local workspace databases, runtime state, reports, logs & session tokens
+*.sqlite3*
+*.db
+*.db-wal
+*.db-shm
+.instance.lock
+.launcher.lock
+local-settings.json
+/blobs/
+/references/
+/reports/
+/logs/
+/evidence/
+evidence/
+pipeline-report.*
+*-protocol-pack/
+*.log
+session-token
+.session-token
+*session*token*
+.env
+.env.*
+
+# Legacy scratch docs
+01*执行方案*.md
+02*验收.md
+03*验收.md
+04*交接.md
+05*交接.md

@@ -1,0 +1,7 @@
+{
+  "schema": "openmollab.table-plugin/v1",
+  "name": "按样本汇总 Cq",
+  "steps": [
+    {"op": "summarize", "column": "cq", "group_by": "sample"}
+  ]
+}

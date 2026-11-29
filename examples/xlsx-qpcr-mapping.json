@@ -1,0 +1,1 @@
+{"sheet": "\u5b9e\u6d4b Results", "header_row": 2, "columns": {"well_id": "Well", "sample_id": "Sample", "assay": "Target", "cq": "Cq", "kind": "Role"}, "settings": {"reference_assay": "REF", "calibrator_sample_id": "Control"}}

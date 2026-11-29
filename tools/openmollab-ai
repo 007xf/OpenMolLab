@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""Machine-readable, offline commands for Claude Code, Codex and other local callers."""
+import argparse
+import json
+import math
+import re
+import stat
+import sys
+from pathlib import Path
+
+SCHEMA = "openmollab.ai-measurements/v1"
+CONTEXT = "openmollab.project-context/v1"
+CHANGE = "openmollab.project-change/v1"
+KINDS = {"sanger", "qpcr", "melt"}
+
+
+def emit(value):
+    print(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def bad_constant(_):
+    raise ValueError("JSON does not allow non-finite numbers")
+
+
+def unique_fields(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("Duplicate JSON key")
+        out[key] = value
+    return out
+
+
+def read_json(path, limit):
+    with Path(path).open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("Input is too large")
+    value = json.loads(raw, parse_constant=bad_constant, object_pairs_hook=unique_fields)
+    if not isinstance(value, dict):
+        raise TypeError("Expected a JSON object")
+    return value
+
+
+def packet(path):
+    p = Path(path)
+    root = read_json(p / "measurements.json" if p.is_dir() else p, 24 * 1024 * 1024)
+    records = root.get("records")
+    if root.get("schema") != SCHEMA or not isinstance(records, list) or not 1 <= len(records) <= 20:
+        raise ValueError("Expected a v1 measurement packet with 1–20 records")
+    by_id = {}
+    for rec in records:
+        if not isinstance(rec, dict) or rec.get("kind") not in KINDS or not isinstance(rec.get("data"), dict):
+            raise ValueError("Invalid measurement record")
+        rid = rec.get("record_id")
+        if not isinstance(rid, str) or not rid or rid in by_id:
+            raise ValueError("Record identifiers must be nonempty and unique")
+        by_id[rid] = rec
+    return by_id
+
+
+def metric(a, b, key):
+    x, y = a.get(key), b.get(key)
+    def valid(v):
+        return type(v) in (int, float) and abs(v) <= 1e15 and math.isfinite(v)
+    return {"left": x if valid(x) else None, "right": y if valid(y) else None,
+            "right_minus_left": round(y - x, 9) if valid(x) and valid(y) else None}
+
+
+def indexed(data, field, keys):
+    out = {}
+    for row in data.get(field, []):
+        if not isinstance(row, dict):
+            raise TypeError("Invalid tabular result")
+        k = tuple(row.get(i) for i in keys)
+        if any(not isinstance(t, str) or not t for t in k) or k in out:
+            raise ValueError("Missing or duplicate measurement group")
+        out[k] = row
+    return out
+
+
+def alerts(record):
+    data = record["data"]
+    return {k: data[k] for k in ("flags", "warnings", "limitations") if data.get(k)}
+
+
+def review(record):
+    data = record["data"]
+    findings = []
+    for field, keys, columns in (
+        ("groups", ("sample_id", "assay"), ("blocking_flags", "warnings")),
+        ("controls", ("kind", "assay", "sample_id"), ("flags",)),
+        ("comparisons", ("sample_id", "target_assay"), ("blocking_reasons", "warnings")),
+        ("curves", ("well_id",), ("warnings",)),
+    ):
+        for row in data.get(field, []):
+            flags = [f for col in columns for f in row.get(col, [])]
+            if flags:
+                findings.append({"table": field, "keys": {k: row.get(k) for k in keys}, "flags": flags})
+    return {"record_id": record["record_id"], "kind": record["kind"],
+            "record_flags": alerts(record), "flagged_rows": findings, "experimental_verdict": None}
+
+
+def compare(left, right):
+    k = left["kind"]
+    if k != right["kind"]:
+        raise ValueError("Compare two records of the same kind")
+    a, b = left["data"], right["data"]
+    result = {"left_record_id": left["record_id"], "right_record_id": right["record_id"],
+              "kind": k, "method": "descriptive_right_minus_left_v1",
+              "warnings": ["Not a statistical test; matching labels do not establish sample identity."],
+              "left_review": review(left), "right_review": review(right), "experimental_verdict": None}
+    if k == "sanger":
+        if (a.get("parser_version"),a.get("call_set")) != (b.get("parser_version"),b.get("call_set")):
+            result["warnings"].append("Parser versions or base-call sets differ; interpret as descriptive only.")
+        result["metrics"] = {key:metric(a,b,key) for key in ("read_length", "q20_fraction", "sample_count")}
+    elif k == "qpcr":
+        compatible = bool(a.get("settings")) and a.get("settings") == b.get("settings") and a.get("analysis_version") == b.get("analysis_version")
+        result["settings_match"] = compatible
+        if not compatible:
+            result["warnings"].append("Analysis settings or versions differ or are missing; relative pairwise deltas are suppressed.")
+        for field, keys, metrics in (
+            ("groups", ("sample_id","assay"), ("mean_cq","sd_cq","detected_wells","total_wells")),
+            ("comparisons", ("sample_id","target_assay"), ("delta_delta_cq","fold_change")),
+        ):
+            x, y = indexed(a,field,keys), indexed(b,field,keys)
+            rows = []
+            for key in sorted(x.keys() | y.keys()):
+                l, r = x.get(key, {}), y.get(key, {})
+                values = {name:metric(l,r,name) for name in metrics}
+                if field == "comparisons" and (not compatible or l.get("blocking_reasons") or r.get("blocking_reasons") or l.get("method") != r.get("method")):
+                    for cell in values.values():
+                        cell["right_minus_left"] = None
+                rows.append({**dict(zip(keys,key)), "metrics":values})
+            result[field] = rows
+    else:
+        x, y = indexed(a,"curves",("well_id",)), indexed(b,"curves",("well_id",))
+        result["settings_match"] = bool(a.get("method")) and a.get("method") == b.get("method") and a.get("min_height") == b.get("min_height")
+        if not result["settings_match"]:
+            result["warnings"].append("Melt method or peak threshold differs or is missing.")
+        result["peaks_by_well"] = [{"well_id":key[0], "left": [p.get("temperature_c") for p in x[key].get("observed_local_peaks", [])] if key in x else None,
+                                    "right":[p.get("temperature_c") for p in y[key].get("observed_local_peaks", [])] if key in y else None}
+                                   for key in sorted(x.keys() | y.keys())]
+        result["warnings"].append("Peaks are shown side by side; the tool does not assume peaks correspond.")
+    return result
+
+
+def analyze(kind, path, record_id):
+    if not record_id or len(record_id) > 80:
+        raise ValueError("Record ID must have 1–80 characters")
+    try:
+        if kind == "sanger":
+            from openmollab.sanger import parse_trace
+            with Path(path).open("rb") as stream:
+                raw = stream.read(2 * 1024 * 1024 + 1)
+            if len(raw) > 2 * 1024 * 1024:
+                raise ValueError("AB1 exceeds 2 MiB")
+            trace = parse_trace(raw)
+            out = {key: trace[key] for key in ("parser_version","read_length","q20_fraction","sample_count","call_set","warnings","limitations")}
+            if trace.get("phred") is not None:
+                from collections import Counter
+                out["phred_histogram"] = dict(Counter(str(q) for q in trace["phred"]))
+        elif kind == "qpcr":
+            from openmollab.qpcr_experiment import QpcrExperiment, analyze_experiment
+            result = analyze_experiment(QpcrExperiment.model_validate(read_json(path, 1024 * 1024)))
+            out = {key: result[key] for key in ("analysis_version","validation","flags","limitations","groups","controls","comparisons")}
+            out["settings"] = {k:v for k,v in result["parameters"].items()
+                               if k in {"reference_assay","calibrator_sample_id","assume_equal_doubling","reference_stability_confirmed","efficiency_percent","efficiencies","qc","melt_ranges"}}
+            for row in out["controls"]:
+                row.pop("observations", None)
+        else:
+            from openmollab.melt import MeltInput, summarize_curves
+            result = summarize_curves(MeltInput.model_validate(read_json(path, 1024 * 1024))).model_dump(mode="json")
+            out = {key: result[key] for key in ("method","min_height","limitations","curves")}
+    except ModuleNotFoundError:
+        raise ValueError("Use the installed OpenMolLab Python runtime; see docs/AI-CLI.md") from None
+    except (ValueError, TypeError):
+        raise ValueError("Input was not a supported, valid measurement; check the format and size") from None
+    except Exception as error:
+        if getattr(error, "code", None):
+            raise ValueError("Measurement could not be parsed: " + str(error.code)) from None
+        raise
+    return {"schema":SCHEMA,"scope":"measured_data_review_only","contains_raw_sequence":False,
+            "records":[{"record_id":record_id,"kind":kind,"data":out}]}
+
+
+def combine(paths):
+    records = [r for path in paths for r in packet(path).values()]
+    if len(records) > 20 or len({r["record_id"] for r in records}) != len(records):
+        raise ValueError("Combine at most 20 distinct record IDs; use --record-id while analyzing")
+    if any(set(r) != {"record_id","kind","data"} for r in records):
+        raise ValueError("Expected standard measurement records")
+    return {"schema":SCHEMA,"scope":"measured_data_review_only","records":records}
+
+
+def batch(path, folder, only):
+    """Resolve only explicitly filed, bounded measurements under the supplied directory."""
+    p = read_json(path, 64 * 1024)
+    jobs = p.get("jobs")
+    if set(p) != {"schema","jobs"} or p.get("schema") != "openmollab.measurement-batch/v1" or not isinstance(jobs,list) or not 1 <= len(jobs) <= 20:
+        raise ValueError("Expected a measurement batch manifest with 1–20 jobs")
+    by_id = {}
+    for row in jobs:
+        if not isinstance(row,dict) or set(row) != {"id","kind","file"} or not isinstance(row["id"],str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}",row["id"]):
+            raise ValueError("Every job needs an id, kind and relative file path")
+        if row["id"] in by_id or not isinstance(row["kind"],str) or row["kind"] not in KINDS or not isinstance(row["file"],str):
+            raise ValueError("Duplicate job ID, unsupported kind or invalid path")
+        by_id[row["id"]] = row
+    chosen = list(dict.fromkeys(only)) if only else list(by_id)
+    if set(chosen) - by_id.keys():
+        raise ValueError("Selected job IDs were not found in the manifest")
+    root = Path(folder).resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("The measurement folder must be a directory")
+    records, outcomes = [], []
+    for rid in chosen:
+        row = by_id[rid]
+        kind = row["kind"]
+        relative = Path(row["file"])
+        if relative.is_absolute() or not relative.parts or ".." in relative.parts or len(row["file"]) > 1024:
+            outcomes.append({"id":rid,"kind":kind,"status":"blocked","reason":"PATH_OUTSIDE_INPUT_DIRECTORY"})
+            continue
+        try:
+            f = (root / relative).resolve(strict=True)
+            if not f.is_relative_to(root):
+                outcomes.append({"id":rid,"kind":kind,"status":"blocked","reason":"PATH_OUTSIDE_INPUT_DIRECTORY"})
+                continue
+            if not stat.S_ISREG(f.stat().st_mode):
+                outcomes.append({"id":rid,"kind":kind,"status":"blocked","reason":"FILE_IS_NOT_REGULAR"})
+                continue
+            record = analyze(kind, f, rid)["records"][0]
+            # Leave room below the packet reader's 24 MiB cap, including JSON formatting.
+            current_size = len(json.dumps(records + [record],ensure_ascii=False,indent=2).encode("utf-8"))
+            if current_size > 20 * 1024 * 1024:
+                outcomes.append({"id":rid,"kind":kind,"status":"failed","reason":"OUTPUT_LIMIT_REACHED"})
+                continue
+            records.append(record)
+            outcomes.append({"id":rid,"kind":kind,"status":"succeeded"})
+        except (FileNotFoundError, NotADirectoryError, PermissionError, ValueError, TypeError, RuntimeError, OSError):
+            outcomes.append({"id":rid,"kind":kind,"status":"failed","reason":"INPUT_OR_ANALYSIS_ERROR"})
+    return {"schema":SCHEMA,"scope":"measured_data_review_only","batch_status":(
+                "succeeded" if len(records) == len(chosen) else "partial" if records else "failed"),
+            "records":records,"outcomes":outcomes,"contains_raw_sequence":False}
+
+
+def reviewed_design():
+    """Run only the fixed, non-pathogenic S. cerevisiae housekeeping example."""
+    accession = "NM_001179927.1"
+    approved_digest = "66c5dfb25fd01f6bd2accd6db25a877e89e3b24ece5320928756d349e8f14164"
+    try:
+        from openmollab import engines
+        from openmollab.worker import run_engine
+    except ModuleNotFoundError:
+        raise ValueError("Use the installed OpenMolLab Python runtime with the engines extra") from None
+    source = next((x for x in engines.templates() if x["accession"] == accession
+                   and x["sha256"] == approved_digest), None)
+    if source is None:
+        raise ValueError("The exact reviewed yeast ACT1 reference is unavailable")
+    params = engines.DesignParams(profile="standard-pcr-v1", candidate_count=3)
+    try:
+        result = engines.design({"topology":"linear","sequence":source["sequence"]}, params, run_engine)
+    except RuntimeError as e:
+        raise ValueError("The reviewed demonstration could not run; check the pinned Primer3 installation") from e
+    return {"schema":"openmollab.reviewed-design/v1","preset":"yeast-act1-standard-v1",
+            **{k:result[k] for k in ("reference_accession","template_sha256","engine","parameters","candidates","evidence")}}
+
+
+def draft(path, name, description):
+    obj = read_json(path, 64 * 1024)
+    key, rev = obj.get("project_id"), obj.get("revision")
+    if obj.get("schema") != CONTEXT or not isinstance(key,str) or not key or type(rev) != int or rev < 1:
+        raise ValueError("Invalid OpenMolLab project context")
+    updates = {}
+    if name is not None:
+        if not 1 <= len(name.strip()) <= 200:
+            raise ValueError("Project name must contain 1–200 characters")
+        updates["name"] = name.strip()
+    if description is not None:
+        if len(description) > 10000:
+            raise ValueError("Description exceeds 10000 characters")
+        updates["description"] = description
+    if not updates:
+        raise ValueError("Provide --name or --description")
+    return {"schema": CHANGE, "project_id":key,"expected_revision":rev,"updates":updates}
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    sub = cli.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("capabilities", help="Print the command contract")
+    for command in ("list", "read", "review", "compare"):
+        parser = sub.add_parser(command)
+        parser.add_argument("packet")
+        if command != "list":
+            parser.add_argument("record")
+        if command == "compare":
+            parser.add_argument("other")
+    p = sub.add_parser("analyze-batch",help="Process up to 20 explicit measurements with per-job outcomes")
+    p.add_argument("manifest")
+    p.add_argument("--input-dir",required=True)
+    p.add_argument("--only",action="append",default=[])
+    p = sub.add_parser("inspect-project-package",help="Verify an explicitly supplied .omlp and describe its contents")
+    p.add_argument("input")
+    p = sub.add_parser("standard-curve",help="Fit measured concentration/Cq levels")
+    p.add_argument("input")
+    sub.add_parser("design-reviewed",help="Run the fixed yeast ACT1 demonstration; no custom input")
+    p = sub.add_parser("design", help="Design PCR/qPCR/cloning/probe primers on any DNA or cDNA sequence")
+    dsrc = p.add_mutually_exclusive_group(required=True)
+    dsrc.add_argument("--sequence", help="Raw DNA sequence")
+    dsrc.add_argument("--fasta", help="Path to local FASTA file")
+    dsrc.add_argument("--genbank", help="Path to local GenBank file")
+    p.add_argument("--profile", choices=["standard-pcr-v1","short-qpcr-v1","cloning-pcr-v1","custom-v1"], default="standard-pcr-v1")
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--count", type=int, default=5)
+    p.add_argument("--product-min", type=int)
+    p.add_argument("--product-max", type=int)
+    p.add_argument("--tm-min", type=float)
+    p.add_argument("--tm-opt", type=float)
+    p.add_argument("--tm-max", type=float)
+    p.add_argument("--target", action="append", help="Target interval START:END")
+    p.add_argument("--exclude", action="append", default=[], help="Excluded interval START:END")
+    p.add_argument("--tail-f", help="5' non-template tail for forward primer")
+    p.add_argument("--tail-r", help="5' non-template tail for reverse primer")
+    p.add_argument("--fixed-f", help="Fix forward primer 5'->3'")
+    p.add_argument("--fixed-r", help="Fix reverse primer 5'->3'")
+    p.add_argument("--probe", action="store_true", help="Also pick an internal qPCR probe")
+    p.add_argument("--exon-junction", action="store_true", help="Require exon-junction spanning primer")
+    p.add_argument("--exon-boundary", type=int, action="append")
+
+    p = sub.add_parser("thermo", help="Compute Primer3 thermodynamics for any 1–3 oligos")
+    p.add_argument("--forward", required=True)
+    p.add_argument("--reverse")
+    p.add_argument("--probe")
+    p.add_argument("--temp", type=float, default=37.0)
+
+    p = sub.add_parser("pcr", help="Run linear or circular in-silico PCR")
+    psrc = p.add_mutually_exclusive_group(required=True)
+    psrc.add_argument("--sequence")
+    psrc.add_argument("--fasta")
+    psrc.add_argument("--genbank")
+    p.add_argument("--forward", required=True)
+    p.add_argument("--reverse", required=True)
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--product-min", type=int, default=1)
+    p.add_argument("--product-max", type=int, default=5000)
+    p.add_argument("--max-mismatches", type=int, default=0)
+
+    p = sub.add_parser("orfs", help="Find 6-frame ORFs on any linear or circular DNA sequence")
+    osrc = p.add_mutually_exclusive_group(required=True)
+    osrc.add_argument("--sequence")
+    osrc.add_argument("--fasta")
+    osrc.add_argument("--genbank")
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--min-aa", type=int, default=30)
+
+    p = sub.add_parser("restriction", help="Find REBASE restriction sites and simulate virtual digest")
+    rsrc = p.add_mutually_exclusive_group(required=True)
+    rsrc.add_argument("--sequence")
+    rsrc.add_argument("--fasta")
+    rsrc.add_argument("--genbank")
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--unique", action="store_true")
+    p.add_argument("--type-iis", action="store_true")
+    p.add_argument("--digest", action="append", default=[])
+
+    p = sub.add_parser("codon-optimize", help="Optimize a protein or CDS sequence for a target expression host")
+    csrc = p.add_mutually_exclusive_group(required=True)
+    csrc.add_argument("--protein")
+    csrc.add_argument("--dna-cds")
+    p.add_argument("--host", choices=["ecoli","yeast","human","mouse","cho"], default="ecoli")
+    p.add_argument("--avoid-enzyme", action="append", default=[])
+    p.add_argument("--include-stop", action="store_true")
+
+    p = sub.add_parser("synthesis-check", help="Check gene synthesis complexity (local GC windows, homopolymers, repeats, hairpins)")
+    ssrc = p.add_mutually_exclusive_group(required=True)
+    ssrc.add_argument("--sequence")
+    ssrc.add_argument("--fasta")
+    ssrc.add_argument("--genbank")
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--window-bp", type=int, default=50)
+
+    p = sub.add_parser("crispr", help="Design SpCas9/SaCas9/Cas12a gRNAs and annealed cloning oligos")
+    gsrc = p.add_mutually_exclusive_group(required=True)
+    gsrc.add_argument("--sequence")
+    gsrc.add_argument("--fasta")
+    gsrc.add_argument("--genbank")
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--nuclease", choices=["SpCas9","SaCas9","Cas12a"], default="SpCas9")
+    p.add_argument("--vector", choices=["px330_bbsi","lenticrispr_bsmbi","cas12a_bbsi","custom"], default="px330_bbsi")
+    p.add_argument("--max-candidates", type=int, default=25)
+
+    p = sub.add_parser("pcr-mix", help="Compute polymerase-specific PCR annealing Tm, extension time, and N+1 master mix")
+    p.add_argument("--polymerase", choices=["Q5","Phusion","Taq","KAPA_HiFi"], default="Q5")
+    p.add_argument("--forward", required=True)
+    p.add_argument("--reverse", required=True)
+    p.add_argument("--amplicon-bp", type=int, default=1000)
+    p.add_argument("--volume", type=float, default=25.0)
+    p.add_argument("--reactions", type=int, default=1)
+    p.add_argument("--extra", type=float, default=1.0)
+
+    p = sub.add_parser("gibson", help="Design Gibson homology assembly primers and construct")
+    p.add_argument("--spec", help="JSON specification file")
+    p.add_argument("--part", action="append", help="Part as NAME=DNA_OR_FILE")
+    p.add_argument("--linear", action="store_true")
+    p.add_argument("--overlap", type=int, default=24)
+    p.add_argument("--tm", type=float, default=60.0)
+
+    p = sub.add_parser("golden-gate", help="Design Type IIS Golden Gate assembly primers and construct")
+    p.add_argument("--spec", help="JSON specification file")
+    p.add_argument("--part", action="append", help="Part as NAME=DNA_OR_FILE")
+    p.add_argument("--enzyme", choices=["BsaI","BsmBI","Esp3I","BbsI","PaqCI","SapI"], default="BsaI")
+    p.add_argument("--mode", choices=["scarred","seamless"], default="scarred")
+    p.add_argument("--linear", action="store_true")
+    p.add_argument("--tm", type=float, default=60.0)
+
+    p = sub.add_parser("mutagenesis", help="Design site-directed mutagenesis primers and verify mutant sequence")
+    msrc = p.add_mutually_exclusive_group(required=True)
+    msrc.add_argument("--sequence")
+    msrc.add_argument("--fasta")
+    msrc.add_argument("--genbank")
+    p.add_argument("--topology", choices=["linear","circular"], default="linear")
+    p.add_argument("--start", type=int, required=True)
+    p.add_argument("--end", type=int, required=True)
+    p.add_argument("--replacement", required=True)
+    p.add_argument("--strategy", choices=["both","back_to_back","overlapping"], default="both")
+    p.add_argument("--cds", help="Optional CDS span START:END")
+
+    p = sub.add_parser("analyze", help="Process already measured AB1 or JSON data without starting a server")
+    p.add_argument("kind", choices=sorted(KINDS))
+    p.add_argument("input")
+    p.add_argument("--record-id", default="M1")
+    p = sub.add_parser("combine",help="Join up to 20 records from explicitly supplied packets")
+    p.add_argument("packets",nargs="+")
+    p = sub.add_parser("draft-project", help="Print a project metadata change for confirmation in the app")
+    p.add_argument("context")
+    p.add_argument("--name")
+    p.add_argument("--description")
+    args = cli.parse_args()
+    try:
+        if args.cmd == "capabilities":
+            emit({"version":"2.0","network":False,"direct_database_access":False,"live_project_writes":False,
+                  "sequence_design":"unrestricted_local_deterministic","tools":[
+                {"command":"design","argv":["--sequence|--fasta|--genbank","..."],"input":"Any linear or circular DNA/cDNA sequence",
+                 "output":"openmollab.free-design/v1; Primer3 candidates with optional TaqMan probe, exon junctions, fixed primers, and 5' tails"},
+                {"command":"thermo","argv":["--forward","SEQ","--reverse","SEQ"],"input":"Any 1–3 DNA oligos","output":"Primer3 thermodynamics"},
+                {"command":"pcr","argv":["--sequence|--fasta|--genbank","--forward","F","--reverse","R"],"input":"Any linear/circular DNA + primers","output":"In-silico PCR products"},
+                {"command":"orfs","argv":["--sequence|--fasta|--genbank","--min-aa","30"],"input":"Any linear/circular DNA","output":"6-frame ORFs"},
+                {"command":"restriction","argv":["--sequence|--fasta|--genbank","--unique","--digest","EcoRI"],"input":"Any linear/circular DNA","output":"REBASE sites and virtual digest"},
+                {"command":"codon-optimize","argv":["--protein|--dna-cds","--host","ecoli"],"input":"Protein or CDS","output":"Multi-objective optimized coding DNA with 5' hairpin and GC balancing"},
+                {"command":"synthesis-check","argv":["--sequence|--fasta|--genbank"],"input":"Any DNA sequence","output":"Gene synthesis complexity report"},
+                {"command":"crispr","argv":["--sequence|--fasta|--genbank","--nuclease","SpCas9"],"input":"Any linear/circular DNA","output":"CRISPR gRNA candidates and cloning oligos"},
+                {"command":"pcr-mix","argv":["--polymerase","Q5","--forward","F","--reverse","R"],"input":"Polymerase + primers + amplicon length","output":"Annealing Tm, protocol, and N+1 master mix"},
+                {"command":"gibson","argv":["--part","NAME=SEQ","..."],"input":"2–8 ordered parts","output":"Gibson primers and assembled construct"},
+                {"command":"golden-gate","argv":["--part","NAME=SEQ","--enzyme","BsaI"],"input":"2–8 ordered parts","output":"Golden Gate primers, internal sites, and construct"},
+                {"command":"mutagenesis","argv":["--sequence","DNA","--start","N","--end","N","--replacement","SEQ"],"input":"DNA + edit","output":"Mutagenesis primers and mutant construct"},
+                {"command":"analyze","argv":["kind","input","--record-id","id"],"types":["sanger","qpcr","melt"],"input":"AB1 or measured JSON","output":SCHEMA},
+                {"command":"analyze-batch","argv":["manifest","--input-dir","folder","--only","optional-id"],
+                 "input":"openmollab.measurement-batch/v1; at most 20 relative file paths",
+                 "output":SCHEMA,"failure_mode":"per-record outcomes; retry via --only"},
+                {"command":"inspect-project-package","argv":["input"],"input":"A locally selected .omlp",
+                 "output":"Verified metadata and counts; no sequences or project writes"},
+                {"command":"standard-curve","argv":["input"],"input":"Measured concentration/Cq JSON","output":"openmollab.standard-curve/v1"},
+                {"command":"combine","argv":["packet1","packet2"],"output":SCHEMA},
+                {"command":"list","argv":["packet"],"output":"record IDs and types"},
+                {"command":"read","argv":["packet","record_id"],"output":"selected measurement record"},
+                {"command":"review","argv":["packet","record_id"],"output":"reported flags and limitations"},
+                {"command":"compare","argv":["packet","left_id","right_id"],"output":"descriptive differences and compatibility warnings"},
+                {"command":"draft-project","argv":["context","--name","new","--description","new"],"input":CONTEXT,"output":CHANGE,"requires_confirmation_in_app":True},
+                {"command":"design-reviewed","argv":[],"input":None,"output":"openmollab.reviewed-design/v1","target":"non-pathogenic S. cerevisiae ACT1, fixed accession and parameters"}]})
+        elif args.cmd in {"design","thermo","pcr","orfs","restriction","codon-optimize","synthesis-check","crispr","pcr-mix","gibson","golden-gate","mutagenesis"}:
+            try:
+                from openmollab import design_cli
+            except ModuleNotFoundError:
+                raise ValueError("Use the installed OpenMolLab Python runtime with the engines extra") from None
+            mapped = argparse.Namespace(**vars(args))
+            mapped.command = "design-primers" if args.cmd == "design" else args.cmd
+            for attr, default in (("sequence_id",None),("project",None),("revision",None),("name",None),
+                                  ("len_min",None),("len_opt",None),("len_max",None),("gc_min",None),("gc_max",None),
+                                  ("max_diff_tm",None),("gc_clamp",0),("include",None),("save_project",None),
+                                  ("project_name",None),("out_dir",None),("mv",50.0),("dv",1.5),("dntp",0.6),("oligo",50.0),
+                                  ("three_prime_exact",5),("genetic_code",1),("start_codons",None),("nested",False),
+                                  ("enzymes",None),("min_site_len",4),("overhang","any"),("construct_name",None),
+                                  ("overhangs",None),("cds_strand",None),("avoid_motif",[]),("tm",60.0),
+                                  ("adaptive_overlap",False),("target_overlap_tm",54.0),("release_id",None)):
+                if not hasattr(mapped, attr):
+                    setattr(mapped, attr, default)
+            for path_attr in ("fasta","genbank","spec"):
+                val = getattr(mapped, path_attr, None)
+                if isinstance(val, str):
+                    setattr(mapped, path_attr, Path(val))
+            emit(design_cli.launch(Path.home() / ".local/share/openmollab", mapped))
+        elif args.cmd == "analyze-batch":
+            result = batch(args.manifest,args.input_dir,args.only)
+            emit(result)
+            return 2 if result["batch_status"] == "failed" else 0
+        elif args.cmd == "inspect-project-package":
+            try:
+                from openmollab.project_exchange import MAX_BYTES, decode, overview
+                with Path(args.input).open("rb") as file:
+                    package, _, _ = decode(file.read(MAX_BYTES+1))
+            except ModuleNotFoundError:
+                raise ValueError("Use the OpenMolLab development runtime; see docs/AI-CLI.md") from None
+            except Exception as error:
+                if getattr(error,"code",None) in {"INVALID_PROJECT_PACKAGE","INVALID_SEQUENCE_INPUT"}:
+                    raise ValueError("Project package could not be verified.") from None
+                raise
+            emit({"schema":"openmollab.project-package-preview/v1",**overview(package)})
+        elif args.cmd == "standard-curve":
+            try:
+                from pydantic import ValidationError
+
+                from openmollab.quality import StandardCurve, standard_curve
+                from openmollab.storage import ApiError
+            except ModuleNotFoundError:
+                raise ValueError("Use the installed OpenMolLab Python runtime; see docs/AI-CLI.md") from None
+            try:
+                fit = standard_curve(StandardCurve.model_validate(read_json(args.input, 1024*1024)))
+            except (ApiError, ValidationError, ValueError, TypeError, OSError) as error:
+                raise ValueError("Standard curve could not be computed for this file: " + str(getattr(error,"code","INVALID_INPUT"))) from None
+            emit({"schema":"openmollab.standard-curve/v1","analysis":fit,"experimental_verdict":None})
+        elif args.cmd == "design-reviewed":
+            emit(reviewed_design())
+        elif args.cmd == "analyze":
+            emit(analyze(args.kind,args.input,args.record_id))
+        elif args.cmd == "combine":
+            emit(combine(args.packets))
+        elif args.cmd == "draft-project":
+            emit(draft(args.context,args.name,args.description))
+        else:
+            records = packet(args.packet)
+            if args.cmd == "list":
+                emit({"items":[{"record_id":k,"kind":v["kind"]} for k,v in records.items()]})
+            elif args.cmd == "read":
+                emit(records[args.record])
+            elif args.cmd == "review":
+                emit(review(records[args.record]))
+            else:
+                emit(compare(records[args.record], records[args.other]))
+    except Exception as e:
+        if getattr(e, "code", None) or isinstance(e, (KeyError, ValueError, TypeError, RecursionError, OSError)):
+            print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)
+            return 2
+        raise
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

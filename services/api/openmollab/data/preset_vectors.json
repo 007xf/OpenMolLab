@@ -1,0 +1,780 @@
+{
+  "schema_version": 1,
+  "library_name": "openmollab-classic-vector-presets-v1",
+  "description": "Curated offline reference plasmid backbones (pUC19, pET-28a(+), pcDNA3.1(+), pU6-EF1a-CRISPR) with verified feature coordinates and canonical universal primer sites.",
+  "vectors": [
+    {
+      "id": "puc19",
+      "name": "pUC19 (Reference Cloning Vector)",
+      "category": "bacterial_cloning",
+      "host": "Escherichia coli",
+      "resistance": "Ampicillin",
+      "topology": "circular",
+      "universal_primers": [
+        "M13F (-20)",
+        "M13F (-40)",
+        "M13F (-47)",
+        "M13R",
+        "M13R (-48)"
+      ],
+      "description": "High-copy bacterial cloning reference backbone with pUC/ColE1 ori, AmpR (bla), lacZ-alpha MCS (EcoRI..HindIII), and canonical M13F/M13R sequencing sites.",
+      "sequence": "GCAATTTAGGGCGCTAGACTCGTTGGCCCGAGAGACCAAGCGACGGCCGAGAAGCTAGTAGGAGGTGTAGCCATCCAGACTGGCTACCACTTATGTCGGCATCACGTCAGGTTCGAAACGTTTACACTTTATGCTTCCGGCTCGTATGTTGTGTGCAGATCCAGATTAATTGTGAGCGGATAACAATTTCACACAGGAAACAGCTATGACCATGATTACGCCAGAATTCGAGCTCGGTACCCGGGGATCCTCTAGAGTCGACCTGCAGGCATGCAAGCTTGGCACTGGCCGTCGTTTTACAACGGTCGTGACTGGGAAAACCCTGGCGTTACCCAACTTAATCGCCTTGCAGCACATCCCCCTTTCGCCAGCTGGCGTAATAGCGAAGAGGCCCGCACCGATCGCCCTTCCCAACAGTTGCGCAGCCTCAATGGCGAATGGCTAACCCTACCGGATAAACCGTTCGCCGCCATCCAGATCTTACTACGTACCCACTCAGCTATTATTCAAATCCCACCGTGACCTTAGACCTCGGTCGCGTATGTGTTCTGGCGCATCAACCTGCGCAGCGTCTAGGTGTTGTCGAAACTTAGCCGCTTTACGTTTGTTCTCGGTTAGACGACTCCTCGAAGCAACGATTCAGTAAGATGATTGTTTGGAGGGATTTGAAAGCATGTCGTAAACTGTTTGCCCTGCCTGAAGGAGTTGAGATCCTTTTTTTCTGCGCGTAATCTGCTGCTTGCAAACAAAAAAACCACCGCTACCAGCGGTGGTTTGTTTGCCGGATCAAGAGCTACCAACTCTTTTTCCGAAGGTAACTGGCTTCAGCAGAGCGCAGATACCAAATACTGTTCTTCTAGTGTAGCCGTAGTTAGGCCACCACTTCAAGAACTCTGTAGCACCGCCTACATACCTCGCTCTGCTAATCCTGTTACCAGTGGCTGCTGCCAGTGGCGATAAGTCGTGTCTTACCGGGTTGGACTCAAGACGATAGTTACCGGATAAGGCGCAGCGGTCGGGCTGAACGGGGGGTTCGTGCACACAGCCCAGCTTGGAGCGAACGACCTACACCGAACTGAGATACCTACAGCGTGAGCTATGAGAAAGCGCCACGCTTCCCGAAGGGAGAAAGGCGGACAGGTATCCGGTAAGCGGCAGGGTCGGAACAGGAGAGCGCACGAGGGAGCTTCCAGGGGGAAACGCCTGGTATCTTTATAGTCCTGTCGGGTTTCGCCACCTCTGACTTGAGCGTCGATTTTTGTGATGCTCGTCAGGGGGGCGGAGCCTATGGAAAAACGCCAGCAACGCGGCCTTTTTACGGTTCCTGGCCTTTTGCTGGCCTTTTGCTCACATACGCTGTTGAGAGCACCAGGAGTGGATACGATGGCAGGTGTCTCTCGTTATACAGATGAACCTAGTGCGCATTCTCCCGGTGCCTGTAATATAGCGCGAGCACAGAGTGGATTTGAAAGAGATTCGGCAAGGACAAACGGTACGGGAGGGAAACTAGCGTCTAGCGCTTAGGACGTCCCTTAGAACGTCTGGTATGCCTTCCGTCGAATAACCCAGGGAATGGATACACAGCAAACAAATTTACCAATGCTTAATCAGTGAGGCACCTATCTCAGCGATCTGTCTATTTCGTTCATCCATAGTTGCCTGACTCCCCGTCGTGTAGATAACTACGATACGGGAGGGCTTACCATCTGGCCCCAGTGCTGCAATGATACCGCGAGACCCACGCTCACCGGCTCCAGATTTATCAGCAATAAACCAGCCAGCCGGAAGGGCCGAGCGCAGAAGTGGTCCTGCAACTTTATCCGCCTCCATCCAGTCTATTAATTGTTGCCGGGAAGCTAGAGTAAGTAGTTCGCCAGTTAATAGTTTGCGCAACGTTGTTGCCATTGCTACAGGCATCGTGGTGTCACGCTCGTCGTTTGGTATGGCTTCATTCAGCTCCGGTTCCCAACGATCAAGGCGAGTTACATGATCCCCCATGTTGTGCAAAAAAGCGGTTAGCTCCTTCGGTCCTCCGATCGTTGTCAGAAGTAAGTTGGCCGCAGTGTTATCACTCATGGTTATGGCAGCACTGCATAATTCTCTTACTGTCATGCCATCCGTAAGATGCTTTTCTGTGACTGGTGAGTACTCAACCAAGTCATTCTGAGAATAGTGTATGCGGCGACCGAGTTGCTCTTGCCCGGCGTCAATACGGGATAATACCGCGCCACATAGCAGAACTTTAAAAGTGCTCATCATTGGAAAACGTTCTTCGGGGCGAAAACTCTCAAGGATCTTACCGCTGTTGAGATCCAGTTCGATGTAACCCACTCGTGCACCCAACTGATCTTCAGCATCTTTTACTTTCACCAGCGTTTCTGGGTGAGCAAAAACAGGAAGGCAAAATGCCGCAAAAAAGGGAATAAGGGCGACACGGAAATGTTGAATACTCATACTCTTCCTTTTTCAATATTATTGAAGCATTTATCAGGGTTATTGTCTCATGAGCGGATACATATTTGAATGTATTTAGAAAAATAAACAAATAGGGGTTCCGCGTTTCCGCCGCACCTGGCGTGACACAAACCGGTGAAGCATTTGTGCATATTTAACCGTATCGCGCACTCCGAACTGGATTACCTATTCAGCTGGCACGTGTTAGGATATACACTAGCTAGAGGACTTGTTCCAGTCGCTCCATCCGCAAACGAGACGTATCCTACTACCTTTAAAGTTAGGGTTAGAGCAA",
+      "features": [
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 120,
+              "end": 155,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "lac promoter"
+            ],
+            "note": [
+              "E. coli lac promoter"
+            ]
+          }
+        },
+        {
+          "type": "protein_bind",
+          "segments": [
+            {
+              "start": 167,
+              "end": 211,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "lacO / M13R region"
+            ],
+            "note": [
+              "lac operator and M13R sequencing primer site"
+            ]
+          }
+        },
+        {
+          "type": "misc_feature",
+          "segments": [
+            {
+              "start": 223,
+              "end": 280,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "MCS (pUC19)"
+            ],
+            "note": [
+              "EcoRI, SacI, KpnI, SmaI, BamHI, XbaI, SalI, PstI, SphI, HindIII"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 205,
+              "end": 445,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "lacZ-alpha"
+            ],
+            "note": [
+              "Blue-white screening alpha-complementation peptide"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 705,
+              "end": 1353,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "ori (pUC/ColE1)"
+            ],
+            "note": [
+              "High-copy pUC/ColE1 origin of replication"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 1593,
+              "end": 2454,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "AmpR (bla)"
+            ],
+            "note": [
+              "TEM-1 beta-lactamase (ampicillin resistance)"
+            ]
+          }
+        },
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 2454,
+              "end": 2559,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "AmpR promoter"
+            ],
+            "note": [
+              "AmpR native promoter"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "pet28a",
+      "name": "pET-28a(+) (T7 His6 Expression Vector)",
+      "category": "bacterial_expression",
+      "host": "Escherichia coli",
+      "resistance": "Kanamycin",
+      "topology": "circular",
+      "universal_primers": [
+        "T7",
+        "T7-Term"
+      ],
+      "description": "IPTG-inducible T7 bacterial expression reference backbone with T7 promoter, lacO, RBS, N/C-terminal 6xHis tags, thrombin site, MCS, T7 terminator, f1 ori, KanR, and ColE1 ori.",
+      "sequence": "TACAAGATGGCATCAGTGTGACACGTCGAGCCCATTTACTTCCTAATAACATCGACGGCGACGAGGTTTATATCCTTGTCCTCATCAGCGGGATTCCTAGCGTTCATCCCTTCGTCATACTAATACGACTCACTATAGGGGAAATTGTGAGCGGATAACAATTCCCCTCTAGAAATAATTTTGTTTAACTTTAAGAAGGAGATATACCATGGGCAGCAGCCATCATCATCATCATCATAGCAGCGGCCTGGTGCCGCGCGGCAGCCATATGGCTAGCATGACTGGTGGACAGCAAATGGGTCGCGGATCCGAATTCGAGCTCCGTCGACAAGCTTGCGGCCGCACTCGAGCACCACCACCACCACCACTGAGATCCGGCTGCTAACAAAGCCCGAAAGGAAGCTGAGTTGGCTGCTGCCACCGCTGAGCAATAACTAGCCTAGCATAACCCCTTGGGGCCTCTAAACGGGTCTTGAGGGGTTTTTTGTACCAAGACAAATATACATACCTGAGTTCCTCAGTCGGCCAGAATCGCTTGAGGGAGGCCAGAAAGATCCGAGGGTGCATTTACGATATTAAATCCCAAACGTAGAGAGGGTCGAATCCGTATATATGGTATGCTCTCGGCAGTTCTGGCCATTCTTAATATCGACGTACATTTATATTGCGCATCAGAAAGTACCCTAACTCTCCATCGCCAGCTCTACCAACGCATGTATAATCCGCGTGGACTTAGAATATAGGGATTCGCATTCCGCACGTACAACACGCGCCCTGTAGCGGCGCATTAAGCGCGGCGGGTGTGGTGGTTACGCGCAGCGTGACCGCTACACTTGCCAGCGCCCTAGCGCCCGCTCCTTTCGCTTTCTTCCCTTCCTTTCTCGCCACGTTCGCCGGCTTTCCCCGTCAAGCTCTAAATCGGGGGCTCCCTTTAGGGTTCCGATTTAGTGCTTTACGGCACCTCGACCCCAAAAAACTTGATTAGGGTGATGGTTCACGTAGTGGGCCATCGCCCTGATAGACGGTTTTTCGCCCTTTGACGTTGGAGTCCACGTTCTTTAATAGTGGACTCTTGTTCCAAACTGGAACAACACTCAACCCTATCTCGGTCTATTCTTTTGATTTATAAGGGATTTTGCCGATTTCGGCCTATTGGTTAAAAAATGAGCTGATTTAACAAAAATTTAACGCGAATTTTAACAAAATATTAACGCTTACAATTTTTGCCCTGCACTGTACATGTCCCTCAGCTTAGTTATACCAACACCTGCACCTGATGGTTGACCACGTACTAGCAGACACAGCCTGCGTCGGGACTCTCCTACAACTGTGACTTGCTAGATCACGGACAGCGTGTCCTTGGCACAGACCTGGTGGGATGGCGGATGAGTAGCTTTATAGGTATGCCCGCAATAGCCGTCGCACCGGAGGTGTAACAACCCAGCGTAGGCTCGTCGCGAGTGTCAGAAGAACTCGTCAAGAAGGCGATAGAAGGCGATGCGCTGCGAATCGGGAGCGGCGATACCGTAAAGCACGAGGAAGCGGTCAGCCCATTCGCCGCCAAGCTCTTCAGCAATATCACGGGTAGCCAACGCTATGTCCTGATAGCGGTCCGCCACACCCAGCCGGCCACAGTCGATGAATCCAGAAAAGCGGCCATTTTCCACCATGATATTCGGCAAGCAGGCATCGCCATGGGTCACGACGAGATCCTCGCCGTCGGGCATGCGCGCCTTGAGCCTGGCGAACAGTTCGGCTGGCGCGAGCCCCTGATGCTCTTCGTCCAGATCATCCTGATCGACAAGACCGGCTTCCATCCGAGTACGTGCTCGCTCGATGCGATGTTTCGCTTGGTGGTCGAATGGGCAGGTAGCCGGATCAAGCGTATGCAGCCGCCGCATTGCATCAGCCATGATGGATACTTTCTCGGCAGGAGCAAGGTGAGATGACAGGAGATCCTGCCCCGGCACTTCGCCCAATAGCAGCCAGTCCCTTCCCGCTTCAGTGACAACGTCGAGCACAGCTGCGCAAGGAACGCCCGTCGTGGCCAGCCACGATAGCCGCGCTGCCTCGTCCTGCAGTTCATTCAGGGCACCGGACAGGTCGGTCTTGACAAAAAGAACCGGGCGCCCCTGCGCTGACAGCCGGAACACGGCGGCATCAGAGCAGCCGATTGTCTGTTGTGCCCAGTCATAGCCGAATAGCCTCTCCACCCAAGCGGCCGGAGAACCTGCGTGCAATCCATCTTGTTCAATCATCACGTGACTGGCTGGTATCAGGAACCTCTTCGCGTTTATGGGAGGTATTCGTAACCACCCTGAATACGTGGGAGTACTCATTGCAGAAGCATAAGTGAATCTTCGGTATCCTACACATCCTTACTGGGCACGCACGCGATAAGGCAGCCTCCTCGACTAGGCACCAGCACATTTGCATTATGATTAATTACATACGAGTGTTCTGACAAAGTCTGCAAACGCGTCATACAGCGCTTAGTTAATCTAGGCATTGTAGTGGTTTGAGATCCTTTTTTTCTGCGCGTAATCTGCTGCTTGCAAACAAAAAAACCACCGCTACCAGCGGTGGTTTGTTTGCCGGATCAAGAGCTACCAACTCTTTTTCCGAAGGTAACTGGCTTCAGCAGAGCGCAGATACCAAATACTGTTCTTCTAGTGTAGCCGTAGTTAGGCCACCACTTCAAGAACTCTGTAGCACCGCCTACATACCTCGCTCTGCTAATCCTGTTACCAGTGGCTGCTGCCAGTGGCGATAAGTCGTGTCTTACCGGGTTGGACTCAAGACGATAGTTACCGGATAAGGCGCAGCGGTCGGGCTGAACGGGGGGTTCGTGCACACAGCCCAGCTTGGAGCGAACGACCTACACCGAACTGAGATACCTACAGCGTGAGCTATGAGAAAGCGCCACGCTTCCCGAAGGGAGAAAGGCGGACAGGTATCCGGTAAGCGGCAGGGTCGGAACAGGAGAGCGCACGAGGGAGCTTCCAGGGGGAAACGCCTGGTATCTTTATAGTCCTGTCGGGTTTCGCCACCTCTGACTTGAGCGTCGATTTTTGTGATGCTCGTCAGGGGGGCGGAGCCTATGGAAAAACGCCAGCAACGCGGCCTTTTTACGGTTCCTGGCCTTTTGCTGGCCTTTTGCTCACATTGGGACCTGGGTCCAGAACGTTTAGCTCGTCTTTGGTGTTAATCCTTGAAAGACCTGCTTGCGGCACATGCTTTGAGCCTTGGTTTACTTTACCAAGCCGCCCGCTGGGAGCCGTATCACCCGGAGGAACTACGAGAGCCCAGAATCCGTCCAGCTGTCTGTAGAAGAAACCCTTGAGCGTCGCTAATAGAGCTAATACC",
+      "features": [
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 120,
+              "end": 140,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "T7 promoter"
+            ],
+            "note": [
+              "Bacteriophage T7 promoter (T7 sequencing primer site)"
+            ]
+          }
+        },
+        {
+          "type": "protein_bind",
+          "segments": [
+            {
+              "start": 142,
+              "end": 163,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "lacO"
+            ],
+            "note": [
+              "lac operator for IPTG induction"
+            ]
+          }
+        },
+        {
+          "type": "RBS",
+          "segments": [
+            {
+              "start": 163,
+              "end": 208,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "RBS (T7 g10)"
+            ],
+            "note": [
+              "Shine-Dalgarno ribosome binding site"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 220,
+              "end": 238,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "N-term 6xHis tag"
+            ],
+            "note": [
+              "N-terminal hexahistidine tag"
+            ]
+          }
+        },
+        {
+          "type": "misc_feature",
+          "segments": [
+            {
+              "start": 238,
+              "end": 265,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "Thrombin site"
+            ],
+            "note": [
+              "LVPRGS thrombin cleavage site"
+            ]
+          }
+        },
+        {
+          "type": "misc_feature",
+          "segments": [
+            {
+              "start": 265,
+              "end": 350,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "MCS (pET-28a)"
+            ],
+            "note": [
+              "NdeI, NheI, BamHI, EcoRI, SacI, SalI, HindIII, NotI, XhoI"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 350,
+              "end": 368,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "C-term 6xHis tag"
+            ],
+            "note": [
+              "C-terminal hexahistidine tag"
+            ]
+          }
+        },
+        {
+          "type": "terminator",
+          "segments": [
+            {
+              "start": 439,
+              "end": 487,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "T7 terminator"
+            ],
+            "note": [
+              "T7 transcriptional terminator (T7-Term reverse primer site)"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 767,
+              "end": 1223,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "f1 ori"
+            ],
+            "note": [
+              "f1 single-stranded origin"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 1463,
+              "end": 2258,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "KanR (nptII)"
+            ],
+            "note": [
+              "Kanamycin resistance gene"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 2518,
+              "end": 3166,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "ori (ColE1)"
+            ],
+            "note": [
+              "ColE1 bacterial origin of replication"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "pcdna3_1",
+      "name": "pcDNA3.1(+) (Mammalian CMV Expression Vector)",
+      "category": "mammalian_expression",
+      "host": "Homo sapiens / Mammalian",
+      "resistance": "Ampicillin / Neomycin (G418)",
+      "topology": "circular",
+      "universal_primers": [
+        "CMV-F",
+        "T7",
+        "BGH-R",
+        "SV40-pA-R"
+      ],
+      "description": "Mammalian CMV expression reference backbone with CMV promoter, T7 promoter, pcDNA3.1(+) MCS, bGH polyA, f1 ori, SV40 ori/NeoR/SV40 polyA, pUC ori, and AmpR.",
+      "sequence": "GAGCGTCTTAGATATAGCTGAATGATATGGTTCAACTCGCTCAGCTACTAAATCTTCTCCAAGATTTAGTATACGATATAAGACCGGTAACCTCATTTGGTCGAACAGATAATCTGAATGCGTTACATAACTTACGGTAAATGGCCCGCCTGGCTGACCGCCCAACGACCCCCGCCCATTGACGTCAATAATGACGTATGTTCCCATAGTAACGCCAATAGGGACTTTCCATTGACGTCAATGGGTGGAGTATTTACGGTAAACTGCCCACTTGGCAGTACATCAAGTGTATCATATGCCAAGTACGCCCCCTATTGACGTCAATGACGGTAAATGGCCCGCCTGGCATTATGCCCAGTACATGACCTTATGGGACTTTCCTACTTGGCAGTACATCTACGTATTAGTCATCGCTATTACCATGGTGATGCGGTTTTGGCAGTACATCAATGGGCGTGGATAGCGGTTTGACTCACGGGGATTTCCAAGTCTCCACCCCATTGACGTCAATGGGAGTTTGTTTTGGCACCAAAATCAACGGGACTTTCCAAAATGTCGTAACAACTCCGCCCCATTGACGCAAATGGGCGGTAGGCGTGTACGGTGGGAGGTCTATATAAGCAGAGCTCGGGACACGTGCCATCCGTGAAGCTAATACGACTCACTATAGGGAGACCCAAGCTGGCTAGCGTTTAAACTTAAGCTTGGTACCGAGCTCGGATCCACTAGTCCAGTGTGGTGGAATTCTGCAGATATCCAGCACAGTGGCGGCCGCTCGAGTCTAGAGGGCCCGTTTAAACCAACTCATTACCTCAGTCTTCCTCGACTGTGCCTTCTAGTTGCCAGCCATCTGTTGTTTGCCCCTCCCCCGTGCCTTCCTTGACCCTGGAAGGTGCCACTCCCACTGTCCTTTCCTAATAAAATGAGGAAATTGCATCGCATTGTCTGAGTAGGTGTCATTCTATTCTGGGGGGTGGGGTGGGGCAGGACAGCAAGGGGGAGGATTGGGAAGACAATAGCAGGCATGCTGGGGATGCGGTGGGCTCTATGGGCGGCACACGCTGCTGACGCCATCCGGGACTCTGTCAGCAAGAAGCTATGGGTTGCATATACGCCAGGAGGCCTAATTAAGCACCACATAAAGTTCGTTTAAGGCCAGAGTTGACTCCCTGCCATGCCCAGTCCAAGCCGCACCACTACCAACCGTTCCTTTGCTCTGGGAGATTCGACGACGCGCCCTGTAGCGGCGCATTAAGCGCGGCGGGTGTGGTGGTTACGCGCAGCGTGACCGCTACACTTGCCAGCGCCCTAGCGCCCGCTCCTTTCGCTTTCTTCCCTTCCTTTCTCGCCACGTTCGCCGGCTTTCCCCGTCAAGCTCTAAATCGGGGGCTCCCTTTAGGGTTCCGATTTAGTGCTTTACGGCACCTCGACCCCAAAAAACTTGATTAGGGTGATGGTTCACGTAGTGGGCCATCGCCCTGATAGACGGTTTTTCGCCCTTTGACGTTGGAGTCCACGTTCTTTAATAGTGGACTCTTGTTCCAAACTGGAACAACACTCAACCCTATCTCGGTCTATTCTTTTGATTTATAAGGGATTTTGCCGATTTCGGCCTATTGGTTAAAAAATGAGCTGATTTAACAAAAATTTAACGCGAATTTTAACAAAATATTAACGCTTACAATTTAGTGCCTCACCCATGAGCCCTCACAAACCTCAGGGCACTATTAGTAGGCAGTAAGCCTTCCTAAGCCGGTTCAGCTCAAAGGGACCTGTTACTTCTAAACGCAATACCTGCGAAATACCACTTAACTTCTCGTTTCAGGGATCCCGCCCCTAACTCCGCCCAGTTCCGCCCATTCTCCGCCCCATGGCTGACTAATTTTTTTTATTTATGCAGAGGCCGAGGCCGCCTCGGCCTCTGAGCTATTCCAGAAGTAGTGAGGAGGCTTTTTTGGAGGCCTAGGCTTTTGCAAATGCCGCCCACATGATTTGGCCCATCTAGCAATGATTGAACAAGATGGATTGCACGCAGGTTCTCCGGCCGCTTGGGTGGAGAGGCTATTCGGCTATGACTGGGCACAACAGACAATCGGCTGCTCTGATGCCGCCGTGTTCCGGCTGTCAGCGCAGGGGCGCCCGGTTCTTTTTGTCAAGACCGACCTGTCCGGTGCCCTGAATGAACTGCAGGACGAGGCAGCGCGGCTATCGTGGCTGGCCACGACGGGCGTTCCTTGCGCAGCTGTGCTCGACGTTGTCACTGAAGCGGGAAGGGACTGGCTGCTATTGGGCGAAGTGCCGGGGCAGGATCTCCTGTCATCTCACCTTGCTCCTGCCGAGAAAGTATCCATCATGGCTGATGCAATGCGGCGGCTGCATACGCTTGATCCGGCTACCTGCCCATTCGACCACCAAGCGAAACATCGCATCGAGCGAGCACGTACTCGGATGGAAGCCGGTCTTGTCGATCAGGATGATCTGGACGAAGAGCATCAGGGGCTCGCGCCAGCCGAACTGTTCGCCAGGCTCAAGGCGCGCATGCCCGACGGCGAGGATCTCGTCGTGACCCATGGCGATGCCTGCTTGCCGAATATCATGGTGGAAAATGGCCGCTTTTCTGGATTCATCGACTGTGGCCGGCTGGGTGTGGCGGACCGCTATCAGGACATAGCGTTGGCTACCCGTGATATTGCTGAAGAGCTTGGCGGCGAATGGGCTGACCGCTTCCTCGTGCTTTACGGTATCGCCGCTCCCGATTCGCAGCGCATCGCCTTCTATCGCCTTCTTGACGAGTTCTTCTGACTGGAATGATCGCACCCGAGTGGGAACTTGTTTATTGCAGCTTATAATGGTTACAAATAAAGCAATAGCATCACAAATTTCACAAATAAAGCATTTTTTTCACTGCATTCTAGTTGTGGTTTGTCCAAACTCATCAATGTATCTTATCATGTCTGCGCACATTGACGGTGTCAACAGTGCAGTCGAAACCGTGCCTATCGTGCTCAGGGAGAGGTACGTCGGATGAATATGCGGCATGAGTTGGGCTTAGCTCGGGCACGGGCCGTAGCGCGAGTGTGCGTCAATCGATATTCAAAGTGCAGTGCGCTCCTGGATGGCATTATTCTGGCCCACCTAGAGCTAGTCCTTTAGTTACTATGACCATCCGTTGCGGACTTGAGATCCTTTTTTTCTGCGCGTAATCTGCTGCTTGCAAACAAAAAAACCACCGCTACCAGCGGTGGTTTGTTTGCCGGATCAAGAGCTACCAACTCTTTTTCCGAAGGTAACTGGCTTCAGCAGAGCGCAGATACCAAATACTGTTCTTCTAGTGTAGCCGTAGTTAGGCCACCACTTCAAGAACTCTGTAGCACCGCCTACATACCTCGCTCTGCTAATCCTGTTACCAGTGGCTGCTGCCAGTGGCGATAAGTCGTGTCTTACCGGGTTGGACTCAAGACGATAGTTACCGGATAAGGCGCAGCGGTCGGGCTGAACGGGGGGTTCGTGCACACAGCCCAGCTTGGAGCGAACGACCTACACCGAACTGAGATACCTACAGCGTGAGCTATGAGAAAGCGCCACGCTTCCCGAAGGGAGAAAGGCGGACAGGTATCCGGTAAGCGGCAGGGTCGGAACAGGAGAGCGCACGAGGGAGCTTCCAGGGGGAAACGCCTGGTATCTTTATAGTCCTGTCGGGTTTCGCCACCTCTGACTTGAGCGTCGATTTTTGTGATGCTCGTCAGGGGGGCGGAGCCTATGGAAAAACGCCAGCAACGCGGCCTTTTTACGGTTCCTGGCCTTTTGCTGGCCTTTTGCTCACATGGGACTACTCGCCCTGCCCACCAGGATCAAGCAAGTGCTAACGGGTTGAGTCCCTCTCACATAACCACAGGTGCCGACGTGTAAACTCATGCGTTAACGTAATTGATTACGTAACCTTTAGCATTCCAGCCAATTCCTCGGCCGGGAATAATGGGTAGGTGCACATTTAGAGGTTCGAGCTTACCAATGCTTAATCAGTGAGGCACCTATCTCAGCGATCTGTCTATTTCGTTCATCCATAGTTGCCTGACTCCCCGTCGTGTAGATAACTACGATACGGGAGGGCTTACCATCTGGCCCCAGTGCTGCAATGATACCGCGAGACCCACGCTCACCGGCTCCAGATTTATCAGCAATAAACCAGCCAGCCGGAAGGGCCGAGCGCAGAAGTGGTCCTGCAACTTTATCCGCCTCCATCCAGTCTATTAATTGTTGCCGGGAAGCTAGAGTAAGTAGTTCGCCAGTTAATAGTTTGCGCAACGTTGTTGCCATTGCTACAGGCATCGTGGTGTCACGCTCGTCGTTTGGTATGGCTTCATTCAGCTCCGGTTCCCAACGATCAAGGCGAGTTACATGATCCCCCATGTTGTGCAAAAAAGCGGTTAGCTCCTTCGGTCCTCCGATCGTTGTCAGAAGTAAGTTGGCCGCAGTGTTATCACTCATGGTTATGGCAGCACTGCATAATTCTCTTACTGTCATGCCATCCGTAAGATGCTTTTCTGTGACTGGTGAGTACTCAACCAAGTCATTCTGAGAATAGTGTATGCGGCGACCGAGTTGCTCTTGCCCGGCGTCAATACGGGATAATACCGCGCCACATAGCAGAACTTTAAAAGTGCTCATCATTGGAAAACGTTCTTCGGGGCGAAAACTCTCAAGGATCTTACCGCTGTTGAGATCCAGTTCGATGTAACCCACTCGTGCACCCAACTGATCTTCAGCATCTTTTACTTTCACCAGCGTTTCTGGGTGAGCAAAAACAGGAAGGCAAAATGCCGCAAAAAAGGGAATAAGGGCGACACGGAAATGTTGAATACTCATACTCTTCCTTTTTCAATATTATTGAAGCATTTATCAGGGTTATTGTCTCATGAGCGGATACATATTTGAATGTATTTAGAAAAATAAACAAATAGGGGTTCCGCGGAATTATAAGCATGGTCCGGGAATCTATTTGAAGGAGTATTGTCGTCTTTCGAAATCCTTACAACGAGTAGTCAAGCTCCGTCTACTTGTGTCTGAGGAGAGCCTCCCTGCCTGCGTAATTTGCCCATGTTTATTGTAAGCTAGGTACGTTGAGGGAGAG",
+      "features": [
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 120,
+              "end": 628,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "CMV promoter"
+            ],
+            "note": [
+              "Human CMV enhancer/promoter (CMV-F sequencing site)"
+            ]
+          }
+        },
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 652,
+              "end": 672,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "T7 promoter"
+            ],
+            "note": [
+              "T7 promoter for in-vitro transcription & T7 sequencing"
+            ]
+          }
+        },
+        {
+          "type": "misc_feature",
+          "segments": [
+            {
+              "start": 672,
+              "end": 800,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "MCS (pcDNA3.1+)"
+            ],
+            "note": [
+              "NheI, HindIII, KpnI, SacI, BamHI, EcoRI, EcoRV, NotI, XhoI, XbaI, ApaI"
+            ]
+          }
+        },
+        {
+          "type": "polyA_signal",
+          "segments": [
+            {
+              "start": 826,
+              "end": 1051,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "bGH poly(A) signal"
+            ],
+            "note": [
+              "Bovine growth hormone polyA (BGH-R reverse primer site)"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 1231,
+              "end": 1687,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "f1 ori"
+            ],
+            "note": [
+              "f1 origin"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 1827,
+              "end": 1977,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "SV40 ori / promoter"
+            ],
+            "note": [
+              "SV40 origin and early promoter driving NeoR"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 2007,
+              "end": 2802,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "NeoR/KanR (nptII)"
+            ],
+            "note": [
+              "Neomycin/G418 mammalian selection marker"
+            ]
+          }
+        },
+        {
+          "type": "polyA_signal",
+          "segments": [
+            {
+              "start": 2826,
+              "end": 2957,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "SV40 poly(A) signal"
+            ],
+            "note": [
+              "SV40 polyA (contains SV40-pA-R reverse site)"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 3177,
+              "end": 3825,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "ori (pUC/ColE1)"
+            ],
+            "note": [
+              "High-copy bacterial origin"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 4005,
+              "end": 4866,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "AmpR (bla)"
+            ],
+            "note": [
+              "Ampicillin resistance marker"
+            ]
+          }
+        },
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 4866,
+              "end": 4971,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "AmpR promoter"
+            ],
+            "note": [
+              "AmpR promoter"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "pu6_ef1a_crispr",
+      "name": "pU6-EF1a-CRISPR (Mammalian gRNA / PuroR Vector)",
+      "category": "crispr_mammalian",
+      "host": "Homo sapiens / Mammalian",
+      "resistance": "Ampicillin / Puromycin",
+      "topology": "circular",
+      "universal_primers": [
+        "U6-F",
+        "LKO.1-5'",
+        "EF1a-F",
+        "SV40-pA-R"
+      ],
+      "description": "Human U6 gRNA expression backbone with BbsI gRNA cloning stuffer, SpCas9 scaffold, EF-1alpha promoter driving PuroR, SV40 polyA, pUC ori, and AmpR.",
+      "sequence": "TGAAGAGAAACATACTAGTCTGTGGGTGATAAGCGAAACGCTCTCGATTAACGTGCGGGATGAGGGTATATGCCATTCGAGATCAGGTTATAGGCATCACTTTACGGGTGAACCATTCGGGAGGGCCTATTTCCCATGATTCCTTCATATTTGCATATACGATACAAGGCTGTTAGAGAGATAATTGGAATTAATTTGACTGTAAACACAAAGATATTAGTACAAAATACGTGACGTAGAAAGTAATAATTTCTTGGGTAGTTTGCAGTTTTAAAATTATGTTTTAAAATGGACTATCATATGCTTACCGTAACTTGAAAGTATTTCGATTTCTTGGCTTTATATATCTTGTGGAAAGGACGAAACACCGGGTCTTCGAGAAGACCTGTTTTAGAGCTAGAAATAGCAAGTTAAAATAAGGCTAGTCCGTTATCAACTTGAAAAAGTGGCACCGAGTCGGTGCTTTTTTACGACTGGCTAATTAGGAAACCTCATTTACAATCAATCCGAGGTTAGCTCATCAATTCCGACAGGGCGGTAGGAGCGGCGCTGGAGTATCGCCCATTGTATGTGGTGCTACTACGACCTAGCTCACTTATATACAGCCTCAGTTATCGGGACATCTCTCGGGCTCCGGTGCCCGTCAGTGGGCAGAGCGCACATCGCCCACAGTCCCCGAGAAGTTGGGGGGAGGGGTCGGCAATTGAACCGGTGCCTAGAGAAGGTGGCGCGGGGTAAACTGGGAAAGTGATGTCGTGTACTGGCTCCGCCTTTTTCCCGAGGGTGGGGGAGAACCGTATATAAGTGCAGTAGTCGCCGTGAACGTTCTTTTTCGCAACGGGTTTGCCGCCAGAACACAGGCAAGTTTTTTTGAAGCATCGAGGTGAGCCCCACGTTCTGCTTCACTCTCCCCATCTCCCCCCCCTCCCCACCCCCAATTTTGTATTTATTTATTTTTTAATTATTTTGTGCAGCGATGGGGGCGGGGGGGGGGGGGGGGCGCGCGCCAGGCGGGGCGGGGCGGGGCGAGGGGCGGGGCGGGGCGAGGCGGAGAGGTGCGGCGGCAGCCAATCAGAGCGGCGCGCTCCGAAAGTTTCCTTTTATGGCGAGGCGGCGGCGGCGGCGGCCCTATAAAAAGCGAAGCGCGCGGCGGGCGGGAGTCGCTGCGTTGCCTTCGCCCCGTGCCCCGCTCCGCGCCGCCTCGCGCCGCCCGCCCCGGCTCTGACTGACCGCGTTACTCCCACAGGTGAGCGGGCGGGACGGCCCTTCTCCTCCGGGCTGTAATTAGCGCTTGGTTTAATGACGGCTTGTTTCTTTTCTGTGGCTGCGTGAAAGCCTTGAGGGGCTCCGGGAGGGCCCTTTGTGCGGGGGGGAGCGGCTCGGGGCTGTCCGCGGGGGGACGGCTGCCTTCGGGGGGGACGGGGCAGGGCGGGGTTCGGCTTCTGGCGTGTGACCGGCGGCTCTAGAGCCTCTGCTAACCATGTTCATGCCTTCTTCTTTTTCCTACAGCTCCTGGGCAACGTGCTGGTTATTGTGCTGTCTCATCATTTTGGCAAAGAATTCTCAAGCCTCAGACAGTGGTTCAAAGTTTTTTTCTTCCATTTCAGGTGTCGTGAGCCACCATGACCGAGTACAAGCCCACGGTGCGCCTCGCCACCCGCGACGACGTCCCCAGGGCCGTACGCACCCTCGCCGCCGCGTTCGCCGACTACCCCGCCACGCGCCACACCGTCGATCCGGACCGCCACATCGAGCGGGTCACCGAGCTGCAAGAACTCTTCCTCACGCGCGTCGGGCTCGACATCGGCAAGGTGTGGGTCGCGGACGACGGCGCCGCGGTGGCGGTCTGGACCACGCCGGAGAGCGTCGAAGCGGGGGCGGTGTTCGCCGAGATCGGCCCGCGCATGGCCGAGTTGAGCGGTTCCCGGCTGGCCGCGCAGCAACAGATGGAAGGCCTCCTGGCGCCGCACCGGCCCAAGGAGCCCGCGTGGTTCCTGGCCACCGTCGGCGTCTCGCCCGACCACCAGGGCAAGGGTCTGGGCAGCGCCGTCGTGCTCCCCGGAGTGGAGGCGGCCGAGCGCGCCGGGGTGCCCGCCTTCCTGGAGACCTCCGCGCCCCGCAACCTCCCCTTCTACGAGCGGCTCGGCTTCACCGTCACCGCCGACGTCGAGGTGCCCGAAGGACCGCGCACCTGGTGCATGACCCGCAAGCCCGGTGCCTGAAGCTAGATAAGGGTACATGTGAGTAACTTGTTTATTGCAGCTTATAATGGTTACAAATAAAGCAATAGCATCACAAATTTCACAAATAAAGCATTTTTTTCACTGCATTCTAGTTGTGGTTTGTCCAAACTCATCAATGTATCTTATCATGTCTGCCGGACTGAAACTAAGGATTTCCGCGTAACGGGAAATTCGGCACGCGACAAATCGGTTTAGGATTCACTTGGTAATCGTTCACCCGTGATAGGGCCAATCAAACGGAGAGGAATCCTGAAGTTAATCACGTTTCGCGTTGGTACGTGGATCTACGGTGTATCTATAACTTTACGTAAATCACGCCATAACTTCGATGCCGTTGAGATCCTTTTTTTCTGCGCGTAATCTGCTGCTTGCAAACAAAAAAACCACCGCTACCAGCGGTGGTTTGTTTGCCGGATCAAGAGCTACCAACTCTTTTTCCGAAGGTAACTGGCTTCAGCAGAGCGCAGATACCAAATACTGTTCTTCTAGTGTAGCCGTAGTTAGGCCACCACTTCAAGAACTCTGTAGCACCGCCTACATACCTCGCTCTGCTAATCCTGTTACCAGTGGCTGCTGCCAGTGGCGATAAGTCGTGTCTTACCGGGTTGGACTCAAGACGATAGTTACCGGATAAGGCGCAGCGGTCGGGCTGAACGGGGGGTTCGTGCACACAGCCCAGCTTGGAGCGAACGACCTACACCGAACTGAGATACCTACAGCGTGAGCTATGAGAAAGCGCCACGCTTCCCGAAGGGAGAAAGGCGGACAGGTATCCGGTAAGCGGCAGGGTCGGAACAGGAGAGCGCACGAGGGAGCTTCCAGGGGGAAACGCCTGGTATCTTTATAGTCCTGTCGGGTTTCGCCACCTCTGACTTGAGCGTCGATTTTTGTGATGCTCGTCAGGGGGGCGGAGCCTATGGAAAAACGCCAGCAACGCGGCCTTTTTACGGTTCCTGGCCTTTTGCTGGCCTTTTGCTCACATAGGCTTTGAACGCCTGGGAGAATTATGAAGAAACAGTACTCTATAATGGTTAAGTGATCAGCAGGAAGCTCAATTCACGTTGGACTCACGGCACGGACTCGTACTACTCTAGCTGAGATACTCGGTTCTGGGATCTGCCGACAAATGGCAACTCTGAGGGCGTTCTCGTCAGAAGATCGTTTACCAATGCTTAATCAGTGAGGCACCTATCTCAGCGATCTGTCTATTTCGTTCATCCATAGTTGCCTGACTCCCCGTCGTGTAGATAACTACGATACGGGAGGGCTTACCATCTGGCCCCAGTGCTGCAATGATACCGCGAGACCCACGCTCACCGGCTCCAGATTTATCAGCAATAAACCAGCCAGCCGGAAGGGCCGAGCGCAGAAGTGGTCCTGCAACTTTATCCGCCTCCATCCAGTCTATTAATTGTTGCCGGGAAGCTAGAGTAAGTAGTTCGCCAGTTAATAGTTTGCGCAACGTTGTTGCCATTGCTACAGGCATCGTGGTGTCACGCTCGTCGTTTGGTATGGCTTCATTCAGCTCCGGTTCCCAACGATCAAGGCGAGTTACATGATCCCCCATGTTGTGCAAAAAAGCGGTTAGCTCCTTCGGTCCTCCGATCGTTGTCAGAAGTAAGTTGGCCGCAGTGTTATCACTCATGGTTATGGCAGCACTGCATAATTCTCTTACTGTCATGCCATCCGTAAGATGCTTTTCTGTGACTGGTGAGTACTCAACCAAGTCATTCTGAGAATAGTGTATGCGGCGACCGAGTTGCTCTTGCCCGGCGTCAATACGGGATAATACCGCGCCACATAGCAGAACTTTAAAAGTGCTCATCATTGGAAAACGTTCTTCGGGGCGAAAACTCTCAAGGATCTTACCGCTGTTGAGATCCAGTTCGATGTAACCCACTCGTGCACCCAACTGATCTTCAGCATCTTTTACTTTCACCAGCGTTTCTGGGTGAGCAAAAACAGGAAGGCAAAATGCCGCAAAAAAGGGAATAAGGGCGACACGGAAATGTTGAATACTCATACTCTTCCTTTTTCAATATTATTGAAGCATTTATCAGGGTTATTGTCTCATGAGCGGATACATATTTGAATGTATTTAGAAAAATAAACAAATAGGGGTTCCGCGATGTGTGCGTACGCTAGATCACAGTATGAGACGGTATGGGAACTGGCCCACCTTAAGGCGGATGGACGAACCAACAGTAGCCTGCAACTGGGCGTCTTTGCGTTGCAGCCAGGGCATCGTGGGATGCAATCCGTGATCGG",
+      "features": [
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 120,
+              "end": 369,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "U6 promoter (human)"
+            ],
+            "note": [
+              "Human RNU6-1 Pol III promoter (U6-F and LKO.1-5' primer sites)"
+            ]
+          }
+        },
+        {
+          "type": "misc_RNA",
+          "segments": [
+            {
+              "start": 369,
+              "end": 469,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "BbsI gRNA cloning + SpCas9 scaffold"
+            ],
+            "note": [
+              "BbsI stuffer + SpCas9 sgRNA scaffold + Pol III terminator"
+            ]
+          }
+        },
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 629,
+              "end": 861,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "EF-1a core promoter"
+            ],
+            "note": [
+              "Human EF-1alpha core promoter"
+            ]
+          }
+        },
+        {
+          "type": "misc_feature",
+          "segments": [
+            {
+              "start": 861,
+              "end": 1616,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "EF-1a intron/leader (EF1a-F site)"
+            ],
+            "note": [
+              "Contains canonical EF1a-F sequencing primer site"
+            ]
+          }
+        },
+        {
+          "type": "regulatory",
+          "segments": [
+            {
+              "start": 1616,
+              "end": 1622,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "Kozak"
+            ],
+            "note": [
+              "Kozak translation initiation motif"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 1622,
+              "end": 2222,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "PuroR (pac)"
+            ],
+            "note": [
+              "Puromycin resistance selection marker"
+            ]
+          }
+        },
+        {
+          "type": "polyA_signal",
+          "segments": [
+            {
+              "start": 2246,
+              "end": 2377,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "SV40 poly(A) signal"
+            ],
+            "note": [
+              "SV40 late polyA (SV40-pA-R reverse site)"
+            ]
+          }
+        },
+        {
+          "type": "rep_origin",
+          "segments": [
+            {
+              "start": 2577,
+              "end": 3225,
+              "strand": 1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "ori (pUC/ColE1)"
+            ],
+            "note": [
+              "High-copy bacterial origin"
+            ]
+          }
+        },
+        {
+          "type": "CDS",
+          "segments": [
+            {
+              "start": 3405,
+              "end": 4266,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "AmpR (bla)"
+            ],
+            "note": [
+              "Ampicillin resistance marker"
+            ]
+          }
+        },
+        {
+          "type": "promoter",
+          "segments": [
+            {
+              "start": 4266,
+              "end": 4371,
+              "strand": -1
+            }
+          ],
+          "qualifiers": {
+            "label": [
+              "AmpR promoter"
+            ],
+            "note": [
+              "AmpR promoter"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

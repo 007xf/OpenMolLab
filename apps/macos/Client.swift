@@ -1,0 +1,636 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+@MainActor final class Client: ObservableObject {
+    @Published var lang: AppLang = AppLocale.shared.lang {
+        didSet {
+            if ready && !busy && (status == "已连接本机 · 数据不出电脑" || status == "Connected locally · Data stays on this Mac") {
+                status = t("已连接本机 · 数据不出电脑", "Connected locally · Data stays on this Mac")
+            }
+        }
+    }
+    @Published var status = AppLocale.shared.text("正在启动本地服务…", "Starting local service…")
+    @Published var ready = false
+    @Published var busy = false
+    @Published var currentJob = ""
+    @Published var jobProgress = 0
+    @Published var jobStage = ""
+    @Published var showReferenceLibrary = false
+    @Published var showPluginWorkbench = false
+    @Published var showDesignStudio = false
+    @Published var showExcelWizard = false
+    @Published var showRDMLWizard = false
+
+    // Fine-grained ObservableObject sub-stores so typing, map scrubbing, or trace navigation
+    // only re-renders the subscribing pane rather than the entire desktop window.
+    let nav = NavigationState()
+    let ed = SequenceEditorState()
+    let design = PrimerDesignState()
+    let meas = MeasurementSessionState()
+
+    let referenceState = ReferenceLibraryState()
+    let pluginState = PluginWorkbenchState()
+    let studioState = DesignStudioState()
+    let wizardState = InstrumentWizardState()
+    let viewerState = SequenceViewerState()
+    let sangerAssemblyState = SangerAssemblyState()
+    let crisprEditState = CrisprEditState()
+    let workflowState = PrimerWorkflowsState()
+    let featureEditorState = FeatureEditorState()
+    let diffState = SequenceDiffState()
+    let globalSearchState = GlobalSearchState()
+    let proposalState = AIProposalState()
+    let wholePlasmidState = WholePlasmidState()
+    let universalPrimerState = UniversalPrimerMatchState()
+    let isoformState = IsoformPCRState()
+    let m7State = M7ToolsState()
+    let m8State = M8ToolsState()
+    let pipelinesState = PipelinesState()
+    let plansState = ExperimentPlansState()
+    let envState = EnvironmentSettingsState()
+
+    var origin: URL?
+    var token = ""
+    var workspaceRoot: URL?
+    let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 35
+        config.httpShouldSetCookies = false
+        config.connectionProxyDictionary = [:]
+        return URLSession(configuration: config)
+    }()
+
+    func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
+
+    var pid: String { nav.pid }
+    var sid: String { nav.sid }
+    var isMRNA: Bool { nav.isMRNA }
+    var baseUnit: String { nav.baseUnit }
+    var isArchivedReport: Bool { design.isArchivedReport }
+
+    func work(_ title: String, _ task: @escaping () async throws -> Void) {
+        guard ready && !busy else { return }
+        busy = true
+        status = title + "…"
+        Task {
+            defer { busy = false }
+            do { try await task(); status = title + t("：完成", ": Done") }
+            catch { status = error.localizedDescription }
+        }
+    }
+
+    func raw(_ path: String, method: String = "GET", json: Object? = nil,
+             payload: Data? = nil, contentType: String? = nil, headers: [String:String] = [:]) async throws -> Data {
+        guard let origin, let url = URL(string: path, relativeTo: origin) else {
+            throw AppError(text: t("本地服务尚未就绪。", "Local service is not ready yet."))
+        }
+        guard url.host == "127.0.0.1", url.port == origin.port else {
+            throw AppError(text: t("不允许连接非本机地址。", "Refusing non-loopback address."))
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        for (key,value) in headers { req.setValue(value,forHTTPHeaderField:key) }
+        if let json {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: json)
+        } else if let payload, let contentType {
+            req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            req.httpBody = payload
+        }
+        let (data, response) = try await session.data(for: req)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(code) else {
+            let value = (try? JSONSerialization.jsonObject(with: data)) as? Object
+            let err = value?["error"] as? Object ?? [:]
+            throw AppError(text: err.isEmpty
+                           ? t("本地服务返回 HTTP \(code)", "Local service returned HTTP \(code)")
+                           : str(err,"code") + t("：", ": ") + str(err,"message"))
+        }
+        return data
+    }
+
+    func api(_ path: String, _ method: String = "GET", _ body: Object? = nil) async throws -> Object {
+        let data = try await raw("/api/v1" + path, method: method, json: body)
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? Object else {
+            throw AppError(text: t("本地响应格式无效。", "Invalid JSON response from local service."))
+        }
+        return obj
+    }
+
+    func initial() async throws {
+        nav.projects = items(try await api("/projects"))
+        nav.catalog = items(try await api("/references/catalog"))
+        nav.presetVectors = items(try await api("/catalog/vectors"))
+        ready = true
+        status = t("已连接本机 · 数据不出电脑", "Connected locally · Data stays on this Mac")
+    }
+
+    func selectProject(_ p: Object) async throws {
+        if str(p,"id") != pid {
+            referenceState.reset(); pluginState.reset(); studioState.reset(); workflowState.reset(); diffState.reset(); proposalState.reset()
+            wholePlasmidState.reset(); universalPrimerState.reset(); isoformState.reset(); m7State.reset(); m8State.reset(); pipelinesState.reset(); plansState.reset()
+        }
+        nav.project = p; nav.sequence = [:]; nav.revisions = []; nav.sequenceLineage = [:]
+        ed.resetForProject()
+        design.clearDesign()
+        meas.resetForProject()
+        try await loadEvidence()
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        design.reports = items(try await api("/projects/" + pid + "/reports"))
+    }
+
+    func newProject(_ name: String) async throws {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw AppError(text: t("请输入项目名称。", "Please enter a project name."))
+        }
+        let p = try await api("/projects","POST",["name":name])
+        nav.projects = items(try await api("/projects"))
+        try await selectProject(p)
+    }
+
+    func clearDesign() { design.clearDesign() }
+
+    func selectSequence(_ row: Object, rev: Int? = nil) async throws {
+        let id = str(row,"id")
+        let uri = "/sequences/" + id
+        nav.sequence = try await api(uri + (rev.map { "?revision=\($0)" } ?? ""))
+        nav.revisions = items(try await api(uri + "/revisions"))
+        nav.sequenceLineage = [:]
+        ed.resetForSequence(length: num(nav.sequence,"length"))
+        design.clearDesign()
+        meas.sangerAssemblyResult = [:]
+        ed.details = pretty(["features":nav.sequence["features"] ?? []])
+        try await inspect()
+        if ed.showMapRestriction { try await loadUniqueCuttersForMap() }
+    }
+
+    func loadUniqueCuttersForMap() async throws {
+        guard !pid.isEmpty, !sid.isEmpty else { return }
+        let res = try await api("/tools/restriction", "POST", [
+            "project_id": pid, "sequence_id": sid, "revision": num(nav.sequence, "revision"),
+            "unique_only": true, "min_recognition_length": 6,
+        ])
+        ed.mapRestrictionSites = res["sites"] as? [Object] ?? []
+    }
+
+    func inspect() async throws {
+        guard !sid.isEmpty, let a = Int(ed.start), let b = Int(ed.end) else {
+            throw AppError(text: t("请打开序列并输入整数坐标。", "Open a sequence and enter integer coordinates."))
+        }
+        let result = try await api("/sequences/" + sid + "/inspect","POST",
+                                   ["revision":num(nav.sequence,"revision"),"start":a,"end":b,"strand":ed.reverse ? -1 : 1,"translate":ed.translate])
+        ed.display = str(result,"sequence")
+        let gc = (result["gc_percent_known_acgt"] as? Double).map { String(format:"%.2f%%", $0) } ?? t("不适用", "N/A")
+        ed.metrics = t(
+            "区段 \(num(result,"length")) \(baseUnit) · GC \(gc) · 模糊碱基 \(num(result,"ambiguous_bases"))",
+            "Region \(num(result,"length")) \(baseUnit) · GC \(gc) · Ambiguous \(num(result,"ambiguous_bases"))"
+        )
+        if let tObj = result["translation"] as? Object { ed.metrics += " · " + str(tObj,"amino_acids") }
+    }
+
+    func importDemo() async throws {
+        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+        let b = try await api("/projects/" + pid + "/sequences/import-reviewed","POST",["accession":"NM_001101.5"])
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        if let row = (b["records"] as? [Object])?.first { try await selectSequence(row) }
+    }
+
+    func importCatalog(_ row: Object) async throws {
+        let result = try await api("/projects/" + pid + "/sequences/from-catalog/" + str(row,"accession"),"POST",
+                                   ["expected_sha256":str(row,"sha256")])
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        if let row = (result["records"] as? [Object])?.first { try await selectSequence(row) }
+    }
+
+    func importPresetVector(_ row: Object) async throws {
+        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+        let res = try await api("/projects/" + pid + "/sequences/from-vector/" + str(row, "id"), "POST", [:])
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        if let rec = res["record"] as? Object { try await selectSequence(rec) }
+    }
+
+    func importText(_ text: String, _ format: String) async throws {
+        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+        let b = try await api("/projects/" + pid + "/sequences/import","POST",["format":format,"text":text])
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        if let row = (b["records"] as? [Object])?.first { try await selectSequence(row) }
+    }
+
+    func importFile(_ format: String) async throws {
+        let panel = NSOpenPanel(); panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        let values = try file.resourceValues(forKeys:[.fileSizeKey])
+        guard (values.fileSize ?? Int.max) <= 4_000_000 else {
+            throw AppError(text: t("文件超过 4 MB。", "File exceeds 4 MB."))
+        }
+        if format == "snapgene" {
+            guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+            let rawBytes = try Data(contentsOf: file)
+            let b64 = rawBytes.base64EncodedString()
+            let stem = file.deletingPathExtension().lastPathComponent
+            var payload: Object = ["format": "snapgene", "base64_data": b64]
+            if !stem.isEmpty { payload["name"] = stem }
+            let b = try await api("/projects/" + pid + "/sequences/import", "POST", payload)
+            nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+            if let row = (b["records"] as? [Object])?.first { try await selectSequence(row) }
+            return
+        }
+        try await importText(String(contentsOf:file,encoding:.utf8),format)
+    }
+
+    func edit(_ newName: String, _ newSequence: String) async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let prev = nav.sequence
+        var body: Object = ["expected_revision":num(prev,"revision"),"name":newName]
+        if newSequence != str(prev,"sequence") { body["sequence"] = newSequence }
+        _ = try await api("/sequences/" + sid,"PATCH",body)
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        try await selectSequence(prev)
+    }
+
+    func saveFeatures(_ updatedFeatures: [Object]) async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let prev = nav.sequence
+        let body: Object = ["expected_revision": num(prev, "revision"), "features": updatedFeatures]
+        _ = try await api("/sequences/" + sid, "PATCH", body)
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        try await selectSequence(prev)
+    }
+
+    func addFeature(_ feature: Object) async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let prev = nav.sequence
+        let body: Object = ["expected_revision": num(prev, "revision"), "feature": feature]
+        _ = try await api("/sequences/" + sid + "/features", "POST", body)
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        try await selectSequence(prev)
+    }
+
+    func updateFeature(index: Int, feature: Object) async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let prev = nav.sequence
+        let body: Object = ["expected_revision": num(prev, "revision"), "feature": feature]
+        _ = try await api("/sequences/" + sid + "/features/\(index)", "PATCH", body)
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        try await selectSequence(prev)
+    }
+
+    func deleteFeature(index: Int) async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let prev = nav.sequence
+        let rev = num(prev, "revision")
+        _ = try await api("/sequences/" + sid + "/features/\(index)?expected_revision=\(rev)", "DELETE")
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        try await selectSequence(prev)
+    }
+
+    func autoAnnotateSequence(apply: Bool) async throws -> Object {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let prev = nav.sequence
+        var body: Object = ["apply": apply, "merge_mode": "skip_overlapping"]
+        if apply { body["expected_revision"] = num(prev, "revision") }
+        let res = try await api("/sequences/" + sid + "/features/auto-annotate", "POST", body)
+        if apply {
+            nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+            try await selectSequence(prev)
+        }
+        design.output = pretty(res)
+        return res
+    }
+
+    func importGFF3Annotations() async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        let panel = NSOpenPanel(); panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        let values = try file.resourceValues(forKeys: [.fileSizeKey])
+        guard (values.fileSize ?? Int.max) <= 4_000_000 else {
+            throw AppError(text: t("文件超过 4 MB。", "File exceeds 4 MB."))
+        }
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let prev = nav.sequence
+        _ = try await api("/sequences/" + sid + "/features/import-gff3", "POST", [
+            "expected_revision": num(prev, "revision"),
+            "text": text,
+            "mode": "append",
+        ])
+        nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+        try await selectSequence(prev)
+    }
+
+    func scanTemplateHairpinsForMap() async throws {
+        guard !pid.isEmpty, !sid.isEmpty else { return }
+        let res = try await api("/tools/primers/template-structure", "POST", [
+            "project_id": pid,
+            "sequence_id": sid,
+            "revision": num(nav.sequence, "revision"),
+            "conditions": ["polymerase": design.polymerase],
+        ])
+        ed.templateStructureRegions = res["regions"] as? [Object] ?? []
+        design.output = pretty(res)
+    }
+
+    func restore() async throws {
+        let prev = nav.sequence
+        let latest = try await api("/sequences/" + sid)
+        guard num(latest,"revision") != num(prev,"revision") else {
+            throw AppError(text: t("请先打开历史修订。", "Please open an older revision first."))
+        }
+        _ = try await api("/sequences/" + sid + "/restore","POST",["expected_revision":num(latest,"revision"),"revision":num(prev,"revision")])
+        try await selectSequence(prev)
+    }
+
+    func job(_ path: String, _ input: Object) async throws -> Object {
+        let submission = try await api(path,"POST",input)
+        let id = str(submission,"job_id")
+        currentJob = id
+        jobProgress = max(0, min(100, num(submission, "progress_percent")))
+        jobStage = str(submission, "stage")
+        defer { currentJob = ""; jobProgress = 0; jobStage = "" }
+        for _ in 0..<650 {
+            let r = try await api("/jobs/" + id)
+            let state = str(r,"state")
+            let pct = num(r, "progress_percent")
+            jobProgress = state == "succeeded" ? 100 : max(0, min(100, pct))
+            jobStage = str(r, "stage")
+            if state == "succeeded" { return r }
+            if ["failed","cancelled","interrupted","timed_out"].contains(state) {
+                let failure = r["error"] as? Object ?? [:]
+                throw AppError(text: failure.isEmpty ? state : str(failure,"code") + t("：", ": ") + str(failure,"message"))
+            }
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        throw AppError(text: t("等待超时。作业编号：", "Timed out. Job ID: ") + id)
+    }
+
+    func designPrimers() async throws {
+        guard !sid.isEmpty, let count = Int(design.candidateLimit) else {
+            throw AppError(text: t("请打开序列，输入候选数量。", "Open a sequence and enter a valid candidate limit."))
+        }
+        var params: Object = [
+            "profile": design.profile,
+            "candidate_count": count,
+            "require_exon_junction": design.requireExonJunction,
+            "pick_internal_oligo": design.pickInternalProbe,
+            "avoid_template_hairpins": design.avoidTemplateHairpins,
+            "conditions": ["polymerase": design.polymerase],
+        ]
+        if let pmin = Int(design.productMin), let pmax = Int(design.productMax) {
+            params["product_size_bp"] = ["min": pmin, "max": pmax]
+        }
+        if let tmin = Double(design.tmMin), let topt = Double(design.tmOpt), let tmax = Double(design.tmMax) {
+            params["tm_celsius"] = ["min": tmin, "opt": topt, "max": tmax]
+        }
+        if let dtm = Double(design.maxDiffTm) { params["max_pair_tm_difference_c"] = dtm }
+        let tf = design.tailForward.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trTail = design.tailReverse.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tf.isEmpty { params["five_prime_tail_forward"] = tf }
+        if !trTail.isEmpty { params["five_prime_tail_reverse"] = trTail }
+
+        var input: Object = ["project_id":pid,
+                             "template":["sequence_id":sid,"revision":num(nav.sequence,"revision")],
+                             "parameters":params]
+        if design.useTarget, let a = Int(ed.start), let b = Int(ed.end) {
+            if a > b && str(nav.sequence, "topology") == "circular" {
+                let n = num(nav.sequence, "length")
+                input["target"] = ["segments":[["start":a,"end":n],["start":0,"end":b]],"strand":1]
+            } else {
+                input["target"] = ["segments":[["start":a,"end":b]],"strand":1]
+            }
+        }
+        design.clearDesign()
+        design.designRun = str(try await job("/primers/design",input),"run_id")
+        if let runObj = try? await api("/runs/" + design.designRun),
+           let resObj = runObj["result"] as? Object,
+           let avoided = resObj["avoided_template_structures"] as? Object,
+           let regs = avoided["regions"] as? [Object] {
+            ed.templateStructureRegions = regs
+        }
+        design.candidates = items(try await api("/runs/" + design.designRun + "/candidates"))
+        if let first = design.candidates.first { selectCandidate(first) }
+        else { design.output = t("真实引擎未找到符合约束的候选。", "No primer candidates matched the requested constraints.") }
+    }
+
+    func selectCandidate(_ c: Object) {
+        design.selection = c; design.reviews = [:]; design.reviewResults = [:]; design.activeReport = ""; design.output = pretty(c)
+    }
+
+    func chosen() throws -> Object {
+        let id = str(design.selection,"id")
+        guard !id.isEmpty else { throw AppError(text: t("请先选择一个候选。", "Please select a candidate first.")) }
+        return ["project_id":pid,"design_run_id":design.designRun,"candidate_id":id]
+    }
+
+    func review(_ kind: String, _ endpoint: String) async throws {
+        var body = try chosen()
+        if kind == "specificity" {
+            guard !design.refRelease.isEmpty else { throw AppError(text: t("请先建立参考面板。", "Please prepare or select a BLAST reference panel first.")) }
+            body["reference_release_id"] = design.refRelease
+        }
+        let id = str(try await job(endpoint,body),"run_id")
+        design.reviews[kind] = id
+        var obj = (try await api("/runs/" + id))["result"] as? Object ?? [:]
+        if kind != "thermo" { obj["products"] = items(try await api("/runs/" + id + "/products")) }
+        design.reviewResults[kind] = obj
+        design.output = pretty(obj)
+    }
+
+    func prepareReference() async throws {
+        let datasets = items(try await api("/references"))
+        let builtin = datasets.first { str($0, "id") == "reviewed-transcripts-v1" }
+        design.refRelease = builtin.map { str($0,"active_release_id") } ?? ""
+        if design.refRelease.isEmpty { design.refRelease = str(try await job("/references/import",[:]),"reference_release_id") }
+        design.refLabel = t("内置参考面板", "Built-in Panel")
+    }
+
+    func indexProjectReference() async throws {
+        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+        let dsID = "proj-" + String(pid.prefix(12))
+        let res = try await job("/references/custom", [
+            "dataset_id": dsID,
+            "name": t("项目序列库：", "Project sequences: ") + str(nav.project, "name"),
+            "project_id": pid,
+        ])
+        design.refRelease = str(res, "reference_release_id")
+        design.refLabel = t("当前项目序列库", "Project Sequences")
+    }
+
+    func savePair() async throws -> String {
+        var body = try chosen()
+        body.removeValue(forKey:"project_id")
+        return str(try await api("/projects/" + pid + "/primer-pairs","POST",body),"saved_pair_id")
+    }
+
+    func validation(_ batch: String, _ method: String, _ date: String, _ state: String, _ notes: String) async throws {
+        let pair = try await savePair()
+        _ = try await api("/projects/" + pid + "/validations","POST",
+                          ["saved_pair_id":pair,"batch":batch,"method":method,"date":date,"status":state,"notes":notes])
+    }
+
+    func report(includeEvidence: Bool = false) async throws {
+        let id = try await savePair()
+        var body: Object = ["saved_pair_id":id]
+        if includeEvidence {
+            let rows = items(try await api("/projects/" + pid + "/evidence-runs?saved_pair_id=" + id + "&limit=20"))
+            body["evidence_run_ids"] = rows.map { str($0,"id") }
+        }
+        for (kind, key) in ["thermo":"thermo_run_id","pcr":"simulation_run_id","specificity":"specificity_run_id"] {
+            if let chosen = design.reviews[kind] { body[key] = chosen }
+        }
+        design.activeReport = str(try await job("/projects/" + pid + "/reports",body),"report_id")
+        design.reports = items(try await api("/projects/" + pid + "/reports"))
+        design.output = t("报告已保存：", "Report saved: ") + design.activeReport
+    }
+
+    func save(_ uri: String, suggested: String) async throws {
+        let data = try await raw("/api/v1" + uri)
+        let panel = NSSavePanel(); panel.nameFieldStringValue = suggested
+        if panel.runModal() == .OK, let url = panel.url { try data.write(to:url,options:.atomic) }
+    }
+
+    func saveTextToDisk(_ text: String, suggested: String) throws {
+        let panel = NSSavePanel(); panel.nameFieldStringValue = suggested
+        if panel.runModal() == .OK, let url = panel.url { try Data(text.utf8).write(to: url, options: .atomic) }
+    }
+
+    func saveDataToDisk(_ data: Data, suggested: String) throws {
+        let panel = NSSavePanel(); panel.nameFieldStringValue = suggested
+        if panel.runModal() == .OK, let url = panel.url { try data.write(to: url, options: .atomic) }
+    }
+
+    func loadSequenceLineage() async throws {
+        guard !sid.isEmpty else { throw AppError(text: t("请先打开序列。", "Please open a sequence first.")) }
+        nav.sequenceLineage = try await api("/sequences/" + sid + "/lineage")
+    }
+
+    func archive(restore: Bool) async throws {
+        guard let root = workspaceRoot,
+              let python = appPython() else { return }
+        var source = root
+        if restore {
+            let open = NSOpenPanel(); open.canChooseFiles = false; open.canChooseDirectories = true
+            open.message = t("选择 OpenMolLab 备份目录", "Choose an OpenMolLab backup folder")
+            guard open.runModal() == .OK, let folder = open.url else { return }
+            source = folder
+        }
+        let save = NSSavePanel()
+        save.nameFieldStringValue = restore ? t("OpenMolLab-恢复数据", "OpenMolLab-Restored") : t("OpenMolLab-备份", "OpenMolLab-Backup")
+        save.message = t("请选择一个尚不存在的目标。不会覆盖当前项目。", "Choose a new destination path. Current projects will not be overwritten.")
+        guard save.runModal() == .OK, let target = save.url else { return }
+        let args = ["-I","-B","-m","openmollab.cli","--data-dir",restore ? target.path : source.path,
+                    restore ? "restore" : "backup",restore ? source.path : target.path]
+        let failFallback = t("备份或恢复失败。", "Backup or restore failed.")
+        let result = try await Task.detached { () throws -> String in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath:python)
+            process.arguments = args
+            let pipe=Pipe(); process.standardOutput=pipe; process.standardError=pipe; process.standardInput=FileHandle.nullDevice
+            try process.run()
+            let text=String(decoding:pipe.fileHandleForReading.readDataToEndOfFile(),as:UTF8.self)
+            process.waitUntilExit()
+            guard process.terminationStatus == 0 else { throw AppError(text:text.isEmpty ? failFallback : text) }
+            return text
+        }.value
+        design.output = (restore
+                         ? t("已恢复到新目录，不替换当前数据。\n", "Restored to new directory without replacing current data.\n")
+                         : t("备份完成。\n", "Backup complete.\n")) + result
+    }
+
+    func restoreHotBackup(from sourcePath: String) async throws {
+        guard let python = appPython() else { return }
+        let save = NSSavePanel()
+        save.nameFieldStringValue = t("OpenMolLab-热备恢复", "OpenMolLab-HotBackup-Restored")
+        save.message = t("请选择一个尚不存在的目标目录。不会覆盖当前活跃工作区。", "Choose a brand-new destination directory. Current active workspace will not be overwritten.")
+        guard save.runModal() == .OK, let target = save.url else { return }
+        let args = ["-I", "-B", "-m", "openmollab.cli", "--data-dir", target.path, "restore", sourcePath]
+        let failFallback = t("从热备恢复失败。", "Restore from hot backup failed.")
+        let result = try await Task.detached { () throws -> String in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: python)
+            process.arguments = args
+            let pipe = Pipe(); process.standardOutput = pipe; process.standardError = pipe; process.standardInput = FileHandle.nullDevice
+            try process.run()
+            let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            guard process.terminationStatus == 0 else { throw AppError(text: text.isEmpty ? failFallback : text) }
+            return text
+        }.value
+        design.output = t("已从本地热备恢复到新目录，不替换当前数据。\n", "Restored hot backup to a new directory without modifying current data.\n") + result
+    }
+
+    func curve(_ input: String) async throws {
+        guard let json = try JSONSerialization.jsonObject(with:Data(input.utf8)) as? Object else {
+            throw AppError(text: t("请提供有效 JSON。", "Please provide valid JSON."))
+        }
+        design.output = pretty(try await api("/quality/qpcr/standard-curve","POST",json))
+    }
+
+    func refreshWorkspace() async throws {
+        let currentPid = pid
+        let currentSid = sid
+        let currentRev = num(nav.sequence, "revision")
+        nav.projects = items(try await api("/projects"))
+        nav.catalog = items(try await api("/references/catalog"))
+        nav.presetVectors = items(try await api("/catalog/vectors"))
+        if !currentPid.isEmpty, let matchedProj = nav.projects.first(where: { str($0, "id") == currentPid }) {
+            nav.project = matchedProj
+            try await loadEvidence()
+            nav.sequences = items(try await api("/projects/" + currentPid + "/sequences"))
+            design.reports = items(try await api("/projects/" + currentPid + "/reports"))
+            if !currentSid.isEmpty, let matchedSeq = nav.sequences.first(where: { str($0, "id") == currentSid }) {
+                try await selectSequence(matchedSeq, rev: currentRev > 0 ? currentRev : nil)
+            }
+        }
+    }
+
+    @discardableResult
+    func dismissActiveSheet() -> Bool {
+        var dismissed = false
+        func clear(_ flag: inout Bool) {
+            if flag { flag = false; dismissed = true }
+        }
+        clear(&nav.showShortcuts)
+        clear(&nav.showEnvironmentSettings)
+        clear(&nav.showNewProject)
+        clear(&nav.showPaste)
+        clear(&nav.showEdit)
+        clear(&nav.showFeatureEditor)
+        clear(&nav.showLineage)
+        clear(&nav.showDiff)
+        clear(&nav.showGlobalSearch)
+        clear(&nav.showProposalReview)
+        clear(&nav.showUniversalPrimers)
+        clear(&nav.showHotBackups)
+        clear(&nav.showPipelines)
+        clear(&nav.showExperimentPlans)
+        clear(&viewerState.showExpandedMap)
+        clear(&meas.showMeasurements)
+        clear(&meas.showWholePlasmid)
+        clear(&design.showCurve)
+        clear(&design.showValidation)
+        clear(&showReferenceLibrary)
+        clear(&showPluginWorkbench)
+        clear(&showDesignStudio)
+        clear(&showExcelWizard)
+        clear(&showRDMLWizard)
+        return dismissed
+    }
+
+    var hasBlockingSheetOpen: Bool {
+        nav.showShortcuts || nav.showEnvironmentSettings || nav.showNewProject || nav.showPaste
+            || nav.showEdit || nav.showFeatureEditor || nav.showLineage || nav.showDiff
+            || nav.showGlobalSearch || nav.showProposalReview || nav.showUniversalPrimers
+            || nav.showHotBackups || nav.showPipelines || nav.showExperimentPlans
+            || meas.showMeasurements || meas.showWholePlasmid || design.showCurve || design.showValidation
+            || showReferenceLibrary || showPluginWorkbench || showDesignStudio || showExcelWizard || showRDMLWizard
+    }
+
+    func presentSheet(_ open: @escaping @MainActor () -> Void) {
+        if dismissActiveSheet() {
+            DispatchQueue.main.async { open() }
+        } else {
+            open()
+        }
+    }
+}

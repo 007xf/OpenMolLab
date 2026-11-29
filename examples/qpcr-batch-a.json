@@ -1,0 +1,56 @@
+{
+  "reference_assay": "reference",
+  "calibrator_sample_id": "baseline",
+  "wells": [
+    {
+      "well_id": "W1",
+      "sample_id": "baseline",
+      "assay": "reference",
+      "cq": 18.0
+    },
+    {
+      "well_id": "W2",
+      "sample_id": "baseline",
+      "assay": "reference",
+      "cq": 18.2
+    },
+    {
+      "well_id": "W3",
+      "sample_id": "baseline",
+      "assay": "target",
+      "cq": 25.0
+    },
+    {
+      "well_id": "W4",
+      "sample_id": "baseline",
+      "assay": "target",
+      "cq": 25.2
+    },
+    {
+      "well_id": "W5",
+      "sample_id": "synthetic",
+      "assay": "reference",
+      "cq": 18.0
+    },
+    {
+      "well_id": "W6",
+      "sample_id": "synthetic",
+      "assay": "reference",
+      "cq": 18.2
+    },
+    {
+      "well_id": "W7",
+      "sample_id": "synthetic",
+      "assay": "target",
+      "cq": 25.0
+    },
+    {
+      "well_id": "W8",
+      "sample_id": "synthetic",
+      "assay": "target",
+      "cq": 25.2
+    }
+  ],
+  "assume_equal_doubling": true,
+  "reference_stability_confirmed": true
+}

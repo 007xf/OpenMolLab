@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openmollab"
+version = "0.13.1"
+description = "Local research sequence records and reproducible analysis"
+requires-python = ">=3.11"
+dependencies = [
+  "biopython==1.88",
+  "cryptography>=44,<47",
+  "fastapi==0.165.0",
+  "filelock==3.32.7",
+  "pydantic==2.14.4",
+  "python-multipart>=0.0.22,<1",
+  "uvicorn==0.54.0",
+]
+
+[project.optional-dependencies]
+engines = ["primer3-py==2.4.0"]
+
+[project.scripts]
+openmollab = "openmollab.cli:main"
+
+[dependency-groups]
+dev = ["httpx==0.28.1", "mypy>=1.15,<2", "pytest>=8,<10", "ruff>=0.13,<1"]
+
+[tool.setuptools]
+packages = ["openmollab", "openmollab.data"]
+
+[tool.setuptools.package-data]
+"openmollab.data" = ["*.json", "*.html", "*.css", "*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "contract: public API contract",
+  "real_engine: native tools required",
+  "recovery: job interruption, recovery and backup",
+]
+
+[tool.ruff]
+target-version = "py311"
+src = [".", "tests"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["openmollab"]
+
+[tool.mypy]
+python_version = "3.13"
+packages = ["openmollab"]
+ignore_missing_imports = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+show_error_codes = true
