@@ -136,11 +136,15 @@ def run_suite_d() -> tuple[list[CheckResult], list[Issue]]:
                 category="D. 一致性与文档",
                 title="实测 MCP 工具/资源/Prompts、CLI 命令、OpenAPI 路径数与 README / capabilities 对比",
                 command="tools/openmollab-mcp list + tools/openmollab-local design-contract + plan actions + /openapi.json + /api/v1/capabilities",
-                status="通过" if not d8_mismatches else "失败",
+                status="通过" if d8_ok else "失败",
                 key_output=(
                     f"实测：MCP={live_mcp_tools}工具/{live_mcp_res}静态/{live_mcp_tpl}模板/{live_mcp_prompts}Prompts，"
                     f"CLI design-contract={live_cli_contract}，OpenAPI={live_openapi_paths}（README 全部一致）；"
-                    f"发现 /api/v1/capabilities 漏列 To-Do 导出格式 {cap_export_drift}"
+                    + (
+                        f"发现 /api/v1/capabilities 漏列 To-Do 导出格式 {cap_export_drift}"
+                        if cap_export_drift
+                        else f"/api/v1/capabilities 导出格式全部 {len(cap_plan_exports)} 种完全一致"
+                    )
                 ),
                 details={
                     "mcp_tools": live_mcp_tools,

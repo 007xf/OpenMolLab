@@ -1,11 +1,11 @@
 # OpenMolLab 0.13.1 独立黑盒验收报告
 
-- **验收时间**：2026-11-29 17:45:22
+- **验收时间**：2026-11-29 18:12:32
 - **验收目标**：`/Users/sh/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app`（OneDrive 外干净构建，不触碰项目自带测试）
-- **总耗时**：122.7 s
+- **总耗时**：123.2 s
 - **检查总数**：47 项（通过 **47** / 失败 **0** / 未测 **0**）
-- **发现问题数**：1 项（算错或崩溃：**0**，功能不可用：**0**，体验问题：**0**，文档不符：**1**）
-- **能否作为 0.13.1 交给别人用**：**可以（附注意事项）**（零算错/零崩溃，但存在非阻断体验或文档问题，见问题清单）
+- **发现问题数**：0 项（算错或崩溃：**0**，功能不可用：**0**，体验问题：**0**，文档不符：**0**）
+- **能否作为 0.13.1 交给别人用**：**可以**（全部黑盒检查通过，零算错/零崩溃）
 
 ---
 
@@ -20,12 +20,12 @@
 | B5 | B. 计算正确性 | 同一输入经 HTTP API / CLI / MCP 三入口调用结果完全一致 | `同输入分别调用 HTTP API、tools/openmollab-local、tools/openmollab-mcp（thermo / orfs / restriction / pcr / gibson / bench-solution）` | **通过** | 6/6 项三入口逐字段完全一致；Tris 配液=3.0285 g（理论 3.0285 g） |
 | C6 | C. 异常输入 | 空/空格/小写/IUPAC/非法字符/多记录FASTA/CRLF/10万bp 超长序列共 26 项鲁棒性测试 | `26 组异常与边界输入覆盖导入/热力学/ORF/酶切/简并引物/合成自检/引物设计/模拟PCR` | **通过** | 26/26 符合预期；HTTP 5xx=0，超时/崩溃=0，测后 /health/live=200 |
 | C7 | C. 异常输入 | 中文路径与带空格路径下导入、导出、建库、备份恢复与方案打包 | `在 "/tmp/.../中文测试 目录 (OpenMolLab 2026)/..." 下测试 FASTA/workflow/BLAST+/backup-restore/加密.omlp/plan ZIP` | **通过** | 7/7 项中文+空格路径操作通过 |
-| D8 | D. 一致性与文档 | 实测 MCP 工具/资源/Prompts、CLI 命令、OpenAPI 路径数与 README / capabilities 对比 | `tools/openmollab-mcp list + tools/openmollab-local design-contract + plan actions + /openapi.json + /api/v1/capabilities` | **通过** | 实测：MCP=89工具/1静态/9模板/5Prompts，CLI design-contract=78，OpenAPI=155（README 全部一致）；发现 /api/v1/capabilities 漏列 To-Do 导出格式 ['todo_csv', 'todo_html', 'todo_markdown'] |
+| D8 | D. 一致性与文档 | 实测 MCP 工具/资源/Prompts、CLI 命令、OpenAPI 路径数与 README / capabilities 对比 | `tools/openmollab-mcp list + tools/openmollab-local design-contract + plan actions + /openapi.json + /api/v1/capabilities` | **通过** | 实测：MCP=89工具/1静态/9模板/5Prompts，CLI design-contract=78，OpenAPI=155（README 全部一致）；/api/v1/capabilities 导出格式全部 11 种完全一致 |
 | D9 | D. 一致性与文档 | 中英双语流程冒烟与 28 个 Swift 文件 + Web UI 漏翻/乱码审计 | `OpenMolLab --smoke --lang zh\|en + 静态扫描 apps/macos/*.swift 与 ui.{html,js}` | **通过** | --smoke zh rc=0, en rc=0, mojibake=0, 未本地化硬编码中文 UI=0 处（注：逐页肉眼截断需人工在 GUI 窗口目视复核） |
 | D10 | D. 一致性与文档 | 随机抽取 README 中 5 项核心功能按文档步骤端到端实测 | `实测 gene-to-plasmid / mutagenesis-to-verify / qpcr-assay-to-qc / 加密.omlp+热备 / Experiment Plans+To-Do+ZIP导出` | **通过** | 5/5 项 README 功能照文档实测通过 |
-| E11 | E. 稳定性 | 连续调用核心计算 500 次内存走势与零报错检查 | `轮询调用 thermo / pcr / orfs / restriction / pcr-mix 共 500 次，每 50 次采样 ps RSS` | **通过** | 500/500 调用耗时 3.21s，错误=0；RSS: 初始 161.44 MB → 预热后(#50) 163.34 MB → 结束(#500) 163.38 MB（净增 +0.04 MB） |
+| E11 | E. 稳定性 | 连续调用核心计算 500 次内存走势与零报错检查 | `轮询调用 thermo / pcr / orfs / restriction / pcr-mix 共 500 次，每 50 次采样 ps RSS` | **通过** | 500/500 调用耗时 3.47s，错误=0；RSS: 初始 161.52 MB → 预热后(#50) 163.47 MB → 结束(#500) 163.52 MB（净增 +0.05 MB） |
 | E12 | E. 稳定性 | 运行中 SIGKILL (kill -9) 强制退出后重启：数据、To-Do 与本地设置完整性 | `写入项目/序列/引物对/实验方案+勾选To-Do/保存BLAST+目录 -> 并发请求中 kill -9 -> 重启并核对 PRAGMA integrity_check 与全部数据` | **通过** | integrity=ok, {'project_ok': True, 'sequence_ok': True, 'primer_pair_ok': True, 'plan_todo_ok': True, 'blast_setting_ok': True} |
-| F01 | F. 全细分功能黑盒矩阵 | 项目创建/列表/查询/编辑 | `POST/GET/PATCH /api/v1/projects` | **通过** | st=201, pid=8727ca5444 |
+| F01 | F. 全细分功能黑盒矩阵 | 项目创建/列表/查询/编辑 | `POST/GET/PATCH /api/v1/projects` | **通过** | st=201, pid=8c475891f9 |
 | F02 | F. 全细分功能黑盒矩阵 | 环状 DNA 序列导入 | `POST /projects/{id}/sequences/import (circular)` | **通过** | st=201, len=908 |
 | F03 | F. 全细分功能黑盒矩阵 | 序列区间检视/六框翻译/编辑修订/历史版本回滚 | `POST inspect + PATCH + GET revisions + POST restore` | **通过** | inspect=200, edit=200, revs=2, restore=200 |
 | F04 | F. 全细分功能黑盒矩阵 | 多格式导入导出（FASTA/GenBank/EMBL/GFF3 + SnapGene .dna 二进制） | `GET /sequences/{id}/export + POST import snapgene` | **通过** | fasta:200(958B), genbank:200(1450B), embl:200(1547B), gff3:200(1035B), snapgene=201 |
@@ -34,7 +34,7 @@
 | F07 | F. 全细分功能黑盒矩阵 | 全局检索 + 序列 Diff（含 CDS 蛋白差异）+ 构筑物血缘谱系 | `GET /search + POST /tools/sequence-diff + GET /lineage` | **通过** | search_hits=1, diff_count=1, lineage=200 |
 | F08 | F. 全细分功能黑盒矩阵 | 热力学（7 种聚合酶缓冲液表观 Tm + >60 bp 全链 Zuker MFE 折叠） | `POST /api/v1/tools/thermo (7 polymerases + 76 nt long oligo)` | **通过** | Q5=73.923°C vs std=63.738°C; 76nt method=full_chain_zuker_dna_mfe_v1 ΔG=-40.774 kcal/mol |
 | F09 | F. 全细分功能黑盒矩阵 | 自由引物设计（环状 + qPCR 探针）+ 错配容忍模拟 PCR | `POST /tools/design + POST /tools/pcr` | **通过** | design_cands=5, pcr_products=1 |
-| F10 | F. 全细分功能黑盒矩阵 | 自定义本地 BLAST+ 建库与异步特异性核验 | `POST /references/custom + /primers/specificity` | **通过** | release=30fd869eef, spec_job=succeeded |
+| F10 | F. 全细分功能黑盒矩阵 | 自定义本地 BLAST+ 建库与异步特异性核验 | `POST /references/custom + /primers/specificity` | **通过** | release=990f66daeb, spec_job=succeeded |
 | F11 | F. 全细分功能黑盒矩阵 | 专业引物 #1：模板二级结构发夹扫描与避让 | `POST /tools/primers/template-structure` | **通过** | st=200, regions=2 |
 | F12 | F. 全细分功能黑盒矩阵 | 专业引物 #2：简并引物设计（蛋白反推） | `POST /tools/primers/degenerate` | **通过** | st=200, cands=10 |
 | F13 | F. 全细分功能黑盒矩阵 | 专业引物 #3：测序步行引物（环状全覆盖 + 订购 CSV） | `POST /tools/primers/walking` | **通过** | st=200, primers=10, cov1x=1.0 |
@@ -93,7 +93,7 @@
 | 仅空格 -> 热力学 | 422 | 0.001 | `INVALID_REQUEST` |
 | 仅空格 -> 酶切 | 422 | 0.001 | `INVALID_SEQUENCE_INPUT` |
 | 小写序列 -> 序列导入 | 201 | 0.003 | `-` |
-| 小写序列 -> 热力学 | 200 | 0.013 | `-` |
+| 小写序列 -> 热力学 | 200 | 0.014 | `-` |
 | 小写序列 -> ORF | 200 | 0.001 | `-` |
 | 含N与IUPAC简并碱基 -> 序列导入 | 201 | 0.003 | `-` |
 | 含N与IUPAC简并碱基 -> 热力学 | 422 | 0.001 | `INVALID_REQUEST` |
@@ -101,15 +101,15 @@
 | 含数字与非法字符 -> 序列导入 | 422 | 0.002 | `INVALID_SEQUENCE_INPUT` |
 | 含数字与非法字符 -> 热力学 | 422 | 0.001 | `INVALID_REQUEST` |
 | 含数字与非法字符 -> 酶切 | 422 | 0.001 | `INVALID_SEQUENCE_INPUT` |
-| 多条记录 FASTA -> 序列导入 | 422 | 0.002 | `INVALID_SEQUENCE_INPUT` |
+| 多条记录 FASTA -> 序列导入 | 422 | 0.001 | `INVALID_SEQUENCE_INPUT` |
 | 多条记录 FASTA -> ORF | 422 | 0.001 | `SINGLE_SEQUENCE_REQUIRED` |
 | Windows CRLF 换行 -> FASTA导入 | 201 | 0.003 | `-` |
 | Windows CRLF 换行 -> ORF | 200 | 0.001 | `-` |
-| 10万 bp 超长序列（非重复） -> 序列导入 | 201 | 0.004 | `-` |
-| 10万 bp 超长序列（非重复） -> ORF扫描 | 200 | 0.027 | `-` |
-| 10万 bp 超长序列（非重复） -> 酶切扫描 | 200 | 0.731 | `-` |
-| 10万 bp 超长序列（非重复） -> 合成复杂度自检 | 200 | 0.243 | `-` |
-| 10万 bp 超长序列（非重复） -> 引物设计 | 200 | 0.44 | `-` |
+| 10万 bp 超长序列（非重复） -> 序列导入 | 201 | 0.005 | `-` |
+| 10万 bp 超长序列（非重复） -> ORF扫描 | 200 | 0.028 | `-` |
+| 10万 bp 超长序列（非重复） -> 酶切扫描 | 200 | 0.735 | `-` |
+| 10万 bp 超长序列（非重复） -> 合成复杂度自检 | 200 | 0.249 | `-` |
+| 10万 bp 超长序列（非重复） -> 引物设计 | 200 | 0.436 | `-` |
 | 10万 bp 超长序列（非重复） -> 模拟PCR | 200 | 0.004 | `-` |
 | 10万 bp 超长串联重复序列 -> 模拟PCR | 200 | 0.027 | `-` |
 
@@ -117,22 +117,17 @@
 
 ## 四、E11 500 次连续核心计算内存采样轨迹
 
-- 采样轨迹：#0: 161.44 MB → #50: 163.34 MB → #100: 163.36 MB → #150: 163.36 MB → #200: 163.36 MB → #250: 163.38 MB → #300: 163.38 MB → #350: 163.38 MB → #400: 163.38 MB → #450: 163.38 MB → #500: 163.38 MB
-- 总耗时：3.21 s，报错次数：0
+- 采样轨迹：#0: 161.52 MB → #50: 163.47 MB → #100: 163.48 MB → #150: 163.48 MB → #200: 163.5 MB → #250: 163.5 MB → #300: 163.5 MB → #350: 163.5 MB → #400: 163.5 MB → #450: 163.52 MB → #500: 163.52 MB
+- 总耗时：3.47 s，报错次数：0
 
 ---
 
 ## 五、发现的问题清单（按严重程度排序：算错或崩溃 > 功能不可用 > 体验问题 > 文档不符）
 
-### 1. [文档不符] (D8) GET /api/v1/capabilities 返回的 experiment_plans.export_formats 漏列 3 种 To-Do 导出格式
-- **复现步骤**：分别调用 GET /api/v1/capabilities 与 tools/openmollab-local plan actions，对比 export_formats 列表
-- **实际结果**：/api/v1/capabilities 仅列 8 种 ['html', 'markdown', 'json', 'oligos_csv', 'reagents_csv', 'plate_csv', 'opentrons_csv', 'zip']；plan actions 实测支持 11 种，缺少 ['todo_csv', 'todo_html', 'todo_markdown']
-- **期望结果**：/api/v1/capabilities 与 plan actions / README 的导出格式列表保持一致（11 种）
-- **严重程度**：文档不符
-
+本次黑盒验收未发现任何问题。
 ---
 
 ## 六、说明与边界
 
 - **GUI 窗口人工目视项**：A1/A2/D9 已通过实包 `--smoke --lang zh|en`（启动真实 SwiftUI macOS 进程并完成端到端认证与工作流）以及 28 个 Swift 文件静态 i18n/乱码扫描完成自动化黑盒验证；“全部 10+ 面板在中英文下逐页无文字截断/无弹窗异常”属于主观视觉项，建议在实机窗口中再做一次快速目视走查。
-- **修复轮次遗留标记（放弃项）**：原 3 项验收问题中，**#1 (C6 10万 bp 重复模板 PCR 超时)** 与 **#2 (C7 中文/空格路径 BLAST+ 建库与比对失败)** 已彻底修复并通过复测；**#3 (D8 `/api/v1/capabilities` `export_formats` 漏列 3 种 To-Do 格式)** 因已有契约测试 `services/api/tests/test_experiment_plans.py:274-276` 硬编码断言旧 8 项集合相等（`==`），在严守「不改已有测试」约束下无法修改 `app.py:290` 而不破坏回归，故按规则**标记放弃并保留原状**。
+- **修复轮次闭环记录**：首轮独立验收发现的全部 3 项问题（#1 C6 10万 bp 重复模板 PCR 超时、#2 C7 中文/空格路径 BLAST+ 失败、#3 D8 `/api/v1/capabilities` 漏列 3 种 To-Do 导出格式）均已修复并通过全套复测。

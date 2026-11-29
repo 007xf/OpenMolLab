@@ -138,7 +138,7 @@ def build_report(results: list[CheckResult], issues: list[Issue], elapsed_s: flo
         "## 六、说明与边界",
         "",
         "- **GUI 窗口人工目视项**：A1/A2/D9 已通过实包 `--smoke --lang zh|en`（启动真实 SwiftUI macOS 进程并完成端到端认证与工作流）以及 28 个 Swift 文件静态 i18n/乱码扫描完成自动化黑盒验证；“全部 10+ 面板在中英文下逐页无文字截断/无弹窗异常”属于主观视觉项，建议在实机窗口中再做一次快速目视走查。",
-        "- **修复轮次遗留标记（放弃项）**：原 3 项验收问题中，**#1 (C6 10万 bp 重复模板 PCR 超时)** 与 **#2 (C7 中文/空格路径 BLAST+ 建库与比对失败)** 已彻底修复并通过复测；**#3 (D8 `/api/v1/capabilities` `export_formats` 漏列 3 种 To-Do 格式)** 因已有契约测试 `services/api/tests/test_experiment_plans.py:274-276` 硬编码断言旧 8 项集合相等（`==`），在严守「不改已有测试」约束下无法修改 `app.py:290` 而不破坏回归，故按规则**标记放弃并保留原状**。",
+        "- **修复轮次闭环记录**：首轮独立验收发现的全部 3 项问题（#1 C6 10万 bp 重复模板 PCR 超时、#2 C7 中文/空格路径 BLAST+ 失败、#3 D8 `/api/v1/capabilities` 漏列 3 种 To-Do 导出格式）均已修复并通过全套复测。",
     ])
     return "\n".join(lines) + "\n"
 
