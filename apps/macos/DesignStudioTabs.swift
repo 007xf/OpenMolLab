@@ -140,7 +140,6 @@ extension DesignStudioView {
                 }
             }
             CloningStructuredView(c: c, res: s.cloningResult, rawText: s.cloningOutput)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         }
     }
 
@@ -179,7 +178,7 @@ extension DesignStudioView {
             }
             TextEditor(text: $s.codonInput)
                 .font(.system(.body, design: .monospaced))
-                .frame(height: 92)
+                .frame(height: 130)
                 .border(.secondary.opacity(0.3))
             HStack(spacing: 8) {
                 TextField(c.t("保存名称", "Save name"), text: $s.codonName).frame(width: 150)
@@ -198,7 +197,7 @@ extension DesignStudioView {
                 targetGcMin: Double(s.codonGcMin) ?? 45.0,
                 targetGcMax: Double(s.codonGcMax) ?? 55.0,
                 rawText: s.codonOutput
-            ).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            )
         }
     }
 
@@ -350,7 +349,7 @@ extension DesignStudioView {
                         .buttonStyle(.borderedProminent).disabled(c.busy)
                 }
                 Text(c.t("插入片段列表（每行：名称,长度bp,实测浓度ng/µL,摩尔比）：", "Inserts (one per line: name,length_bp,conc_ng_ul,molar_ratio):")).font(.callout).foregroundStyle(.secondary)
-                TextEditor(text: $s.wlInsLines).font(.system(.callout, design: .monospaced)).frame(height: 65).border(.secondary.opacity(0.3))
+                TextEditor(text: $s.wlInsLines).font(.system(.callout, design: .monospaced)).frame(height: 92).border(.secondary.opacity(0.3))
             } else if s.wetlabMode == "oligos" {
                 HStack {
                     Text(c.t("母液 µM", "Stock µM")); TextField("100", text: $s.wlStockUM).frame(width: 55)
@@ -365,7 +364,7 @@ extension DesignStudioView {
                         .buttonStyle(.borderedProminent).disabled(c.busy)
                 }
                 Text(c.t("引物列表（每行：名称,序列5'->3',合成量nmol）：", "Oligos (one per line: name,sequence_5to3,yield_nmol):")).font(.callout).foregroundStyle(.secondary)
-                TextEditor(text: $s.wlOligoLines).font(.system(.callout, design: .monospaced)).frame(height: 75).border(.secondary.opacity(0.3))
+                TextEditor(text: $s.wlOligoLines).font(.system(.callout, design: .monospaced)).frame(height: 98).border(.secondary.opacity(0.3))
             } else {
                 HStack {
                     TextField(c.t("板图标题", "Plate title"), text: $s.wlPlateTitle).frame(width: 135)
@@ -392,7 +391,7 @@ extension DesignStudioView {
                 Text(c.t("孔板样本（每行：样本名,扩增项目,角色[sample/ntc/positive/standard],复孔数）：",
                          "Plate samples (one per line: sample_name,assay_name,role[sample/ntc/positive/standard],replicates):"))
                     .font(.callout).foregroundStyle(.secondary)
-                TextEditor(text: $s.wlPlateSamples).font(.system(.callout, design: .monospaced)).frame(height: 68).border(.secondary.opacity(0.3))
+                TextEditor(text: $s.wlPlateSamples).font(.system(.callout, design: .monospaced)).frame(height: 92).border(.secondary.opacity(0.3))
                 if !s.wlPlateResult.isEmpty {
                     let card = s.wlPlateResult["thermocycler_card"] as? Object ?? [:]
                     HStack(spacing: 6) {
@@ -426,7 +425,7 @@ extension DesignStudioView {
                 mode: s.wetlabMode,
                 res: activeWetlabResult,
                 rawText: s.wetlabOutput
-            ).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            )
         }
     }
 
@@ -466,10 +465,9 @@ extension DesignStudioView {
             }
             TextEditor(text: $s.msaInputText)
                 .font(.system(.callout, design: .monospaced))
-                .frame(height: 115)
+                .frame(height: 156)
                 .border(.secondary.opacity(0.3))
             MSAStructuredView(c: c, res: s.msaResult, rawText: s.msaOutput)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         }
     }
 
@@ -536,7 +534,6 @@ extension DesignStudioView {
                 }.frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
                 MultiplexStructuredView(c: c, res: s.multiplexResult, rawText: s.multiplexOutput)
                     .frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
             }
         }
     }

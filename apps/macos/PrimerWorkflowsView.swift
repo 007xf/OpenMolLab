@@ -605,7 +605,7 @@ struct ManualPrimerSnapshot: Equatable {
                     c.work(c.t("简并引物设计", "Degenerate primers")) { try await runDegenerate() }
                 }.buttonStyle(.borderedProminent).disabled(w.degInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
-            TextEditor(text: $w.degInput).font(.system(.callout, design: .monospaced)).frame(height: 76).border(.secondary.opacity(0.3))
+            TextEditor(text: $w.degInput).font(.system(.callout, design: .monospaced)).frame(height: 108).border(.secondary.opacity(0.3))
             DegeneratePrimersVisualView(c: c, res: w.degResult, rawText: w.degOutput)
         }
     }
@@ -1501,33 +1501,38 @@ struct ManualPrimerSnapshot: Equatable {
         let primer = w.manualResult["primer"] as? Object ?? [:]
         let matchCands = ((w.manualMatchResult["design"] as? Object)?["candidates"] as? [Object]) ?? []
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                if !topCands.isEmpty {
-                    topCandidatesSection(topCands)
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !topCands.isEmpty {
+                        topCandidatesSection(topCands)
+                    }
+                    if !matchCands.isEmpty {
+                        matchedPartnersSection(matchCands)
+                    }
+                    if !primer.isEmpty {
+                        secondaryStructuresSection(primer)
+                    } else {
+                        ReadableEmptyState(
+                            icon: "sparkles.rectangle.stack",
+                            title: c.t("尚未评估当前引物", "No Primer Evaluation Yet"),
+                            message: c.t("点击上方“评估”或“智能调优 (最高分)”，将在此展示结构化扣分明细、Top 候选榜与二级结构碱基配对图。",
+                                         "Click Eval or Auto-Optimize above to view ranked candidates and secondary structure diagrams."),
+                            minHeight: 130
+                        )
+                    }
                 }
-                if !matchCands.isEmpty {
-                    matchedPartnersSection(matchCands)
-                }
-                if !primer.isEmpty {
-                    secondaryStructuresSection(primer)
-                } else {
-                    ReadableEmptyState(
-                        icon: "sparkles.rectangle.stack",
-                        title: c.t("尚未评估当前引物", "No Primer Evaluation Yet"),
-                        message: c.t("点击上方“评估”或“智能调优 (最高分)”，将在此展示结构化扣分明细、Top 候选榜与二级结构碱基配对图。",
-                                     "Click Eval or Auto-Optimize above to view ranked candidates and secondary structure diagrams."),
-                        minHeight: 130
-                    )
-                }
-                if !w.manualResult.isEmpty || !w.manualMatchOutput.isEmpty {
-                    RawJSONDisclosure(c: c, rawText: w.manualMatchOutput.isEmpty ? pretty(w.manualResult) : w.manualMatchOutput)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
+
+            if !w.manualResult.isEmpty || !w.manualMatchOutput.isEmpty {
+                RawJSONDisclosure(c: c, rawText: w.manualMatchOutput.isEmpty ? pretty(w.manualResult) : w.manualMatchOutput)
+            }
         }
-        .background(.regularMaterial.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder

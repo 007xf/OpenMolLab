@@ -76,48 +76,55 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let foldedBp = num(res, "total_folded_bp")
         let foldedPct = (res["folded_fraction"] as? Double ?? 0) * 100.0
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if res.isEmpty {
-                    ReadableEmptyState(
-                        icon: "waveform.path.ecg.rectangle",
-                        title: c.t("尚未扫描模板发夹折叠区", "No Template Hairpin Scan Yet"),
-                        message: c.t("点击上方“扫描模板二级结构并高亮主图谱”，将可视化标出高稳定发夹区段、ΔG 与 Tm，并自动生成 Primer3 避让区间。",
-                                     "Click Scan & Highlight on Map above to visualize stable local hairpins, ΔG, Tm, and Primer3 exclusion spans.")
-                    )
-                } else {
-                    headerKpis(regionCount: regions.count, foldedBp: foldedBp, foldedPct: foldedPct)
-                    LinearSpanTrackBar(
-                        totalLength: totalLen,
-                        spans: regions.map { r in
-                            let dg = pwFmt(r["min_delta_g_kcal_mol"], "%.2f")
-                            return (num(r, "start"), num(r, "end"), Color.red, "[\(num(r, "start"))–\(num(r, "end"))) · ΔG \(dg) kcal/mol")
-                        },
-                        emptyLabel: c.t("未检出超过阈值的高稳定发夹区（模板二级结构良好）", "No stable hairpins above threshold")
-                    )
-                    if regions.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if res.isEmpty {
                         ReadableEmptyState(
-                            icon: "checkmark.seal",
-                            title: c.t("模板未发现高危发夹折叠区", "No High-Stability Template Hairpins Found"),
-                            message: c.t("在当前 ΔG 阈值下整条模板二级结构平缓，可直接正常设计引物。",
-                                         "No local windows exceeded the ΔG threshold; the template is clean for standard primer design."),
-                            minHeight: 110
+                            icon: "waveform.path.ecg.rectangle",
+                            title: c.t("尚未扫描模板发夹折叠区", "No Template Hairpin Scan Yet"),
+                            message: c.t("点击上方“扫描模板二级结构并高亮主图谱”，将可视化标出高稳定发夹区段、ΔG 与 Tm，并自动生成 Primer3 避让区间。",
+                                         "Click Scan & Highlight on Map above to visualize stable local hairpins, ΔG, Tm, and Primer3 exclusion spans.")
                         )
                     } else {
-                        Text(c.t("合并后的 Primer3 避让区间（共 \(regions.count) 处）",
-                                 "Merged Primer3 Exclusion Spans (\(regions.count))"))
-                            .font(.headline)
-                        ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
-                            regionCard(idx: idx + 1, r: r)
+                        headerKpis(regionCount: regions.count, foldedBp: foldedBp, foldedPct: foldedPct)
+                        LinearSpanTrackBar(
+                            totalLength: totalLen,
+                            spans: regions.map { r in
+                                let dg = pwFmt(r["min_delta_g_kcal_mol"], "%.2f")
+                                return (num(r, "start"), num(r, "end"), Color.red, "[\(num(r, "start"))–\(num(r, "end"))) · ΔG \(dg) kcal/mol")
+                            },
+                            emptyLabel: c.t("未检出超过阈值的高稳定发夹区（模板二级结构良好）", "No stable hairpins above threshold")
+                        )
+                        if regions.isEmpty {
+                            ReadableEmptyState(
+                                icon: "checkmark.seal",
+                                title: c.t("模板未发现高危发夹折叠区", "No High-Stability Template Hairpins Found"),
+                                message: c.t("在当前 ΔG 阈值下整条模板二级结构平缓，可直接正常设计引物。",
+                                             "No local windows exceeded the ΔG threshold; the template is clean for standard primer design."),
+                                minHeight: 110
+                            )
+                        } else {
+                            Text(c.t("合并后的 Primer3 避让区间（共 \(regions.count) 处）",
+                                     "Merged Primer3 Exclusion Spans (\(regions.count))"))
+                                .font(.headline)
+                            ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
+                                regionCard(idx: idx + 1, r: r)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !res.isEmpty && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
         }
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func headerKpis(regionCount: Int, foldedBp: Int, foldedPct: Double) -> some View {
@@ -191,51 +198,58 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let constraints = res["constraints"] as? Object ?? [:]
         let iupac = str(res, "iupac_consensus")
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if res.isEmpty {
-                    ReadableEmptyState(
-                        icon: "textformat.abc.dottedunderline",
-                        title: c.t("尚未设计简并引物", "No Degenerate Primers Yet"),
-                        message: c.t("在上方输入蛋白氨基酸序列、IUPAC 简并 DNA 或多条同源 DNA 序列，点击“设计简并引物”即可获得严格控制简并度与 Tm 范围的候选引物对。",
-                                     "Enter a protein sequence, IUPAC DNA, or multiple homologous sequences above and click Design Degenerate.")
-                    )
-                } else {
-                    HStack(spacing: 8) {
-                        StudioKpiCard(title: c.t("候选引物对", "Primer Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
-                        StudioKpiCard(title: c.t("共识模板长", "Consensus"), value: "\(num(res, "iupac_template_length_bp")) bp", subtitle: sourceLabel(str(res, "source_mode")), tint: .indigo)
-                        StudioKpiCard(title: c.t("最大简并度", "Max Deg."), value: "×\(num(constraints, "max_degeneracy"))", tint: .blue)
-                        StudioKpiCard(title: c.t("3′ 锚定区", "3′ Anchor"), value: "\(num(constraints, "three_prime_exact_bp")) bp", subtitle: "≤×\(num(constraints, "max_three_prime_degeneracy"))", tint: .teal)
-                        Spacer()
-                    }
-
-                    if !iupac.isEmpty {
-                        iupacStripCard(iupac)
-                    }
-
-                    if cands.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if res.isEmpty {
                         ReadableEmptyState(
-                            icon: "exclamationmark.triangle",
-                            title: c.t("当前约束下未找到符合条件的简并引物对", "No Degenerate Pairs Matched Current Constraints"),
-                            message: c.t("提示：蛋白反译序列至少需 ≥35 aa（≥105 bp）且包含保守区段（如 Met/Trp 或多序列比对保守区）；也可适当提高“最大简并度”（如 128/256）或降低“3′ 锚定 bp”（如 3–4 bp）。",
-                                         "Tip: Protein input needs ≥35 aa (≥105 bp) with low-degeneracy motifs (e.g. M/W or conserved MSA blocks), or try raising Max Degeneracy / lowering 3′ Anchor bp."),
-                            minHeight: 110
+                            icon: "textformat.abc.dottedunderline",
+                            title: c.t("尚未设计简并引物", "No Degenerate Primers Yet"),
+                            message: c.t("在上方输入蛋白氨基酸序列、IUPAC 简并 DNA 或多条同源 DNA 序列，点击“设计简并引物”即可获得严格控制简并度与 Tm 范围的候选引物对。",
+                                         "Enter a protein sequence, IUPAC DNA, or multiple homologous sequences above and click Design Degenerate.")
                         )
                     } else {
-                        Text(c.t("优选简并引物对（\(cands.count) 组）",
-                                 "Ranked Degenerate Primer Pairs (\(cands.count))"))
-                            .font(.headline)
-                        ForEach(Array(cands.enumerated()), id: \.offset) { _, cand in
-                            degeneratePairCard(cand)
+                        HStack(spacing: 8) {
+                            StudioKpiCard(title: c.t("候选引物对", "Primer Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
+                            StudioKpiCard(title: c.t("共识模板长", "Consensus"), value: "\(num(res, "iupac_template_length_bp")) bp", subtitle: sourceLabel(str(res, "source_mode")), tint: .indigo)
+                            StudioKpiCard(title: c.t("最大简并度", "Max Deg."), value: "×\(num(constraints, "max_degeneracy"))", tint: .blue)
+                            StudioKpiCard(title: c.t("3′ 锚定区", "3′ Anchor"), value: "\(num(constraints, "three_prime_exact_bp")) bp", subtitle: "≤×\(num(constraints, "max_three_prime_degeneracy"))", tint: .teal)
+                            Spacer()
+                        }
+
+                        if !iupac.isEmpty {
+                            iupacStripCard(iupac)
+                        }
+
+                        if cands.isEmpty {
+                            ReadableEmptyState(
+                                icon: "exclamationmark.triangle",
+                                title: c.t("当前约束下未找到符合条件的简并引物对", "No Degenerate Pairs Matched Current Constraints"),
+                                message: c.t("提示：蛋白反译序列至少需 ≥35 aa（≥105 bp）且包含保守区段（如 Met/Trp 或多序列比对保守区）；也可适当提高“最大简并度”（如 128/256）或降低“3′ 锚定 bp”（如 3–4 bp）。",
+                                             "Tip: Protein input needs ≥35 aa (≥105 bp) with low-degeneracy motifs (e.g. M/W or conserved MSA blocks), or try raising Max Degeneracy / lowering 3′ Anchor bp."),
+                                minHeight: 110
+                            )
+                        } else {
+                            Text(c.t("优选简并引物对（\(cands.count) 组）",
+                                     "Ranked Degenerate Primer Pairs (\(cands.count))"))
+                                .font(.headline)
+                            ForEach(Array(cands.enumerated()), id: \.offset) { _, cand in
+                                degeneratePairCard(cand)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !res.isEmpty && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
         }
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func iupacStripCard(_ iupac: String) -> some View {
@@ -334,39 +348,46 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let fwdPrimers = primers.filter { str($0, "direction") == "forward" }
         let revPrimers = primers.filter { str($0, "direction") != "forward" }
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if res.isEmpty {
-                    ReadableEmptyState(
-                        icon: "arrow.left.and.right.righttriangle.left.righttriangle.right",
-                        title: c.t("尚未铺设 Sanger 测序步行引物", "No Sequencing Walking Set Yet"),
-                        message: c.t("打开长 DNA 或环状质粒序列后，点击上方“铺设测序引物”，将自动规划全覆盖正向/反向测序引物并生成可视化覆盖图与订购表。",
-                                     "Open a DNA or plasmid sequence and click Design Walking Set to tile full-coverage Sanger primers.")
-                    )
-                } else {
-                    HStack(spacing: 8) {
-                        StudioKpiCard(title: c.t("引物总数", "Total Primers"), value: "\(primers.count)", subtitle: "F \(fwdPrimers.count) / R \(revPrimers.count)", tint: .blue)
-                        StudioKpiCard(title: c.t("1× 覆盖率", "1× Coverage"), value: String(format: "%.1f%%", cov1x), subtitle: "\(num(cov, "covered_1x_bp")) bp", tint: cov1x >= 99.0 ? .green : .orange)
-                        StudioKpiCard(title: c.t("双链双向覆盖", "Bidirectional"), value: String(format: "%.1f%%", covBi), subtitle: "\(num(cov, "bidirectional_bp")) bp", tint: covBi >= 95.0 ? .green : .teal)
-                        StudioKpiCard(title: c.t("读长 / 重叠", "Read / Overlap"), value: "\(num(res, "read_length_bp")) / \(num(res, "overlap_bp")) bp", tint: .indigo)
-                        Spacer()
-                    }
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if res.isEmpty {
+                        ReadableEmptyState(
+                            icon: "arrow.left.and.right.righttriangle.left.righttriangle.right",
+                            title: c.t("尚未铺设 Sanger 测序步行引物", "No Sequencing Walking Set Yet"),
+                            message: c.t("打开长 DNA 或环状质粒序列后，点击上方“铺设测序引物”，将自动规划全覆盖正向/反向测序引物并生成可视化覆盖图与订购表。",
+                                         "Open a DNA or plasmid sequence and click Design Walking Set to tile full-coverage Sanger primers.")
+                        )
+                    } else {
+                        HStack(spacing: 8) {
+                            StudioKpiCard(title: c.t("引物总数", "Total Primers"), value: "\(primers.count)", subtitle: "F \(fwdPrimers.count) / R \(revPrimers.count)", tint: .blue)
+                            StudioKpiCard(title: c.t("1× 覆盖率", "1× Coverage"), value: String(format: "%.1f%%", cov1x), subtitle: "\(num(cov, "covered_1x_bp")) bp", tint: cov1x >= 99.0 ? .green : .orange)
+                            StudioKpiCard(title: c.t("双链双向覆盖", "Bidirectional"), value: String(format: "%.1f%%", covBi), subtitle: "\(num(cov, "bidirectional_bp")) bp", tint: covBi >= 95.0 ? .green : .teal)
+                            StudioKpiCard(title: c.t("读长 / 重叠", "Read / Overlap"), value: "\(num(res, "read_length_bp")) / \(num(res, "overlap_bp")) bp", tint: .indigo)
+                            Spacer()
+                        }
 
-                    walkingCoverageMap(totalLen: totalLen, fwd: fwdPrimers, rev: revPrimers)
+                        walkingCoverageMap(totalLen: totalLen, fwd: fwdPrimers, rev: revPrimers)
 
-                    Text(c.t("Sanger 测序引物订购清单（共 \(primers.count) 条）", "Sequencing Walking Oligo List (\(primers.count))"))
-                        .font(.headline)
+                        Text(c.t("Sanger 测序引物订购清单（共 \(primers.count) 条）", "Sequencing Walking Oligo List (\(primers.count))"))
+                            .font(.headline)
 
-                    ForEach(Array(primers.enumerated()), id: \.offset) { _, p in
-                        walkingPrimerRow(p)
+                        ForEach(Array(primers.enumerated()), id: \.offset) { _, p in
+                            walkingPrimerRow(p)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !res.isEmpty && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
         }
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func walkingCoverageMap(totalLen: Int, fwd: [Object], rev: [Object]) -> some View {
@@ -451,45 +472,52 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let best = cands.first
         let bestCross = best?["outer_inner_worst_dimer_dg_kcal_mol"] as? Double
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if res.isEmpty {
-                    ReadableEmptyState(
-                        icon: "rectangle.inset.filled.and.person.filled",
-                        title: c.t("尚未设计巢式 PCR 引物组合", "No Nested PCR Design Yet"),
-                        message: c.t("打开模板序列并设置外/内扩增子长度范围后，点击“设计巢式引物”，将自动联动设计外对 + 内对引物并校验跨对二聚体。",
-                                     "Set outer/inner amplicon ranges and click Design Nested PCR to co-design nested primer sets.")
-                    )
-                } else {
-                    HStack(spacing: 8) {
-                        StudioKpiCard(title: c.t("设计模式", "Mode"), value: modeLabel(str(res, "mode")), tint: .indigo)
-                        StudioKpiCard(title: c.t("候选组合", "Nested Sets"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
-                        if let bc = bestCross {
-                            StudioKpiCard(title: c.t("最优跨对 ΔG", "Best Cross ΔG"), value: String(format: "%.2f kcal", bc), tint: bc <= -6.0 ? .orange : .green)
-                        }
-                        StudioKpiCard(title: c.t("模板长度", "Template"), value: "\(num(res, "template_length_bp")) bp", tint: .blue)
-                        Spacer()
-                    }
-
-                    if cands.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if res.isEmpty {
                         ReadableEmptyState(
-                            icon: "exclamationmark.triangle",
-                            title: c.t("当前长度范围内未找到嵌套引物组合", "No Nested Sets Found for Selected Ranges"),
-                            message: c.t("请尝试放宽外产物或内产物长度区间后重试。", "Try widening the outer or inner amplicon size bounds."),
-                            minHeight: 110
+                            icon: "rectangle.inset.filled.and.person.filled",
+                            title: c.t("尚未设计巢式 PCR 引物组合", "No Nested PCR Design Yet"),
+                            message: c.t("打开模板序列并设置外/内扩增子长度范围后，点击“设计巢式引物”，将自动联动设计外对 + 内对引物并校验跨对二聚体。",
+                                         "Set outer/inner amplicon ranges and click Design Nested PCR to co-design nested primer sets.")
                         )
                     } else {
-                        ForEach(Array(cands.enumerated()), id: \.offset) { _, cand in
-                            nestedCandidateCard(cand)
+                        HStack(spacing: 8) {
+                            StudioKpiCard(title: c.t("设计模式", "Mode"), value: modeLabel(str(res, "mode")), tint: .indigo)
+                            StudioKpiCard(title: c.t("候选组合", "Nested Sets"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
+                            if let bc = bestCross {
+                                StudioKpiCard(title: c.t("最优跨对 ΔG", "Best Cross ΔG"), value: String(format: "%.2f kcal", bc), tint: bc <= -6.0 ? .orange : .green)
+                            }
+                            StudioKpiCard(title: c.t("模板长度", "Template"), value: "\(num(res, "template_length_bp")) bp", tint: .blue)
+                            Spacer()
+                        }
+
+                        if cands.isEmpty {
+                            ReadableEmptyState(
+                                icon: "exclamationmark.triangle",
+                                title: c.t("当前长度范围内未找到嵌套引物组合", "No Nested Sets Found for Selected Ranges"),
+                                message: c.t("请尝试放宽外产物或内产物长度区间后重试。", "Try widening the outer or inner amplicon size bounds."),
+                                minHeight: 110
+                            )
+                        } else {
+                            ForEach(Array(cands.enumerated()), id: \.offset) { _, cand in
+                                nestedCandidateCard(cand)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !res.isEmpty && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
         }
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func nestedCandidateCard(_ cand: Object) -> some View {
@@ -579,48 +607,55 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let snpLbl = str(primary, "label").isEmpty ? "SNP" : str(primary, "label")
         let snpDesc = "\(snpLbl) @ \(num(primary, "position")) (\(str(primary, "ref_base"))→\(str(primary, "alt_base")))"
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if res.isEmpty {
-                    ReadableEmptyState(
-                        icon: "point.3.connected.trianglepath.dotted",
-                        title: c.t("尚未设计 SNP 分型引物", "No SNP Genotyping Design Yet"),
-                        message: c.t("在上方输入 SNP 坐标与参考/变异碱基（格式：0起坐标:Ref:Alt[:标签]），点击“设计 SNP 分型引物”生成侧翼扩增和 ARMS-PCR 等位基因特异性方案。",
-                                     "Enter SNP positions (pos0:Ref:Alt[:label]) above and click Design SNP Primers.")
-                    )
-                } else {
-                    HStack(spacing: 8) {
-                        StudioKpiCard(title: c.t("主目标 SNP", "Primary SNP"), value: snpDesc, tint: .indigo)
-                        StudioKpiCard(title: c.t("避让已知 SNP", "Avoided SNPs"), value: "\(num(res, "avoided_snp_count"))", tint: .blue)
-                        StudioKpiCard(title: c.t("ARMS 特异方案", "ARMS Designs"), value: "\(arms.count)", tint: arms.isEmpty ? .secondary : .green)
-                        StudioKpiCard(title: c.t("侧翼扩增方案", "Flanking Pairs"), value: "\(flanking.count)", tint: flanking.isEmpty ? .secondary : .teal)
-                        Spacer()
-                    }
-
-                    if !arms.isEmpty {
-                        Text(c.t("ARMS-PCR 等位基因特异性分型引物（3′ 端精准锚定变异位点）",
-                                 "ARMS-PCR Allele-Specific Assays (3′-Terminal SNP Anchor)"))
-                            .font(.headline).foregroundStyle(.indigo)
-                        ForEach(Array(arms.enumerated()), id: \.offset) { idx, d in
-                            armsDesignCard(idx: idx + 1, d: d, refBase: str(primary, "ref_base"), altBase: str(primary, "alt_base"))
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if res.isEmpty {
+                        ReadableEmptyState(
+                            icon: "point.3.connected.trianglepath.dotted",
+                            title: c.t("尚未设计 SNP 分型引物", "No SNP Genotyping Design Yet"),
+                            message: c.t("在上方输入 SNP 坐标与参考/变异碱基（格式：0起坐标:Ref:Alt[:标签]），点击“设计 SNP 分型引物”生成侧翼扩增和 ARMS-PCR 等位基因特异性方案。",
+                                         "Enter SNP positions (pos0:Ref:Alt[:label]) above and click Design SNP Primers.")
+                        )
+                    } else {
+                        HStack(spacing: 8) {
+                            StudioKpiCard(title: c.t("主目标 SNP", "Primary SNP"), value: snpDesc, tint: .indigo)
+                            StudioKpiCard(title: c.t("避让已知 SNP", "Avoided SNPs"), value: "\(num(res, "avoided_snp_count"))", tint: .blue)
+                            StudioKpiCard(title: c.t("ARMS 特异方案", "ARMS Designs"), value: "\(arms.count)", tint: arms.isEmpty ? .secondary : .green)
+                            StudioKpiCard(title: c.t("侧翼扩增方案", "Flanking Pairs"), value: "\(flanking.count)", tint: flanking.isEmpty ? .secondary : .teal)
+                            Spacer()
                         }
-                    }
 
-                    if !flanking.isEmpty {
-                        Text(c.t("侧翼扩增分型引物（自动避开全部已知 SNP，适用于 Sanger / 熔解曲线）",
-                                 "SNP Flanking Assays (Avoiding All Known SNPs)"))
-                            .font(.headline).foregroundStyle(.teal)
-                        ForEach(Array(flanking.enumerated()), id: \.offset) { idx, cand in
-                            flankingCard(idx: idx + 1, cand: cand)
+                        if !arms.isEmpty {
+                            Text(c.t("ARMS-PCR 等位基因特异性分型引物（3′ 端精准锚定变异位点）",
+                                     "ARMS-PCR Allele-Specific Assays (3′-Terminal SNP Anchor)"))
+                                .font(.headline).foregroundStyle(.indigo)
+                            ForEach(Array(arms.enumerated()), id: \.offset) { idx, d in
+                                armsDesignCard(idx: idx + 1, d: d, refBase: str(primary, "ref_base"), altBase: str(primary, "alt_base"))
+                            }
+                        }
+
+                        if !flanking.isEmpty {
+                            Text(c.t("侧翼扩增分型引物（自动避开全部已知 SNP，适用于 Sanger / 熔解曲线）",
+                                     "SNP Flanking Assays (Avoiding All Known SNPs)"))
+                                .font(.headline).foregroundStyle(.teal)
+                            ForEach(Array(flanking.enumerated()), id: \.offset) { idx, cand in
+                                flankingCard(idx: idx + 1, cand: cand)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !res.isEmpty && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
         }
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func armsDesignCard(idx: Int, d: Object, refBase: String, altBase: String) -> some View {
@@ -715,68 +750,75 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let totalLen = max(1, num(res, "template_length_bp"))
         let maskedPct = (res["masked_fraction"] as? Double ?? 0) * 100.0
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if res.isEmpty {
-                    ReadableEmptyState(
-                        icon: "shield.lefthalf.filled",
-                        title: c.t("设计前同源区屏蔽尚未运行", "Pre-Design BLAST Homology Masking Ready"),
-                        message: c.t("在上方选择 BLAST 参考库（或直接点击“选择参考库”构建内置/项目索引），然后点击“屏蔽同源区并设计引物”，系统会自动标出高同源交叉区域并只在高特异性区段设计引物。",
-                                     "Select a BLAST reference above and click Mask & Design to exclude homologous cross-hybridization regions before Primer3 design.")
-                    )
-                } else {
-                    HStack(spacing: 8) {
-                        StudioKpiCard(title: c.t("BLAST 参考库", "Reference"), value: str(res, "dataset_id"), subtitle: str(res, "blast_version"), tint: .indigo)
-                        StudioKpiCard(title: c.t("屏蔽同源区", "Masked Spans"), value: "\(regions.count)", subtitle: c.t("跳过自身 \(num(res, "skipped_self_hits")) 处", "Skipped \(num(res, "skipped_self_hits")) self"), tint: regions.isEmpty ? .green : .orange)
-                        StudioKpiCard(title: c.t("屏蔽总长度", "Masked bp"), value: "\(num(res, "masked_total_bp")) bp", subtitle: String(format: "%.1f%%", maskedPct), tint: .red)
-                        StudioKpiCard(title: c.t("特异性引物对", "Specific Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
-                        Spacer()
-                    }
-
-                    LinearSpanTrackBar(
-                        totalLength: totalLen,
-                        spans: regions.map { r in
-                            let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
-                            return (num(r, "start"), num(r, "end"), Color.orange, "[\(num(r, "start"))–\(num(r, "end"))) · \(pwFmt(r["max_identity_percent"], "%.1f"))% · \(subjs)")
-                        },
-                        emptyLabel: c.t("未检出同源交叉区（整条模板均具备良好特异性）", "No cross-homologous regions detected")
-                    )
-
-                    if !regions.isEmpty {
-                        Text(c.t("已屏蔽的高同源交叉区段（\(regions.count) 处）", "Masked Homologous Regions (\(regions.count))"))
-                            .font(.headline).foregroundStyle(.orange)
-                        ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
-                            let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
-                            HStack(spacing: 8) {
-                                Text("#\(idx + 1)").font(.callout.bold()).foregroundStyle(.orange)
-                                Text("[\(num(r, "start"))–\(num(r, "end"))) (\(num(r, "length_bp")) bp)")
-                                    .font(.system(.callout, design: .monospaced).bold())
-                                Text(c.t("最高相似度 \(pwFmt(r["max_identity_percent"], "%.1f"))%", "Max ID \(pwFmt(r["max_identity_percent"], "%.1f"))%"))
-                                    .font(.callout).foregroundStyle(.red)
-                                Text(subjs).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                                Spacer()
-                                Button(c.t("定位", "Locate")) {
-                                    pwJumpToRange(c, start: num(r, "start"), end: num(r, "end"))
-                                }.controlSize(.small)
-                            }
-                            .padding(7).background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if res.isEmpty {
+                        ReadableEmptyState(
+                            icon: "shield.lefthalf.filled",
+                            title: c.t("设计前同源区屏蔽尚未运行", "Pre-Design BLAST Homology Masking Ready"),
+                            message: c.t("在上方选择 BLAST 参考库（或直接点击“选择参考库”构建内置/项目索引），然后点击“屏蔽同源区并设计引物”，系统会自动标出高同源交叉区域并只在高特异性区段设计引物。",
+                                         "Select a BLAST reference above and click Mask & Design to exclude homologous cross-hybridization regions before Primer3 design.")
+                        )
+                    } else {
+                        HStack(spacing: 8) {
+                            StudioKpiCard(title: c.t("BLAST 参考库", "Reference"), value: str(res, "dataset_id"), subtitle: str(res, "blast_version"), tint: .indigo)
+                            StudioKpiCard(title: c.t("屏蔽同源区", "Masked Spans"), value: "\(regions.count)", subtitle: c.t("跳过自身 \(num(res, "skipped_self_hits")) 处", "Skipped \(num(res, "skipped_self_hits")) self"), tint: regions.isEmpty ? .green : .orange)
+                            StudioKpiCard(title: c.t("屏蔽总长度", "Masked bp"), value: "\(num(res, "masked_total_bp")) bp", subtitle: String(format: "%.1f%%", maskedPct), tint: .red)
+                            StudioKpiCard(title: c.t("特异性引物对", "Specific Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
+                            Spacer()
                         }
-                    }
 
-                    if !cands.isEmpty {
-                        Text(c.t("避开同源区后的特异性引物对（共 \(cands.count) 对）", "Specific Primer Pairs Avoiding Homology (\(cands.count))"))
-                            .font(.headline).foregroundStyle(.green)
-                        ForEach(Array(cands.enumerated()), id: \.offset) { idx, pair in
-                            homologyPairCard(idx: idx + 1, pair: pair)
+                        LinearSpanTrackBar(
+                            totalLength: totalLen,
+                            spans: regions.map { r in
+                                let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
+                                return (num(r, "start"), num(r, "end"), Color.orange, "[\(num(r, "start"))–\(num(r, "end"))) · \(pwFmt(r["max_identity_percent"], "%.1f"))% · \(subjs)")
+                            },
+                            emptyLabel: c.t("未检出同源交叉区（整条模板均具备良好特异性）", "No cross-homologous regions detected")
+                        )
+
+                        if !regions.isEmpty {
+                            Text(c.t("已屏蔽的高同源交叉区段（\(regions.count) 处）", "Masked Homologous Regions (\(regions.count))"))
+                                .font(.headline).foregroundStyle(.orange)
+                            ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
+                                let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
+                                HStack(spacing: 8) {
+                                    Text("#\(idx + 1)").font(.callout.bold()).foregroundStyle(.orange)
+                                    Text("[\(num(r, "start"))–\(num(r, "end"))) (\(num(r, "length_bp")) bp)")
+                                        .font(.system(.callout, design: .monospaced).bold())
+                                    Text(c.t("最高相似度 \(pwFmt(r["max_identity_percent"], "%.1f"))%", "Max ID \(pwFmt(r["max_identity_percent"], "%.1f"))%"))
+                                        .font(.callout).foregroundStyle(.red)
+                                    Text(subjs).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                                    Spacer()
+                                    Button(c.t("定位", "Locate")) {
+                                        pwJumpToRange(c, start: num(r, "start"), end: num(r, "end"))
+                                    }.controlSize(.small)
+                                }
+                                .padding(7).background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 6))
+                            }
+                        }
+
+                        if !cands.isEmpty {
+                            Text(c.t("避开同源区后的特异性引物对（共 \(cands.count) 对）", "Specific Primer Pairs Avoiding Homology (\(cands.count))"))
+                                .font(.headline).foregroundStyle(.green)
+                            ForEach(Array(cands.enumerated()), id: \.offset) { idx, pair in
+                                homologyPairCard(idx: idx + 1, pair: pair)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !res.isEmpty && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
         }
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func homologyPairCard(idx: Int, pair: Object) -> some View {

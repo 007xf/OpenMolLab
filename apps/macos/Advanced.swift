@@ -262,7 +262,6 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                                         Text("[\(num(a, "start"))–\(num(a, "end")))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
                                     }
                                 }
-                                RawJSONDisclosure(c: c, rawText: pretty(state.detail))
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -270,6 +269,9 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                     }
                     .frame(height: 150)
                     .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+                    if !state.detail.isEmpty {
+                        RawJSONDisclosure(c: c, rawText: pretty(state.detail))
+                    }
                 }
             }
             Divider()

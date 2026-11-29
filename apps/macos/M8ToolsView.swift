@@ -560,10 +560,10 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                 }
                             }
                         }.font(.callout)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
 
-                        RawJSONDisclosure(c: c, rawText: pretty(m8.gelResult))
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                RawJSONDisclosure(c: c, rawText: pretty(m8.gelResult))
             }
         }
     }
@@ -787,14 +787,22 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                     .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             }
                         }
-                        rawJSONDisclosure(m8.solResult)
                     } else {
-                        Text(c.t("设置参数后点击上方按钮，查看称量质量、母液稀释或梯度移液步骤表。",
-                                 "Configure parameters and click Compute to calculate reagent mass, C₁V₁ dilution, or serial transfer steps."))
-                            .font(.callout).foregroundStyle(.secondary)
+                        ReadableEmptyState(
+                            icon: "scalemass",
+                            title: c.t("尚未执行溶液配液 / 稀释计算", "No Solution Calculation Yet"),
+                            message: c.t("设置参数后点击上方按钮，查看称量质量、母液稀释或梯度移液步骤表。",
+                                         "Configure parameters and click Compute to calculate reagent mass, C₁V₁ dilution, or serial transfer steps.")
+                        )
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m8.solResult.isEmpty {
+                rawJSONDisclosure(m8.solResult)
+            }
         }
     }
 
@@ -856,14 +864,22 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             Text(c.t("纯度提示：", "Purity warnings: ") + warns.joined(separator: " · "))
                                 .font(.callout.bold()).foregroundStyle(.orange)
                         }
-                        rawJSONDisclosure(m8.ndResult)
                     } else {
-                        Text(c.t("输入 NanoDrop A260/A280/A230 或浓度后点击计算，查看纯度警告、摩尔浓度与拷贝数/µL。",
-                                 "Enter NanoDrop A260/A280/A230 or concentration and click Compute for purity warnings, molarity, and copies/µL."))
-                            .font(.callout).foregroundStyle(.secondary)
+                        ReadableEmptyState(
+                            icon: "drop.halffull",
+                            title: c.t("尚未执行 NanoDrop 定量换算", "No NanoDrop Calculation Yet"),
+                            message: c.t("输入 NanoDrop A260/A280/A230 或浓度后点击计算，查看纯度警告、摩尔浓度与拷贝数/µL。",
+                                         "Enter NanoDrop A260/A280/A230 or concentration and click Compute for purity warnings, molarity, and copies/µL.")
+                        )
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m8.ndResult.isEmpty {
+                rawJSONDisclosure(m8.ndResult)
+            }
         }
     }
 
@@ -912,14 +928,22 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                 benchMetric(c.t("涂板 DNA (µg)", "Plated DNA"), String(format: "%.2e µg", m8.culResult["dna_plated_ug"] as? Double ?? 0), .purple)
                             }
                         }
-                        rawJSONDisclosure(m8.culResult)
                     } else {
-                        Text(c.t("设置菌液 OD₆₀₀ 或涂板菌落参数后点击计算，查看稀释方案或转化效率（CFU/µg DNA）。",
-                                 "Enter OD₆₀₀ or colony counts and click Compute for dilution volumes or transformation efficiency (CFU/µg DNA)."))
-                            .font(.callout).foregroundStyle(.secondary)
+                        ReadableEmptyState(
+                            icon: "allergens",
+                            title: c.t("尚未执行菌液 / 转化效率计算", "No Culture / Transformation Calculation Yet"),
+                            message: c.t("设置菌液 OD₆₀₀ 或涂板菌落参数后点击计算，查看稀释方案或转化效率（CFU/µg DNA）。",
+                                         "Enter OD₆₀₀ or colony counts and click Compute for dilution volumes or transformation efficiency (CFU/µg DNA).")
+                        )
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m8.culResult.isEmpty {
+                rawJSONDisclosure(m8.culResult)
+            }
         }
     }
 
@@ -959,14 +983,22 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             benchMetric(c.t("半径", "Radius"), String(format: "%.1f cm", m8.cfgResult["radius_cm"] as? Double ?? 0), .purple)
                         }
                         Text(str(m8.cfgResult, "formula")).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
-                        rawJSONDisclosure(m8.cfgResult)
                     } else {
-                        Text(c.t("选择转子半径并输入 RPM 或 RCF 后点击换算。",
-                                 "Choose rotor radius and enter RPM or RCF, then click Convert."))
-                            .font(.callout).foregroundStyle(.secondary)
+                        ReadableEmptyState(
+                            icon: "arrow.triangle.2.circlepath.circle",
+                            title: c.t("尚未执行离心机 RPM / RCF 换算", "No Centrifuge Conversion Yet"),
+                            message: c.t("选择转子半径并输入 RPM 或 RCF 后点击换算。",
+                                         "Choose rotor radius and enter RPM or RCF, then click Convert.")
+                        )
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m8.cfgResult.isEmpty {
+                rawJSONDisclosure(m8.cfgResult)
+            }
         }
     }
 
@@ -1013,14 +1045,22 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             }.padding(5).background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
                         }
                         Text(str(m8.bufResult, "notes")).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                        rawJSONDisclosure(m8.bufResult)
                     } else {
-                        Text(c.t("选择常用标准缓冲液与配制体积后点击“按体积缩放配方”，支持一键复制称量清单。",
-                                 "Select a standard buffer/media and target volume, then click Scale Recipe."))
-                            .font(.callout).foregroundStyle(.secondary)
+                        ReadableEmptyState(
+                            icon: "flask.fill",
+                            title: c.t("尚未生成缓冲液配制清单", "No Buffer Recipe Scaled Yet"),
+                            message: c.t("选择常用标准缓冲液与配制体积后点击“按体积缩放配方”，支持一键复制称量清单。",
+                                         "Select a standard buffer/media and target volume, then click Scale Recipe.")
+                        )
                     }
                 }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m8.bufResult.isEmpty {
+                rawJSONDisclosure(m8.bufResult)
+            }
         }
     }
 

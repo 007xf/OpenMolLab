@@ -210,28 +210,34 @@ enum M7SubTab: String, CaseIterable, Identifiable {
         let islands = m7.cpgResult["islands"] as? [Object] ?? []
         let bsCands = m7.bsPrimerResult["candidates"] as? [Object] ?? []
         let bsWarns = m7.bsPrimerResult["warnings"] as? [String] ?? []
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                if !m7.cpgResult.isEmpty { epiCpgSection(islands) }
-                if !m7.bisulfiteResult.isEmpty { epiBisulfiteSection }
-                if !m7.bsPrimerResult.isEmpty { epiPrimersSection(bsCands: bsCands, bsWarns: bsWarns) }
-                if m7.cpgResult.isEmpty && m7.bisulfiteResult.isEmpty && m7.bsPrimerResult.isEmpty {
-                    ReadableEmptyState(
-                        icon: "chart.bar.xaxis",
-                        title: c.t("尚未运行表观遗传 CpG / 亚硫酸氢盐分析", "No Epigenetics Analysis Yet"),
-                        message: c.t("点击上方“载入 CpG 示例”后运行 CpG 岛检测、亚硫酸氢盐转化或 BSP/MSP 引物设计。",
-                                     "Click Demo CpG above to run CpG island detection, bisulfite conversion, or BSP/MSP primer design.")
-                    )
+        let hasData = !m7.cpgResult.isEmpty || !m7.bisulfiteResult.isEmpty || !m7.bsPrimerResult.isEmpty
+        return VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !m7.cpgResult.isEmpty { epiCpgSection(islands) }
+                    if !m7.bisulfiteResult.isEmpty { epiBisulfiteSection }
+                    if !m7.bsPrimerResult.isEmpty { epiPrimersSection(bsCands: bsCands, bsWarns: bsWarns) }
+                    if !hasData {
+                        ReadableEmptyState(
+                            icon: "chart.bar.xaxis",
+                            title: c.t("尚未运行表观遗传 CpG / 亚硫酸氢盐分析", "No Epigenetics Analysis Yet"),
+                            message: c.t("点击上方“载入 CpG 示例”后运行 CpG 岛检测、亚硫酸氢盐转化或 BSP/MSP 引物设计。",
+                                         "Click Demo CpG above to run CpG island detection, bisulfite conversion, or BSP/MSP primer design.")
+                        )
+                    }
                 }
-                if !m7.cpgResult.isEmpty || !m7.bsPrimerResult.isEmpty {
-                    RawJSONDisclosure(c: c, rawText: pretty(m7.bsPrimerResult.isEmpty ? m7.cpgResult : m7.bsPrimerResult))
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if hasData {
+                let rawObj = !m7.bsPrimerResult.isEmpty ? m7.bsPrimerResult : (!m7.cpgResult.isEmpty ? m7.cpgResult : m7.bisulfiteResult)
+                RawJSONDisclosure(c: c, rawText: pretty(rawObj))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
     }
 
     @ViewBuilder private func epiCpgSection(_ islands: [Object]) -> some View {
@@ -421,15 +427,17 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                                          "Choose LAMP or RPA mode and click Design to view complete 6-primer sets or RPA 30–35 nt primers + exo probe.")
                         )
                     }
-                    if !m7.lampResult.isEmpty || !m7.rpaResult.isEmpty {
-                        RawJSONDisclosure(c: c, rawText: pretty(m7.isoMode == "lamp" ? m7.lampResult : m7.rpaResult))
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
+                .padding(8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            let activeIsoRes = m7.isoMode == "lamp" ? m7.lampResult : m7.rpaResult
+            if !activeIsoRes.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(activeIsoRes))
+            }
         }
     }
 
@@ -510,15 +518,17 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                             message: c.t("点击“示例”或留空使用当前序列，点击“评估翻译起始”查看原核 RBS (ΔG_total) 强度与真核 Kozak 序列打分。",
                                          "Click Demo or use the active sequence, then click Evaluate to score prokaryotic RBS and eukaryotic Kozak initiation.")
                         )
-                    } else {
-                        RawJSONDisclosure(c: c, rawText: pretty(m7.transResult))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
+                .padding(8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m7.transResult.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(m7.transResult))
+            }
         }
     }
 
@@ -606,8 +616,6 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                                 }
                             }.padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                         }
-
-                        RawJSONDisclosure(c: c, rawText: pretty(m7.ivtResult))
                     } else {
                         ReadableEmptyState(
                             icon: "waveform.and.magnifyingglass",
@@ -618,10 +626,14 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
+                .padding(8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m7.ivtResult.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(m7.ivtResult))
+            }
         }
     }
 
@@ -673,34 +685,40 @@ enum M7SubTab: String, CaseIterable, Identifiable {
     private var sirnaResultsScrollView: some View {
         let cands = m7.siResult["candidates"] as? [Object] ?? []
         let otSumm = m7.siResult["off_target_summary"] as? Object ?? [:]
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                if !m7.siResult.isEmpty {
-                    HStack(spacing: 8) {
-                        metricPill(c.t("候选靶点", "Candidates"), "\(num(m7.siResult, "candidate_count"))")
-                        metricPill(c.t("过滤 Pol III TTTT", "Filtered TTTT"), "\(num(m7.siResult, "filtered_pol3_terminator_count"))")
-                        if otSumm["screened"] as? Bool == true {
-                            metricPill("BLAST+ Off-Target", str(otSumm, "engine"), color: .blue)
+        return VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !m7.siResult.isEmpty {
+                        HStack(spacing: 8) {
+                            metricPill(c.t("候选靶点", "Candidates"), "\(num(m7.siResult, "candidate_count"))")
+                            metricPill(c.t("过滤 Pol III TTTT", "Filtered TTTT"), "\(num(m7.siResult, "filtered_pol3_terminator_count"))")
+                            if otSumm["screened"] as? Bool == true {
+                                metricPill("BLAST+ Off-Target", str(otSumm, "engine"), color: .blue)
+                            }
                         }
+                        ForEach(Array(cands.prefix(10).enumerated()), id: \.offset) { _, cand in
+                            sirnaCandidateCard(cand)
+                        }
+                    } else {
+                        ReadableEmptyState(
+                            icon: "scissors.badge.ellipsis",
+                            title: c.t("尚未设计 siRNA / shRNA", "No siRNA / shRNA Candidates Yet"),
+                            message: c.t("留空使用当前序列或粘贴目标 mRNA，点击“设计 siRNA/shRNA”获取 Reynolds/Ui-Tei 排序候选与克隆寡核苷酸对。",
+                                         "Leave blank for the active sequence or paste target mRNA, then click Design for Reynolds/Ui-Tei ranked siRNA/shRNA candidates.")
+                        )
                     }
-                    ForEach(Array(cands.prefix(10).enumerated()), id: \.offset) { _, cand in
-                        sirnaCandidateCard(cand)
-                    }
-                    RawJSONDisclosure(c: c, rawText: pretty(m7.siResult))
-                } else {
-                    ReadableEmptyState(
-                        icon: "scissors.badge.ellipsis",
-                        title: c.t("尚未设计 siRNA / shRNA", "No siRNA / shRNA Candidates Yet"),
-                        message: c.t("留空使用当前序列或粘贴目标 mRNA，点击“设计 siRNA/shRNA”获取 Reynolds/Ui-Tei 排序候选与克隆寡核苷酸对。",
-                                     "Leave blank for the active sequence or paste target mRNA, then click Design for Reynolds/Ui-Tei ranked siRNA/shRNA candidates.")
-                    )
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !m7.siResult.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(m7.siResult))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
     }
 
     private func sirnaCandidateCard(_ cand: Object) -> some View {

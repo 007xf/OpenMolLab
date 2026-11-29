@@ -269,7 +269,7 @@ import SwiftUI
             }
             TextEditor(text: $wp.consensusText)
                 .font(.system(.callout, design: .monospaced))
-                .frame(height: 95)
+                .frame(height: 126)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
             HStack(spacing: 8) {
                 TextField(c.t("归档名称（可选）", "Archive label (optional)"), text: $wp.archiveLabel).frame(width: 220)
@@ -293,9 +293,11 @@ import SwiftUI
                     )
                 } else {
                     WholePlasmidSummaryView(c: c, res: wp.result)
-                    RawJSONDisclosure(c: c, rawText: pretty(wp.result))
-                        .padding(.top, 6)
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !wp.result.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(wp.result))
             }
         }.padding(14).frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 640, alignment: .topLeading).clipped()
     }
@@ -715,10 +717,12 @@ struct IsoformDraftItem: Identifiable {
                             }
                             .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                         }
-
-                        RawJSONDisclosure(c: c, rawText: pretty(iso.result))
                     }
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !iso.result.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(iso.result))
             }
         }
     }

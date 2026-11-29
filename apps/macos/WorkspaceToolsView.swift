@@ -177,7 +177,7 @@ import SwiftUI
                     }.frame(width: 132)
                 }
             } else {
-                TextEditor(text: $diff.leftRaw).font(.system(.callout, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
+                TextEditor(text: $diff.leftRaw).font(.system(.callout, design: .monospaced)).frame(height: 84).border(.secondary.opacity(0.3))
             }
         }
         .padding(8).frame(maxWidth: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -213,7 +213,7 @@ import SwiftUI
                     }.frame(width: 132)
                 }
             } else {
-                TextEditor(text: $diff.rightRaw).font(.system(.callout, design: .monospaced)).frame(height: 54).border(.secondary.opacity(0.3))
+                TextEditor(text: $diff.rightRaw).font(.system(.callout, design: .monospaced)).frame(height: 84).border(.secondary.opacity(0.3))
             }
         }
         .padding(8).frame(maxWidth: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -249,9 +249,12 @@ import SwiftUI
                     }
                     Divider()
                     diffBlocksList(shownBlocks, totalCount: allBlocks.count)
-                    RawJSONDisclosure(c: c, rawText: pretty(res))
                 }
                 .padding(4)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !res.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(res))
             }
         }
     }

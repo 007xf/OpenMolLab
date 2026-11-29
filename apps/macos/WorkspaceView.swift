@@ -857,22 +857,27 @@ import SwiftUI
 
     var body: some View {
         let feats = nav.sequence["features"] as? [Object] ?? []
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                if feats.isEmpty {
-                    Text(c.t("当前序列暂无特征注释（可点击下方“自动注释”或“编辑特征”添加）。",
-                             "No feature annotations yet (click Auto-Annotate or Edit Features below)."))
-                        .font(.callout).foregroundStyle(.secondary).padding(6)
-                } else {
-                    ForEach(Array(feats.prefix(80).enumerated()), id: \.offset) { idx, f in
-                        annotationRow(idx: idx, f: f)
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if feats.isEmpty {
+                        Text(c.t("当前序列暂无特征注释（可点击下方“自动注释”或“编辑特征”添加）。",
+                                 "No feature annotations yet (click Auto-Annotate or Edit Features below)."))
+                            .font(.callout).foregroundStyle(.secondary).padding(6)
+                    } else {
+                        ForEach(Array(feats.prefix(80).enumerated()), id: \.offset) { idx, f in
+                            annotationRow(idx: idx, f: f)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
+            }.frame(height: 120)
+
+            if !ed.details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 RawJSONDisclosure(c: c, rawText: ed.details)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(4)
-        }.frame(height: 120)
+        }
     }
 
     private func annotationRow(idx: Int, f: Object) -> some View {
@@ -913,37 +918,46 @@ import SwiftUI
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 7) {
-                if d.selection.isEmpty && d.reviewResults.isEmpty && d.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    ReadableEmptyState(
-                        icon: "checklist",
-                        title: c.t("尚未生成引物分析摘要", "No Primer Analysis Yet"),
-                        message: c.t("点击上方“自由设计”生成候选引物对，选择任一候选后即可运行热力学、模板 PCR 模拟或 BLAST 特异性检查。",
-                                     "Click Design Primers above, pick a candidate pair, and run Thermo, PCR Sim, or BLAST Specificity."),
-                        minHeight: 90
-                    )
-                } else {
-                    if !d.selection.isEmpty {
-                        selectedPairCard
+        let isEmptyState = d.selection.isEmpty && d.reviewResults.isEmpty && d.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 7) {
+                    if isEmptyState {
+                        ReadableEmptyState(
+                            icon: "checklist",
+                            title: c.t("尚未生成引物分析摘要", "No Primer Analysis Yet"),
+                            message: c.t("点击上方“自由设计”生成候选引物对，选择任一候选后即可运行热力学、模板 PCR 模拟或 BLAST 特异性检查。",
+                                         "Click Design Primers above, pick a candidate pair, and run Thermo, PCR Sim, or BLAST Specificity."),
+                            minHeight: 90
+                        )
+                    } else {
+                        if !d.selection.isEmpty {
+                            selectedPairCard
+                        }
+                        if let th = d.reviewResults["thermo"] {
+                            thermoReviewCard(th)
+                        }
+                        if let pcr = d.reviewResults["pcr"] {
+                            pcrReviewCard(pcr)
+                        }
+                        if let sp = d.reviewResults["specificity"] {
+                            specificityReviewCard(sp)
+                        }
+                        if d.selection.isEmpty && d.reviewResults.isEmpty && !d.output.isEmpty {
+                            parsedGenericOutputCard
+                        }
                     }
-                    if let th = d.reviewResults["thermo"] {
-                        thermoReviewCard(th)
-                    }
-                    if let pcr = d.reviewResults["pcr"] {
-                        pcrReviewCard(pcr)
-                    }
-                    if let sp = d.reviewResults["specificity"] {
-                        specificityReviewCard(sp)
-                    }
-                    if d.selection.isEmpty && d.reviewResults.isEmpty && !d.output.isEmpty {
-                        parsedGenericOutputCard
-                    }
-                    RawJSONDisclosure(c: c, rawText: d.output)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(7)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if !isEmptyState && !d.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                RawJSONDisclosure(c: c, rawText: d.output)
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 4)
+            }
         }
     }
 

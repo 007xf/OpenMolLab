@@ -312,7 +312,6 @@ enum StudioTab: String, CaseIterable, Identifiable {
                 }
             }
             ThermoStructuredView(c: c, thermo: s.thermoResult, pcr: s.pcrResult, rawText: s.thermoOutput)
-                .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         }
     }
 

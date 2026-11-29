@@ -37,7 +37,8 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            .padding(.top, 4)
+            .padding(.top, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -113,9 +114,11 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
     let rawText: String
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if !thermo.isEmpty {
+        let hasData = !thermo.isEmpty || !pcr.isEmpty
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !thermo.isEmpty {
                     let oligos = thermo["oligos"] as? Object ?? [:]
                     let eng = thermo["engine"] as? Object ?? [:]
                     let hetero = thermo["heterodimer"] as? Object
@@ -252,11 +255,16 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                      "Enter primers and click Compute Thermo or Simulate PCR to view structured metrics and ASCII base-pairing diagrams.")
                     )
                 }
-
-                RawJSONDisclosure(c: c, rawText: rawText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+            .padding(8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+        if hasData && !rawText.isEmpty {
+            RawJSONDisclosure(c: c, rawText: rawText)
+        }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -309,9 +317,11 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if !codon.isEmpty {
+        let hasData = !codon.isEmpty || !synth.isEmpty
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !codon.isEmpty {
                     let ba = codon["before_after"] as? Object ?? [:]
                     let caiBA = ba["cai"] as? Object ?? [:]
                     let hp = codon["five_prime_hairpin"] as? Object ?? [:]
@@ -438,11 +448,16 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                      "Enter a protein or DNA CDS and click Optimize to view CAI/5′ hairpin cards, a 50 bp sliding-window GC% chart, and the constraint report.")
                     )
                 }
-
-                RawJSONDisclosure(c: c, rawText: rawText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+            .padding(8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+        if hasData && !rawText.isEmpty {
+            RawJSONDisclosure(c: c, rawText: rawText)
+        }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -592,10 +607,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         let msaObj = (res["msa"] as? Object) ?? res
         let alignedSeqs = msaObj["aligned_sequences"] as? [Object] ?? []
         let blocks = msaObj["conserved_blocks"] as? [Object] ?? []
-        let consStr = str(msaObj, "consensus_majority")
+        let rawMaj = str(msaObj, "consensus_majority")
+        let consStr = rawMaj.isEmpty ? str(msaObj, "consensus_iupac") : rawMaj
         let alnLen = num(msaObj, "alignment_length")
-        let primersObj = res["primers"] as? Object
+        let primersObj = (res["design"] as? Object) ?? (res["primers"] as? Object)
         let cands = primersObj?["candidates"] as? [Object] ?? []
+        let hasData = !alignedSeqs.isEmpty || alnLen > 0 || !blocks.isEmpty || !cands.isEmpty
 
         let consFlags = buildConservedFlags(blocks: blocks, alnLen: alnLen)
         let consChars = Array(consStr)
@@ -603,97 +620,106 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         let blockWidth = 60
         let blockOffsets = Array(stride(from: 0, to: min(alnLen, 1200), by: blockWidth))
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if !alignedSeqs.isEmpty {
-                    let idPct = (msaObj["overall_identity_fraction"] as? Double).map { String(format: "%.1f%%", $0 * 100) } ?? "—"
-                    HStack(spacing: 8) {
-                        KpiCard(title: c.t("比对引擎", "Engine"), value: str(msaObj, "engine_used").uppercased(), tint: .indigo)
-                        KpiCard(title: c.t("序列数 / 长度", "Seqs / Len"), value: "\(num(msaObj, "sequence_count")) · \(alnLen) bp")
-                        KpiCard(title: c.t("整体一致率", "Identity"), value: idPct, tint: .green)
-                        KpiCard(title: c.t("保守区 / 变异位点", "Conserved / Vars"), value: "\(blocks.count) / \(num(msaObj, "variant_site_count"))", tint: .teal)
-                        Spacer()
-                    }
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if hasData {
+                        let idPct = (msaObj["overall_identity_fraction"] as? Double).map { String(format: "%.1f%%", $0 * 100) } ?? "—"
+                        HStack(spacing: 8) {
+                            KpiCard(title: c.t("比对引擎", "Engine"), value: str(msaObj, "engine_used").uppercased(), tint: .indigo)
+                            KpiCard(title: c.t("序列数 / 长度", "Seqs / Len"), value: "\(num(msaObj, "sequence_count")) · \(alnLen) bp")
+                            KpiCard(title: c.t("整体一致率", "Identity"), value: idPct, tint: .green)
+                            KpiCard(title: c.t("保守区 / 变异位点", "Conserved / Vars"), value: "\(blocks.count) / \(num(msaObj, "variant_site_count"))", tint: .teal)
+                            Spacer()
+                        }
 
-                    if !blocks.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                Text(c.t("保守区段：", "Conserved blocks:")).font(.callout.bold()).foregroundStyle(.teal)
-                                ForEach(Array(blocks.prefix(20).enumerated()), id: \.offset) { idx, b in
-                                    Text("#\(idx + 1) [\(num(b, "start"))–\(num(b, "end"))] \(num(b, "length_bp")) bp")
-                                        .font(.system(.subheadline, design: .monospaced))
-                                        .padding(.horizontal, 7).padding(.vertical, 2.5)
-                                        .background(Color.teal.opacity(0.16), in: Capsule())
+                        if !blocks.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    Text(c.t("保守区段：", "Conserved blocks:")).font(.callout.bold()).foregroundStyle(.teal)
+                                    ForEach(Array(blocks.prefix(20).enumerated()), id: \.offset) { idx, b in
+                                        Text("#\(idx + 1) [\(num(b, "start"))–\(num(b, "end"))] \(num(b, "length_bp")) bp")
+                                            .font(.system(.subheadline, design: .monospaced))
+                                            .padding(.horizontal, 7).padding(.vertical, 2.5)
+                                            .background(Color.teal.opacity(0.16), in: Capsule())
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(c.t("彩色碱基对齐矩阵（浅青底=保守区 · A绿 C蓝 G橙 T红）", "Color-Coded Alignment Matrix (Teal tint = Conserved · A/C/G/T)")).font(.callout.bold())
-                            Spacer()
-                            if alnLen > 1200 {
-                                Text(c.t("展示前 1,200 列", "Showing first 1,200 cols")).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                        ForEach(blockOffsets, id: \.self) { offset in
-                            let end = min(offset + blockWidth, alnLen)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(String(repeating: " ", count: 14) + "\(offset)–\(end)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
-                                    ForEach(Array(rowChars.enumerated()), id: \.offset) { _, row in
-                                        let paddedName = String(row.name.prefix(12)).padding(toLength: 13, withPad: " ", startingAt: 0)
-                                        if end <= row.chars.count {
-                                            Text(AttributedString(paddedName + " ") + styledAlignedSlice(row.chars[offset..<end], conservedFlags: consFlags[offset..<end]))
-                                                .font(.system(size: 12.5, design: .monospaced))
+                        if !rowChars.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text(c.t("彩色碱基对齐矩阵（浅青底=保守区 · A绿 C蓝 G橙 T红）", "Color-Coded Alignment Matrix (Teal tint = Conserved · A/C/G/T)")).font(.callout.bold())
+                                    Spacer()
+                                    if alnLen > 1200 {
+                                        Text(c.t("展示前 1,200 列", "Showing first 1,200 cols")).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }
+                                ForEach(blockOffsets, id: \.self) { offset in
+                                    let end = min(offset + blockWidth, alnLen)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(String(repeating: " ", count: 14) + "\(offset)–\(end)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                                            ForEach(Array(rowChars.enumerated()), id: \.offset) { _, row in
+                                                let paddedName = String(row.name.prefix(12)).padding(toLength: 13, withPad: " ", startingAt: 0)
+                                                if end <= row.chars.count {
+                                                    Text(AttributedString(paddedName + " ") + styledAlignedSlice(row.chars[offset..<end], conservedFlags: consFlags[offset..<end]))
+                                                        .font(.system(size: 12.5, design: .monospaced))
+                                                }
+                                            }
+                                            if end <= consChars.count {
+                                                let stars = String((offset..<end).map { consFlags[$0] ? Character("*") : Character("·") })
+                                                Text("Consensus     " + String(consChars[offset..<end]))
+                                                    .font(.system(size: 12.5, weight: .bold, design: .monospaced)).foregroundStyle(.primary)
+                                                Text("Conserved     " + stars)
+                                                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(.teal)
+                                            }
                                         }
                                     }
-                                    if end <= consChars.count {
-                                        let stars = String((offset..<end).map { consFlags[$0] ? Character("*") : Character("·") })
-                                        Text("Consensus     " + String(consChars[offset..<end]))
-                                            .font(.system(size: 12.5, weight: .bold, design: .monospaced)).foregroundStyle(.primary)
-                                        Text("Conserved     " + stars)
-                                            .font(.system(size: 12, design: .monospaced)).foregroundStyle(.teal)
-                                    }
+                                    .textSelection(.enabled)
+                                    .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                                 }
                             }
-                            .textSelection(.enabled)
-                            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                         }
-                    }
 
-                    if !cands.isEmpty {
-                        Text(c.t("保守区通用引物候选（\(cands.count) 对）", "Universal Conserved Primer Candidates (\(cands.count))")).font(.headline)
-                        ForEach(Array(cands.prefix(10).enumerated()), id: \.offset) { idx, pair in
-                            let f = pair["forward"] as? Object ?? [:], r = pair["reverse"] as? Object ?? [:]
-                            HStack {
-                                Text("#\(idx + 1)").font(.callout.bold()).frame(width: 32)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("F: \(str(f, "sequence")) (Tm \(fmtD(f["tm_c"], "%.1f"))°C)").font(.system(.callout, design: .monospaced))
-                                    Text("R: \(str(r, "sequence")) (Tm \(fmtD(r["tm_c"], "%.1f"))°C) · \(num(pair, "product_length")) bp").font(.system(.callout, design: .monospaced))
-                                }
-                                Spacer()
-                                Button(c.t("复制", "Copy")) {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString("F: \(str(f, "sequence"))\nR: \(str(r, "sequence"))", forType: .string)
-                                }.controlSize(.small)
-                            }.padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                        if !cands.isEmpty {
+                            Text(c.t("保守区通用引物候选（\(cands.count) 对）", "Universal Conserved Primer Candidates (\(cands.count))")).font(.headline)
+                            ForEach(Array(cands.prefix(10).enumerated()), id: \.offset) { idx, pair in
+                                let f = pair["forward"] as? Object ?? [:], r = pair["reverse"] as? Object ?? [:]
+                                HStack {
+                                    Text("#\(idx + 1)").font(.callout.bold()).frame(width: 32)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("F: \(str(f, "sequence")) (Tm \(fmtD(f["tm_c"], "%.1f"))°C)").font(.system(.callout, design: .monospaced))
+                                        Text("R: \(str(r, "sequence")) (Tm \(fmtD(r["tm_c"], "%.1f"))°C) · \(num(pair, "product_length")) bp").font(.system(.callout, design: .monospaced))
+                                    }
+                                    Spacer()
+                                    Button(c.t("复制", "Copy")) {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString("F: \(str(f, "sequence"))\nR: \(str(r, "sequence"))", forType: .string)
+                                    }.controlSize(.small)
+                                }.padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                            }
                         }
+                    } else {
+                        ReadableEmptyState(
+                            icon: "align.horizontal.left",
+                            title: c.t("尚未执行多序列比对", "No Multiple Sequence Alignment Yet"),
+                            message: c.t("输入至少 2 条同源序列后点击运行，将展示彩色碱基对齐矩阵、保守区高亮与通用简并/保守引物候选。",
+                                         "Enter at least 2 homologous sequences and run MSA to view the color-coded alignment matrix and conserved highlights.")
+                        )
                     }
-                } else {
-                    ReadableEmptyState(
-                        icon: "align.horizontal.left",
-                        title: c.t("尚未执行多序列比对", "No Multiple Sequence Alignment Yet"),
-                        message: c.t("输入至少 2 条同源序列后点击运行，将展示彩色碱基对齐矩阵、保守区高亮与通用简并/保守引物候选。",
-                                     "Enter at least 2 homologous sequences and run MSA to view the color-coded alignment matrix and conserved highlights.")
-                    )
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if hasData && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -736,25 +762,33 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         let flagged = res["flagged_interactions"] as? [Object] ?? []
         let pools = res["pools"] as? [Object] ?? []
         let matrixData = buildDimerMatrix(interactions)
+        let hasData = !interactions.isEmpty || !pools.isEmpty
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if !interactions.isEmpty {
-                    dimerHeatmapSection(cappedKeys: matrixData.keys, matrix: matrixData.matrix, flagged: flagged)
-                } else if !pools.isEmpty {
-                    poolsSection(pools)
-                } else {
-                    ReadableEmptyState(
-                        icon: "square.grid.3x3.fill",
-                        title: c.t("尚未生成交叉二聚体矩阵或多重分池", "No Multiplex Analysis Yet"),
-                        message: c.t("勾选至少 2 对引物运行“二聚体检查”或“SADDLE 多池拆分”，或对当前序列生成平铺多重面板。",
-                                     "Select ≥2 pairs for Cross-Dimer Heatmap / SADDLE Split, or click Tiled Panel on the active sequence.")
-                    )
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !interactions.isEmpty {
+                        dimerHeatmapSection(cappedKeys: matrixData.keys, matrix: matrixData.matrix, flagged: flagged)
+                    } else if !pools.isEmpty {
+                        poolsSection(pools)
+                    } else {
+                        ReadableEmptyState(
+                            icon: "square.grid.3x3.fill",
+                            title: c.t("尚未生成交叉二聚体矩阵或多重分池", "No Multiplex Analysis Yet"),
+                            message: c.t("勾选至少 2 对引物运行“二聚体检查”或“SADDLE 多池拆分”，或对当前序列生成平铺多重面板。",
+                                         "Select ≥2 pairs for Cross-Dimer Heatmap / SADDLE Split, or click Tiled Panel on the active sequence.")
+                        )
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if hasData && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -892,10 +926,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         let overhangs = res["overhangs"] as? [String] ?? (res["selected_overhangs"] as? [String] ?? [])
         let frameCheck = res["reading_frame_check"] as? Object
         let protEff = res["protein_effect"] as? Object
+        let hasData = !res.isEmpty
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if !res.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if hasData {
                     HStack(spacing: 8) {
                         let rawMethod = str(res, "method")
                         KpiCard(title: c.t("方法", "Method"), value: friendlyCloningMethod(rawMethod, c.lang), tint: .indigo, helpText: rawMethod.isEmpty ? "Cloning" : rawMethod)
@@ -977,10 +1013,16 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                      "Configure parts or edit locus and click Design to view structured primer tables, ligation fidelity, and frame verification.")
                     )
                 }
-                RawJSONDisclosure(c: c, rawText: rawText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+            .padding(8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+        if hasData && !rawText.isEmpty {
+            RawJSONDisclosure(c: c, rawText: rawText)
+        }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -995,28 +1037,40 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
     let rawText: String
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if mode == "pcr", let mm = res["master_mix_table"] as? [Object] {
-                    pcrSection(mm)
-                } else if mode == "assembly", let dnaRows = res["dna_components"] as? [Object] {
-                    assemblySection(dnaRows)
-                } else if mode == "oligos", let oligos = res["oligos"] as? [Object] {
-                    oligosSection(oligos)
-                } else if mode == "plate", let wells = res["wells"] as? [Object] {
-                    plateSection(wells)
-                } else {
-                    ReadableEmptyState(
-                        icon: "flask",
-                        title: c.t("尚未计算湿实验配液方案", "No Wet-Lab Calculation Yet"),
-                        message: c.t("配置上方反应体系参数后点击计算，将展示清晰的加样体积表、热循环程序、引物复溶体积或 96/384 孔板排布表。",
-                                     "Configure parameters and click Compute to view structured pipetting tables, cycling programs, or plate maps.")
-                    )
+        let hasData = (mode == "pcr" && res["master_mix_table"] is [Object])
+            || (mode == "assembly" && res["dna_components"] is [Object])
+            || (mode == "oligos" && res["oligos"] is [Object])
+            || (mode == "plate" && res["wells"] is [Object])
+
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if mode == "pcr", let mm = res["master_mix_table"] as? [Object] {
+                        pcrSection(mm)
+                    } else if mode == "assembly", let dnaRows = res["dna_components"] as? [Object] {
+                        assemblySection(dnaRows)
+                    } else if mode == "oligos", let oligos = res["oligos"] as? [Object] {
+                        oligosSection(oligos)
+                    } else if mode == "plate", let wells = res["wells"] as? [Object] {
+                        plateSection(wells)
+                    } else {
+                        ReadableEmptyState(
+                            icon: "flask",
+                            title: c.t("尚未计算湿实验配液方案", "No Wet-Lab Calculation Yet"),
+                            message: c.t("配置上方反应体系参数后点击计算，将展示清晰的加样体积表、热循环程序、引物复溶体积或 96/384 孔板排布表。",
+                                         "Configure parameters and click Compute to view structured pipetting tables, cycling programs, or plate maps.")
+                        )
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if hasData && !rawText.isEmpty {
                 RawJSONDisclosure(c: c, rawText: rawText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

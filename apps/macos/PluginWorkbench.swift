@@ -119,7 +119,6 @@ import UniformTypeIdentifiers
                                 .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
                             }
                         }
-                        RawJSONDisclosure(c: c, rawText: pretty(state.result))
                     } else if !state.capabilities.isEmpty {
                         let ops = state.capabilities["operations"] as? [String] ?? []
                         Text(c.t("支持的声明式安全表操作", "Supported Declarative Table Operations"))
@@ -138,7 +137,6 @@ import UniformTypeIdentifiers
                         Text(c.t("点击上方“使用合成示例”快速体验，或导入本地插件 JSON 与数据表 JSON 后点击“预览并运行…”。",
                                  "Click Load Synthetic Example above, or choose your plugin manifest and table JSON, then click Preview & Run."))
                             .font(.callout).foregroundStyle(.secondary)
-                        RawJSONDisclosure(c: c, rawText: pretty(state.capabilities))
                     } else {
                         ReadableEmptyState(
                             icon: "puzzlepiece.extension",
@@ -149,7 +147,13 @@ import UniformTypeIdentifiers
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+
+            if !state.result.isEmpty || !state.capabilities.isEmpty {
+                RawJSONDisclosure(c: c, rawText: pretty(state.result.isEmpty ? state.capabilities : state.result))
+            }
             Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }.padding(14).frame(minWidth: 660, idealWidth: 740, minHeight: 420, idealHeight: 460, alignment: .topLeading).clipped()
         .onAppear { c.work(c.t("读取插件能力", "Load plugin capabilities")) { state.capabilities = try await c.api("/safe-plugins/capabilities") } }
