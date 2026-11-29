@@ -17,7 +17,7 @@
      - **8 项专业引物工作流与手工微调（`WorkflowSubMode` 8 个子模式：`primer_workflows.py` 7 项［9 条路由］+ `isoform_pcr.py` 1 项）**：其中手工微调采用 Primer Premier 6 风格，支持 **「单侧微调 / 双侧联动 F+R」** 双序列条实时滑移与 `±1 bp` 伸缩、实时显示产物长度 / Pair ΔTm / 异二聚体 ΔG / 推荐退火 Ta、多步撤销（Undo）与一键还原（Reset）、两阶段确定性本地智能体一键调优（F/R 均可单独调优）、反配对候选一键载入双侧微调，以及**一键存入项目引物库**。
      - **实验方案中心、待办与实测闭环 (`⌘5`)**：实时读取 AI CLI / MCP / 自动流水线写入本地 SQLite 的全套实验方案，内置极简按阶段分组、持久化勾选的 **实验待办清单（To-Do Checklist）**，支持将任意待办项**关联至项目已归档的 Sanger / 全质粒 / qPCR 实测记录**（并在 HTML/Markdown/CSV 导出中自动带出验证徽章），支持 App 内**零浏览器原生分页打印与直接导出 PDF**，以及 `.zip` 完整分发包、HTML、Markdown、JSON、引物 CSV、配液 CSV、孔板 CSV、Opentrons CSV 与 To-Do HTML/MD/CSV。
      - **全应用可读化与视觉规范**：全部视图统一采用结构化展示与共享 `RawJSONDisclosure`（带一键复制 JSON），空状态统一使用 `ReadableEmptyState`，设计工作台右上角「演示」菜单支持一键填充或清空演示结果；全应用 KPI 指标卡统一固定高度、并排二级结构框等高等宽；密码子约束求解报告可读化展示，配备 80 ms 极速原生无焦点悬浮提示 `InstantTooltipController`（全局 `NSInitialToolTipDelay = 150` ms）。
-   - **零成本离线 DMG 打包**：`tools/build-dmg.sh "OpenMolLab 0.13.1 Dev.app" /tmp/OpenMolLab-0.13.1-arm64.dmg`（基于系统内置 `hdiutil` 生成 UDZO 压缩 DMG，内含 `.app`、`/Applications` 软链与中英双语 `README-FIRST-OPEN.txt`，全程采用开源 `ad-hoc` 签名，不使用付费 Apple Developer ID 签名或公证）。
+   - **零成本离线 DMG 打包**：`tools/build-dmg.sh "OpenMolLab 0.13.1 Dev.app" /tmp/OpenMolLab-0.13.1-arm64.dmg`（基于系统内置 `hdiutil` 生成 UDZO 压缩 DMG，内含 `.app`、`/Applications` 软链、中英双语 `README-FIRST-OPEN.txt`、`LICENSE-GPL-3.0.txt`、`LICENSE-MIT-SOURCE.txt`、`THIRD_PARTY_NOTICES.md` 与双语 `LICENSE-DISTRIBUTION-NOTICE.txt`，全程采用开源 `ad-hoc` 签名，不使用付费 Apple Developer ID 签名或公证）。
    - **本地 MCP Server（`89` 工具 + `1` 静态资源 + `9` 资源模板 + `5` SOP Prompts，JSON-RPC 2.0 over stdio）**：`tools/openmollab-mcp`（直接 `exec` 委托至 `tools/openmollab-local mcp "$@"`，自动优先使用 `0.13.1 Dev.app` 内嵌 Python 3.13 运行时；含 `compose_experiment_plan`、`update_plan_todo`（支持 `linked_evidence_run_id` / `clear_evidence_link`）、`optimize_manual_primer`、`run_pipeline` 等）。
    - **主终端工作流与全模块自由设计 CLI（`design-contract` `78` 个契约命令，含提案审阅共 `80` 个设计命令）**：`tools/openmollab-local`（含 `plan compose/from-pipeline/create/list/get/export/delete/actions/todo-toggle[--evidence-run-id|--unlink-evidence]/todo-add`、`optimize-primer`、`primer-pairs`、`sanger-trace`、`qpcr-analyze`、`environment`、`doctor`、`workflow` 等；离线脚本 `tools/openmollab-ai` 需使用打包 Python 运行时调用）。
 3. 改动源码前先跑下方快速验证；所有 QA 与测试输出写入 `/tmp` 新建临时目录并在验收后清理，**不要**污染 `~/.local/share/openmollab-dev-*` 或在 `services/api/` 内遗留 `.venv`。
@@ -83,16 +83,15 @@ rm -rf "$qa"
   - `ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/openmollab-ai`：**0 错误**；
   - `mypy openmollab`（全部 **69** 个 Python 源码文件）：**0 错误、0 `# type: ignore`**；
   - Swift 5 `xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors`（全部 **28** 个 Swift 文件，冷缓存）：**0 告警、0 错误**；
-  - 完整 `pytest -q`（含 14 项架构契约守卫 + `test_r5_baseline.py` + `test_optional_engines.py` + `test_experiment_plans.py`（含 To-Do↔实测归档闭环全链路）+ `test_m3_extensions.py` + `test_pipelines.py` + `test_m5_distribution.py` + 真实 `Primer3 2.6.1`、`BLAST+ 2.17.0+`、`MAFFT v7.526`、`cryptography 46.0.7`）：**289/289 全部通过**（0 失败、0 跳过）；
-  - `services/api/scripts/smoke_backend.py`：**`"status": "ok"`**；`tools/build-source-archive.py`：**199 源文件归档完整性 PASS**；`openapi.json`：**155 条路径与在线应用字节级一致**；
+  - 完整 `pytest -q`（含 14 项架构契约守卫 + `test_r5_baseline.py` + `test_optional_engines.py` + `test_experiment_plans.py`（含 To-Do↔实测归档闭环全链路）+ `test_m3_extensions.py` + `test_pipelines.py` + `test_m5_distribution.py` + 真实 `Primer3 2.6.1`、`BLAST+ 2.17.0+`、`MAFFT v7.526`、`cryptography 46.0.7`）：**290/290 全部通过**（0 失败、0 跳过）；
+  - `services/api/scripts/smoke_backend.py`：**`"status": "ok"`**；`tools/build-source-archive.py`：**202 源文件归档完整性 PASS**；`openapi.json`：**155 条路径与在线应用字节级一致**；
   - **`OpenMolLab 0.13.1 Dev.app` 实包终验**：`codesign --verify --strict` **PASS**（build `18`，共享开发工作区 `~/.local/share/openmollab-dev-0.13`）；隔离 `/tmp` 中英双语 `--smoke --lang zh` 与 `--smoke --lang en` 均 **PASS**；临时 `.venv` 与所有缓存已清理。
 
 ## 发布前最后两项待办（所有者决策与实机验收）
 
-1. **开源许可证最终选定（所有者决策）**：
-   - 详见 `services/api/DEPENDENCIES.md`：38 项 `uv.lock` 依赖中 21 项核心运行时包均为宽松许可，仅可选引擎 `primer3-py==2.4.0` 为 `GPL-2.0-or-later`（100% 收敛在 `thermo.py` 单一模块）；
-   - 方案 A（推荐零改造成本）：主项目采用 `GPL-2.0-or-later` 或 `GPL-3.0-or-later` 直接集成 `primer3-py`；
-   - 方案 B（宽松协议）：若主项目要求 `MIT` / `Apache-2.0`，按 `DEPENDENCIES.md` 中的工程蓝图将 `thermo.py` 6 处调用迁移为纯子进程调用外部 `ntthal`/`oligotm` 可执行文件。
+1. **开源许可证补全版权人信息（已落地 MIT 源码 + GPL-3.0-or-later 发行版方案）**：
+   - 已落地根目录 `LICENSE`（标准 MIT，版权人留 `[COPYRIGHT_HOLDER_NAME]` 占位符待所有者填入）、`THIRD_PARTY_NOTICES.md`（全量 38 项 `uv.lock` 依赖逐项核查：0 项不兼容，并明确 `Apache-2.0` + `primer3-py` `GPL-2.0-or-later` 组合须按 `GPL-3.0-or-later` 分发）、`docs/licenses/GPL-3.0.txt`（官方 GPL-3.0 全文）及 `tools/build-dmg.sh` 自动打入 GPL-3.0 全文与中英双语分发说明；
+   - 公开发布前仅需所有者在 `LICENSE` 中填入最终版权人名称（并在建立公开仓库后按需在 `LICENSE-DISTRIBUTION-NOTICE.txt` 补充公开源码仓库 URL）。
 2. **第二台干净 Apple Silicon Mac 实机验收与公开发布（仅在用户明确同意后执行）**：
    - 使用 `tools/build-dmg.sh` 生成发布版 DMG，在无开发环境的 Apple Silicon Mac 上按 `README-FIRST-OPEN.txt` / `docs/RELEASING.md` 验证 Gatekeeper 首次打开（`xattr -cr` / 右键打开 / 隐私与安全性 → 仍要打开）；
    - 在原生客户端 **设置 (`⌘,`)** 实测选择独立本地 BLAST+ `bin` 目录并持久化生效，核验 `.omlp` 项目包导入导出与外部 AI 客户端（Claude Code / Codex / Cursor / AGY）挂载 `tools/openmollab-mcp` 实测 89 工具 + Resources/Prompts；

@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     ".gitignore",
     ".github/workflows/backend.yml",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "README.md",
     "HANDOFF.md",
     "AGENTS.md",
@@ -50,6 +52,7 @@ DOCS = (
     "docs/AGENT-WORKFLOW.md",
     "docs/AI-CLI.md",
     "docs/RELEASING.md",
+    "docs/licenses/GPL-3.0.txt",
     "docs/architecture/ARCHITECTURE_MAP.md",
     "docs/adr/0001-centralize-sqlite-schema.md",
     "docs/adr/0002-invert-job-publishers.md",

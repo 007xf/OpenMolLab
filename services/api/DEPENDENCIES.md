@@ -2,7 +2,7 @@
 
 本文档面向 OpenMolLab **0.13.1** 开源分发与合规审计，数据直接核自 `services/api/uv.lock` 与本机已安装 wheel 元数据（CPython 3.13.5 / Apple Silicon macOS；SQLite 版本以 `openmollab doctor` 输出为准）。
 
-> **项目许可证现状声明**：截至 `0.13.1`，项目所有者尚未最终选定并提交根级 `LICENSE` 文件。下表提供完整的直接与传递依赖 SPDX 清单及强著佐权（`GPL-2.0-or-later`）边界评估，供项目所有者在公开仓库前做出合规决策。
+> **已落地许可证结构（`0.13.1`）**：OpenMolLab **自身源码采用 MIT 许可证**（见根目录 [`LICENSE`](../../LICENSE)，待项目所有者填入版权人名称）；`primer3-py==2.4.0`（`GPL-2.0-or-later`）严格作为**可选计算引擎**（`--extra engines`），全部调用收敛于 `thermo.py` 单文件；**包含 `primer3-py` 的独立 macOS `.app`/`.dmg` 二进制发行版整体按 `GNU GPL-3.0-or-later` 分发**（完整文本见 [`docs/licenses/GPL-3.0.txt`](../../docs/licenses/GPL-3.0.txt)，38 项依赖逐项兼容审查见根目录 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md)）。
 
 ---
 
@@ -70,14 +70,19 @@
 
 ## 二、`primer3-py`（`GPL-2.0-or-later`）开源许可证影响与解耦工程评估
 
-### 2.1 对 OpenMolLab 开源协议选择的影响
+### 2.1 已采纳的许可证结构与 38 项依赖兼容性结论
 
-当前 `OpenMolLab` 的核心运行时（21 个直接+传递包）全部为宽松许可，**唯一**触发强著佐权条款的依赖是 `primer3-py==2.4.0`（`GPL-2.0-or-later`，其底层为 Primer3 / libprimer3 C 扩展，在 Python 进程内通过 Cython/C-API 直接链接加载）。这为主项目许可证选择划出两条清晰边界：
+当前 `OpenMolLab` 的核心运行时（21 个直接+传递包）全部为宽松许可，**唯一**触发强著佐权条款的依赖是可选引擎 `primer3-py==2.4.0`（`GPL-2.0-or-later`，其底层为 Primer3 / libprimer3 C 扩展，在 Python 进程内通过 Cython/C-API 直接链接加载）。经逐项核对 `uv.lock` 全部 38 个条目：
 
-| 方案 | 主项目可选协议 | 对 `primer3-py` 的分发方式 | 适用场景与法律后果 |
+- **与「MIT 源码 + GPL-3.0-or-later 完整发行版」不兼容的包数量**：**0 / 38**；
+- **关键合规边界（为何打包发行版必须为 `GPL-3.0-or-later` 而非 `GPL-2.0-only`）**：运行时依赖 `python-multipart==0.0.34` 与 `opentelemetry-api==1.45.2` 为 `Apache-2.0` 协议。按 FSF 许可证兼容性矩阵，`Apache-2.0` 与 `GPL-2.0-only` **不兼容**，但与 **`GPL-3.0-or-later` 完全兼容**；`primer3-py` 采用 `GPL-2.0-or-later` 允许升级至 GPLv3，因此包含 `primer3-py` 的组合发行版统一按 **`GPL-3.0-or-later`** 分发；
+- 仅开发/测试依赖中的 `certifi==2026.11.20` 与 `pathspec==1.1.1` 为 `MPL-2.0`，不仅通过 `apps/macos/build.sh` 的 `--no-dev` 严格排除在 `.app`/`.dmg` 之外，且标准 `MPL-2.0` 本身亦兼容 `GPL-3.0-or-later`。
+
+| 分发形态 | 适用许可证 | `primer3-py` 状态 | 合规交付物 |
 |---|---|---|---|
-| **方案 A：Copyleft 开源（最简单、零改造）** | `GPL-2.0-or-later` 或 `GPL-3.0-or-later` | 直接保留 `--extra engines` 并将 `primer3-py` 打入独立 `.app` / `.dmg` | 与 `primer3-py` 及所有宽松依赖完全兼容；二进制分发须附带对应源码获取方式与 GPL 许可文本。 |
-| **方案 B：宽松核心（`MIT` / `Apache-2.0`）** | `MIT` 或 `Apache-2.0` | **禁止**在默认二进制分发包内进程内链接 `primer3-py`；须改用独立子进程调用用户自行准备的 `primer3_core` / `ntthal` / `oligotm`（或将 `primer3-py` 维持为可选外部插件，不随宽松许可二进制打包） | 若仅通过标准输入/输出（stdin/stdout）与独立 Primer3 可执行文件通信，通常被视为“聚合/独立程序边界”而非派生作品（具体仍建议在商业发布前做法律复核）。 |
+| **OpenMolLab 源码仓库 / 核心安装（不装 `--extra engines`）** | **`MIT`**（[`LICENSE`](../../LICENSE)） | 不安装（仅纯宽松依赖；缺失时返回 `503 PRIMER3_UNAVAILABLE` 友好提示） | 根目录 `LICENSE` + `THIRD_PARTY_NOTICES.md` |
+| **含 `primer3-py` 的独立 macOS `.app` / `.dmg` 发行版** | **`GPL-3.0-or-later`**（整体组合作品） | 通过 `--extra engines` 打包内置 | `tools/build-dmg.sh` 自动打入 `LICENSE-GPL-3.0.txt`、`LICENSE-MIT-SOURCE.txt`、`THIRD_PARTY_NOTICES.md` 与中英双语 `LICENSE-DISTRIBUTION-NOTICE.txt`（附 `primer3-py` 与 OpenMolLab 源码获取地址） |
+| **（可选远期）纯宽松独立 `.app` 发行版** | `MIT` | 不在二进制内链接 `primer3-py`，按 2.3 节改用外部子进程 `ntthal`/`oligotm` | 仅在未来确有纯 MIT 二进制分发需求时按 2.3 节实施 |
 
 ### 2.2 架构单一边界确认（ADR-0008 机检守卫）
 

@@ -55,3 +55,19 @@ uv run pytest -q
 ```
 
 仅支持 macOS（Apple Silicon）；示例均采用合成数据。切勿将实验原件、项目数据库、报告、会话令牌、构建 `.app`/`.dmg` 或本机日志提交至公开代码库。
+
+## 许可证 / License
+
+### 中文说明
+
+- **OpenMolLab 源码（MIT 许可证）**：本仓库中的 OpenMolLab 源代码按 **MIT License** 开源，详见根目录 [`LICENSE`](LICENSE)。
+- **可选引擎 `primer3-py`（`GPL-2.0-or-later`）**：`primer3-py` 仅为可选计算引擎（`[project.optional-dependencies.engines]` / `--extra engines`），其全部导入与调用严格收敛于单文件 [`services/api/openmollab/thermo.py`](services/api/openmollab/thermo.py)。不安装 `--extra engines` 时（`uv sync --locked --python 3.13`），核心环境仅包含宽松许可依赖，非 Primer3 功能与 >60 bp 全链 Zuker 折叠均可正常运行，调用 Primer3 相关功能会返回友好提示。
+- **包含 `primer3-py` 的打包发行版（`GPL-3.0-or-later`）**：通过 `apps/macos/build.sh` 与 `tools/build-dmg.sh` 构建并打包了 `primer3-py` 的独立 macOS `.app` / `.dmg` 发行版，因同时包含 `Apache-2.0` 运行时依赖与 `GPL-2.0-or-later` 的 `primer3-py`，**整体按 GNU GPL-3.0-or-later 许可证分发**。DMG 镜像内随附完整的 [`LICENSE-GPL-3.0.txt`](docs/licenses/GPL-3.0.txt)、双语分发说明 `LICENSE-DISTRIBUTION-NOTICE.txt`、`primer3-py` 源码获取地址（<https://github.com/libnano/primer3-py>）及 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- 全部 38 项 `uv.lock` 依赖的逐项许可证核查与兼容说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md)。
+
+### English
+
+- **OpenMolLab Source Code (MIT License)**: OpenMolLab's own source code in this repository is licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
+- **Optional Engine `primer3-py` (`GPL-2.0-or-later`)**: `primer3-py` is strictly an optional extra (`[project.optional-dependencies.engines]` / `--extra engines`), with all imports and calls isolated in [`services/api/openmollab/thermo.py`](services/api/openmollab/thermo.py). Installing without `--extra engines` (`uv sync --locked --python 3.13`) uses only permissive dependencies; core features and >60 bp full-chain Zuker folding continue to work while Primer3-dependent features return clear `PRIMER3_UNAVAILABLE` guidance.
+- **Bundled macOS Distributions Including `primer3-py` (`GPL-3.0-or-later`)**: Standalone macOS `.app` / `.dmg` distributions that bundle `primer3-py` (`GPL-2.0-or-later`) alongside `Apache-2.0` runtime dependencies are **distributed as a whole under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**. Every DMG built by `tools/build-dmg.sh` includes the full GNU GPL-3.0 text ([`docs/licenses/GPL-3.0.txt`](docs/licenses/GPL-3.0.txt)), a bilingual `LICENSE-DISTRIBUTION-NOTICE.txt` with `primer3-py` source links (<https://github.com/libnano/primer3-py>), and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- For the complete 38-package `uv.lock` license compatibility audit, see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md).

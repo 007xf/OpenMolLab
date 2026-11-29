@@ -36,6 +36,8 @@ def test_dependencies_md_covers_every_uv_lock_package_and_primer3_boundary():
 
     for required_term in (
         "GPL-2.0-or-later",
+        "GPL-3.0-or-later",
+        "MIT",
         "primer3-py",
         "thermo.py",
         "ntthal",
@@ -43,6 +45,58 @@ def test_dependencies_md_covers_every_uv_lock_package_and_primer3_boundary():
         "BLAST_USAGE_REPORT=false",
     ):
         assert required_term in deps_md, f"DEPENDENCIES.md must document {required_term}"
+
+
+@pytest.mark.contract
+def test_mit_source_license_third_party_notices_and_gpl3_dmg_compliance():
+    """Root LICENSE (MIT), THIRD_PARTY_NOTICES.md (all 38 uv.lock entries), GPL-3.0 text, README, archive, and build-dmg.sh stay synced."""
+    mit_license = (REPO_ROOT / "LICENSE").read_text("utf-8")
+    assert "MIT License" in mit_license
+    assert "Permission is hereby granted, free of charge" in mit_license
+
+    gpl3_text = (REPO_ROOT / "docs" / "licenses" / "GPL-3.0.txt").read_text("utf-8")
+    assert "GNU GENERAL PUBLIC LICENSE" in gpl3_text
+    assert "Version 3, 29 June 2007" in gpl3_text
+    assert len(gpl3_text) > 30_000
+
+    notices = (REPO_ROOT / "THIRD_PARTY_NOTICES.md").read_text("utf-8")
+    lock = tomllib.loads((API_ROOT / "uv.lock").read_text("utf-8"))
+    missing_notices: list[str] = []
+    for pkg in lock.get("package", []):
+        name = str(pkg["name"])
+        ver = str(pkg["version"])
+        if f"`{name}`" not in notices or f"`{ver}`" not in notices:
+            missing_notices.append(f"{name}=={ver}")
+    assert not missing_notices, f"uv.lock package(s) missing from THIRD_PARTY_NOTICES.md: {missing_notices}"
+    for term in (
+        "MIT",
+        "GPL-2.0-or-later",
+        "GPL-3.0-or-later",
+        "primer3-py",
+        "thermo.py",
+        "Apache-2.0",
+        "https://github.com/libnano/primer3-py",
+    ):
+        assert term in notices, f"THIRD_PARTY_NOTICES.md must document {term}"
+
+    dmg_src = (REPO_ROOT / "tools" / "build-dmg.sh").read_text("utf-8")
+    for dmg_term in (
+        "docs/licenses/GPL-3.0.txt",
+        "LICENSE-GPL-3.0.txt",
+        "THIRD_PARTY_NOTICES.md",
+        "LICENSE-DISTRIBUTION-NOTICE.txt",
+        "GPL-3.0-or-later",
+        "https://github.com/libnano/primer3-py",
+    ):
+        assert dmg_term in dmg_src, f"tools/build-dmg.sh must include {dmg_term}"
+
+    readme = (REPO_ROOT / "README.md").read_text("utf-8")
+    for readme_term in ("## 许可证 / License", "MIT", "primer3-py", "GPL-3.0-or-later", "THIRD_PARTY_NOTICES.md"):
+        assert readme_term in readme, f"README.md must document {readme_term}"
+
+    archive_src = (REPO_ROOT / "tools" / "build-source-archive.py").read_text("utf-8")
+    for archived in ('"LICENSE"', '"THIRD_PARTY_NOTICES.md"', '"docs/licenses/GPL-3.0.txt"'):
+        assert archived in archive_src, f"tools/build-source-archive.py must include {archived}"
 
 
 @pytest.mark.contract

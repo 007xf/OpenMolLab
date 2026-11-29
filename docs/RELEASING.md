@@ -4,7 +4,7 @@
 
 - **只提交**：源码、锁文件（`services/api/uv.lock`）、`services/api/openapi.json`、公开参考数据来源说明（`services/api/DEPENDENCIES.md`）、原生 Mac 构建与 DMG 脚本（`apps/macos/build.sh`、`tools/build-dmg.sh`）、合成示例与自动化测试。
 - **绝不提交**：工作区数据库（`workspace.sqlite3`）、湿实验原件、临时/正式报告、会话令牌（`session-token`）、生成的 `.app`/`.dmg`、私人项目方案与本机日志。
-- **许可证核查**：发布前核对 [依赖与许可证审计](services/api/DEPENDENCIES.md)。当前所有直接与传递运行时依赖均为宽松协议，唯一强著佐权依赖为可选 `primer3-py==2.4.0`（`GPL-2.0-or-later`），且 100% 收敛在 `thermo.py` 单一边界内（详见 `DEPENDENCIES.md` 第二节）。在项目所有者明确选定并提交根级 `LICENSE` 前，不代表所有者声明项目许可证。
+- **许可证核查**：OpenMolLab 源码按 **MIT** 开源（根目录 `LICENSE`，发布前请所有者补全版权人名称），`primer3-py==2.4.0`（`GPL-2.0-or-later`）为可选计算引擎且 100% 收敛在 `thermo.py` 单一边界内；包含 `primer3-py` 的独立 macOS `.app` / `.dmg` 二进制发行版整体按 **`GNU GPL-3.0-or-later`** 分发，`tools/build-dmg.sh` 会自动在 DMG 中打入 `LICENSE-GPL-3.0.txt`、`LICENSE-MIT-SOURCE.txt`、`THIRD_PARTY_NOTICES.md` 与中英双语 `LICENSE-DISTRIBUTION-NOTICE.txt`（含 `primer3-py` 与 OpenMolLab 源码获取地址）。详见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 与 [依赖与许可证审计](../services/api/DEPENDENCIES.md)。
 - **科研免责边界**：所有计算设计、特异性评估、流水线汇总报告均明确标注 `validation: "untested"`（Research Use Only），不承诺湿实验成功率或全基因组特异性；实测工具不自动替代人工构建验收。
 
 ---
