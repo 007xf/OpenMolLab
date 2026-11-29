@@ -1,6 +1,6 @@
 # OpenMolLab macOS 原生客户端
 
-当前开发入口是项目根目录的 **OpenMolLab 0.12.0 Dev.app**（独立开发工作区 `~/.local/share/openmollab-dev-0.12`，完整保留旧版 `.app` 与历史工作区）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
+当前开发入口是项目根目录的 **OpenMolLab 0.13.1 Dev.app**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
 
 ## 构建、离线 DMG 打包与首次打开
 
@@ -19,7 +19,7 @@ OPENMOLLAB_DATA_DIR="$scratch/data-en" /path/to/new/OpenMolLab.app/Contents/MacO
 rm -rf "$scratch"
 ```
 
-在新 Mac 上首次打开自签名 `.app`/`.dmg` 时，如遇 Gatekeeper 提示，可将应用拖入 `/Applications` 后在终端执行 `xattr -cr "/Applications/OpenMolLab 0.12.0 Dev.app"`，或右键「打开」/「系统设置 → 隐私与安全性 → 仍要打开」。应用工具栏内置 **「环境自检与设置…」** 面板，可实时校验 Python / Primer3 / BLAST+ 并持久化选择本地 BLAST+ 目录（绝不自动联网下载）。详见 [开源发布与分发说明](../../docs/RELEASING.md)。
+在新 Mac 上首次打开自签名 `.app`/`.dmg` 时，如遇 Gatekeeper 提示，可将应用拖入 `/Applications` 后在终端执行 `xattr -cr "/Applications/OpenMolLab 0.13.1 Dev.app"`，或右键「打开」/「系统设置 → 隐私与安全性 → 仍要打开」。应用 **设置 (`⌘,`)** 内置环境自检面板，可实时校验 Python / Primer3 / BLAST+ 并持久化选择本地 BLAST+ 目录（绝不自动联网下载）。详见 [开源发布与分发说明](../../docs/RELEASING.md)。
 
 构建需要本机 Xcode Command Line Tools 和 uv，首次依赖准备可能需要联网。构建会把锁定版本的服务安装到本机专用环境；默认将 Apple Silicon Python 运行时与依赖嵌入 .app；设 OPENMOLLAB_EMBED_RUNTIME=0 可构建绑定本机开发运行环境的版本。首次依赖准备之后，运行与科学计算不依赖网络。BLAST+ 单独安装，不随 .app 分发。不需要将数据库放到 OneDrive。
 
@@ -27,7 +27,7 @@ rm -rf "$scratch"
 
 ## 交付范围
 
-原生界面覆盖项目、DNA 导入和检视、线性/环状注释示意、修订和原件导出、候选与复核、小面板、批次记录、历史报告、四种报告导出、备份恢复，以及已有实验数据的 qPCR 标准曲线和下文所述测量复核。参考计算限内置常规研究转录本；不能据此判断全基因组特异性。qPCR 只计算用户给定的测量数据；Sanger 的比对结果不能自动判定构建成功。
+原生界面覆盖项目、DNA/mRNA 导入和检视、可缩放平移的线性/环状注释图谱、双链 6 框拖拽框选序列视图、修订和原件导出、设计工作台（热力学、8 项专业引物工作流含 Primer Premier 6 风格手工微调、ORF 与酶切、分子克隆、密码子优化、CRISPR、湿实验配液、多序列比对、引物库、表观/等温/RNA）、3 条端到端自动流水线、实验方案中心（`⌘5`）与可勾选 To-Do 清单及实测归档关联、批次记录、历史报告、多格式导出与原生 PDF 打印、备份恢复，以及已有实验数据的 Sanger/全质粒/qPCR/熔解曲线/真实凝胶复核。计算特异性仅覆盖所选本地 BLAST+ 数据库或参考面板，不能据此直接宣称全基因组特异性；qPCR 与 Sanger/全质粒比对结果均需人工复核，不自动替代湿实验结论。
 
 目前是本机 ad-hoc 签名，非 Apple notarized、也不是无依赖的通用安装包。Windows/Linux 不在项目交付范围。正式 macOS 分发、其他 Mac 上的安装验证，以及原方案的全部 P1/P2 功能不应算作已完成。
 

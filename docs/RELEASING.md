@@ -17,20 +17,20 @@ OpenMolLab 采用**零成本开源自签名（ad-hoc signing）+ macOS 系统自
 
 ```zsh
 # 构建全新的开发/候选版 .app（绝不覆盖已有 .app）
-apps/macos/build.sh "$PWD/OpenMolLab 0.12.0 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab 0.13.1 Dev.app"
 
 # 严格校验本地 ad-hoc 签名
-codesign --verify --strict "$PWD/OpenMolLab 0.12.0 Dev.app"
+codesign --verify --strict "$PWD/OpenMolLab 0.13.1 Dev.app"
 ```
 
-### 2.2 离线生成可分发的压缩 `.dmg`（附带 `/Applications` 快捷方式与首次打开指南）
+### 2.2 离线生成可分发的压缩 `.dmg`（附带 `/Applications` 快捷方式、首次打开指南与许可证声明）
 
 ```zsh
 # 使用系统自带 hdiutil 生成只读 UDZO 压缩 DMG 并自动输出校验与 SHA-256
-tools/build-dmg.sh "$PWD/OpenMolLab 0.12.0 Dev.app" "/tmp/OpenMolLab-0.12.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab 0.13.1 Dev.app" "/tmp/OpenMolLab-0.13.1-arm64.dmg"
 ```
 
-发布 GitHub Release 时，建议同时附上 `shasum -a 256` 校验值与源码归档包（`python3 tools/build-source-archive.py /tmp/OpenMolLab-0.12.0-source.zip`）。
+发布 GitHub Release 时，建议同时附上 `shasum -a 256` 校验值与源码归档包（`python3 tools/build-source-archive.py /tmp/OpenMolLab-0.13.1-source.zip`）。
 
 ---
 
@@ -40,7 +40,7 @@ tools/build-dmg.sh "$PWD/OpenMolLab 0.12.0 Dev.app" "/tmp/OpenMolLab-0.12.0-arm6
 
 1. **方式一（推荐，终端一步放行）**：将 `OpenMolLab *.app` 拖入「应用程序（`/Applications`）」后，在终端运行一次：
    ```zsh
-   xattr -cr "/Applications/OpenMolLab 0.12.0 Dev.app"
+   xattr -cr "/Applications/OpenMolLab 0.13.1 Dev.app"
    ```
    随后即可正常双击启动。
 2. **方式二（图形界面右键放行）**：在「应用程序」文件夹中 **右键（Control + 左键）** 点击 `OpenMolLab *.app` → 选择 **「打开（Open）」** → 在弹窗中再次点击 **「打开」**；若系统版本（macOS Sequoia 15+）未弹出确认按钮，请打开 **「系统设置 → 隐私与安全性」**，滚动到底部点击 **「仍要打开（Open Anyway）」**。
@@ -49,7 +49,7 @@ tools/build-dmg.sh "$PWD/OpenMolLab 0.12.0 Dev.app" "/tmp/OpenMolLab-0.12.0-arm6
 
 ## 4. 本地 BLAST+ 配置与旧版本数据目录平滑兼容
 
-- **本地 BLAST+ 配置（零自动联网下载）**：NCBI BLAST+ 2.17.0+ 不随 `.app` 打包。首次打开应用后，点击顶部工具栏 **「环境自检与设置…」**（`Environment & Settings…`），可实时查看 Python、Primer3、BLAST+、MAFFT 状态，点击 **「选择本地 BLAST+ 目录…」** 指向本机 `blastn`/`makeblastdb` 所在 `bin` 目录，应用会即时校验并持久化保存至当前工作区 `local-settings.json`（不修改全局 shell 配置）。
-- **与 `0.9` / `0.10` / `0.11` 数据目录平滑兼容**：
-  - 开发版默认使用独立工作区目录（`~/.local/share/openmollab-dev-0.12`），绝不会自动覆写或破坏原有 `0.9`（`~/.local/share/openmollab-dev-0.9`）、`0.10` 或 `0.11` 数据；
-  - OpenMolLab 数据库 Schema（v1–v8）保持向前增量迁移兼容：如需整体迁移旧工作区，推荐在旧版中通过「数据 → 备份到新目录」或在 `0.12.0` 中导出/导入 `.omlp` 项目包（支持明文 v1/v2 与口令加密包），也可显式通过 `OPENMOLLAB_DATA_DIR=~/.local/share/openmollab-dev-0.9` 启动并只读核查。
+- **本地 BLAST+ 配置（零自动联网下载）**：NCBI BLAST+ 2.17.0+ 不随 `.app` 打包。首次打开应用后，打开 **设置 (`⌘,`)**（`Environment & Settings…`），可实时查看 Python、Primer3、BLAST+、MAFFT 状态，点击 **「选择本地 BLAST+ 目录…」** 指向本机 `blastn`/`makeblastdb` 所在 `bin` 目录，应用会即时校验并持久化保存至当前工作区 `local-settings.json`（不修改全局 shell 配置）。
+- **与 `0.9`–`0.12` 数据目录平滑兼容**：
+  - 开发版默认使用独立工作区目录（`~/.local/share/openmollab-dev-0.13`），绝不会自动覆写或破坏原有 `0.9`–`0.12` 数据；
+  - OpenMolLab 数据库 Schema（v1–v9）保持向前增量迁移兼容：如需整体迁移旧工作区，推荐在旧版中通过「数据 → 备份到新目录」或在 `0.13.1` 中导出/导入 `.omlp` 项目包（支持明文 v1/v2 与口令加密包），也可显式通过 `OPENMOLLAB_DATA_DIR=~/.local/share/openmollab-dev-0.12` 启动并只读核查。

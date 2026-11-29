@@ -72,29 +72,32 @@ tools/openmollab-local specificity --release-id <RELEASE_ID> --forward ... --rev
 
 OpenMolLab 内置零额外依赖的本地标准 MCP Server（`tools/openmollab-mcp` / `openmollab mcp`），完整支持 **MCP Tools、MCP Resources（只读工作区 URI）与 MCP Prompts（分子生物学 SOP 模板）**。完全离线运行，所有读写与 macOS 原生客户端实时共用同一 `--data-dir` 数据库。
 
-### MCP Resources（只读 URI）
+### MCP Resources（只读 URI，1 个静态资源 + 9 个资源模板）
 
 通过 `resources/list`、`resources/templates/list` 与 `resources/read` 暴露本地工作区的只读 JSON 视图（不会修改数据库，且保留 `validation: "untested"`）：
 
 | 资源 URI / 模板 | 说明 |
 | --- | --- |
-| `openmollab://projects` | 当前工作区所有活跃项目列表 |
+| `openmollab://projects` | 当前工作区所有活跃项目列表（静态资源） |
 | `openmollab://projects/{project_id}` | 单个项目元数据及序列/引物库/报告/实验归档计数 |
 | `openmollab://projects/{project_id}/sequences` | 项目下全部活跃序列（最新修订摘要、拓扑、长度、SHA-256） |
 | `openmollab://projects/{project_id}/primer-pairs` | 项目引物库（正反向寡核苷酸序列、标签与修订） |
 | `openmollab://projects/{project_id}/reports` | 项目冻结 RUO 报告列表 |
+| `openmollab://projects/{project_id}/plans` | 项目下持久化实验方案列表 |
+| `openmollab://projects/{project_id}/plans/{plan_id}` | 指定实验方案的完整步骤、引物表、配液单与 To-Do 清单 |
 | `openmollab://sequences/{sequence_id}` | 指定序列最新修订的完整碱基、特征注释与来源信息 |
 | `openmollab://sequences/{sequence_id}/revisions/{revision}` | 指定序列的历史不可变修订版本 |
 | `openmollab://reports/{report_id}` | 指定冻结报告的完整 JSON 摘要 |
 
-### MCP Prompts（内置分子生物学 SOP 模板）
+### MCP Prompts（5 套内置分子生物学 SOP 模板）
 
-通过 `prompts/list` 与 `prompts/get` 提供 4 套开箱即用的离线分子生物学标准操作流程模板（均支持传入 `project_id` / `sequence_id` 等参数）：
+通过 `prompts/list` 与 `prompts/get` 提供 5 套开箱即用的离线分子生物学标准操作流程模板（均支持传入 `project_id` / `sequence_id` 等参数）：
 
 1. `pcr-primer-design-specificity` — **PCR 引物设计与特异性核验**（模板发夹避让 → 聚合酶缓冲液 Tm → Primer3 → 模拟 PCR → 本地 BLAST+ 特异性 → 湿实验预混）
 2. `cloning-assembly-planning` — **分子克隆组装规划**（自动注释 → 酶切筛查 → Golden Gate Pryor 256×256 保真度 / Gibson 自适应 Tm / 双酶切同框校验 → 序列 Diff → 提案审阅）
 3. `sanger-construct-verification` — **Sanger 测序验证构筑物**（AB1 质控与双峰杂合检测 → Mott 裁剪与多读段双向 ≥2× 覆盖拼接 → CDS 氨基酸效应 → CRISPR ICE/TIDE 反卷积）
 4. `qpcr-qc-relative-quantification` — **qPCR 质控与相对定量**（Excel/RDML 预览 → 对照与多内参几何平均归一化 → 独立生物重复 Welch t / Mann-Whitney U / 95% CI → SG 熔解曲线与理论 Tm 对照）
+5. `full-experiment-plan-protocol` — **完整实验方案编排与分发包**（端到端多模块编排 → 持久化至 `experiment_plans` → 分阶段 To-Do 清单 → 11 格式导出）
 
 ### AI 结构化实验设计提案审阅流（`openmollab.design-proposal/v1`）
 
@@ -154,7 +157,7 @@ args = []
 }
 ```
 
-> 若从源码虚拟环境运行而非 `.app` 内嵌运行时，可设置环境变量 `OPENMOLLAB_PYTHON=/path/to/venv/bin/python`，或直接调用 `uv run --project /ABS/PATH/TO/OpenMolLab/services/api --extra engines openmollab mcp --data-dir ~/.local/share/openmollab-dev-0.8`。
+> 若从源码虚拟环境运行而非 `.app` 内嵌运行时，可设置环境变量 `OPENMOLLAB_PYTHON=/path/to/venv/bin/python`，或直接调用 `uv run --project /ABS/PATH/TO/OpenMolLab/services/api --extra engines openmollab mcp --data-dir ~/.local/share/openmollab-dev-0.13`。
 
 运行 `./tools/openmollab-ai capabilities` 获取可供代理选择的机器可读命令清单。标准曲线命令是 `standard-curve measured-levels.json`，只拟合已有浓度与 Cq 值，不做自动通过判定。
 
@@ -217,7 +220,7 @@ AI 代理可通过命令行（`tools/openmollab-local`）或 MCP（`tools/openmo
 ### 1. 用 CLI / AI 一键编排完整实验方案并导出分发包
 
 ```sh
-# 查看全部 41 个可编排模块动作与 8 种导出格式
+# 查看全部 41 个可编排模块动作与 11 种导出格式
 tools/openmollab-local plan actions
 
 # 按声明式 JSON 配方离线运行多模块（支持跨步 "$ref" 引用与自动汇总前面步骤的全部引物做复溶计算）
@@ -236,7 +239,7 @@ tools/openmollab-local plan from-pipeline \
 tools/openmollab-local plan list --project <PROJECT_ID>
 tools/openmollab-local plan get --project <PROJECT_ID> --plan-id <PLAN_ID>
 
-# 一键导出为各种分发格式（zip / html / markdown / json / oligos_csv / reagents_csv / plate_csv / opentrons_csv）
+# 一键导出为各种分发格式（共 11 种：zip / html / markdown / json / oligos_csv / reagents_csv / plate_csv / opentrons_csv / todo_html / todo_markdown / todo_csv）
 tools/openmollab-local plan export --project <PROJECT_ID> --plan-id <PLAN_ID> --format zip --out ./protocol-pack.zip
 tools/openmollab-local plan export --project <PROJECT_ID> --plan-id <PLAN_ID> --format html --out ./protocol.html
 tools/openmollab-local plan export --project <PROJECT_ID> --plan-id <PLAN_ID> --format markdown --out ./protocol.md
@@ -265,8 +268,8 @@ tools/openmollab-local environment
 tools/openmollab-local environment --set-blast-dir "$HOME/.local/share/openmollab-tools/blast-2.17.0/bin"
 ```
 
-### 3. MCP 新增工具、资源与 SOP 模板
+### 3. MCP 新增工具、资源与 SOP 模板（总计 89 工具 + 1 静态资源 + 9 模板 + 5 Prompts）
 
-- **MCP 工具**：`list_experiment_plans`、`get_experiment_plan`、`compose_experiment_plan`、`save_pipeline_as_plan`、`export_experiment_plan`
+- **MCP 工具**：`list_experiment_plans`、`get_experiment_plan`、`compose_experiment_plan`、`save_pipeline_as_plan`、`export_experiment_plan`、`update_plan_todo`、`optimize_manual_primer`
 - **MCP Resources**：`openmollab://projects/{project_id}/plans`、`openmollab://projects/{project_id}/plans/{plan_id}`
 - **MCP Prompt**：`full-experiment-plan-protocol`（引导 AI 编排全流程设计+湿实验方案并导出分发包）

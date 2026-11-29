@@ -1,30 +1,30 @@
 # OpenMolLab
 
-**OpenMolLab 0.12.0** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
+**OpenMolLab 0.13.1** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`，155 条 OpenAPI 3.1 路径），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
 
 ## 核心能力一览
 
-- **现代生信引擎与专业引物工作流**：支持界面一键实时切换 **中文 / English**；覆盖 >60 bp 长寡核苷酸全链 Zuker MFE 折叠、SADDLE 大规模多重 PCR 优化与平铺面板、7 种聚合酶缓冲液表观 Tm 与动力学、Pryor 2020 256×256 Golden Gate 实测保真度矩阵、CRISPR Rule Set 2/3 + CFD 脱靶、DNA Chisel 风格 DP+SA 密码子优化、MAFFT/MUSCLE/UPGMA 多序列比对，以及模板发夹避让、简并引物、测序步行、巢式 PCR、SNP/ARMS 分型、BLAST+ 同源区屏蔽、交互式手工调参和异构体特异 RT-PCR。
-- **3 条端到端分子生物学自动流水线（Pipelines）**：一键从起点跑到终点并输出单份可导出 RUO JSON/HTML/CSV 报告：
+- **现代生信引擎与 8 项专业引物工作流**：支持界面一键实时切换 **中文 / English**；覆盖 >60 bp 长寡核苷酸全链 Zuker MFE 折叠、SADDLE 大规模多重 PCR 优化与平铺面板、7 种聚合酶缓冲液表观 Tm 与动力学、Pryor 2020 256×256 Golden Gate 实测保真度矩阵、CRISPR Rule Set 2/3 + CFD 脱靶、DNA Chisel 风格 DP+SA 密码子优化、MAFFT/MUSCLE/UPGMA 多序列比对，以及 8 项专业引物工作流（`primer_workflows.py` 7 项：模板发夹避让、简并引物、测序步行、巢式 PCR、SNP/ARMS 分型、BLAST+ 同源区屏蔽、Primer Premier 6 风格单/双侧联动手工微调与本地智能体调优；加 `isoform_pcr.py` 异构体特异 RT-PCR）。可选引擎 `primer3-py`（`--extra engines`）缺失时，非 Primer3 核心功能与 >60 bp 全链 Zuker 折叠仍可正常运行，调用依赖 Primer3 的接口会返回清晰的 `503 PRIMER3_UNAVAILABLE` 提示。
+- **3 条端到端分子生物学自动流水线（Pipelines）与实验方案中心（Experiment Plans）**：一键从起点跑到终点并输出可持久化、可导出的 RUO 实验方案（支持 41 个可编排动作、分阶段可勾选持久化 To-Do 清单与实测归档关联、App 内原生分页打印/PDF 与 11 种分发导出格式）：
   1. `gene-to-plasmid`：目标基因/蛋白 + 载体（内置/项目）→ 密码子优化驯化 → Gibson/Golden Gate/双酶切组装 → 扩增引物订购表 + PCR/组装配液单 → 通用+步行全长测序验证计划；
   2. `mutagenesis-to-verify`：定点突变设计 → 测序回传（Sanger `.ab1` 含次峰混菌检测 / 全质粒 `.fastq`/`.fasta` 环状起点归位）一键验收与 `evidence_runs` 归档；
   3. `qpcr-assay-to-qc`：跨外显子/TaqMan/异构体 qPCR 引物设计 + 本地 BLAST+ 特异性 + 理论 Tm → `.xlsx`/`.rdml`/JSON 实测板分析、实测熔解峰与理论 Tm 比对、标准曲线效率与冻结报告生成。
-- **原生实验工具、质控与数据安全**：交互式线性/环状质粒图谱与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3/GenBank/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及工具栏内置 **「环境自检与设置…」**（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
-- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，82 工具 + MCP Resources & Prompts）与本地 CLI（`tools/openmollab-local`，74 命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md) 与 [终端工作流](docs/AGENT-WORKFLOW.md)。
+- **原生实验工具、质控与数据安全**：支持缩放平移的交互式线性/环状质粒图谱、双链 6 框拖拽框选序列视图与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3/GenBank/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及 **设置 (`⌘,`)** 内置环境自检（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
+- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **89 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v9）。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md) 与 [终端工作流](docs/AGENT-WORKFLOW.md)。
 
 ## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
 
-OneDrive 项目目录中的现行开发版为 **`OpenMolLab 0.12.0 Dev.app`**（独立开发工作区 `~/.local/share/openmollab-dev-0.12`，完整保留旧版 `0.11.0`/`0.10.0`/`0.9.1`/`0.9.0`/`0.8.0 Dev.app` 与历史工作区，绝不覆盖）。
+OneDrive 项目目录中的现行开发版为 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。
 
 本应用采用**零成本开源本地 ad-hoc 签名**（不使用付费 Apple Developer ID 签名与 Apple 公证）。在新 Mac 上通过 `.dmg` 或 `.app` 首次打开时，如遇 macOS Gatekeeper 提示“无法验证开发者”或“已损坏”，请按以下任一方式放行：
 
 1. **终端放行（推荐）**：将应用拖入 `/Applications` 后运行一次：
    ```zsh
-   xattr -cr "/Applications/OpenMolLab 0.12.0 Dev.app"
+   xattr -cr "/Applications/OpenMolLab 0.13.1 Dev.app"
    ```
 2. **图形界面放行**：右键点击应用图标 → 选择 **「打开（Open）」**，或在 **「系统设置 → 隐私与安全性」** 底部点击 **「仍要打开（Open Anyway）」**。
 
-启动后可点击顶部工具栏 **「环境自检与设置…」** 检查本地 Python、Primer3、BLAST+ 状态，并选择您本机安装的 NCBI BLAST+ `bin` 目录。详见 [开源发布与分发说明](docs/RELEASING.md) 与 [依赖与许可证审计](services/api/DEPENDENCIES.md)。
+启动后可打开 **设置 (`⌘,`)** 检查本地 Python、Primer3、BLAST+ 状态，并选择您本机安装的 NCBI BLAST+ `bin` 目录。详见 [开源发布与分发说明](docs/RELEASING.md) 与 [依赖与许可证审计](services/api/DEPENDENCIES.md)。
 
 ## 本地构建与离线 DMG 打包
 
@@ -32,11 +32,11 @@ OneDrive 项目目录中的现行开发版为 **`OpenMolLab 0.12.0 Dev.app`**（
 
 ```zsh
 # 1. 构建独立 ad-hoc 签名 .app（内嵌 Apple Silicon Python 3.13 运行时）
-apps/macos/build.sh "$PWD/OpenMolLab 0.12.0 Dev.app"
-codesign --verify --strict "$PWD/OpenMolLab 0.12.0 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab 0.13.1 Dev.app"
+codesign --verify --strict "$PWD/OpenMolLab 0.13.1 Dev.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 .dmg（无需付费签名或联网）
-tools/build-dmg.sh "$PWD/OpenMolLab 0.12.0 Dev.app" "/tmp/OpenMolLab-0.12.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab 0.13.1 Dev.app" "/tmp/OpenMolLab-0.13.1-arm64.dmg"
 ```
 
 ## 测试与接手开发
@@ -45,7 +45,10 @@ tools/build-dmg.sh "$PWD/OpenMolLab 0.12.0 Dev.app" "/tmp/OpenMolLab-0.12.0-arm6
 
 ```zsh
 cd services/api
+# 完整环境（含可选 GPL-2.0-or-later 的 primer3-py 引擎）
 uv sync --locked --python 3.13 --extra engines
+# 若只需无 primer3-py 的核心环境（纯宽松依赖）：
+# uv sync --locked --python 3.13
 uv run ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/openmollab-ai
 uv run mypy openmollab
 uv run pytest -q

@@ -6,7 +6,10 @@
 
 ```sh
 cd services/api
-uv sync --locked --extra engines
+# 完整环境（含可选 GPL-2.0-or-later 的 primer3-py 引擎）
+uv sync --locked --python 3.13 --extra engines
+# 若仅需核心功能（无 primer3-py，纯宽松依赖）：
+# uv sync --locked --python 3.13
 uv run openmollab doctor --json
 uv run openmollab serve
 ```
@@ -34,4 +37,4 @@ uv run openmollab --data-dir /path/to/live backup /path/to/new-backup
 uv run openmollab --data-dir /path/to/new-workspace restore /path/to/new-backup
 ```
 
-跨平台安装包、真实湿实验和大型参考库验证与本机软件验证分别记录。当前计算范围仅限内置、逐条摘要核对的常规研究转录本；其他 DNA 记录仍可作为本地资料保存、修订和导出。参考结果只表示该三条记录的小型面板内的精确匹配，不代表全基因组特异性。报告会固定运行、参数和人工验证快照。请勿把计算预测当作实验确认。
+跨平台安装包、真实湿实验和大型参考库验证与本机软件验证分别记录。后端支持对任意线性/环状 DNA 或 cDNA 序列进行离线确定性设计与分析；内置审阅转录本参考面板仅作示范与回归基准，参考结果只表示所选本地参考库/面板范围内的匹配，不代表全基因组特异性。未安装可选引擎 `primer3-py`（`--extra engines`）时，核心管理与非 Primer3 分析可正常运行，调用 Primer3 相关功能会返回结构化 `503 PRIMER3_UNAVAILABLE` 提示。报告会固定运行、参数和人工验证快照，请勿把计算预测当作实验确认。
