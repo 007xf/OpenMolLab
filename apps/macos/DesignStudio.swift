@@ -315,9 +315,16 @@ enum StudioTab: String, CaseIterable, Identifiable {
 
     private var orfDigestTab: some View {
         HSplitView {
-            orfLeftPane.padding(.trailing, 8).frame(minWidth: 300, idealWidth: 420, maxWidth: .infinity).clipped()
-            digestRightPane.padding(.leading, 8).frame(minWidth: 380)
+            orfLeftPane
+                .padding(.trailing, 8)
+                .frame(minWidth: 300, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
+            digestRightPane
+                .padding(.leading, 8)
+                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var orfLeftPane: some View {
@@ -350,7 +357,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         orfRowButton(idx: idx, row: row)
                     }
                 }
-            }.frame(minHeight: 115, maxHeight: 195)
+            }.frame(minHeight: 140, maxHeight: .infinity)
             if !s.proteinProps.isEmpty || !s.sdsBands.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(spacing: 4) {
@@ -439,7 +446,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         }
                     }
                 }
-            }.frame(height: 180).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }.frame(minHeight: 140, maxHeight: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
 
             if !s.digestFragments.isEmpty {
                 let gelSizes = s.digestFragments.map { num($0, "length_bp") }
@@ -467,7 +474,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                                     .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    }.frame(height: 170)
                 }
             }
         }
