@@ -279,14 +279,14 @@ struct ManualPrimerSnapshot: Equatable {
     }
 
     private func manualTopControlsRow(canReset: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 10) {
             Picker("", selection: $w.manualCoupledMode) {
                 Text(c.t("单侧微调", "Single")).tag(false)
                 Text(c.t("双侧联动 F+R", "Dual F+R")).tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 162)
+            .fixedSize()
             .onChange(of: w.manualCoupledMode) { _, enabled in
                 w.pairSavedNotice = ""
                 if enabled {
@@ -300,68 +300,106 @@ struct ManualPrimerSnapshot: Equatable {
                 }
             }
 
-            Text(w.manualCoupledMode ? "F" : c.t("起点", "Start")).font(.callout.bold()).fixedSize()
-            TextField("20", text: $w.manualStart).frame(width: 52).font(.system(.callout, design: .monospaced))
-            Text("×").font(.subheadline).foregroundStyle(.secondary)
-            TextField("20", text: $w.manualLength).frame(width: 34).font(.system(.callout, design: .monospaced))
+            HStack(spacing: 5) {
+                Text(w.manualCoupledMode ? "F" : c.t("起点", "Start"))
+                    .font(.callout.bold())
+                    .foregroundStyle(w.manualCoupledMode ? .blue : .primary)
+                    .fixedSize()
+                TextField("20", text: $w.manualStart)
+                    .frame(width: 54)
+                    .font(.system(.callout, design: .monospaced))
+                Text(w.manualCoupledMode ? "×" : c.t("长度", "Len"))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                TextField("20", text: $w.manualLength)
+                    .frame(width: 40)
+                    .font(.system(.callout, design: .monospaced))
 
-            if w.manualCoupledMode {
-                Text("R").font(.callout.bold()).foregroundStyle(.purple).fixedSize()
-                TextField("320", text: $w.partnerStart).frame(width: 52).font(.system(.callout, design: .monospaced))
-                Text("×").font(.subheadline).foregroundStyle(.secondary)
-                TextField("20", text: $w.partnerLength).frame(width: 34).font(.system(.callout, design: .monospaced))
-            } else {
-                Picker("", selection: $w.manualStrand) {
-                    Text(c.t("正链 (+)", "Fwd (+)")).tag(1)
-                    Text(c.t("反链 (-)", "Rev (-)")).tag(-1)
-                }.labelsHidden().frame(width: 104).onChange(of: w.manualStrand) { _, _ in
-                    if !c.sid.isEmpty && !c.busy {
-                        c.work(c.t("切换链向评估", "Eval strand")) { try await runManualEval() }
+                if w.manualCoupledMode {
+                    Text("R")
+                        .font(.callout.bold())
+                        .foregroundStyle(.purple)
+                        .padding(.leading, 4)
+                        .fixedSize()
+                    TextField("320", text: $w.partnerStart)
+                        .frame(width: 54)
+                        .font(.system(.callout, design: .monospaced))
+                    Text("×")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                    TextField("20", text: $w.partnerLength)
+                        .frame(width: 40)
+                        .font(.system(.callout, design: .monospaced))
+                } else {
+                    Picker("", selection: $w.manualStrand) {
+                        Text(c.t("正链 (+)", "Fwd (+)")).tag(1)
+                        Text(c.t("反链 (-)", "Rev (-)")).tag(-1)
+                    }
+                    .labelsHidden()
+                    .frame(width: 102)
+                    .padding(.leading, 2)
+                    .onChange(of: w.manualStrand) { _, _ in
+                        if !c.sid.isEmpty && !c.busy {
+                            c.work(c.t("切换链向评估", "Eval strand")) { try await runManualEval() }
+                        }
                     }
                 }
             }
 
-            Divider().frame(height: 16)
-            Button { undoManual() } label: {
-                Label(c.t("撤销", "Undo"), systemImage: "arrow.uturn.backward")
+            Divider().frame(height: 18)
+
+            HStack(spacing: 6) {
+                Button { undoManual() } label: {
+                    Label(c.t("撤销", "Undo"), systemImage: "arrow.uturn.backward")
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(w.manualHistory.isEmpty || c.busy)
+                .help(c.t("撤销上一次微调（支持多步回退）", "Undo last nudge step"))
+
+                Button { resetManualToBaseline() } label: {
+                    Label(c.t("还原", "Reset"), systemImage: "arrow.counterclockwise")
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(!canReset || c.busy)
+                .help(c.t("一键还原到开始手动微调前的原始位置与长度", "Restore original primer position & length before tuning"))
             }
-            .controlSize(.small)
-            .disabled(w.manualHistory.isEmpty || c.busy)
-            .help(c.t("撤销上一次微调（支持多步回退）", "Undo last nudge step"))
 
-            Button { resetManualToBaseline() } label: {
-                Label(c.t("还原", "Reset"), systemImage: "arrow.counterclockwise")
+            Spacer(minLength: 6)
+
+            HStack(spacing: 6) {
+                Picker("", selection: $w.manualOptRadius) {
+                    Text("±15 bp").tag("15")
+                    Text("±30 bp").tag("30")
+                    Text("±60 bp").tag("60")
+                    Text("±100 bp").tag("100")
+                }
+                .labelsHidden()
+                .frame(width: 98)
+
+                Button {
+                    c.work(c.t("智能搜索最高分引物", "Auto-optimize primer")) { try await runManualOptimize(targetReverse: false) }
+                } label: {
+                    Label(w.manualCoupledMode ? c.t("调优 F", "Opt F") : c.t("智能调优", "Auto-Optimize"), systemImage: "sparkles")
+                }
+                .buttonStyle(.borderedProminent).tint(.indigo)
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(c.sid.isEmpty || c.busy)
+
+                Button(c.t("评估", "Eval")) {
+                    c.work(c.t("手工引物评估", "Manual primer eval")) { try await runManualEval() }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(c.sid.isEmpty || c.busy)
             }
-            .controlSize(.small)
-            .disabled(!canReset || c.busy)
-            .help(c.t("一键还原到开始手动微调前的原始位置与长度", "Restore original primer position & length before tuning"))
-
-            Spacer(minLength: 4)
-            Picker("", selection: $w.manualOptRadius) {
-                Text("±15 bp").tag("15")
-                Text("±30 bp").tag("30")
-                Text("±60 bp").tag("60")
-                Text("±100 bp").tag("100")
-            }.labelsHidden().frame(width: 102)
-
-            Button {
-                c.work(c.t("智能搜索最高分引物", "Auto-optimize primer")) { try await runManualOptimize(targetReverse: false) }
-            } label: {
-                Label(w.manualCoupledMode ? c.t("调优 F", "Opt F") : c.t("智能调优", "Auto-Optimize"), systemImage: "sparkles")
-            }
-            .buttonStyle(.borderedProminent).tint(.indigo).controlSize(.small)
-            .fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || c.busy)
-
-            Button(c.t("评估", "Eval")) {
-                c.work(c.t("手工引物评估", "Manual primer eval")) { try await runManualEval() }
-            }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || c.busy)
         }
     }
 
     private func manualSecondControlsRow(primer: Object, revPrimer: Object) -> some View {
         let canSavePair = !c.pid.isEmpty && !resolvedPairSequences(fwdPrimer: primer, revPrimer: revPrimer).forward.isEmpty
             && !resolvedPairSequences(fwdPrimer: primer, revPrimer: revPrimer).reverse.isEmpty
-        return HStack(spacing: 6) {
+        return HStack(spacing: 8) {
             Picker(c.t("酶", "Pol"), selection: $w.manualPolymerase) {
                 Text(c.t("标准", "Std")).tag("standard")
                 Text("NEB Q5").tag("neb_q5")
@@ -370,34 +408,34 @@ struct ManualPrimerSnapshot: Equatable {
                 Text("Taq").tag("taq")
                 Text("KAPA HiFi").tag("kapa_hifi")
                 Text("PrimeSTAR").tag("primestar_gxl")
-            }.frame(width: 152)
+            }.frame(width: 142)
             Text(c.t("目标 Tm", "Tm")).font(.callout).fixedSize()
-            TextField("60", text: $w.manualTargetTm).frame(width: 38).font(.callout)
+            TextField("60", text: $w.manualTargetTm).frame(width: 44).font(.system(.callout, design: .monospaced))
             Text(c.t("错配≤", "MM≤")).font(.callout).fixedSize()
-            TextField("5", text: $w.manualMaxMM).frame(width: 30).font(.callout)
+            TextField("5", text: $w.manualMaxMM).frame(width: 36).font(.system(.callout, design: .monospaced))
             if !w.manualCoupledMode {
                 TextField(c.t("可选：对侧引物 5'-3'（检查异二聚体）", "Optional: partner primer 5'-3' (heterodimer)"), text: $w.manualPartner)
                     .font(.system(.callout, design: .monospaced))
                 Button(c.t("锁定并反配对", "Match Partner")) {
                     c.work(c.t("锁定引物反配对", "Match partner primer")) { try await runMatchPartner() }
-                }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || str(primer, "sequence").isEmpty || c.busy)
+                }.fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || str(primer, "sequence").isEmpty || c.busy)
             } else {
                 TextField(c.t("引物对名称（可选，默认自动命名）", "Pair name (optional)"), text: $w.pairSaveName)
                     .font(.callout)
                 Button(c.t("锁定 F 重找 R", "Find Best R")) {
                     c.work(c.t("锁定正向引物搜索反向", "Match reverse primer")) { try await runMatchPartner() }
-                }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || str(primer, "sequence").isEmpty || c.busy)
+                }.fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty || str(primer, "sequence").isEmpty || c.busy)
             }
             Button {
                 c.work(c.t("存入项目引物库", "Save pair to Primer Library")) { try await saveManualPairToLibrary() }
             } label: {
                 Label(c.t("存入引物库", "Save Pair"), systemImage: "tray.and.arrow.down")
             }
-            .buttonStyle(.borderedProminent).tint(.teal).controlSize(.small)
+            .buttonStyle(.borderedProminent).tint(.teal)
             .fixedSize(horizontal: true, vertical: false)
             .disabled(!canSavePair || c.busy)
             if !w.pairSavedNotice.isEmpty {
-                Text(w.pairSavedNotice).font(.subheadline.bold()).foregroundStyle(.green).lineLimit(1)
+                Text(w.pairSavedNotice).font(.callout.bold()).foregroundStyle(.green).lineLimit(1)
             }
         }
     }
