@@ -413,7 +413,7 @@ import SwiftUI
             }
         }
         .padding(14)
-        .frame(minWidth: 780, idealWidth: 900, minHeight: 580, idealHeight: 650)
+        .frame(minWidth: 780, idealWidth: 900, minHeight: 580, idealHeight: 650, alignment: .topLeading)
         .clipped()
     }
 

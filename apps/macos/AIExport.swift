@@ -192,7 +192,7 @@ enum AIPacket {
                     }
                 }.disabled(c.busy || m.exportIDs.count + (m.exportCurrent ? 1 : 0) == 0 || m.exportIDs.count + (m.exportCurrent ? 1 : 0) > 20)
             }
-        }.padding(18).frame(width:600)
+        }.padding(18).frame(width: 600, alignment: .topLeading)
     }
 }
 
@@ -503,15 +503,18 @@ enum AIPacket {
                     ), systemImage: "checkmark.circle.fill").font(.caption.bold()).foregroundStyle(.green)
                 }
             } else {
-                Spacer()
-                Text(c.t("选择 AI 生成的 openmollab.design-proposal/v1 JSON 文件或点击“载入示例模板”后执行本地预览。",
-                         "Load an AI-generated openmollab.design-proposal/v1 JSON file or click Load Sample to compute local diffs and metrics.")).foregroundStyle(.secondary)
-                Spacer()
+                ReadableEmptyState(
+                    icon: "doc.badge.gearshape",
+                    title: c.t("尚未载入 AI 实验设计提案", "No AI Design Proposal Loaded"),
+                    message: c.t("选择 AI 生成的 openmollab.design-proposal/v1 JSON 文件或点击“载入示例模板”后执行本地预览。",
+                                 "Load an AI-generated openmollab.design-proposal/v1 JSON file or click Load Sample to compute local diffs and metrics.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 610)
+        .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 610, alignment: .topLeading)
         .clipped()
     }
 }

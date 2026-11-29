@@ -311,7 +311,7 @@ import SwiftUI
             }
         }
         .padding()
-        .frame(minWidth: 680, idealWidth: 720, minHeight: 600, idealHeight: 660)
+        .frame(minWidth: 680, idealWidth: 720, minHeight: 600, idealHeight: 660, alignment: .topLeading)
         .onAppear {
             Task {
                 do { try await c.loadEnvironmentSettings(s) }
@@ -411,7 +411,7 @@ import SwiftUI
             }
         }
         .padding()
-        .frame(minWidth: 660, idealWidth: 700, minHeight: 460, idealHeight: 500)
+        .frame(minWidth: 660, idealWidth: 700, minHeight: 460, idealHeight: 500, alignment: .topLeading)
     }
 
     private func shortcutGroup(_ title: String, _ rows: [(String, String)]) -> some View {

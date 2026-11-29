@@ -459,6 +459,6 @@ import UniformTypeIdentifiers
             }
         }
         .padding(16)
-        .frame(width: 540, height: 340)
+        .frame(width: 540, height: 340, alignment: .topLeading)
     }
 }

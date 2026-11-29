@@ -340,7 +340,7 @@ import SwiftUI
             }
         }
         .padding(14)
-        .frame(minWidth: 760, idealWidth: 920, minHeight: 560, idealHeight: 680)
+        .frame(minWidth: 760, idealWidth: 920, minHeight: 560, idealHeight: 680, alignment: .topLeading)
     }
 
     private var mapHeaderBar: some View {

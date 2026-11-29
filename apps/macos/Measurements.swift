@@ -328,7 +328,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(8)
                 }.frame(minWidth: 400, idealWidth: 620, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).layoutPriority(1).clipped()
             }
-        }.padding(14).frame(minWidth: 760, idealWidth: 900, minHeight: 560, idealHeight: 620).clipped()
+        }.padding(14).frame(minWidth: 760, idealWidth: 900, minHeight: 560, idealHeight: 620, alignment: .topLeading).clipped()
             .sheet(isPresented:$m.showAI) { AIExportView(c:c, m:m) }
             .sheet(isPresented:$m.showSangerAssembly) { SangerAssemblyView(c:c, nav:nav, d:d, m:m, s:c.sangerAssemblyState) }
             .sheet(isPresented:$m.showCrisprEdit) { CrisprEditView(c:c, m:m, s:c.crisprEditState) }
@@ -778,7 +778,7 @@ private struct SignalPlot: View {
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 620)
+        .frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 620, alignment: .topLeading)
         .clipped()
     }
 }
@@ -1077,15 +1077,18 @@ private struct SignalPlot: View {
                 Text(((res["warnings"] as? [String] ?? []) + (res["limitations"] as? [String] ?? [])).joined(separator: " · "))
                     .font(.caption2).foregroundStyle(.secondary)
             } else {
-                Spacer()
-                Text(c.t("请选择 WT 对照和编辑样本 .ab1 文件并输入 Guide 序列后点击“反卷积分析”。",
-                         "Choose WT control and edited .ab1 files, enter the guide sequence, and click Analyze Editing.")).foregroundStyle(.secondary)
-                Spacer()
+                ReadableEmptyState(
+                    icon: "waveform.path.ecg",
+                    title: c.t("尚未运行 CRISPR 编辑效率反卷积", "No CRISPR Editing Analysis Yet"),
+                    message: c.t("请选择 WT 对照和编辑样本 .ab1 文件并输入 Guide 序列后点击“反卷积分析”。",
+                                 "Choose WT control and edited .ab1 files, enter the guide sequence, and click Analyze Editing.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
-        .frame(minWidth: 720, idealWidth: 820, minHeight: 520, idealHeight: 560)
+        .frame(minWidth: 720, idealWidth: 820, minHeight: 520, idealHeight: 560, alignment: .topLeading)
         .clipped()
     }
 }

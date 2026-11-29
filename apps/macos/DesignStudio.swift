@@ -247,7 +247,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
             }
         }
         .padding(14)
-        .frame(minWidth: 880, idealWidth: 1080, minHeight: 640, idealHeight: 740)
+        .frame(minWidth: 880, idealWidth: 1080, minHeight: 640, idealHeight: 740, alignment: .topLeading)
         .clipped()
         .onAppear {
             if !c.design.selection.isEmpty && s.oligoF.isEmpty {

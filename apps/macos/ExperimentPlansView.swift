@@ -282,7 +282,7 @@ extension Client {
             footerStatusBar
         }
         .padding()
-        .frame(minWidth: 820, idealWidth: 1080, minHeight: 600, idealHeight: 740)
+        .frame(minWidth: 820, idealWidth: 1080, minHeight: 600, idealHeight: 740, alignment: .topLeading)
         .onAppear {
             guard !nav.pid.isEmpty else { return }
             Task {
