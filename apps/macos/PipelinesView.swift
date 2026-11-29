@@ -392,7 +392,7 @@ import SwiftUI
                         }
                     }.padding(10).frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
                 }
-                .frame(minWidth: 300, idealWidth: 350, maxWidth: 420)
+                .frame(minWidth: 300, idealWidth: 350, maxWidth: 420, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
 
                 ScrollView {
@@ -407,7 +407,7 @@ import SwiftUI
                         }
                     }.padding(10).frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
                 }
-                .frame(minWidth: 360, idealWidth: 500, maxWidth: .infinity)
+                .frame(minWidth: 360, idealWidth: 500, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .layoutPriority(1)
                 .clipped()
             }

@@ -634,8 +634,12 @@ enum SequenceSearchEngine {
                                     )
                                     let lo = min(anchor, cur)
                                     let hi = min(seqLen, max(anchor, cur) + 1)
-                                    ed.start = String(lo)
-                                    ed.end = String(hi)
+                                    let loStr = String(lo)
+                                    let hiStr = String(hi)
+                                    if ed.start != loStr || ed.end != hiStr {
+                                        ed.start = loStr
+                                        ed.end = hiStr
+                                    }
                                 }
                                 .onEnded { _ in
                                     v.seqDragAnchor = nil

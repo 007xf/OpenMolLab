@@ -533,9 +533,9 @@ extension DesignStudioView {
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                         }
                     }
-                }.frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity).clipped()
+                }.frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
                 MultiplexStructuredView(c: c, res: s.multiplexResult, rawText: s.multiplexOutput)
-                    .frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity).clipped()
+                    .frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
             }
         }

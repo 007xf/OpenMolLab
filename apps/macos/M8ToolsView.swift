@@ -57,6 +57,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     @Published var gelTolerancePct = "10"
     @Published var gelResult: Object = [:]
     @Published var gelShowRaw = false
+    var gelSizeTask: Task<Void, Never>?
 
     // 2. Daily Lab Bench Toolkit
     @Published var benchTool: BenchSubTool = .solution
@@ -347,62 +348,66 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                             GeometryReader { geo in
                                 let sizedList = m8.gelResult["sized_samples"] as? [Object] ?? []
                                 ZStack(alignment: .topLeading) {
-                                    // Well origin dashed yellow line
-                                    Path { p in
-                                        let wy = CGFloat(m8.gelWellYNorm) * geo.size.height
-                                        p.move(to: CGPoint(x: 0, y: wy))
-                                        p.addLine(to: CGPoint(x: geo.size.width, y: wy))
-                                    }
-                                    .stroke(Color.yellow.opacity(0.85), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
-
-                                    Text(c.t("加样孔 y₀", "Wells y₀"))
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(.yellow)
-                                        .position(x: 36, y: max(10, CGFloat(m8.gelWellYNorm) * geo.size.height - 8))
-
-                                    // Marker pins (cyan) with vertical label de-overlapping
-                                    let markerYs = relaxPinLabelYs(m8.gelMarkers.map { CGFloat($0.yNorm) * geo.size.height }, minY: 12, maxY: max(20, geo.size.height - 12), minGap: 13)
-                                    ForEach(Array(m8.gelMarkers.enumerated()), id: \.element.id) { idx, pin in
-                                        let px = CGFloat(pin.xNorm) * geo.size.width
-                                        let py = CGFloat(pin.yNorm) * geo.size.height
-                                        let ly = idx < markerYs.count ? markerYs[idx] : py
+                                    ZStack(alignment: .topLeading) {
+                                        // Well origin dashed yellow line
                                         Path { p in
-                                            p.move(to: CGPoint(x: max(0, px - 18), y: py))
-                                            p.addLine(to: CGPoint(x: min(geo.size.width, px + 18), y: py))
+                                            let wy = CGFloat(m8.gelWellYNorm) * geo.size.height
+                                            p.move(to: CGPoint(x: 0, y: wy))
+                                            p.addLine(to: CGPoint(x: geo.size.width, y: wy))
                                         }
-                                        .stroke(Color.cyan, lineWidth: 2.0)
-                                        Text("\(pin.sizeBp)")
-                                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                            .padding(.horizontal, 3).padding(.vertical, 1)
-                                            .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
-                                            .foregroundStyle(.cyan)
-                                            .position(x: min(geo.size.width - 26, px + 36), y: ly)
-                                    }
+                                        .stroke(Color.yellow.opacity(0.85), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
 
-                                    // Sample pins (bright green) + live estimated bp with vertical de-overlapping
-                                    let sampleYs = relaxPinLabelYs(m8.gelSamples.map { max(12, CGFloat($0.yNorm) * geo.size.height - 11) }, minY: 12, maxY: max(20, geo.size.height - 12), minGap: 14)
-                                    ForEach(Array(m8.gelSamples.enumerated()), id: \.element.id) { idx, pin in
-                                        let px = CGFloat(pin.xNorm) * geo.size.width
-                                        let py = CGFloat(pin.yNorm) * geo.size.height
-                                        let ly = idx < sampleYs.count ? sampleYs[idx] : max(12, py - 11)
-                                        let estLabel: String = {
-                                            if idx < sizedList.count, let bp = sizedList[idx]["estimated_bp_int"] as? Int {
-                                                return "\(pin.label): \(bp) bp"
-                                            }
-                                            return pin.label
-                                        }()
-                                        Circle()
-                                            .fill(Color.green)
-                                            .frame(width: 8, height: 8)
-                                            .position(x: px, y: py)
-                                        Text(estLabel)
+                                        Text(c.t("加样孔 y₀", "Wells y₀"))
                                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                            .padding(.horizontal, 4).padding(.vertical, 1)
-                                            .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
-                                            .foregroundStyle(.green)
-                                            .position(x: min(geo.size.width - 46, max(46, px)), y: ly)
+                                            .foregroundStyle(.yellow)
+                                            .position(x: 36, y: max(10, CGFloat(m8.gelWellYNorm) * geo.size.height - 8))
+
+                                        // Marker pins (cyan) with vertical label de-overlapping
+                                        let markerYs = relaxPinLabelYs(m8.gelMarkers.map { CGFloat($0.yNorm) * geo.size.height }, minY: 12, maxY: max(20, geo.size.height - 12), minGap: 13)
+                                        ForEach(Array(m8.gelMarkers.enumerated()), id: \.element.id) { idx, pin in
+                                            let px = CGFloat(pin.xNorm) * geo.size.width
+                                            let py = CGFloat(pin.yNorm) * geo.size.height
+                                            let ly = idx < markerYs.count ? markerYs[idx] : py
+                                            Path { p in
+                                                p.move(to: CGPoint(x: max(0, px - 18), y: py))
+                                                p.addLine(to: CGPoint(x: min(geo.size.width, px + 18), y: py))
+                                            }
+                                            .stroke(Color.cyan, lineWidth: 2.0)
+                                            Text("\(pin.sizeBp)")
+                                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 3).padding(.vertical, 1)
+                                                .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
+                                                .foregroundStyle(.cyan)
+                                                .position(x: min(geo.size.width - 26, px + 36), y: ly)
+                                        }
+
+                                        // Sample pins (bright green) + live estimated bp with vertical de-overlapping
+                                        let sampleYs = relaxPinLabelYs(m8.gelSamples.map { max(12, CGFloat($0.yNorm) * geo.size.height - 11) }, minY: 12, maxY: max(20, geo.size.height - 12), minGap: 14)
+                                        ForEach(Array(m8.gelSamples.enumerated()), id: \.element.id) { idx, pin in
+                                            let px = CGFloat(pin.xNorm) * geo.size.width
+                                            let py = CGFloat(pin.yNorm) * geo.size.height
+                                            let ly = idx < sampleYs.count ? sampleYs[idx] : max(12, py - 11)
+                                            let estLabel: String = {
+                                                if idx < sizedList.count, let bp = sizedList[idx]["estimated_bp_int"] as? Int {
+                                                    return "\(pin.label): \(bp) bp"
+                                                }
+                                                return pin.label
+                                            }()
+                                            Circle()
+                                                .fill(Color.green)
+                                                .frame(width: 8, height: 8)
+                                                .position(x: px, y: py)
+                                            Text(estLabel)
+                                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                                .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
+                                                .foregroundStyle(.green)
+                                                .position(x: min(geo.size.width - 46, max(46, px)), y: ly)
+                                        }
                                     }
+                                    .allowsHitTesting(false)
                                 }
+                                .frame(width: geo.size.width, height: geo.size.height)
                                 .contentShape(Rectangle())
                                 .onTapGesture(coordinateSpace: .local) { pt in
                                     let xn = max(0.02, min(0.98, Double(pt.x / max(1, geo.size.width))))
@@ -627,8 +632,13 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
         let label = m8.gelNextSampleLabel.trimmingCharacters(in: .whitespaces).isEmpty ? "Band \(m8.gelSamples.count + 1)" : m8.gelNextSampleLabel
         m8.gelSamples.append(GelSamplePin(xNorm: xNorm, yNorm: yNorm, lane: lane, label: label))
         m8.gelNextSampleLabel = "Band \(m8.gelSamples.count + 1)"
-        if m8.gelMarkers.count >= 3 && !c.busy {
-            c.work(c.t("更新条带测算", "Update gel sizing")) { try await runGelSize() }
+        if m8.gelMarkers.count >= 3 && c.ready {
+            m8.gelSizeTask?.cancel()
+            m8.gelSizeTask = Task {
+                do { try await runGelSize() }
+                catch is CancellationError { return }
+                catch { c.status = error.localizedDescription }
+            }
         }
     }
 

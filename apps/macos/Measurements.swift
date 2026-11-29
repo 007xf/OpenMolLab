@@ -306,7 +306,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                         Button(c.t("导出原件", "Export Raw")) { c.work(c.t("导出原件", "Export raw")) { try await c.exportEvidence("input") } }
                         Button(c.t("导出分析", "Export Analysis")) { c.work(c.t("导出分析", "Export analysis")) { try await c.exportEvidence("result") } }
                     }.disabled(m.activeEvidence.isEmpty || c.busy)
-                }.padding(.trailing, 8).frame(minWidth: 190, idealWidth: 220, maxWidth: 280).clipped()
+                }.padding(.trailing, 8).frame(minWidth: 190, idealWidth: 220, maxWidth: 280, maxHeight: .infinity, alignment: .topLeading).clipped()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if m.measurementResult.isEmpty {
@@ -326,7 +326,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                             }
                         }
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(8)
-                }.frame(minWidth: 400, idealWidth: 620, maxWidth: .infinity).layoutPriority(1).clipped()
+                }.frame(minWidth: 400, idealWidth: 620, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).layoutPriority(1).clipped()
             }
         }.padding(14).frame(minWidth: 760, idealWidth: 900, minHeight: 560, idealHeight: 620).clipped()
             .sheet(isPresented:$m.showAI) { AIExportView(c:c, m:m) }
@@ -391,7 +391,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     }
                 }.controlSize(.small).disabled(lines.isEmpty)
             }
-            SignalPlot(lines:lines,labels:labels,highlightSample:m.traceHighlightSample).frame(height:190).accessibilityLabel(c.t("Sanger 四通道峰图", "Sanger 4-channel trace plot"))
+            SignalPlot(lines:lines,labels:labels,highlightSample:m.traceHighlightSample).drawingGroup().frame(height:190).accessibilityLabel(c.t("Sanger 四通道峰图", "Sanger 4-channel trace plot"))
             if !hetPeaks.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
@@ -763,7 +763,7 @@ private struct SignalPlot: View {
                             }
                         }.padding(4)
                     }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-                }.frame(minWidth: 220, idealWidth: 255, maxWidth: 320).padding(.trailing, 8).clipped()
+                }.frame(minWidth: 220, idealWidth: 255, maxWidth: 320, maxHeight: .infinity, alignment: .topLeading).padding(.trailing, 8).clipped()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -773,7 +773,7 @@ private struct SignalPlot: View {
                             SangerAssemblySummaryView(c: c, res: m.sangerAssemblyResult)
                         }
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(6)
-                }.frame(minWidth: 380, idealWidth: 560, maxWidth: .infinity).layoutPriority(1).clipped()
+                }.frame(minWidth: 380, idealWidth: 560, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).layoutPriority(1).clipped()
             }
             Text(c.status).font(.caption).foregroundStyle(.secondary)
         }

@@ -1113,11 +1113,15 @@ import SwiftUI
                         let bp = Int(round((a / (2.0 * .pi)) * n)) % seqLength
                         if v.dragAnchor == nil { v.dragAnchor = bp }
                         if let anchor = v.dragAnchor, anchor != bp {
-                            ed.start = String(anchor)
-                            ed.end = String(bp)
-                            let spanLen = bp > anchor ? (bp - anchor) : (seqLength - anchor + bp)
-                            let wrapTag = bp < anchor ? c.t("（跨原点）", " (wraps origin)") : ""
-                            v.hoveredInfo = c.t("质粒选区 [\(anchor), \(bp)) · \(spanLen) bp", "Plasmid arc [\(anchor), \(bp)) · \(spanLen) bp") + wrapTag
+                            let newS = String(anchor)
+                            let newE = String(bp)
+                            if ed.start != newS || ed.end != newE {
+                                ed.start = newS
+                                ed.end = newE
+                                let spanLen = bp > anchor ? (bp - anchor) : (seqLength - anchor + bp)
+                                let wrapTag = bp < anchor ? c.t("（跨原点）", " (wraps origin)") : ""
+                                v.hoveredInfo = c.t("质粒选区 [\(anchor), \(bp)) · \(spanLen) bp", "Plasmid arc [\(anchor), \(bp)) · \(spanLen) bp") + wrapTag
+                            }
                         }
                     }
                 )
@@ -1227,9 +1231,13 @@ import SwiftUI
                                 let a = min(v.dragAnchor ?? bp, bp)
                                 let b = max(v.dragAnchor ?? bp, bp)
                                 if b > a {
-                                    ed.start = String(a)
-                                    ed.end = String(b)
-                                    v.hoveredInfo = c.t("选区 [\(a), \(b)) · \(b - a) bp", "Selection [\(a), \(b)) · \(b - a) bp")
+                                    let newS = String(a)
+                                    let newE = String(b)
+                                    if ed.start != newS || ed.end != newE {
+                                        ed.start = newS
+                                        ed.end = newE
+                                        v.hoveredInfo = c.t("选区 [\(a), \(b)) · \(b - a) bp", "Selection [\(a), \(b)) · \(b - a) bp")
+                                    }
                                 }
                             }
                             .onEnded { _ in v.dragAnchor = nil }

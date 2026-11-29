@@ -1187,27 +1187,38 @@ extension Client {
             .help(done ? c.t("点击取消勾选", "Mark as pending") : c.t("点击勾选完成", "Mark as completed"))
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(title)
-                        .font(.system(size: 13.5, weight: done ? .regular : .medium))
-                        .strikethrough(done, color: .secondary)
-                        .foregroundStyle(done ? .secondary : .primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !badge.isEmpty {
-                        Text(badge)
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 6).padding(.vertical, 1.5)
-                            .background(tint.opacity(done ? 0.08 : 0.14), in: Capsule())
-                            .foregroundStyle(done ? .secondary : tint)
-                            .fixedSize()
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text(title)
+                            .font(.system(size: 13.5, weight: done ? .regular : .medium))
+                            .strikethrough(done, color: .secondary)
+                            .foregroundStyle(done ? .secondary : .primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !badge.isEmpty {
+                            Text(badge)
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 6).padding(.vertical, 1.5)
+                                .background(tint.opacity(done ? 0.08 : 0.14), in: Capsule())
+                                .foregroundStyle(done ? .secondary : tint)
+                                .fixedSize()
+                        }
+                    }
+                    if !detail.isEmpty {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(done ? .tertiary : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if !detail.isEmpty {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(done ? .tertiary : .secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    Task {
+                        do { try await c.togglePlanTodo(planID: planID, todoID: tid, done: !done) }
+                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    }
                 }
+
                 if !linkedEvID.isEmpty {
                     HStack(spacing: 6) {
                         Button {
@@ -1237,13 +1248,6 @@ extension Client {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                Task {
-                    do { try await c.togglePlanTodo(planID: planID, todoID: tid, done: !done) }
-                    catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
-                }
-            }
 
             Menu {
                 if s.projectEvidenceRuns.isEmpty {

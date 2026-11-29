@@ -54,6 +54,7 @@ struct ManualPrimerSnapshot: Equatable {
     @Published var manualBaseline: ManualPrimerSnapshot?
     @Published var manualHistory: [ManualPrimerSnapshot] = []
     @Published var manualBaselineSeqID = ""
+    var manualEvalTask: Task<Void, Never>?
 
     // Template Structure
     @Published var tsWindow = "60"
@@ -746,6 +747,20 @@ struct ManualPrimerSnapshot: Equatable {
         return (manualP, fSeq)
     }
 
+    private func scheduleManualEval() {
+        guard c.ready, !c.sid.isEmpty else { return }
+        w.manualEvalTask?.cancel()
+        w.manualEvalTask = Task {
+            do {
+                try await runManualEval()
+            } catch is CancellationError {
+                return
+            } catch {
+                c.status = error.localizedDescription
+            }
+        }
+    }
+
     private func nudgeManual(dStart: Int, dLen: Int) {
         let seqLen = max(1, num(c.nav.sequence, "length"))
         let curS = Int(w.manualStart) ?? 0
@@ -760,7 +775,7 @@ struct ManualPrimerSnapshot: Equatable {
         w.manualLength = String(nextL)
         c.ed.start = String(nextS)
         c.ed.end = String(min(seqLen, nextS + nextL))
-        c.work(c.t("手工引物微调", "Nudge primer")) { try await runManualEval() }
+        scheduleManualEval()
     }
 
     private func nudgePartner(dStart: Int, dLen: Int) {
@@ -775,7 +790,7 @@ struct ManualPrimerSnapshot: Equatable {
         w.pairSavedNotice = ""
         w.partnerStart = String(nextS)
         w.partnerLength = String(nextL)
-        c.work(c.t("反向引物微调", "Nudge reverse primer")) { try await runManualEval() }
+        scheduleManualEval()
     }
 
     private func jumpManual(start: Int, length: Int, strand: Int, recordHistory: Bool = true) {
@@ -792,7 +807,7 @@ struct ManualPrimerSnapshot: Equatable {
         w.manualStrand = w.manualCoupledMode ? 1 : strand
         c.ed.start = String(clampedStart)
         c.ed.end = String(min(seqLen, clampedStart + clampedLen))
-        c.work(c.t("定位并评估引物", "Evaluate primer")) { try await runManualEval() }
+        scheduleManualEval()
     }
 
     private func jumpPartner(start: Int, length: Int, recordHistory: Bool = true) {
@@ -806,7 +821,7 @@ struct ManualPrimerSnapshot: Equatable {
         w.pairSavedNotice = ""
         w.partnerStart = String(clampedStart)
         w.partnerLength = String(clampedLen)
-        c.work(c.t("定位并评估反向引物", "Evaluate reverse primer")) { try await runManualEval() }
+        scheduleManualEval()
     }
 
     private func loadPairIntoDualTuner(fStart: Int, fLen: Int, rStart: Int, rLen: Int) {
@@ -818,7 +833,7 @@ struct ManualPrimerSnapshot: Equatable {
         w.partnerStart = String(max(0, rStart))
         w.partnerLength = String(min(80, max(8, rLen)))
         w.pairSavedNotice = ""
-        c.work(c.t("载入双侧引物联动微调", "Load F+R pair into dual tuner")) { try await runManualEval() }
+        scheduleManualEval()
     }
 
     private func undoManual() {
@@ -1336,7 +1351,7 @@ struct ManualPrimerSnapshot: Equatable {
         .padding(.vertical, 2)
         .background(colBg)
         .contentShape(Rectangle())
-        .onTapGesture { if !c.busy { onJumpStart(cell.coord) } }
+        .onTapGesture { onJumpStart(cell.coord) }
         .help(c.t("坐标 \(cell.coord) (\(cell.top)) · 点击直接跳到此起点", "Position \(cell.coord) (\(cell.top)) · Click to jump primer start here"))
     }
 
@@ -1346,28 +1361,28 @@ struct ManualPrimerSnapshot: Equatable {
                 Text("5′").font(.caption2.bold()).foregroundStyle(.secondary)
                 Button(c.t("◀ 延伸", "◀ Ext")) {
                     if strand >= 0 { onNudge(-1, 1) } else { onNudge(0, 1) }
-                }.controlSize(.mini).disabled(c.busy)
+                }.controlSize(.mini)
                 Button(c.t("缩短 ▶", "Trim ▶")) {
                     if strand >= 0 { onNudge(1, -1) } else { onNudge(0, -1) }
-                }.controlSize(.mini).disabled(c.busy || length <= 8)
+                }.controlSize(.mini).disabled(length <= 8)
             }
             Divider().frame(height: 14)
             HStack(spacing: 3) {
                 Text(c.t("滑动", "Slide")).font(.caption2.bold()).foregroundStyle(.secondary)
-                Button("◀◀ -5") { onNudge(-5, 0) }.controlSize(.mini).disabled(c.busy)
-                Button("◀ -1") { onNudge(-1, 0) }.controlSize(.mini).disabled(c.busy)
-                Button("+1 ▶") { onNudge(1, 0) }.controlSize(.mini).disabled(c.busy)
-                Button("+5 ▶▶") { onNudge(5, 0) }.controlSize(.mini).disabled(c.busy)
+                Button("◀◀ -5") { onNudge(-5, 0) }.controlSize(.mini)
+                Button("◀ -1") { onNudge(-1, 0) }.controlSize(.mini)
+                Button("+1 ▶") { onNudge(1, 0) }.controlSize(.mini)
+                Button("+5 ▶▶") { onNudge(5, 0) }.controlSize(.mini)
             }
             Divider().frame(height: 14)
             HStack(spacing: 3) {
                 Text("3′").font(.caption2.bold()).foregroundStyle(.green)
                 Button(c.t("◀ 缩短", "◀ Trim")) {
                     if strand >= 0 { onNudge(0, -1) } else { onNudge(1, -1) }
-                }.controlSize(.mini).disabled(c.busy || length <= 8)
+                }.controlSize(.mini).disabled(length <= 8)
                 Button(c.t("延伸 ▶", "Ext ▶")) {
                     if strand >= 0 { onNudge(0, 1) } else { onNudge(-1, 1) }
-                }.controlSize(.mini).disabled(c.busy)
+                }.controlSize(.mini)
             }
             Spacer(minLength: 4)
             Text(c.t("点击任意碱基定位 · 深色=3′ 5bp 锚定区", "Click any base to jump · Dark=3′ 5bp anchor"))
