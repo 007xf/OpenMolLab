@@ -388,6 +388,8 @@ def _design_partner_via_primer3(
     try:
         res = engines.design(target_rec, params, _run_primer3)
         return list(res.get("candidates") or [])
+    except thermo.OptionalEngineUnavailableError:
+        raise
     except (ValueError, RuntimeError):
         return []
 
@@ -530,6 +532,8 @@ def _run_specific_mode(resolved: list[dict[str, Any]], body: IsoformPCRInput) ->
                     "differential_binding",
                     {},
                 ))
+        except thermo.OptionalEngineUnavailableError:
+            raise
         except (ValueError, RuntimeError):
             pass
 

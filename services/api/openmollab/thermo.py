@@ -252,10 +252,46 @@ class FullChainThermoResult:
     full_chain: bool = True
 
 
+class OptionalEngineUnavailableError(RuntimeError):
+    """Raised when an optional computation engine (e.g. primer3-py) is not installed."""
+
+    code: str = "PRIMER3_UNAVAILABLE"
+
+    def __init__(
+        self,
+        engine: str = "primer3-py",
+        install_hint: str = "uv sync --extra engines  # or: pip install 'openmollab[engines]'",
+    ) -> None:
+        self.engine = engine
+        self.install_hint = install_hint
+        self.details: dict[str, str] = {
+            "engine": engine,
+            "optional_extra": "engines",
+            "install_hint": install_hint,
+        }
+        super().__init__(
+            f"Optional engine '{engine}' is not installed. "
+            f"Install the optional engines extra ({install_hint}) to enable Primer3 primer design "
+            f"and short-oligo thermodynamics. / 未安装可选引擎 '{engine}'：请安装可选依赖（{install_hint}）"
+            "以启用 Primer3 引物设计与热力学计算。"
+        )
+
+
+def _require_primer3_bindings():
+    try:
+        from primer3 import bindings
+    except ImportError as exc:
+        raise OptionalEngineUnavailableError("primer3-py") from exc
+    return bindings
+
+
 def primer3_py_identity() -> dict:
     """Return canonical version and native binary SHA-256 fingerprint for local primer3-py."""
-    import primer3
-    from primer3 import thermoanalysis
+    try:
+        import primer3
+        from primer3 import thermoanalysis
+    except ImportError as exc:
+        raise OptionalEngineUnavailableError("primer3-py") from exc
 
     return {
         "name": "primer3-py",
@@ -1064,19 +1100,17 @@ def predict_pcr_kinetics(
 
 def safe_calc_tm(seq: str, **cond) -> float:
     """Compute oligonucleotide melting temperature via Primer3-py (handling long oligos safely)."""
-    from primer3 import bindings
-
+    bindings = _require_primer3_bindings()
     return float(bindings.calc_tm(seq, **cond))
 
 
 def safe_calc_hairpin(seq: str, **cond):
-    """Run Primer3 calc_hairpin for <=60 bp, and full-chain DNA MFE folding (with window check) when >60 bp."""
-    from primer3 import bindings
-
+    """Run Primer3 calc_hairpin for <=60 bp, and full-chain DNA MFE folding (with optional window check) when >60 bp."""
     if len(seq) <= 60:
+        bindings = _require_primer3_bindings()
         return bindings.calc_hairpin(seq, **cond)
 
-    # 1. Full-chain DNA MFE folding (captures long-range 5'-tail <-> 3'-core stems missed by 60 bp windows!).
+    # 1. Full-chain DNA MFE folding (pure Python/NumPy Zuker DP; works even without primer3-py!).
     full_fold = fold_dna_mfe(
         seq,
         mv_conc=float(cond.get("mv_conc", 50.0)),
@@ -1084,7 +1118,11 @@ def safe_calc_hairpin(seq: str, **cond):
         dntp_conc=float(cond.get("dntp_conc", 0.6)),
         temp_c=float(cond.get("temp_c", 37.0)),
     )
-    # 2. Compatibility sliding-window Primer3 check to guarantee we never underestimate local <=60 bp stems.
+    # 2. Optional compatibility sliding-window Primer3 check when primer3-py is installed.
+    try:
+        bindings = _require_primer3_bindings()
+    except OptionalEngineUnavailableError:
+        return full_fold
     starts = list(range(0, len(seq) - 60, 15))
     if not starts or starts[-1] != len(seq) - 60:
         starts.append(len(seq) - 60)
@@ -1110,10 +1148,9 @@ def safe_calc_hairpin(seq: str, **cond):
 
 
 def safe_calc_homodimer(seq: str, **cond):
-    """Run Primer3 calc_homodimer for <=60 bp, and full-chain duplex MFE + windowed check when >60 bp."""
-    from primer3 import bindings
-
+    """Run Primer3 calc_homodimer for <=60 bp, and full-chain duplex MFE + optional windowed check when >60 bp."""
     if len(seq) <= 60:
+        bindings = _require_primer3_bindings()
         return bindings.calc_homodimer(seq, **cond)
     full_dup = calc_full_chain_duplex_mfe(
         seq,
@@ -1124,6 +1161,10 @@ def safe_calc_homodimer(seq: str, **cond):
         dna_conc=float(cond.get("dna_conc", 50.0)),
         temp_c=float(cond.get("temp_c", 37.0)),
     )
+    try:
+        bindings = _require_primer3_bindings()
+    except OptionalEngineUnavailableError:
+        return full_dup
     windows = [seq[-60:], seq[:60]]
     if len(seq) > 100:
         mid = (len(seq) - 60) // 2
@@ -1146,10 +1187,9 @@ def safe_calc_homodimer(seq: str, **cond):
 
 
 def safe_calc_heterodimer(seq1: str, seq2: str, **cond):
-    """Run Primer3 calc_heterodimer safely, using full-chain duplex MFE + window check when both >60 bp."""
-    from primer3 import bindings
-
+    """Run Primer3 calc_heterodimer safely, using full-chain duplex MFE + optional window check when both >60 bp."""
     if len(seq1) <= 60 or len(seq2) <= 60:
+        bindings = _require_primer3_bindings()
         return bindings.calc_heterodimer(seq1, seq2, **cond)
     full_dup = calc_full_chain_duplex_mfe(
         seq1,
@@ -1160,6 +1200,10 @@ def safe_calc_heterodimer(seq1: str, seq2: str, **cond):
         dna_conc=float(cond.get("dna_conc", 50.0)),
         temp_c=float(cond.get("temp_c", 37.0)),
     )
+    try:
+        bindings = _require_primer3_bindings()
+    except OptionalEngineUnavailableError:
+        return full_dup
     win_best = None
     for a, b in ((seq1[-60:], seq2), (seq1, seq2[-60:]), (seq1[:60], seq2), (seq1, seq2[:60])):
         win_best = _prefer_stronger_thermo(win_best, bindings.calc_heterodimer(a, b, **cond))
@@ -1179,8 +1223,7 @@ def safe_calc_heterodimer(seq1: str, seq2: str, **cond):
 
 def safe_calc_end_stability(seq1: str, seq2: str, **cond):
     """Run Primer3 calc_end_stability safely even when both oligos exceed 60 bp (preserving seq1 3' end)."""
-    from primer3 import bindings
-
+    bindings = _require_primer3_bindings()
     if len(seq1) <= 60 or len(seq2) <= 60:
         return bindings.calc_end_stability(seq1, seq2, **cond)
     return bindings.calc_end_stability(seq1[-60:], seq2, **cond)

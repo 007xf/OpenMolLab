@@ -198,6 +198,7 @@ TESTS = (
     "test_mrna_archive",
     "test_next_delivery",
     "test_operations",
+    "test_optional_engines",
     "test_phase2_phase3",
     "test_pipelines",
     "test_project_exchange",

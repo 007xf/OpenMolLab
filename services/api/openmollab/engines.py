@@ -28,6 +28,7 @@ from .bio import (
 )
 from .thermo import (
     Conditions,
+    OptionalEngineUnavailableError,
     ThermoParams,
     calc_polymerase_tm,
     conditions_kwargs,
@@ -474,7 +475,7 @@ def capabilities() -> dict:
 def _engine(run: Run, required: tuple[str, ...]) -> tuple[dict, Path, dict]:
     binaries, config = _binaries()
     if config is None or any(name not in binaries for name in required):
-        raise RuntimeError("Required Primer3 executable or thermodynamic parameter directory is unavailable")
+        raise OptionalEngineUnavailableError("primer3-py")
     version = _parse_version(run([binaries["primer3_core"], "--about"], None))
     return binaries, config, {"name": "Primer3", "version": version, "adapter_version": ADAPTER_VERSION,
                               "parameter_tables_sha256": _thermo_table_digest(config),

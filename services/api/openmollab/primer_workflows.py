@@ -654,6 +654,8 @@ def design_nested_pcr(body: NestedPCRInput, store=None) -> dict:
                 inner_params,
                 _run_tool,
             )
+        except thermo.OptionalEngineUnavailableError:
+            raise
         except (ValueError, RuntimeError):
             continue
         inner_cands = inner_res.get("candidates") or []
@@ -903,6 +905,8 @@ def design_snp_genotyping(body: SNPGenotypingInput, store=None) -> dict:
                     "distance_from_reverse_3p": c["reverse"]["start"] - primary.position,
                 })
             flanking_result = {"candidate_count": len(cands), "candidates": cands}
+        except thermo.OptionalEngineUnavailableError:
+            raise
         except (ValueError, RuntimeError):
             flanking_result = {"candidate_count": 0, "candidates": []}
 
@@ -1074,6 +1078,8 @@ def design_homology_masked_primers(body: HomologyMaskedDesignInput, store=None) 
         design_res = engines.design(rec, masked_params, _run_tool)
         design_res.pop("raw_input", None)
         design_res.pop("raw_output", None)
+    except thermo.OptionalEngineUnavailableError:
+        raise
     except (ValueError, RuntimeError) as exc:
         raise ApiError(422, "HOMOLOGY_MASKED_DESIGN_FAILED", str(exc)) from None
 
@@ -1553,6 +1559,8 @@ def match_partner_primer(body: MatchPartnerInput, store=None) -> dict:
         design_res = engines.design(rec, params, _run_tool)
         design_res.pop("raw_input", None)
         design_res.pop("raw_output", None)
+    except thermo.OptionalEngineUnavailableError:
+        raise
     except (ValueError, RuntimeError) as exc:
         raise ApiError(422, "PARTNER_MATCH_FAILED", str(exc)) from None
 

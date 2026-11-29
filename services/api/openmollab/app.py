@@ -52,6 +52,7 @@ from . import (
     sanger,
     sequence_io,
     sequences,
+    thermo,
     wetlab,
     whole_plasmid,
     workspace_search,
@@ -118,6 +119,10 @@ def create_app(root: Path, token: str, *, start_worker: bool = True, origins=())
     @app.exception_handler(ApiError)
     async def domain_error(request, exc):
         return error(request, exc.status, exc.code, exc.message, exc.details)
+
+    @app.exception_handler(thermo.OptionalEngineUnavailableError)
+    async def optional_engine_unavailable(request, exc):
+        return error(request, 503, exc.code, str(exc), exc.details)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, exc):

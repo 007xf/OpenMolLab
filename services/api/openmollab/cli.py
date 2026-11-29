@@ -12,7 +12,7 @@ from pathlib import Path
 import uvicorn
 from filelock import FileLock
 
-from . import __version__, crispr, engines, local_cli, msa, references
+from . import __version__, crispr, engines, local_cli, msa, references, thermo
 from .app import create_app
 from .backup import transfer
 from .storage import ApiError, Store
@@ -129,6 +129,9 @@ def main():
                 raise SystemExit(3)
     except ApiError as exc:
         print(f"OpenMolLab: {exc.code}: {exc.message}", file=sys.stderr)
+        raise SystemExit(1) from None
+    except thermo.OptionalEngineUnavailableError as exc:
+        print(f"OpenMolLab: {exc.code}: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
     except (ValueError, OSError, RuntimeError, sqlite3.Error, KeyError) as exc:
         print(f"OpenMolLab: {exc}", file=sys.stderr)

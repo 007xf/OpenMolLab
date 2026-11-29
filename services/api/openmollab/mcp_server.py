@@ -519,6 +519,13 @@ class MCPServer:
                     "id": req_id,
                     "result": {"content": [{"type": "text", "text": json.dumps(err_obj, ensure_ascii=False)}], "isError": True},
                 }
+            except thermo.OptionalEngineUnavailableError as exc:
+                err_obj = {"error": {"code": exc.code, "message": str(exc), "details": exc.details}}
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"content": [{"type": "text", "text": json.dumps(err_obj, ensure_ascii=False)}], "isError": True},
+                }
             except ValidationError as exc:
                 err_obj = {
                     "error": {
