@@ -1158,56 +1158,178 @@ import SwiftUI
                     .offset(x: clampedPanX, y: clampedPanY)
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(Rectangle())
             .clipped()
-            .onTapGesture(count: 2) {
-                ed.mapZoom = 1.0
-                v.resetPan()
-            }
-            .gesture(
-                DragGesture(minimumDistance: isPanActive ? 2 : 0)
-                    .onChanged { val in
-                        if isPanActive {
-                            if v.panStartOffset == nil {
-                                v.panStartOffset = CGSize(width: clampedPanX, height: clampedPanY)
-                            }
-                            let base = v.panStartOffset ?? .zero
-                            v.mapPanX = min(maxPanX, max(-maxPanX, base.width + val.translation.width))
-                            v.mapPanY = min(maxPanY, max(-maxPanY, base.height + val.translation.height))
-                        } else {
-                            let cx = geo.size.width / 2.0 + clampedPanX
-                            let cy = geo.size.height / 2.0 + clampedPanY
-                            let dx = val.location.x - cx
-                            let dy = val.location.y - cy
-                            var a = atan2(dy, dx) + .pi / 2.0
-                            if a < 0 { a += 2.0 * .pi }
-                            let bp = Int(round((a / (2.0 * .pi)) * n)) % seqLength
-                            if v.dragAnchor == nil { v.dragAnchor = bp }
-                            if let anchor = v.dragAnchor, anchor != bp {
-                                ed.start = String(anchor)
-                                ed.end = String(bp)
-                                let spanLen = bp > anchor ? (bp - anchor) : (seqLength - anchor + bp)
-                                let wrapTag = bp < anchor ? c.t("（跨原点）", " (wraps origin)") : ""
-                                v.hoveredInfo = c.t("质粒选区 [\(anchor), \(bp)) · \(spanLen) bp", "Plasmid arc [\(anchor), \(bp)) · \(spanLen) bp") + wrapTag
-                            }
+            .overlay(
+                CircularMapInteractionLayer(
+                    isPanActive: isPanActive,
+                    zoom: zoom,
+                    panX: clampedPanX,
+                    panY: clampedPanY,
+                    onPan: { nx, ny in
+                        v.mapPanX = min(maxPanX, max(-maxPanX, nx))
+                        v.mapPanY = min(maxPanY, max(-maxPanY, ny))
+                    },
+                    onScrollPan: { dx, dy in
+                        guard ed.mapZoom > 1.0 else { return }
+                        v.mapPanX = min(maxPanX, max(-maxPanX, v.mapPanX + dx))
+                        v.mapPanY = min(maxPanY, max(-maxPanY, v.mapPanY + dy))
+                    },
+                    onSelectDrag: { pt, viewSize, isEnd in
+                        if isEnd {
+                            v.dragAnchor = nil
+                            return
                         }
+                        let cx = viewSize.width / 2.0 + clampedPanX
+                        let cy = viewSize.height / 2.0 + clampedPanY
+                        let dx = pt.x - cx
+                        let dy = pt.y - cy
+                        var a = atan2(dy, dx) + .pi / 2.0
+                        if a < 0 { a += 2.0 * .pi }
+                        let bp = Int(round((a / (2.0 * .pi)) * n)) % seqLength
+                        if v.dragAnchor == nil { v.dragAnchor = bp }
+                        if let anchor = v.dragAnchor, anchor != bp {
+                            ed.start = String(anchor)
+                            ed.end = String(bp)
+                            let spanLen = bp > anchor ? (bp - anchor) : (seqLength - anchor + bp)
+                            let wrapTag = bp < anchor ? c.t("（跨原点）", " (wraps origin)") : ""
+                            v.hoveredInfo = c.t("质粒选区 [\(anchor), \(bp)) · \(spanLen) bp", "Plasmid arc [\(anchor), \(bp)) · \(spanLen) bp") + wrapTag
+                        }
+                    },
+                    onMagnify: { delta in
+                        let next = ed.mapZoom * (1.0 + delta)
+                        ed.mapZoom = min(5.0, max(1.0, next))
+                    },
+                    onDoubleClick: {
+                        ed.mapZoom = 1.0
+                        v.resetPan()
                     }
-                    .onEnded { _ in
-                        v.panStartOffset = nil
-                        v.dragAnchor = nil
-                    }
-            )
-            .simultaneousGesture(
-                MagnifyGesture()
-                    .onChanged { val in
-                        if v.pinchStartZoom == nil { v.pinchStartZoom = ed.mapZoom }
-                        let base = v.pinchStartZoom ?? 1.0
-                        ed.mapZoom = min(5.0, max(1.0, (base * val.magnification * 20).rounded() / 20))
-                    }
-                    .onEnded { _ in v.pinchStartZoom = nil }
+                )
             )
         }
         .accessibilityLabel(c.t("可自由缩放平移与拖拽选区的交互式环状质粒图谱", "Interactive zoomable and pannable circular plasmid map"))
+    }
+}
+
+/// Native AppKit interaction overlay for the circular plasmid map.
+/// Handles click-drag panning, two-finger trackpad scroll panning, arc selection,
+/// pinch zoom, double-click reset, and open/closed-hand cursors without SwiftUI gesture conflicts.
+@MainActor private struct CircularMapInteractionLayer: NSViewRepresentable {
+    var isPanActive: Bool
+    var zoom: CGFloat
+    var panX: CGFloat
+    var panY: CGFloat
+    var onPan: (CGFloat, CGFloat) -> Void
+    var onScrollPan: (CGFloat, CGFloat) -> Void
+    var onSelectDrag: (CGPoint, CGSize, Bool) -> Void
+    var onMagnify: (CGFloat) -> Void
+    var onDoubleClick: () -> Void
+
+    func makeNSView(context: Context) -> CircularMapInteractionNSView {
+        let view = CircularMapInteractionNSView()
+        apply(to: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: CircularMapInteractionNSView, context: Context) {
+        let modeChanged = (nsView.isPanActive != isPanActive)
+        apply(to: nsView)
+        if modeChanged {
+            nsView.window?.invalidateCursorRects(for: nsView)
+        }
+    }
+
+    private func apply(to view: CircularMapInteractionNSView) {
+        view.isPanActive = isPanActive
+        view.zoom = zoom
+        view.panX = panX
+        view.panY = panY
+        view.onPan = onPan
+        view.onScrollPan = onScrollPan
+        view.onSelectDrag = onSelectDrag
+        view.onMagnify = onMagnify
+        view.onDoubleClick = onDoubleClick
+    }
+}
+
+private final class CircularMapInteractionNSView: NSView {
+    var isPanActive: Bool = false
+    var zoom: CGFloat = 1.0
+    var panX: CGFloat = 0
+    var panY: CGFloat = 0
+    var onPan: ((CGFloat, CGFloat) -> Void)?
+    var onScrollPan: ((CGFloat, CGFloat) -> Void)?
+    var onSelectDrag: ((CGPoint, CGSize, Bool) -> Void)?
+    var onMagnify: ((CGFloat) -> Void)?
+    var onDoubleClick: (() -> Void)?
+
+    private var dragStartPoint: CGPoint?
+    private var dragStartPan: CGPoint = .zero
+    private var didMoveDuringDrag: Bool = false
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        let cursor: NSCursor = isPanActive ? .openHand : .crosshair
+        addCursorRect(bounds, cursor: cursor)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let pt = convert(event.locationInWindow, from: nil)
+        dragStartPoint = pt
+        dragStartPan = CGPoint(x: panX, y: panY)
+        didMoveDuringDrag = false
+        if isPanActive {
+            NSCursor.closedHand.set()
+        } else if event.clickCount < 2 {
+            onSelectDrag?(pt, bounds.size, false)
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let pt = convert(event.locationInWindow, from: nil)
+        guard let start = dragStartPoint else { return }
+        let dx = pt.x - start.x
+        let dy = pt.y - start.y
+        if hypot(dx, dy) >= 2.0 {
+            didMoveDuringDrag = true
+        }
+        if isPanActive {
+            NSCursor.closedHand.set()
+            onPan?(dragStartPan.x + dx, dragStartPan.y + dy)
+        } else {
+            onSelectDrag?(pt, bounds.size, false)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let pt = convert(event.locationInWindow, from: nil)
+        let wasDrag = didMoveDuringDrag
+        dragStartPoint = nil
+        didMoveDuringDrag = false
+        if isPanActive {
+            NSCursor.openHand.set()
+        } else {
+            onSelectDrag?(pt, bounds.size, true)
+        }
+        if event.clickCount == 2 && !wasDrag {
+            onDoubleClick?()
+        }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if zoom > 1.0 {
+            let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1.0 : 14.0
+            onScrollPan?(event.scrollingDeltaX * scale, event.scrollingDeltaY * scale)
+        } else {
+            super.scrollWheel(with: event)
+        }
+    }
+
+    override func magnify(with event: NSEvent) {
+        onMagnify?(event.magnification)
     }
 }
 
