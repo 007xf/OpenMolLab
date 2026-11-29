@@ -53,6 +53,9 @@ import SwiftUI
     var origin: URL?
     var token = ""
     var workspaceRoot: URL?
+    private var isWorking = false
+    private var busyDelayTask: Task<Void, Never>?
+    private var inspectTask: Task<Void, Never>?
     let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 35
@@ -70,13 +73,40 @@ import SwiftUI
     var isArchivedReport: Bool { design.isArchivedReport }
 
     func work(_ title: String, _ task: @escaping () async throws -> Void) {
-        guard ready && !busy else { return }
-        busy = true
-        status = title + "…"
+        guard ready && !isWorking else { return }
+        isWorking = true
+        busyDelayTask?.cancel()
+        busyDelayTask = Task {
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            guard !Task.isCancelled, isWorking else { return }
+            busy = true
+            status = title + "…"
+        }
         Task {
-            defer { busy = false }
+            defer {
+                busyDelayTask?.cancel()
+                busyDelayTask = nil
+                isWorking = false
+                if busy { busy = false }
+            }
             do { try await task(); status = title + t("：完成", ": Done") }
             catch { status = error.localizedDescription }
+        }
+    }
+
+    /// Lightweight, cancelable range inspection for rapid feature/map navigation
+    /// without toggling `busy` or re-rendering unrelated workspace panes.
+    func inspectRangeQuietly() {
+        guard ready, !sid.isEmpty else { return }
+        inspectTask?.cancel()
+        inspectTask = Task {
+            do {
+                try await inspect()
+            } catch is CancellationError {
+                return
+            } catch {
+                status = error.localizedDescription
+            }
         }
     }
 

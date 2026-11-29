@@ -177,9 +177,7 @@ import SwiftUI
         let feat = feats[wrapped]
         v.selectedFeatureIndex = wrapped
         focusFeature(feat)
-        if !c.busy {
-            c.work(c.t("查看特征", "Inspect feature")) { try await c.inspect() }
-        }
+        c.inspectRangeQuietly()
     }
 
     private func stepSelectedFeature(delta: Int) {
@@ -305,19 +303,29 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             mapHeaderBar
+                .zIndex(2)
             if isCircular {
-                circularMap.frame(height: 278)
+                circularMap
+                    .frame(height: 278)
+                    .clipped()
+                    .zIndex(0)
             } else {
-                linearMap.frame(height: 186)
+                linearMap
+                    .frame(height: 186)
+                    .clipped()
+                    .zIndex(0)
             }
             if !ed.templateStructureRegions.isEmpty {
                 hairpinBanner
+                    .zIndex(2)
             }
             if !parsedFeatures.isEmpty {
                 featuresRibbon
+                    .zIndex(2)
             }
             if ed.showMapRestriction && !sortedUniqueSites.isEmpty {
                 uniqueCuttersRibbon
+                    .zIndex(2)
             }
         }
         .padding(8)
@@ -360,21 +368,28 @@ import SwiftUI
                     .keyboardShortcut(.cancelAction)
                     .fixedSize()
             }
+            .zIndex(2)
             Divider()
             if isCircular {
                 circularMap
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+                    .clipped()
+                    .zIndex(0)
             } else {
                 linearMap
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+                    .clipped()
+                    .zIndex(0)
             }
             if !parsedFeatures.isEmpty {
                 featuresRibbon
+                    .zIndex(2)
             }
             if ed.showMapRestriction && !sortedUniqueSites.isEmpty {
                 uniqueCuttersRibbon
+                    .zIndex(2)
             }
         }
         .padding(14)
@@ -1156,10 +1171,9 @@ import SwiftUI
             ZStack {
                 circularCanvas(width: canvasW, height: canvasH, zoom: zoom)
                     .offset(x: clampedPanX, y: clampedPanY)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipped()
-            .overlay(
+                    .allowsHitTesting(false)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
                 CircularMapInteractionLayer(
                     isPanActive: isPanActive,
                     zoom: zoom,
@@ -1204,7 +1218,11 @@ import SwiftUI
                         v.resetPan()
                     }
                 )
-            )
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(c.t("可自由缩放平移与拖拽选区的交互式环状质粒图谱", "Interactive zoomable and pannable circular plasmid map"))
     }
@@ -1269,6 +1287,19 @@ private final class CircularMapInteractionNSView: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        clipsToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        return bounds.contains(local) ? self : nil
+    }
 
     override func resetCursorRects() {
         super.resetCursorRects()

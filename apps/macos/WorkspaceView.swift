@@ -29,7 +29,7 @@ import SwiftUI
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .disabled(!c.ready || c.busy)
+            .disabled(!c.ready)
             Divider()
             HStack(spacing: 8) {
                 if !c.currentJob.isEmpty && c.jobProgress > 0 {
@@ -217,7 +217,7 @@ import SwiftUI
                     Label(compactLabels ? c.t("检索", "Search") : c.t("全局检索", "Search"), systemImage: "magnifyingglass")
                 }
             }
-            .disabled(!c.ready || c.busy)
+            .disabled(!c.ready)
             .fixedSize(horizontal: true, vertical: false)
             .help(c.t("跨项目全局检索 (⌘K)", "Cross-Project Global Search (⌘K)"))
 
@@ -231,40 +231,40 @@ import SwiftUI
                 } label: {
                     Label(c.t("工具", "Tools"), systemImage: "wrench.and.screwdriver")
                 }
-                .disabled(!c.ready || c.busy)
+                .disabled(!c.ready)
                 .fixedSize(horizontal: true, vertical: false)
             } else {
                 Button(compactLabels ? c.t("方案", "Plans") : c.t("实验方案", "Plans")) {
                     c.presentSheet { nav.showExperimentPlans = true }
                 }
-                .disabled(!c.ready || c.busy || nav.pid.isEmpty)
+                .disabled(!c.ready || nav.pid.isEmpty)
                 .fixedSize(horizontal: true, vertical: false)
                 .help(c.t("查看 AI / 流水线持久化实验方案并一键导出分发包 (⌘5)", "View Saved AI / Pipeline Experiment Plans & Multi-Format Exports (⌘5)"))
 
                 Button(compactLabels ? c.t("对比", "Diff") : c.t("序列对比", "Seq Diff")) {
                     c.presentSheet { nav.showDiff = true }
                 }
-                .disabled(!c.ready || c.busy || nav.pid.isEmpty)
+                .disabled(!c.ready || nav.pid.isEmpty)
                 .fixedSize(horizontal: true, vertical: false)
                 .help(c.t("序列对比与差异分析 (⌘3)", "Sequence Diff & Comparison (⌘3)"))
 
                 Button(compactLabels ? c.t("流水线", "Pipelines") : c.t("自动流水线", "Pipelines")) {
                     c.presentSheet { nav.showPipelines = true }
                 }
-                .disabled(!c.ready || c.busy)
+                .disabled(!c.ready)
                 .fixedSize(horizontal: true, vertical: false)
                 .help(c.t("端到端分子生物学自动流水线 (⌘2)", "End-to-End Automated Pipelines (⌘2)"))
 
                 Button(compactLabels ? c.t("工作台", "Studio") : c.t("设计工作台", "Design Studio")) {
                     c.presentSheet { c.showDesignStudio = true }
                 }
-                .disabled(!c.ready || c.busy)
+                .disabled(!c.ready)
                 .fixedSize(horizontal: true, vertical: false)
                 .help(c.t("打开分子生物学设计工作台 (⌘1)", "Open Design Studio (⌘1)"))
             }
 
             dataMenu
-                .disabled(!c.ready || c.busy)
+                .disabled(!c.ready)
                 .fixedSize(horizontal: true, vertical: false)
 
             Button {
@@ -276,7 +276,7 @@ import SwiftUI
                     Label(c.t("设置", "Settings"), systemImage: "gearshape")
                 }
             }
-            .disabled(!c.ready || c.busy)
+            .disabled(!c.ready)
             .fixedSize(horizontal: true, vertical: false)
             .help(c.t("界面语言、快捷键与本地环境自检 (⌘,)", "Language, Shortcuts & Local Environment Settings (⌘,)"))
 
