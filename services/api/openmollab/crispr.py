@@ -381,7 +381,7 @@ def _screen_off_targets(
     nuclease: str,
     max_mismatches: int,
 ) -> dict:
-    cap = references.capability()
+    cap = references.capability(store=store)
     if not cap["available"]:
         raise ApiError(503, "BLAST_UNAVAILABLE", "Local BLAST+ is required for CRISPR off-target screening")
     with store.tx() as db:
@@ -394,19 +394,20 @@ def _screen_off_targets(
     seed_len = spec["seed_len"]
 
     query_fasta = "".join(f">g{i}\n{c['spacer']}\n" for i, c in enumerate(candidates))
-    raw = run_engine(
-        [
-            references.paths()["blastn"],
-            "-task", "blastn-short",
-            "-db", str(folder / "panel"),
-            "-query", "-",
-            "-dust", "no",
-            "-word_size", "7",
-            "-outfmt", "6 qseqid sseqid qstart qend sstart send length mismatch gaps",
-            "-num_threads", "1",
-        ],
-        query_fasta,
-    )
+    with references.blast_db_prefix(folder) as db_prefix:
+        raw = run_engine(
+            [
+                references.paths(store=store)["blastn"],
+                "-task", "blastn-short",
+                "-db", db_prefix,
+                "-query", "-",
+                "-dust", "no",
+                "-word_size", "7",
+                "-outfmt", "6 qseqid sseqid qstart qend sstart send length mismatch gaps",
+                "-num_threads", "1",
+            ],
+            query_fasta,
+        )
 
     total_panel_bp = sum(len(s) for s in panel_seqs.values())
     pigeonhole_sites: list[tuple[int, str, int, int, int]] = []

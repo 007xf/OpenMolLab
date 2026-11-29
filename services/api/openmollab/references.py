@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -398,6 +399,41 @@ def index(dataset_id: str, request: Request, response: Response, key: Key = None
                   identity={"panel": dataset_id, "source_blob_sha256": blob_sha})
 
 
+def _is_blast_safe_path(path: Path) -> bool:
+    """Return True if path contains only printable ASCII without whitespace or quotes (BLAST+ -db/-out safe)."""
+    text = str(path)
+    return bool(text) and text.isascii() and not any(ch.isspace() or ch in "\"'" for ch in text)
+
+
+def _blast_temp_root() -> str | None:
+    """Pick a BLAST+-safe temporary directory root (ASCII, no whitespace)."""
+    default_tmp = Path(tempfile.gettempdir())
+    if _is_blast_safe_path(default_tmp):
+        return str(default_tmp)
+    fallback = Path("/tmp")
+    if fallback.is_dir() and os.access(fallback, os.W_OK):
+        return str(fallback)
+    return None
+
+
+@contextmanager
+def blast_db_prefix(folder: Path):
+    """Yield a BLAST+-safe database prefix path for ``folder / 'panel'``.
+
+    NCBI BLAST+ parses ``-db`` as whitespace-separated database names and fails on spaces
+    or non-ASCII paths. When ``folder`` is unsafe, stage a short ASCII symlink in a safe
+    temporary directory pointing to ``folder.resolve()``.
+    """
+    direct = folder / "panel"
+    if _is_blast_safe_path(direct):
+        yield str(direct)
+        return
+    with tempfile.TemporaryDirectory(dir=_blast_temp_root(), prefix="oml-blastdb-") as tmp_dir:
+        link = Path(tmp_dir) / "db"
+        os.symlink(folder.resolve(), link)
+        yield str(link / "panel")
+
+
 def make_index(store, payload, run):
     tool = paths(store=store)["makeblastdb"]
     is_custom = bool(payload.get("custom"))
@@ -411,14 +447,26 @@ def make_index(store, payload, run):
         records = [{k: v for k, v in r.items() if k != "sequence"} for r in entries]
         total_length = sum(len(r["sequence"]) for r in entries)
 
+    target = store.references / payload["release_id"]
+    if target.exists():
+        raise ApiError(409, "INDEX_ALREADY_EXISTS", "This release identifier is already staged")
+
     with tempfile.TemporaryDirectory(dir=store.references, prefix=".index-") as name:
         staging = Path(name)
-        (staging / "panel.fa").write_bytes(fasta_bytes)
-        run([tool, "-in", str(staging / "panel.fa"), "-dbtype", "nucl", "-out", str(staging / "panel")], None)
+        if _is_blast_safe_path(staging / "panel"):
+            (staging / "panel.fa").write_bytes(fasta_bytes)
+            run([tool, "-in", str(staging / "panel.fa"), "-dbtype", "nucl", "-out", str(staging / "panel")], None)
+        else:
+            with tempfile.TemporaryDirectory(dir=_blast_temp_root(), prefix="oml-blastidx-") as blast_tmp:
+                work = Path(blast_tmp)
+                (work / "panel.fa").write_bytes(fasta_bytes)
+                run([tool, "-in", str(work / "panel.fa"), "-dbtype", "nucl", "-out", str(work / "panel")], None)
+                for produced in sorted(work.iterdir()):
+                    if produced.is_file():
+                        shutil.copy2(produced, staging / produced.name)
         files = {p.name: sha256(p.read_bytes()) for p in sorted(staging.iterdir()) if p.is_file()}
         if len(files) < 4:
             raise ApiError(409, "INDEX_INCOMPLETE", "BLAST did not produce a complete index")
-        target = store.references / payload["release_id"]
         if target.exists():
             raise ApiError(409, "INDEX_ALREADY_EXISTS", "This release identifier is already staged")
         staging.rename(target)
@@ -499,6 +547,7 @@ def exact_products(hits, low, high, panel_seqs: dict[str, str] | None = None):
     for hit in hits:
         by_subject.setdefault(hit["subject"], []).append(hit)
     risk_rank = {"high": 3, "medium": 2, "low": 1}
+    amp_thermo_cache: dict[str, dict] = {}
     for subject, matches in by_subject.items():
         subj_seq = (panel_seqs or {}).get(subject)
         for left in matches:
@@ -525,10 +574,14 @@ def exact_products(hits, low, high, panel_seqs: dict[str, str] | None = None):
                     if subj_seq and 0 <= left["start"] < right["end"] <= len(subj_seq) and length <= 5000:
                         amp_seq = subj_seq[left["start"]:right["end"]]
                         if re.fullmatch(r"[ACGT]+", amp_seq):
-                            amp_th = thermo.predict_amplicon_thermo(amp_seq)
-                            prod["amplicon_tm_c"] = amp_th["amplicon_tm_c"]
-                            prod["amplicon_gc_percent"] = amp_th["amplicon_gc_percent"]
-                            prod["amplicon_hairpin"] = amp_th["amplicon_hairpin"]
+                            amp_th = amp_thermo_cache.get(amp_seq)
+                            if amp_th is None and len(amp_thermo_cache) < 50:
+                                amp_th = thermo.predict_amplicon_thermo(amp_seq)
+                                amp_thermo_cache[amp_seq] = amp_th
+                            if amp_th is not None:
+                                prod["amplicon_tm_c"] = amp_th["amplicon_tm_c"]
+                                prod["amplicon_gc_percent"] = amp_th["amplicon_gc_percent"]
+                                prod["amplicon_hairpin"] = amp_th["amplicon_hairpin"]
                     products.append(prod)
     products.sort(key=lambda item: (item["total_mismatches"], item["length_bp"], item["subject"], item["start"]))
     return products
@@ -545,12 +598,13 @@ def indexed_search(store, payload, run):
     max_mismatches = int(params.get("max_mismatches", 0))
     max_gaps = int(params.get("max_gaps", 0))
     tool = paths(store=store)["blastn"]
-    raw = run([
-        tool, "-task", "blastn-short", "-db", str(folder / "panel"), "-query", "-",
-        "-dust", "no", "-word_size", "7",
-        "-outfmt", "6 qseqid sseqid qstart qend sstart send length mismatch gaps qseq sseq",
-        "-num_threads", "1",
-    ], "".join(f">{key}\n{seq}\n" for key, seq in pair.items()))
+    with blast_db_prefix(folder) as db_prefix:
+        raw = run([
+            tool, "-task", "blastn-short", "-db", db_prefix, "-query", "-",
+            "-dust", "no", "-word_size", "7",
+            "-outfmt", "6 qseqid sseqid qstart qend sstart send length mismatch gaps qseq sseq",
+            "-num_threads", "1",
+        ], "".join(f">{key}\n{seq}\n" for key, seq in pair.items()))
 
     best_by_site: dict[tuple, tuple[int, int, int, int, int, int, int, int, str, str]] = {}
     for line in raw.splitlines():

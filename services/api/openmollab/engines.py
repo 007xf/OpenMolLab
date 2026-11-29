@@ -8,8 +8,10 @@ import os
 import re
 import shutil
 import subprocess
+from bisect import bisect_left
 from collections.abc import Callable
 from functools import lru_cache
+from heapq import nsmallest
 from importlib import metadata, resources
 from itertools import pairwise
 from pathlib import Path
@@ -52,6 +54,9 @@ JUNCTION_MIN_5P = 7
 MAX_DESIGN_TEMPLATE_BP = 500_000
 MIN_DESIGN_TEMPLATE_BP = 16
 MAX_AMPLICON_SEQ_RETURN = 50_000
+MAX_PCR_HITS_PER_STRAND = 500
+MAX_PCR_PRODUCTS = 200
+MAX_PCR_UNIQUE_THERMO = 50
 
 Params = StrictModel
 
@@ -1092,22 +1097,35 @@ def _find_oligo_bindings(
     max_mismatches: int,
     three_prime_exact: int,
     hits: list[dict],
-) -> None:
+) -> bool:
     n = len(sequence)
     k = len(oligo)
     if k > n:
-        return
+        return False
     circular = topology == "circular"
     haystack = sequence + sequence[:k - 1] if circular else sequence
     limit = n if circular else n - k + 1
+    truncated = False
+    risk_cache: dict[str, dict] = {}
+
+    def _binding_risk(target_5to3: str) -> dict:
+        cached = risk_cache.get(target_5to3)
+        if cached is None:
+            cached = score_primer_binding_risk(oligo, target_5to3)
+            risk_cache[target_5to3] = cached
+        return cached
 
     for strand, word in ((1, oligo), (-1, reverse_complement(oligo))):
+        strand_count = 0
         if max_mismatches == 0:
             pos = haystack.find(word)
             while pos != -1 and pos < limit:
+                if strand_count >= MAX_PCR_HITS_PER_STRAND:
+                    truncated = True
+                    break
                 end_pos = (pos + k) % n if circular and pos + k > n else pos + k
                 wraps = circular and (pos + k > n)
-                risk = score_primer_binding_risk(oligo, oligo)
+                risk = _binding_risk(oligo)
                 hit = {
                     "id": str(len(hits) + 1),
                     "subject": subject,
@@ -1123,15 +1141,19 @@ def _find_oligo_bindings(
                 if wraps:
                     hit["wraps_origin"] = True
                 hits.append(hit)
+                strand_count += 1
                 pos = haystack.find(word, pos + 1)
         elif three_prime_exact == 0:
             # Allow mismatches anywhere (including the 3' terminal nucleotide) via exact pigeonhole seeding.
             for pos, mm in find_mismatched_positions(haystack, word, limit, max_mismatches):
+                if strand_count >= MAX_PCR_HITS_PER_STRAND:
+                    truncated = True
+                    break
                 window = haystack[pos:pos + k]
                 end_pos = (pos + k) % n if circular and pos + k > n else pos + k
                 wraps = circular and (pos + k > n)
                 target_5to3 = window if strand == 1 else reverse_complement(window)
-                risk = score_primer_binding_risk(oligo, target_5to3)
+                risk = _binding_risk(target_5to3)
                 hit = {
                     "id": str(len(hits) + 1),
                     "subject": subject,
@@ -1147,6 +1169,7 @@ def _find_oligo_bindings(
                 if wraps:
                     hit["wraps_origin"] = True
                 hits.append(hit)
+                strand_count += 1
         else:
             # Anchor at the 3' end of the primer (tail of word on +1 strand, head of word on -1 strand).
             anchor_len = min(three_prime_exact, k)
@@ -1161,11 +1184,14 @@ def _find_oligo_bindings(
                     if len(window) == k:
                         mm = sum(a != b for a, b in zip(window, word))
                         if mm <= max_mismatches:
+                            if strand_count >= MAX_PCR_HITS_PER_STRAND:
+                                truncated = True
+                                break
                             seen_starts.add(pos)
                             end_pos = (pos + k) % n if circular and pos + k > n else pos + k
                             wraps = circular and (pos + k > n)
                             target_5to3 = window if strand == 1 else reverse_complement(window)
-                            risk = score_primer_binding_risk(oligo, target_5to3)
+                            risk = _binding_risk(target_5to3)
                             hit = {
                                 "id": str(len(hits) + 1),
                                 "subject": subject,
@@ -1181,7 +1207,9 @@ def _find_oligo_bindings(
                             if wraps:
                                 hit["wraps_origin"] = True
                             hits.append(hit)
+                            strand_count += 1
                 search_pos = haystack.find(anchor, search_pos + 1)
+    return truncated
 
 
 def simulate_pcr(
@@ -1207,65 +1235,126 @@ def simulate_pcr(
         raise ValueError("Topology must be linear or circular")
 
     hits: list[dict] = []
+    hits_truncated = False
     for side, oligo in (("forward", fwd), ("reverse", rev)):
-        _find_oligo_bindings(
+        if _find_oligo_bindings(
             seq, oligo, side=side, subject=subject, topology=topology,
             max_mismatches=max_mismatches, three_prime_exact=three_prime_exact, hits=hits,
-        )
+        ):
+            hits_truncated = True
 
     n = len(seq)
-    products = []
-    for left in hits:
-        if left["strand"] != 1:
-            continue
-        for right in hits:
-            if right["strand"] != -1 or left["primer"] == right["primer"]:
+    left_hits = [h for h in hits if h["strand"] == 1]
+    right_hits = [h for h in hits if h["strand"] == -1]
+
+    # Collect lightweight candidate tuples before slicing sequences or running amplicon thermodynamics,
+    # keeping tandem-repeat / 100 kb templates fast and deterministic.
+    candidates: list[tuple[int, int, int, int, bool, int, str, str]] = []
+    if topology == "linear":
+        right_by_primer: dict[str, tuple[list[int], list[dict]]] = {}
+        for side in ("forward", "reverse"):
+            side_rights = sorted((h for h in right_hits if h["primer"] == side), key=lambda item: item["start"])
+            right_by_primer[side] = ([h["start"] for h in side_rights], side_rights)
+        for left in left_hits:
+            other = "reverse" if left["primer"] == "forward" else "forward"
+            starts, side_rights = right_by_primer[other]
+            if not side_rights:
                 continue
-            if topology == "linear":
-                if left["end"] > right["start"]:
+            idx = bisect_left(starts, left["end"])
+            left_start = left["start"]
+            left_mm = left["mismatches"]
+            prod_strand = 1 if left["primer"] == "forward" else -1
+            for right in side_rights[idx:]:
+                if right["start"] - left_start > product_max:
+                    break
+                length = right["end"] - left_start
+                if product_min <= length <= product_max:
+                    candidates.append((
+                        left_mm + right["mismatches"],
+                        length,
+                        left_start,
+                        right["end"],
+                        False,
+                        prod_strand,
+                        left["id"],
+                        right["id"],
+                    ))
+    else:
+        for left in left_hits:
+            left_start = left["start"]
+            left_len = left["length_bp"]
+            left_mm = left["mismatches"]
+            left_primer = left["primer"]
+            prod_strand = 1 if left_primer == "forward" else -1
+            for right in right_hits:
+                if left_primer == right["primer"]:
                     continue
-                length = right["end"] - left["start"]
-                wraps = False
-            else:
                 # Forward circular distance from left.start to right.end
                 right_end_mod = right["end"] % n
-                dist = (right_end_mod - left["start"]) % n
+                dist = (right_end_mod - left_start) % n
                 if dist == 0:
                     dist = n
-                if dist < left["length_bp"] + right["length_bp"]:
+                if dist < left_len + right["length_bp"]:
                     continue
-                length = dist
-                wraps = (left["start"] + length) > n
-            if product_min <= length <= product_max:
-                prod = {
-                    "subject": subject,
-                    "start": left["start"],
-                    "end": right["end"],
-                    "strand": 1 if left["primer"] == "forward" else -1,
-                    "length_bp": length,
-                    "hit_ids": [left["id"], right["id"]],
-                    "total_mismatches": left["mismatches"] + right["mismatches"],
-                }
-                if wraps:
-                    prod["wraps_origin"] = True
-                if include_amplicon_sequence:
-                    if length <= MAX_AMPLICON_SEQ_RETURN:
-                        amp_seq = circular_slice(seq, left["start"], length) if wraps else seq[left["start"]:right["end"]]
-                        prod["amplicon_sequence"] = amp_seq
-                        if length <= 5000 and re.fullmatch(r"[ACGT]+", amp_seq):
-                            amp_th = predict_amplicon_thermo(amp_seq)
-                            prod["amplicon_tm_c"] = amp_th["amplicon_tm_c"]
-                            prod["amplicon_gc_percent"] = amp_th["amplicon_gc_percent"]
-                            prod["amplicon_hairpin"] = amp_th["amplicon_hairpin"]
-                    else:
-                        prod["amplicon_sequence_truncated"] = True
-                products.append(prod)
+                if product_min <= dist <= product_max:
+                    wraps = (left_start + dist) > n
+                    candidates.append((
+                        left_mm + right["mismatches"],
+                        dist,
+                        left_start,
+                        right["end"],
+                        wraps,
+                        prod_strand,
+                        left["id"],
+                        right["id"],
+                    ))
 
-    products.sort(key=lambda item: (item["total_mismatches"], item["length_bp"], item["start"]))
+    products_truncated = len(candidates) > MAX_PCR_PRODUCTS
+    if products_truncated:
+        selected = nsmallest(MAX_PCR_PRODUCTS, candidates, key=lambda item: (item[0], item[1], item[2]))
+    else:
+        candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+        selected = candidates
+
+    products: list[dict] = []
+    amp_thermo_cache: dict[str, dict] = {}
+    for total_mm, length, start, end, wraps, prod_strand, left_id, right_id in selected:
+        prod: dict = {
+            "subject": subject,
+            "start": start,
+            "end": end,
+            "strand": prod_strand,
+            "length_bp": length,
+            "hit_ids": [left_id, right_id],
+            "total_mismatches": total_mm,
+        }
+        if wraps:
+            prod["wraps_origin"] = True
+        if include_amplicon_sequence:
+            if length <= MAX_AMPLICON_SEQ_RETURN:
+                amp_seq = circular_slice(seq, start, length) if wraps else seq[start:end]
+                prod["amplicon_sequence"] = amp_seq
+                if length <= 5000 and re.fullmatch(r"[ACGT]+", amp_seq):
+                    amp_th = amp_thermo_cache.get(amp_seq)
+                    if amp_th is None and len(amp_thermo_cache) < MAX_PCR_UNIQUE_THERMO:
+                        amp_th = predict_amplicon_thermo(amp_seq)
+                        amp_thermo_cache[amp_seq] = amp_th
+                    if amp_th is not None:
+                        prod["amplicon_tm_c"] = amp_th["amplicon_tm_c"]
+                        prod["amplicon_gc_percent"] = amp_th["amplicon_gc_percent"]
+                        prod["amplicon_hairpin"] = amp_th["amplicon_hairpin"]
+            else:
+                prod["amplicon_sequence_truncated"] = True
+        products.append(prod)
+
     warnings = ["TEMPLATE_ONLY"]
     warnings.append("EXACT_MATCHES_ONLY" if max_mismatches == 0 else f"MISMATCH_TOLERANT_UP_TO_{max_mismatches}")
     if topology == "circular":
         warnings.append("CIRCULAR_TEMPLATE_MODE")
+    if hits_truncated:
+        warnings.append("HITS_TRUNCATED")
+    if products_truncated:
+        warnings.append("PRODUCTS_TRUNCATED")
     return {
         "hits": hits,
         "products": products,

@@ -914,19 +914,20 @@ def _screen_sirna_off_targets(
     panel_seqs = references.load_panel_sequences(folder / "panel.fa")
 
     query_fasta = "".join(f">s{i}\n{c['sense_dna']}\n" for i, c in enumerate(candidates))
-    raw = run_engine(
-        [
-            references.paths(store=store)["blastn"],
-            "-task", "blastn-short",
-            "-db", str(folder / "panel"),
-            "-query", "-",
-            "-dust", "no",
-            "-word_size", "7",
-            "-outfmt", "6 qseqid sseqid qstart qend sstart send length mismatch gaps",
-            "-num_threads", "1",
-        ],
-        query_fasta,
-    )
+    with references.blast_db_prefix(folder) as db_prefix:
+        raw = run_engine(
+            [
+                references.paths(store=store)["blastn"],
+                "-task", "blastn-short",
+                "-db", db_prefix,
+                "-query", "-",
+                "-dust", "no",
+                "-word_size", "7",
+                "-outfmt", "6 qseqid sseqid qstart qend sstart send length mismatch gaps",
+                "-num_threads", "1",
+            ],
+            query_fasta,
+        )
 
     hits_by_idx: dict[int, dict[tuple[str, int, int, int], dict[str, Any]]] = {i: {} for i in range(len(candidates))}
 

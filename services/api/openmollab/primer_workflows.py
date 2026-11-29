@@ -1010,20 +1010,21 @@ def design_homology_masked_primers(body: HomologyMaskedDesignInput, store=None) 
     folder = references.verify_index_manifest(store, release)
     panel_seqs = references.load_panel_sequences(folder / "panel.fa")
 
-    raw = _run_tool(
-        [
-            references.paths(store=store)["blastn"],
-            "-task", "blastn",
-            "-db", str(folder / "panel"),
-            "-query", "-",
-            "-dust", "no",
-            "-evalue", "1e-3",
-            "-perc_identity", str(body.min_identity_percent),
-            "-outfmt", "6 sseqid qstart qend sstart send pident length",
-            "-num_threads", "1",
-        ],
-        f">query\n{seq}\n",
-    )
+    with references.blast_db_prefix(folder) as db_prefix:
+        raw = _run_tool(
+            [
+                references.paths(store=store)["blastn"],
+                "-task", "blastn",
+                "-db", db_prefix,
+                "-query", "-",
+                "-dust", "no",
+                "-evalue", "1e-3",
+                "-perc_identity", str(body.min_identity_percent),
+                "-outfmt", "6 sseqid qstart qend sstart send pident length",
+                "-num_threads", "1",
+            ],
+            f">query\n{seq}\n",
+        )
 
     raw_intervals: list[tuple[int, int, str, float]] = []
     skipped_self_hits = 0
