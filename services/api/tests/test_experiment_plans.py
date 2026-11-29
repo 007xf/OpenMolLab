@@ -272,7 +272,8 @@ def test_experiment_plan_compose_pipeline_all_8_exports_and_guards(tmp_path):
         caps = _ok(c.get(f"{BASE}/capabilities"))
         assert caps["experiment_plans"]["available"] is True
         assert set(caps["experiment_plans"]["export_formats"]) == {
-            "html", "markdown", "json", "oligos_csv", "reagents_csv", "plate_csv", "opentrons_csv", "zip"
+            "html", "markdown", "json", "oligos_csv", "reagents_csv",
+            "plate_csv", "opentrons_csv", "todo_html", "todo_markdown", "todo_csv", "zip",
         }
 
         pid = _ok(c.post(f"{BASE}/projects", json={"name": "Cloning & Wetlab Plan Project"}), 201)["id"]

@@ -287,7 +287,7 @@ def create_app(root: Path, token: str, *, start_worker: bool = True, origins=())
                     "schema": experiment_plans.PLAN_SCHEMA,
                     "recipe_schema": experiment_plans.RECIPE_SCHEMA,
                     "supported_actions": list(experiment_plans.SUPPORTED_RECIPE_ACTIONS),
-                    "export_formats": ["html", "markdown", "json", "oligos_csv", "reagents_csv", "plate_csv", "opentrons_csv", "zip"],
+                    "export_formats": list(experiment_plans.SUPPORTED_EXPORT_FORMATS),
                 },
                 "ai_design_proposals": {"available": True, "schema": ai_proposals.PROPOSAL_SCHEMA, "requires_human_approval": True},
                 "sequence_project_exchange": {"available": True,

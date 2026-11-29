@@ -86,6 +86,10 @@ ExportFormat = Literal[
     "html", "markdown", "json", "oligos_csv", "reagents_csv",
     "plate_csv", "opentrons_csv", "todo_html", "todo_markdown", "todo_csv", "zip",
 ]
+SUPPORTED_EXPORT_FORMATS: tuple[str, ...] = (
+    "html", "markdown", "json", "oligos_csv", "reagents_csv",
+    "plate_csv", "opentrons_csv", "todo_html", "todo_markdown", "todo_csv", "zip",
+)
 
 Label = StringConstraints(min_length=1, max_length=200)
 TagStr = StringConstraints(min_length=1, max_length=64)
