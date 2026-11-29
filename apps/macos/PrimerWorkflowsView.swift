@@ -279,10 +279,10 @@ struct ManualPrimerSnapshot: Equatable {
     }
 
     private func manualTopControlsRow(canReset: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             Picker("", selection: $w.manualCoupledMode) {
                 Text(c.t("单侧微调", "Single")).tag(false)
-                Text(c.t("双侧联动 F+R", "Dual F+R")).tag(true)
+                Text(c.t("双侧 F+R", "Dual F+R")).tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -300,37 +300,37 @@ struct ManualPrimerSnapshot: Equatable {
                 }
             }
 
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Text(w.manualCoupledMode ? "F" : c.t("起点", "Start"))
                     .font(.callout.bold())
                     .foregroundStyle(w.manualCoupledMode ? .blue : .primary)
                     .fixedSize()
                 TextField("20", text: $w.manualStart)
-                    .frame(width: 54)
+                    .frame(width: 48)
                     .font(.system(.callout, design: .monospaced))
-                Text(w.manualCoupledMode ? "×" : c.t("长度", "Len"))
+                Text(w.manualCoupledMode ? "×" : c.t("长", "Len"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize()
                 TextField("20", text: $w.manualLength)
-                    .frame(width: 40)
+                    .frame(width: 36)
                     .font(.system(.callout, design: .monospaced))
 
                 if w.manualCoupledMode {
                     Text("R")
                         .font(.callout.bold())
                         .foregroundStyle(.purple)
-                        .padding(.leading, 4)
+                        .padding(.leading, 3)
                         .fixedSize()
                     TextField("320", text: $w.partnerStart)
-                        .frame(width: 54)
+                        .frame(width: 48)
                         .font(.system(.callout, design: .monospaced))
                     Text("×")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize()
                     TextField("20", text: $w.partnerLength)
-                        .frame(width: 40)
+                        .frame(width: 36)
                         .font(.system(.callout, design: .monospaced))
                 } else {
                     Picker("", selection: $w.manualStrand) {
@@ -338,7 +338,7 @@ struct ManualPrimerSnapshot: Equatable {
                         Text(c.t("反链 (-)", "Rev (-)")).tag(-1)
                     }
                     .labelsHidden()
-                    .frame(width: 102)
+                    .frame(width: 100)
                     .padding(.leading, 2)
                     .onChange(of: w.manualStrand) { _, _ in
                         if !c.sid.isEmpty && !c.busy {
@@ -350,7 +350,7 @@ struct ManualPrimerSnapshot: Equatable {
 
             Divider().frame(height: 18)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Button { undoManual() } label: {
                     Label(c.t("撤销", "Undo"), systemImage: "arrow.uturn.backward")
                 }
@@ -366,9 +366,9 @@ struct ManualPrimerSnapshot: Equatable {
                 .help(c.t("一键还原到开始手动微调前的原始位置与长度", "Restore original primer position & length before tuning"))
             }
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Picker("", selection: $w.manualOptRadius) {
                     Text("±15 bp").tag("15")
                     Text("±30 bp").tag("30")
@@ -376,7 +376,7 @@ struct ManualPrimerSnapshot: Equatable {
                     Text("±100 bp").tag("100")
                 }
                 .labelsHidden()
-                .frame(width: 98)
+                .frame(width: 90)
 
                 Button {
                     c.work(c.t("智能搜索最高分引物", "Auto-optimize primer")) { try await runManualOptimize(targetReverse: false) }
