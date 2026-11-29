@@ -2,7 +2,7 @@
 
 本文档面向 OpenMolLab **0.13.1** 开源分发与合规审计，数据直接核自 `services/api/uv.lock` 与本机已安装 wheel 元数据（CPython 3.13.5 / Apple Silicon macOS；SQLite 版本以 `openmollab doctor` 输出为准）。
 
-> **已落地许可证结构（`0.13.1`）**：OpenMolLab **自身源码采用 MIT 许可证**（见根目录 [`LICENSE`](../../LICENSE)，待项目所有者填入版权人名称）；`primer3-py==2.4.0`（`GPL-2.0-or-later`）严格作为**可选计算引擎**（`--extra engines`），全部调用收敛于 `thermo.py` 单文件；**包含 `primer3-py` 的独立 macOS `.app`/`.dmg` 二进制发行版整体按 `GNU GPL-3.0-or-later` 分发**（完整文本见 [`docs/licenses/GPL-3.0.txt`](../../docs/licenses/GPL-3.0.txt)，38 项依赖逐项兼容审查见根目录 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md)）。
+> **已落地许可证结构（`0.13.1`）**：OpenMolLab **自身源码采用 MIT 许可证**（见根目录 [`LICENSE`](../../LICENSE)，`Copyright (c) 2026 Wenfeng Gao`）；`primer3-py==2.4.0`（`GPL-2.0-or-later`）严格作为**可选计算引擎**（`--extra engines`），全部调用收敛于 `thermo.py` 单文件；**包含 `primer3-py` 的独立 macOS `.app`/`.dmg` 二进制发行版整体按 `GNU GPL-3.0-or-later` 分发**（完整文本见 [`docs/licenses/GPL-3.0.txt`](../../docs/licenses/GPL-3.0.txt)，38 项依赖逐项兼容审查见根目录 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md)）。
 
 ---
 
