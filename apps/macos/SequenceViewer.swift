@@ -323,7 +323,7 @@ enum SequenceSearchEngine {
             Image(systemName: "magnifyingglass").foregroundStyle(.pink)
             TextField(c.t("搜索 DNA、IUPAC 基序 (如 GAATTC/RGYW) 或 6 框氨基酸 (如 MSKGE)…", "Search DNA, IUPAC motif (e.g. GAATTC/RGYW), or 6-frame AA (e.g. MSKGE)…"), text: $ed.findQuery)
                 .textFieldStyle(.roundedBorder)
-                .font(.system(.caption, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
                 .onSubmit { executeSearch() }
                 .onChange(of: ed.findQuery) { _, _ in executeSearch() }
         }
@@ -337,7 +337,6 @@ enum SequenceSearchEngine {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
-        .controlSize(.small)
         .fixedSize()
         .onChange(of: ed.findMode) { _, _ in executeSearch() }
     }
@@ -346,10 +345,10 @@ enum SequenceSearchEngine {
     private var findMatchControls: some View {
         if !ed.findQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if ed.findMatches.isEmpty {
-                Text(c.t("0 匹配", "0 hits")).font(.caption2.bold()).foregroundStyle(.orange).fixedSize()
+                Text(c.t("0 匹配", "0 hits")).font(.callout.bold()).foregroundStyle(.orange).fixedSize()
             } else {
                 Text("\(ed.findCurrentIndex + 1)/\(ed.findMatches.count)")
-                    .font(.system(.caption2, design: .monospaced).bold())
+                    .font(.system(.callout, design: .monospaced).bold())
                     .monospacedDigit()
                     .foregroundStyle(.pink)
                     .fixedSize()
@@ -357,12 +356,12 @@ enum SequenceSearchEngine {
                     guard !ed.findMatches.isEmpty else { return }
                     ed.findCurrentIndex = (ed.findCurrentIndex - 1 + ed.findMatches.count) % ed.findMatches.count
                     jumpTo(ed.findMatches[ed.findCurrentIndex])
-                }.controlSize(.mini).fixedSize()
+                }.fixedSize()
                 Button("▶") {
                     guard !ed.findMatches.isEmpty else { return }
                     ed.findCurrentIndex = (ed.findCurrentIndex + 1) % ed.findMatches.count
                     jumpTo(ed.findMatches[ed.findCurrentIndex])
-                }.controlSize(.mini).fixedSize()
+                }.fixedSize()
             }
         }
     }
@@ -525,24 +524,23 @@ enum SequenceSearchEngine {
                 Button(c.t("跳转到选区", "Jump to Selection")) {
                     v.pageStart = (selStart / pageSize) * pageSize
                 }
-                .controlSize(.mini)
                 .fixedSize(horizontal: true, vertical: false)
                 .disabled(seqLen == 0)
             }
 
             if seqLen > pageSize {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Text(c.t("显示 \(clampedStart)–\(pageEnd) / \(seqLen) bp", "Showing \(clampedStart)–\(pageEnd) / \(seqLen) bp"))
-                        .font(.caption2)
+                        .font(.callout)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
                     Button(c.t("上页", "Prev")) { v.pageStart = max(0, clampedStart - pageSize) }
-                        .controlSize(.mini).fixedSize().disabled(clampedStart == 0)
+                        .fixedSize().disabled(clampedStart == 0)
                     Button(c.t("下页", "Next")) { v.pageStart = min(max(0, seqLen - pageSize), clampedStart + pageSize) }
-                        .controlSize(.mini).fixedSize().disabled(pageEnd >= seqLen)
+                        .fixedSize().disabled(pageEnd >= seqLen)
                 }
             }
 
@@ -550,7 +548,7 @@ enum SequenceSearchEngine {
                 HStack(spacing: 8) {
                     Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
                              "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
-                        .font(.system(.caption, design: .monospaced).bold())
+                        .font(.system(.callout, design: .monospaced).bold())
                         .monospacedDigit()
                         .foregroundStyle(Color.accentColor)
                         .lineLimit(1)
@@ -561,7 +559,6 @@ enum SequenceSearchEngine {
                         c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
                                        "Set primer design target to [\(selStart), \(selEnd))")
                     }
-                    .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
                     .fixedSize(horizontal: true, vertical: false)
                     Button(c.t("复制序列", "Copy DNA")) {
@@ -570,16 +567,14 @@ enum SequenceSearchEngine {
                         NSPasteboard.general.setString(dna, forType: .string)
                         c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
                     }
-                    .controlSize(.mini)
                     .fixedSize(horizontal: true, vertical: false)
                     Button(c.t("全选重置", "Reset")) {
                         ed.start = "0"
                         ed.end = String(seqLen)
                     }
-                    .controlSize(.mini)
                     .fixedSize(horizontal: true, vertical: false)
                 }
-                .padding(.horizontal, 8).padding(.vertical, 4)
+                .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
             }
 

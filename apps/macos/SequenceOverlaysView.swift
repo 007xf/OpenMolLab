@@ -143,7 +143,7 @@ struct EditableFeature: Identifiable {
                     }
                 }.buttonStyle(.borderedProminent).disabled(c.busy || nav.isMRNA)
                 if f.selectedIndex != nil {
-                    Button(c.t("取消选择", "Clear")) { f.selectedIndex = nil; f.editLabel = ""; f.editNote = "" }.controlSize(.small)
+                    Button(c.t("取消选择", "Clear")) { f.selectedIndex = nil; f.editLabel = ""; f.editNote = "" }
                 }
             }
 

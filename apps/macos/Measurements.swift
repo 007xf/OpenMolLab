@@ -258,13 +258,13 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Button(c.t("导出给 AI…", "Export for AI…")) { m.showAI = true }.disabled(c.busy || (m.evidence.isEmpty && m.measurementResult.isEmpty))
                 Button(c.t("关闭", "Close")) { m.showMeasurements = false }.keyboardShortcut(.cancelAction)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Button(c.t("CRISPR 编辑分析 (ICE/TIDE)…", "CRISPR Edit (ICE/TIDE)…")) { m.showCrisprEdit = true }
-                    .controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.busy)
+                    .fixedSize(horizontal: true, vertical: false).disabled(c.busy)
                 Button(c.t("Sanger 多读段拼接…", "Sanger Multi-Read…")) { m.showSangerAssembly = true }
-                    .controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.busy || nav.sid.isEmpty || nav.isMRNA)
+                    .fixedSize(horizontal: true, vertical: false).disabled(c.busy || nav.sid.isEmpty || nav.isMRNA)
                 Button(c.t("全质粒长读长核验…", "Whole-Plasmid Verify…")) { m.showWholePlasmid = true }
-                    .controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.busy || nav.sid.isEmpty || nav.isMRNA)
+                    .fixedSize(horizontal: true, vertical: false).disabled(c.busy || nav.sid.isEmpty || nav.isMRNA)
                 Spacer(minLength: 0)
             }
             HStack {

@@ -215,7 +215,6 @@ enum StudioTab: String, CaseIterable, Identifiable {
                 } label: {
                     Label(c.t("演示", "Demo"), systemImage: "sparkles")
                 }
-                .controlSize(.small)
                 .disabled(c.busy)
                 .fixedSize(horizontal: true, vertical: false)
 

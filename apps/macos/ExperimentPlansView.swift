@@ -1321,8 +1321,7 @@ extension Client {
                 Text(c.t("自定义", "Custom")).tag("custom")
             }
             .labelsHidden()
-            .frame(width: 98)
-            .controlSize(.small)
+            .frame(width: 108)
 
             Button(c.t("添加", "Add")) {
                 Task {
@@ -1330,7 +1329,6 @@ extension Client {
                     catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
                 }
             }
-            .controlSize(.small)
             .disabled(s.newTodoTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 10).padding(.vertical, 7)

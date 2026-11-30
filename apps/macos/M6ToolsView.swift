@@ -591,7 +591,7 @@ struct IsoformDraftItem: Identifiable {
                     }.frame(width: 190)
                 }
                 Spacer()
-                Button(c.t("载入 3 异构体示例", "Load 3-Isoform Demo")) { iso.loadDemoIsoforms() }.controlSize(.small)
+                Button(c.t("载入 3 异构体示例", "Load 3-Isoform Demo")) { iso.loadDemoIsoforms() }
             }
 
             HStack(spacing: 8) {
@@ -626,7 +626,7 @@ struct IsoformDraftItem: Identifiable {
                         if let row = c.nav.sequences.first(where: { str($0, "id") == iso.selectedProjectSeqID }) {
                             iso.items.append(IsoformDraftItem(name: str(row, "name"), projectID: c.pid, sequenceID: str(row, "id"), sequence: ""))
                         }
-                    }.disabled(iso.selectedProjectSeqID.isEmpty).controlSize(.small)
+                    }.disabled(iso.selectedProjectSeqID.isEmpty)
                 }
                 TextField(c.t("异构体名", "Name"), text: $iso.newName).frame(width: 110)
                 TextField(c.t("粘贴 cDNA/mRNA 序列", "Paste cDNA/mRNA sequence"), text: $iso.newSeq).font(.system(.callout, design: .monospaced))
@@ -637,7 +637,7 @@ struct IsoformDraftItem: Identifiable {
                         iso.newSeq = ""
                         iso.newName = "Isoform_\(iso.items.count + 1)"
                     }
-                }.disabled(iso.newSeq.trimmingCharacters(in: .whitespacesAndNewlines).count < 60).controlSize(.small)
+                }.disabled(iso.newSeq.trimmingCharacters(in: .whitespacesAndNewlines).count < 60)
             }
 
             if !iso.items.isEmpty {

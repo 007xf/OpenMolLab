@@ -230,14 +230,12 @@ import SwiftUI
         } label: {
             Image(systemName: "arrow.up.left.and.arrow.down.right")
         }
-        .controlSize(.small)
         .fixedSize()
         .disabled(c.sid.isEmpty)
         .help(c.t("大图窗口查看细节", "Open Enlarged Map View"))
 
         Toggle(c.t("单切限制酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
             .toggleStyle(.checkbox)
-            .font(.callout)
             .fixedSize()
             .onChange(of: ed.showMapRestriction) { _, enabled in
                 if enabled && ed.mapRestrictionSites.isEmpty && !c.sid.isEmpty {
@@ -248,11 +246,11 @@ import SwiftUI
             d.useTarget = true
             c.status = c.t("已将选区 [\(ed.start), \(ed.end)) 设为引物设计目标区",
                            "Set target region to [\(ed.start), \(ed.end)) for primer design")
-        }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty)
+        }.fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty)
         Menu(c.t("导出图谱", "Export Map")) {
             Button(c.t("导出高清矢量 SVG…", "Export Vector SVG…")) { exportMapSVG() }
             Button(c.t("导出论文级 PDF…", "Export Vector PDF…")) { exportMapPDF() }
-        }.controlSize(.small).fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty)
+        }.fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty)
     }
 
     var body: some View {
@@ -308,11 +306,11 @@ import SwiftUI
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 mapZoomControls
                 Toggle(c.t("单切限制酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
-                    .toggleStyle(.checkbox).font(.callout).fixedSize()
-                Menu(c.t("导出图谱", "Export")) {
+                    .toggleStyle(.checkbox).fixedSize()
+                Menu(c.t("导出图谱", "Export Map")) {
                     Button(c.t("导出高清矢量 SVG…", "Export Vector SVG…")) { exportMapSVG() }
                     Button(c.t("导出论文级 PDF…", "Export Vector PDF…")) { exportMapPDF() }
-                }.controlSize(.small).fixedSize()
+                }.fixedSize()
                 Button(c.t("关闭", "Close")) { v.showExpandedMap = false }
                     .keyboardShortcut(.cancelAction)
                     .fixedSize()
@@ -375,7 +373,7 @@ import SwiftUI
                 systemImage: "waveform.path.ecg"
             ).font(.subheadline).foregroundStyle(.orange)
             Spacer()
-            Button(c.t("清除高亮", "Clear")) { ed.templateStructureRegions = [] }.controlSize(.small)
+            Button(c.t("清除高亮", "Clear")) { ed.templateStructureRegions = [] }
         }
     }
 
@@ -1356,7 +1354,6 @@ import SwiftUI
                 Image(systemName: "minus.magnifyingglass")
             }
             .buttonStyle(.borderless)
-            .controlSize(.small)
             .disabled(pan.zoom <= 1.0)
             .help(c.t("缩小图谱 (⌘-)", "Zoom Out (⌘-)"))
 
@@ -1373,7 +1370,6 @@ import SwiftUI
                 Image(systemName: "plus.magnifyingglass")
             }
             .buttonStyle(.borderless)
-            .controlSize(.small)
             .disabled(pan.zoom >= 5.0)
             .help(c.t("放大图谱 (⌘+)", "Zoom In (⌘+)"))
 
@@ -1381,10 +1377,10 @@ import SwiftUI
                 pan.reset()
             }
             .buttonStyle(.plain)
-            .font(.system(.subheadline, design: .monospaced).weight(pan.zoom > 1.0 ? .semibold : .regular))
+            .font(.system(.callout, design: .monospaced).weight(pan.zoom > 1.0 ? .semibold : .regular))
             .monospacedDigit()
             .foregroundStyle(pan.zoom > 1.0 ? Color.accentColor : Color.secondary)
-            .frame(width: 40, alignment: .center)
+            .frame(width: 42, alignment: .center)
             .help(c.t("点击恢复 1.0× 并居中 (⌘0)", "Click to reset to 1.0× & center (⌘0)"))
 
             if isCircular {
@@ -1395,8 +1391,7 @@ import SwiftUI
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 64)
-                .controlSize(.small)
+                .frame(width: 72)
                 .disabled(!zoomed)
                 .opacity(zoomed ? 1.0 : 0.45)
                 .help(!zoomed

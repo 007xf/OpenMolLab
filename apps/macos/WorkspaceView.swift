@@ -412,7 +412,6 @@ import SwiftUI
                     } label: {
                         Label(c.t("查找", "Find"), systemImage: "magnifyingglass")
                     }
-                    .controlSize(.small)
                     .fixedSize(horizontal: true, vertical: false)
                     .help(c.t("序列内查找 (⌘F)", "Find in Sequence (⌘F)"))
                 }
@@ -681,7 +680,7 @@ import SwiftUI
                         Spacer()
                         Button(c.t("扫描发夹", "Scan")) {
                             c.work(c.t("模板发夹扫描", "Scan template hairpins")) { try await c.scanTemplateHairpinsForMap() }
-                        }.controlSize(.mini).disabled(nav.sid.isEmpty || c.busy)
+                        }.controlSize(.small).disabled(nav.sid.isEmpty || c.busy)
                     }
                     HStack(spacing: 6) {
                         TextField(c.t("F 5' 接头（可选）", "F 5' Tail (optional)"), text: $d.tailForward).font(.system(.caption, design: .monospaced))

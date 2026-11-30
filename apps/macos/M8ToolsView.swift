@@ -304,11 +304,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
 
                 Spacer()
                 Button(c.t("撤销 Marker", "Undo M")) { if !m8.gelMarkers.isEmpty { m8.gelMarkers.removeLast(); m8.syncNextMarkerBp() } }
-                    .controlSize(.small).disabled(m8.gelMarkers.isEmpty)
+                    .disabled(m8.gelMarkers.isEmpty)
                 Button(c.t("撤销样本", "Undo S")) { if !m8.gelSamples.isEmpty { m8.gelSamples.removeLast() } }
-                    .controlSize(.small).disabled(m8.gelSamples.isEmpty)
+                    .disabled(m8.gelSamples.isEmpty)
                 Button(c.t("清空标注", "Clear")) { m8.gelMarkers = []; m8.gelSamples = []; m8.gelResult = [:]; m8.syncNextMarkerBp() }
-                    .controlSize(.small).disabled(m8.gelMarkers.isEmpty && m8.gelSamples.isEmpty)
+                    .disabled(m8.gelMarkers.isEmpty && m8.gelSamples.isEmpty)
             }
 
             HStack(alignment: .top, spacing: 10) {
@@ -1012,9 +1012,9 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 }.frame(width: 280)
                 Text(c.t("配制体积 (mL)", "Target Vol (mL)"))
                 TextField("500", text: $m8.bufTargetMl).frame(width: 70)
-                Button("250 mL") { m8.bufTargetMl = "250" }.controlSize(.small)
-                Button("500 mL") { m8.bufTargetMl = "500" }.controlSize(.small)
-                Button("1000 mL") { m8.bufTargetMl = "1000" }.controlSize(.small)
+                Button("250 mL") { m8.bufTargetMl = "250" }
+                Button("500 mL") { m8.bufTargetMl = "500" }
+                Button("1000 mL") { m8.bufTargetMl = "1000" }
                 Spacer()
                 Button(c.t("按体积缩放配方", "Scale Recipe")) { c.work(c.t("缓冲液配方缩放", "Scale buffer")) { try await runBufferScale() } }
                     .buttonStyle(.borderedProminent).disabled(c.busy)

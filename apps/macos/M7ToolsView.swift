@@ -173,7 +173,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
         HStack(spacing: 6) {
             TextField(c.t("留空使用当前打开序列，或粘贴 DNA 启动子序列…", "Leave blank to use active sequence, or paste promoter DNA…"), text: $m7.epiSeqInput)
                 .font(.system(.callout, design: .monospaced))
-            Button(c.t("载入示例", "Demo")) { m7.loadCpGDemo() }.controlSize(.small)
+            Button(c.t("载入示例", "Demo")) { m7.loadCpGDemo() }
         }
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -456,7 +456,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
             HStack(spacing: 6) {
                 TextField(c.t("留空使用当前序列，或粘贴 5′ UTR + 起始密码子 + 早期 CDS（DNA/RNA）…", "Leave blank for active sequence, or paste 5' UTR + AUG + early CDS (DNA/RNA)…"), text: $m7.rnaSeqInput)
                     .font(.system(.callout, design: .monospaced))
-                Button(c.t("示例", "Demo")) { m7.loadTransDemo() }.controlSize(.small)
+                Button(c.t("示例", "Demo")) { m7.loadTransDemo() }
             }
 
             HStack(spacing: 8) {
@@ -552,7 +552,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
             HStack(spacing: 6) {
                 TextField(c.t("留空使用当前模板序列，或粘贴 IVT DNA 模板…", "Leave blank for active sequence, or paste IVT DNA template…"), text: $m7.ivtSeqInput)
                     .font(.system(.callout, design: .monospaced))
-                Button(c.t("载入标准模板示例", "Demo Template")) { m7.loadIvtDemo() }.controlSize(.small)
+                Button(c.t("载入标准模板示例", "Demo Template")) { m7.loadIvtDemo() }
             }
 
             HStack(spacing: 8) {
@@ -672,7 +672,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 TextField(c.t("BLAST 参考库 ID（留空跳过）", "BLAST release_id (optional)"), text: $m7.siReleaseID)
                     .font(.system(.callout, design: .monospaced)).frame(minWidth: 160, maxWidth: 240)
                 if !c.design.refRelease.isEmpty && m7.siReleaseID.isEmpty {
-                    Button(c.t("用当前库", "Use Active Ref")) { m7.siReleaseID = c.design.refRelease }.controlSize(.small)
+                    Button(c.t("用当前库", "Use Active Ref")) { m7.siReleaseID = c.design.refRelease }
                 }
                 Spacer()
                 Button(c.t("设计 siRNA/shRNA", "Design")) {

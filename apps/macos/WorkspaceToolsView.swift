@@ -121,7 +121,7 @@ import SwiftUI
                     swap(&diff.leftRevision, &diff.rightRevision)
                     swap(&diff.leftRaw, &diff.rightRaw)
                     swap(&diff.leftRevisions, &diff.rightRevisions)
-                }.controlSize(.small)
+                }
                 Button(c.t("执行序列对比", "Run Sequence Diff")) {
                     c.work(c.t("计算序列 Diff", "Compute sequence diff")) { try await runDiff() }
                 }.buttonStyle(.borderedProminent).disabled(c.busy)
