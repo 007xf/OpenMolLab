@@ -990,13 +990,19 @@ def assemble(body: SangerAssemblyInput, request: Request):
 class CrisprEditInput(StrictModel):
     control_ab1_base64: str = Field(min_length=16, max_length=6_000_000)
     edited_ab1_base64: str = Field(min_length=16, max_length=6_000_000)
-    guide_sequence: str = Field(min_length=17, max_length=25, pattern=r"^[ACGTacgt]+$")
+    guide_sequence: str = Field(min_length=17, max_length=25, pattern=r"^[ACGTUacgtu]+$")
     cut_offset_from_3p: int = Field(default=3, ge=0, le=12, description="Cleavage offset upstream from 3' end of guide (SpCas9=3).")
     max_indel_bp: int = Field(default=15, ge=3, le=30)
     enable_trimming: bool = True
     mott_error_cutoff: float = Field(default=0.05, gt=0.0001, le=0.5)
     alignment_window_bp: int = Field(default=40, ge=15, le=200)
     decomposition_window_bp: int = Field(default=80, ge=20, le=250)
+
+    @model_validator(mode="after")
+    def normalize_rna_guide(self):
+        # Accept RNA spacer notation (U/u) copied from sgRNA papers/orders and convert U -> T for trace alignment.
+        self.guide_sequence = self.guide_sequence.strip().upper().replace("U", "T")
+        return self
 
 
 def _nnls_lawson_hanson(design: np.ndarray, target: np.ndarray, *, tol: float = 1e-10) -> np.ndarray:

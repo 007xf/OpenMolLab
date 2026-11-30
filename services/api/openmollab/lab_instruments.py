@@ -56,10 +56,20 @@ def _xml_bytes(raw: bytes) -> tuple[bytes, str]:
         with ZipFile(io.BytesIO(raw)) as zf:
             info, = zf.infolist()
             mode = stat.S_IFMT(info.external_attr >> 16)
-            if (info.orig_filename != "rdml_data.xml" or mode not in {0, stat.S_IFREG}
+            member_name = info.orig_filename
+            safe_xml_name = (
+                bool(member_name)
+                and len(member_name) <= 200
+                and member_name == member_name.strip()
+                and not member_name.startswith(".")
+                and not any(ch in member_name for ch in "/\\:")
+                and not any(unicodedata.category(ch) in {"Cc", "Cf", "Cs"} for ch in member_name)
+                and member_name.lower().endswith(".xml")
+            )
+            if (not safe_xml_name or mode not in {0, stat.S_IFREG}
                     or info.flag_bits & 1 or info.compress_type not in {ZIP_STORED, ZIP_DEFLATED}
                     or not 0 < info.file_size <= MAX_SOURCE):
-                raise ValueError("RDML ZIP must contain one bounded regular rdml_data.xml file.")
+                raise ValueError("RDML ZIP must contain one bounded regular root-level .xml file (e.g. rdml_data.xml).")
             with zf.open(info) as file:
                 xml = file.read(MAX_SOURCE + 1)
             if len(xml) != info.file_size or len(xml) > MAX_SOURCE:

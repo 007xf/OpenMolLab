@@ -258,11 +258,16 @@ def parse_records(body: m.ImportInput):
                 if n > MAX_RECORDS:
                     raise ApiError(413, "TOO_MANY_RECORDS", f"Maximum {MAX_RECORDS} records per import.")
                 molecule = str(rec.annotations.get("molecule_type", ""))
-                is_mrna = molecule.upper() == "MRNA"
-                if molecule and "DNA" not in molecule.upper() and not is_mrna:
-                    raise invalid("Only DNA and annotated GenBank/EMBL mRNA records are supported.", {"record": n, "molecule_type": molecule})
+                mol_up = molecule.upper()
+                is_mrna = mol_up == "MRNA"
+                is_viral_rna = mol_up in {"SS-RNA", "DS-RNA", "CRNA", "VRNA", "RNA"}
+                if molecule and "DNA" not in mol_up and not is_mrna and not is_viral_rna:
+                    raise invalid(
+                        "Only DNA and annotated GenBank/EMBL mRNA or viral RNA records are supported.",
+                        {"record": n, "molecule_type": molecule},
+                    )
                 bases = text if fmt == "raw" else str(rec.seq)
-                dna = normalized(bases.replace("U", "T").replace("u", "t") if is_mrna else bases, n)
+                dna = normalized(bases.replace("U", "T").replace("u", "t") if (is_mrna or is_viral_rna) else bases, n)
                 digest = sha256(dna.encode("ascii"))
                 features = [imported_feature(feature, index) for index, feature in enumerate(rec.features)]
                 validate_features(features, len(dna))
@@ -284,6 +289,8 @@ def parse_records(body: m.ImportInput):
                 name = m.ProjectInput(name=name).name
                 origin = _merge_source_origin(origin, body.source, n)
                 limitations = []
+                if is_viral_rna:
+                    limitations.append(f"RNA_GENBANK_IMPORTED_AS_CDNA_T:{molecule}")
                 if nonstandard_locus:
                     limitations.append("NONSTANDARD_GENBANK_LOCUS_SPACING")
                 if any("original_index" in f for f in features):

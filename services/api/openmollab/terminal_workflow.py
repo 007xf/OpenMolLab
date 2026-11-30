@@ -44,6 +44,25 @@ _RDML_MAPPING_KEYS = {
 }
 
 
+def _is_rdml_payload(suffix: str, raw: bytes) -> bool:
+    """Detect RDML containers across .rdml, .rdm, uncompressed RDML .xml, and single-XML RDML .zip archives."""
+    if suffix in {".rdml", ".rdm"}:
+        return True
+    if suffix == ".xml":
+        head = raw[:4096].decode("utf-8-sig", errors="ignore")
+        return "<rdml" in head and "rdml.org" in head
+    if suffix == ".zip" and raw.startswith(b"PK\x03\x04"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                infos = zf.infolist()
+                if len(infos) == 1 and infos[0].orig_filename.lower().endswith(".xml") and infos[0].file_size <= 8 * 1024 * 1024:
+                    head = zf.read(infos[0])[:4096].decode("utf-8-sig", errors="ignore")
+                    return "<rdml" in head and "rdml.org" in head
+        except (zipfile.BadZipFile, OSError, RuntimeError, ValueError):
+            return False
+    return False
+
+
 def _detect_unsupported_modality(source: Path, raw: bytes) -> tuple[str, str, str] | None:
     """Detect clearly non-qPCR domain files so we never emit a misleading qPCR conversion prompt (T05/T40)."""
     name_low = source.name.lower()
@@ -283,7 +302,7 @@ def run(root, args):
     else:
         if args.allow_ai_converted or args.expect_source_sha256:
             raise ValueError("Conversion flags require --converted.")
-        if suffix == ".zip":
+        if suffix == ".zip" and not _is_rdml_payload(suffix, raw):
             if len(raw) > MAX_ZIP:
                 raise ValueError("Laboratory batch exceeds 6 MiB.")
             archive = raw
@@ -296,7 +315,7 @@ def run(root, args):
                 archive = None
             else:
                 archive = flat_zip("measurement.json", raw)
-        elif suffix in {".xlsx", ".rdml", ".rdm"}:
+        elif suffix == ".xlsx" or _is_rdml_payload(suffix, raw):
             if args.mapping is None:
                 return {"schema": SCHEMA, "status": "needs_mapping", **provenance,
                         "next": "Provide an explicit mapping for measured columns or approved RDML run/controls."}
@@ -304,6 +323,7 @@ def run(root, args):
             if suffix == ".xlsx":
                 from .lab_excel import convert_qpcr_xlsx
                 result = convert_qpcr_xlsx(raw, m)
+                member_ext = ".xlsx"
             else:
                 from .lab_instruments import convert_rdml
                 if not isinstance(m, dict):
@@ -318,10 +338,11 @@ def run(root, args):
                         "and reference_assay or reference_assays."
                     )
                 result = convert_rdml(raw, **m)
+                member_ext = ".xml" if suffix == ".xml" else ".rdml"
             provenance["converter_provenance"] = result["provenance"]
             # F18: Pack the raw instrument original + mapping into the lab-import ZIP when within size limits
             # so both the original file (/artifacts/source) and standardized qPCR JSON (/artifacts/input) are archived.
-            safe_name = _safe_zip_member_name(args.source.name, suffix)
+            safe_name = _safe_zip_member_name(args.source.name, member_ext)
             mapped_zip = _build_mapped_instrument_zip(safe_name, raw, m)
             if len(mapped_zip) <= MAX_ZIP and len(raw) <= 5 * 1024 * 1024:
                 archive = mapped_zip
@@ -469,7 +490,7 @@ def run(root, args):
                 "portable_limit_bytes": PORTABLE_PACKAGE_LIMIT_BYTES,
                 "recommended_fallback": (
                     "Portable .omlp archive exceeded its 6 MiB limit. Use full workspace backup "
-                    "(`openmollab backup <DIR>` or `openmollab hot-backup --action backup`) for complete recovery."
+                    "(`openmollab backup <DIR>` or `openmollab hot-backup --run`) for complete recovery."
                 ),
             }
         return summary

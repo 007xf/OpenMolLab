@@ -3143,7 +3143,7 @@
           "Isothermal amplification (LAMP / RPA)"
         ],
         "summary": "Api Rpa Design",
-        "description": "Design RPA 30–35 nt long primers (100–500 bp amplicon) and optional internal exo probe.",
+        "description": "Design RPA 30\u201335 nt long primers (100\u2013500 bp amplicon) and optional internal exo probe.",
         "operationId": "api_rpa_design_api_v1_tools_isothermal_rpa_post",
         "requestBody": {
           "content": {
@@ -3187,7 +3187,7 @@
           "RNA regulation (RBS/Kozak, IVT mRNA QC, siRNA/shRNA)"
         ],
         "summary": "Api Translation Initiation",
-        "description": "Estimate prokaryotic RBS strength (SD::16S ΔG + spacing + TIR fold) and/or eukaryotic Kozak score.",
+        "description": "Estimate prokaryotic RBS strength (SD::16S \u0394G + spacing + TIR fold) and/or eukaryotic Kozak score.",
         "operationId": "api_translation_initiation_api_v1_tools_rna_translation_initiation_post",
         "requestBody": {
           "content": {
@@ -4136,7 +4136,7 @@
           "Multiplex panel review"
         ],
         "summary": "Check Direct Panel",
-        "description": "Synchronous cross-dimer and 3'-end interaction screen for 2–64 arbitrary primer pairs.",
+        "description": "Synchronous cross-dimer and 3'-end interaction screen for 2\u201364 arbitrary primer pairs.",
         "operationId": "check_direct_panel_api_v1_primers_panel_check_post",
         "requestBody": {
           "content": {
@@ -9539,7 +9539,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "RDML 1.2–1.4 XML or ZIP file."
+            "description": "RDML 1.2\u20131.4 XML or ZIP file."
           },
           "experiment": {
             "type": "string",
@@ -9574,7 +9574,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "RDML 1.2–1.4 XML or ZIP file."
+            "description": "RDML 1.2\u20131.4 XML or ZIP file."
           }
         },
         "type": "object",
@@ -9642,7 +9642,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "An ABIF file with analyzed channels 9–12."
+            "description": "An ABIF file with analyzed channels 9\u201312."
           }
         },
         "type": "object",
@@ -10834,7 +10834,7 @@
             "type": "string",
             "maxLength": 25,
             "minLength": 17,
-            "pattern": "^[ACGTacgt]+$",
+            "pattern": "^[ACGTUacgtu]+$",
             "title": "Guide Sequence"
           },
           "cut_offset_from_3p": {
@@ -15631,7 +15631,7 @@
             "maximum": 100000000000000.0,
             "minimum": 0.0,
             "title": "Minimum Peak Height",
-            "description": "Lower bound for positive local maxima, in fluorescence units per °C.",
+            "description": "Lower bound for positive local maxima, in fluorescence units per \u00b0C.",
             "default": 0
           },
           "enable_smoothing": {

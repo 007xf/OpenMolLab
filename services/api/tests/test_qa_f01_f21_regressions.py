@@ -1198,4 +1198,83 @@ def test_f19_f21_and_t05_t40_workflow_archived_preflight_oversize_and_input_boun
     summary = terminal_workflow.run(tmp_path / "ws_big", ns_big)
     assert summary["status"] == "completed_with_export_warnings"
     assert summary["stage_statuses"]["portable_package"] == "failed_size_limit"
-    assert "hot-backup" in summary["package_status"]["recommended_fallback"]
+    assert "hot-backup --run" in summary["package_status"]["recommended_fallback"]
+
+
+# ---------------------------------------------------------------------------
+# Real-Paper Audit Regressions: Journal RDML ZIP member name, uncompressed RDML XML in workflow, viral ss-RNA GenBank
+# ---------------------------------------------------------------------------
+
+def test_real_paper_regressions_nonstandard_rdml_zip_xml_workflow_and_viral_ss_rna_genbank(tmp_path):
+    # 1. Journal/BMC Bioinformatics style RDML ZIP whose single root XML is NOT literally 'rdml_data.xml'
+    xml_body = _dual_ref_rdml_xml()
+    journal_buf = io.BytesIO()
+    with zipfile.ZipFile(journal_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("12859_2021_4306_MOESM6_ESM.xml", xml_body.encode("utf-8"))
+    journal_zip = journal_buf.getvalue()
+
+    listed = lab_instruments.list_rdml(journal_zip)
+    assert listed["container"] == "zip" and listed["experiments"][0]["id"] == "exp1"
+    conv = lab_instruments.convert_rdml(
+        journal_zip,
+        experiment="exp1",
+        run="run1",
+        reference_assays=["REF1", "REF2"],
+        calibrator_sample_id="CAL",
+        assume_equal_doubling=True,
+        reference_stability_confirmed=True,
+    )
+    assert len(conv["measurement"]["wells"]) == 12
+
+    # Security invariant still rejects path traversal in nonstandard RDML ZIP
+    evil_buf = io.BytesIO()
+    with zipfile.ZipFile(evil_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("../escape.xml", xml_body.encode("utf-8"))
+    with pytest.raises(ValueError):
+        lab_instruments.list_rdml(evil_buf.getvalue())
+
+    # 2. terminal_workflow recognizes BOTH uncompressed RDML .xml AND single-XML RDML .zip archives (needs_mapping, not needs_conversion!)
+    raw_xml_path = tmp_path / "12859_2021_4306_MOESM6_ESM.xml"
+    raw_xml_path.write_bytes(xml_body.encode("utf-8"))
+    raw_zip_path = tmp_path / "12859_2021_4306_MOESM6_ESM.zip"
+    raw_zip_path.write_bytes(journal_zip)
+    for src_path in (raw_xml_path, raw_zip_path):
+        ns_rdml = SimpleNamespace(
+            source=src_path, out_dir=tmp_path / f"out_{src_path.name}", project_name="RDMLCheck", project=None,
+            mapping=None, converted=None, allow_ai_converted=False, expect_source_sha256=None,
+            new_batch=False, require_quantification=False,
+        )
+        res_rdml = terminal_workflow.run(tmp_path / "ws_unused2", ns_rdml)
+        assert res_rdml["status"] == "needs_mapping", f"{src_path.name}: {res_rdml}"
+
+    # 3. Viral ss-RNA GenBank record (like NCBI SARS-CoV-2 NC_045512.2) imports cleanly as cDNA T with warning
+    viral_gb = (
+        "LOCUS       NC_045512               60 bp ss-RNA     linear   VRL 18-JUL-2020\n"
+        "DEFINITION  Synthetic viral ss-RNA test record.\n"
+        "ACCESSION   NC_045512\n"
+        "VERSION     NC_045512.2\n"
+        "FEATURES             Location/Qualifiers\n"
+        "     CDS             1..60\n"
+        "                     /gene=\"N\"\n"
+        "ORIGIN\n"
+        "        1 atgtctgata atggacccca aaatcagcga aatgcacccc gcattacgtt tggtggaccc\n"
+        "//\n"
+    )
+    with _client(tmp_path) as c:
+        pid = _create_project(c, "ViralRNA")
+        resp = c.post(f"{BASE}/projects/{pid}/sequences/import", json={"format": "genbank", "text": viral_gb})
+        assert resp.status_code == 201, resp.text
+        rec = resp.json()["records"][0]
+        assert rec["length"] == 60 and rec["topology"] == "linear"
+        assert any(w.startswith("RNA_GENBANK_IMPORTED_AS_CDNA_T") for w in rec["warnings"])
+
+    # 4. CrisprEditInput accepts RNA spacer notation (U/u) copied from sgRNA papers/orders and normalizes U -> T
+    from openmollab.sanger import CrisprEditInput
+    rna_guide_input = CrisprEditInput(
+        control_ab1_base64="QUJJRgAAAAAAAAAAAAAA",
+        edited_ab1_base64="QUJJRgAAAAAAAAAAAAAA",
+        guide_sequence="aaccaguugcaggcgcccca",
+    )
+    assert rna_guide_input.guide_sequence == "AACCAGTTGCAGGCGCCCCA"
+
+

@@ -270,7 +270,7 @@ def overview(env, enc_meta: dict | None = None):
             if archive
             else ["evidence_runs", "reports", "experiment_plans", "live_jobs", "primer_library_entities", "reference_blast_cache"]
         ),
-        "full_workspace_migration_hint": "Use `openmollab backup <DIR>` or `openmollab hot-backup --action backup` for byte-complete workspace migration.",
+        "full_workspace_migration_hint": "Use `openmollab backup <DIR>` or `openmollab hot-backup --run` for byte-complete workspace migration.",
         "limitations": limitations,
     }
 

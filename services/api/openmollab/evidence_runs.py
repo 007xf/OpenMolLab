@@ -44,6 +44,7 @@ SOURCE_MEDIA_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".rdml": "application/zip",
     ".rdm": "application/zip",
+    ".xml": "application/xml",
     ".ab1": "application/octet-stream",
     ".json": "application/json",
 }

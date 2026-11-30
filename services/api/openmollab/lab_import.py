@@ -28,7 +28,7 @@ MAX_MANIFEST = 32 * 1024
 HEADER = "X-OpenMolLab-Lab-Import-SHA256"
 ALLOW_DUPLICATE_HEADER = "X-OpenMolLab-Allow-Duplicate"
 TYPE_BY_SUFFIX: dict[str, Literal["sanger", "qpcr"]] = {".ab1": "sanger", ".json": "qpcr"}
-RAW_INSTRUMENT_SUFFIXES: dict[str, Literal["qpcr"]] = {".xlsx": "qpcr", ".rdml": "qpcr", ".rdm": "qpcr"}
+RAW_INSTRUMENT_SUFFIXES: dict[str, Literal["qpcr"]] = {".xlsx": "qpcr", ".rdml": "qpcr", ".rdm": "qpcr", ".xml": "qpcr"}
 MANIFESTS = {"manifest.json", "manifest.csv"}
 SHA = re.compile(r"[a-f0-9]{64}")
 Meta = Annotated[str, StringConstraints(max_length=200, pattern=r"^[^\x00-\x1f\x7f]*$")]
