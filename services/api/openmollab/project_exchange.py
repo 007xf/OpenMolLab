@@ -241,19 +241,38 @@ def export_bytes(store, project_id, include_archive=False, *, passphrase: str | 
 def overview(env, enc_meta: dict | None = None):
     p = env.payload
     archive = p.archive if isinstance(env, ArchiveEnvelope) else None
-    counts = {"evidence_count": len(archive.runs), "report_count": len(archive.reports)} if archive else {}
-    limitations = (["Includes measured input, result, and frozen original report JSON. Imported reports are read-only.",
-                    "Does not recreate live candidates, jobs, primer library, validation attachments or reference cache.",
-                    *LIMITATIONS[1:]] if archive else LIMITATIONS)
+    counts = (
+        {"evidence_count": len(archive.runs), "report_count": len(archive.reports), "plan_count": len(archive.plans)}
+        if archive
+        else {}
+    )
+    limitations = ([
+        "Includes sequences, measured evidence inputs/results/raw instrument sources, frozen reports, and experiment plans/to-dos. Imported reports are read-only.",
+        "Does not recreate live design jobs, primer library entities, validation attachments, or local BLAST reference caches; use workspace backup (`openmollab backup` / `hot-backup`) for full-workspace migration.",
+        *LIMITATIONS[1:],
+    ] if archive else LIMITATIONS)
     encryption_fields = (
         {"encrypted": True, "cipher": enc_meta["cipher"], "kdf": enc_meta["kdf"], "encryption_schema": enc_meta["encryption_schema"]}
         if enc_meta
         else {"encrypted": False}
     )
-    return {**counts, **encryption_fields, "name": p.project.name, "description": p.project.description,
-            "package_sha256": env.sha256,
-            "sequence_count": len(p.sequences), "revision_count": sum(len(x.history) for x in p.sequences),
-            "original_count": len(p.originals), "limitations": limitations}
+    return {
+        **counts,
+        **encryption_fields,
+        "name": p.project.name,
+        "description": p.project.description,
+        "package_sha256": env.sha256,
+        "sequence_count": len(p.sequences),
+        "revision_count": sum(len(x.history) for x in p.sequences),
+        "original_count": len(p.originals),
+        "excluded_components": (
+            ["live_jobs", "primer_library_entities", "validation_attachments", "reference_blast_cache"]
+            if archive
+            else ["evidence_runs", "reports", "experiment_plans", "live_jobs", "primer_library_entities", "reference_blast_cache"]
+        ),
+        "full_workspace_migration_hint": "Use `openmollab backup <DIR>` or `openmollab hot-backup --action backup` for byte-complete workspace migration.",
+        "limitations": limitations,
+    }
 
 
 def restore(store, env, originals, validated):

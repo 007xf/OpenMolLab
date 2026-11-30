@@ -125,7 +125,9 @@ def main():
             result = conversion_cli.launch(root, args)
         if result is not None:
             print(json.dumps(result, ensure_ascii=False, indent=2))
-            if isinstance(result, dict) and result.get("status") in {"needs_mapping", "needs_conversion"}:
+            if isinstance(result, dict) and result.get("status") in {
+                "needs_mapping", "needs_conversion", "unsupported_input_type",
+            }:
                 raise SystemExit(3)
     except ApiError as exc:
         print(f"OpenMolLab: {exc.code}: {exc.message}", file=sys.stderr)

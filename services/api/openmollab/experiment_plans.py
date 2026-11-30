@@ -13,6 +13,8 @@ SQLite workspace (``experiment_plans``, schema v9):
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 from typing import Annotated, Any, Literal
 
@@ -68,6 +70,7 @@ from .storage import (
     canonical,
     now,
     sha256,
+    spreadsheet_cell,
     store_for,
     uid,
 )
@@ -1155,10 +1158,212 @@ def create_plan(store: Store, project_id: str, body: PlanCreateInput) -> dict[st
     )
 
 
+def _collect_refs(value: Any) -> list[str]:
+    refs: list[str] = []
+    if isinstance(value, dict):
+        if set(value.keys()) == {"$ref"} and isinstance(value["$ref"], str):
+            refs.append(value["$ref"])
+        else:
+            for v in value.values():
+                refs.extend(_collect_refs(v))
+    elif isinstance(value, list):
+        for item in value:
+            refs.extend(_collect_refs(item))
+    return refs
+
+
+def _preflight_static_step_params(project_id: str, action: str, params: dict[str, Any], step_idx: int) -> None:
+    """Validate step parameters that contain no dynamic $ref BEFORE any DB writes happen (F04)."""
+    if not isinstance(params, dict):
+        raise ApiError(422, "INVALID_STEP_PARAMS", f"Step {step_idx} ('{action}'): params must be a JSON object.")
+    try:
+        if action == "preset_vector":
+            vid = str(params.get("vector_id") or "").strip()
+            if not vid:
+                raise ApiError(422, "MISSING_VECTOR_ID", f"Step {step_idx}: preset_vector requires params.vector_id")
+            presets.get_preset_vector_record(vid)
+        elif action == "import_sequence":
+            ImportInput.model_validate(params)
+        elif action == "codon_optimize":
+            p = dict(params)
+            if p.pop("save_to_project", False) and "save_to_project_id" not in p:
+                p["save_to_project_id"] = project_id
+            codon_opt.CodonOptimizeInput.model_validate(p)
+        elif action == "gibson":
+            p = dict(params)
+            if p.pop("save_to_project", False) and "save_to_project_id" not in p:
+                p["save_to_project_id"] = project_id
+            for part in p.get("parts") or []:
+                if isinstance(part, dict) and part.get("sequence_id") and "project_id" not in part:
+                    part["project_id"] = project_id
+            cloning.GibsonInput.model_validate(p)
+        elif action == "golden_gate":
+            p = dict(params)
+            if p.pop("save_to_project", False) and "save_to_project_id" not in p:
+                p["save_to_project_id"] = project_id
+            for part in p.get("parts") or []:
+                if isinstance(part, dict) and part.get("sequence_id") and "project_id" not in part:
+                    part["project_id"] = project_id
+            cloning.GoldenGateInput.model_validate(p)
+        elif action == "restriction_cloning":
+            p = dict(params)
+            if p.pop("save_to_project", False) and "save_to_project_id" not in p:
+                p["save_to_project_id"] = project_id
+            for key in ("vector", "insert"):
+                src = p.get(key)
+                if isinstance(src, dict) and src.get("sequence_id") and "project_id" not in src:
+                    src["project_id"] = project_id
+            cloning.RestrictionCloningInput.model_validate(p)
+        elif action == "mutagenesis":
+            p = dict(params)
+            if "sequence_id" in p and "project_id" not in p:
+                p["project_id"] = project_id
+            if p.pop("save_to_project", False) and "save_to_project_id" not in p:
+                p["save_to_project_id"] = project_id
+            cloning.MutagenesisInput.model_validate(p)
+        elif action == "crispr":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            crispr.CrisprDesignInput.model_validate(p)
+        elif action == "thermo":
+            thermo.ThermoParams.model_validate(params)
+        elif action == "pcr_mix":
+            wetlab.PCRMixInput.model_validate(params)
+        elif action == "assembly_mix":
+            wetlab.AssemblyMixInput.model_validate(params)
+        elif action == "plate_layout":
+            wetlab.PlateLayoutInput.model_validate(params)
+        elif action == "bench_solution":
+            wetlab.SolutionCalcInput.model_validate(params)
+        elif action == "bench_nanodrop":
+            wetlab.NanoDropInput.model_validate(params)
+        elif action == "bench_culture":
+            wetlab.CultureCalcInput.model_validate(params)
+        elif action == "bench_centrifuge":
+            wetlab.CentrifugeInput.model_validate(params)
+        elif action == "bench_buffer":
+            wetlab.BufferScaleInput.model_validate(params)
+        elif action == "gel_size":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            gel_sizing.GelSizeInput.model_validate(p)
+        elif action == "save_primer_pair":
+            primer_library.CustomPairInput.model_validate(params)
+        elif action == "msa":
+            msa.MSAInput.model_validate(params)
+        elif action == "isoform_rt_pcr":
+            isoform_pcr.IsoformPCRInput.model_validate(params)
+        elif action == "cpg_islands":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            epigenetics.CpGIslandInput.model_validate(p)
+        elif action == "bisulfite_primers":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            epigenetics.BisulfitePrimerInput.model_validate(p)
+        elif action == "lamp_primers":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            isothermal.LampDesignInput.model_validate(p)
+        elif action == "rpa_primers":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            isothermal.RpaDesignInput.model_validate(p)
+        elif action == "rna_initiation":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            rna_regulation.TranslationInitInput.model_validate(p)
+        elif action == "ivt_mrna_qc":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            rna_regulation.IvtMrnaQcInput.model_validate(p)
+        elif action == "sirna_design":
+            p = {"project_id": project_id, **params} if "sequence_id" in params and "project_id" not in params else params
+            rna_regulation.SiRnaDesignInput.model_validate(p)
+    except ValidationError as exc:
+        raise ApiError(
+            422,
+            "INVALID_STEP_PARAMS",
+            f"Step {step_idx} ('{action}') preflight validation failed: {exc.errors()[0]['msg']}",
+        ) from exc
+
+
+def _preflight_compose_plan(project_id: str, body: PlanComposeInput) -> None:
+    """Validate step IDs (no duplicates), $ref graph (no forward/ambiguous refs), actions, and static schemas before writes."""
+    seen_ids: dict[str, int] = {}
+    for idx, step_in in enumerate(body.steps, 1):
+        if step_in.action not in SUPPORTED_RECIPE_ACTIONS:
+            raise ApiError(
+                422,
+                "UNKNOWN_PLAN_ACTION",
+                f"Step {idx}: unsupported action '{step_in.action}'. Supported: {', '.join(SUPPORTED_RECIPE_ACTIONS)}",
+            )
+        sid = step_in.id or f"step_{idx}"
+        if sid == "project_id":
+            raise ApiError(422, "RESERVED_STEP_ID", f"Step {idx}: step id 'project_id' is reserved.")
+        if sid in seen_ids:
+            raise ApiError(
+                422,
+                "DUPLICATE_STEP_ID",
+                f"Step {idx}: duplicate step id '{sid}' (already declared at step {seen_ids[sid]}). Step IDs must be unique.",
+                {"step_index": idx, "previous_step_index": seen_ids[sid], "step_id": sid},
+            )
+        refs = _collect_refs(step_in.params)
+        for expr in refs:
+            parts = [p for p in expr.split(".") if p != ""]
+            if not parts:
+                raise ApiError(422, "PLAN_REF_NOT_FOUND", f"Step {idx} ('{sid}'): empty '$ref' expression.")
+            root_id = parts[0]
+            if root_id != "project_id" and root_id not in seen_ids:
+                raise ApiError(
+                    422,
+                    "PLAN_REF_NOT_FOUND",
+                    f"Step {idx} ('{sid}'): '$ref' {expr!r} references step '{root_id}' which is not defined earlier in the recipe.",
+                    {"step_index": idx, "step_id": sid, "ref": expr, "target_step_id": root_id},
+                )
+        if not refs:
+            _preflight_static_step_params(project_id, step_in.action, step_in.params, idx)
+        seen_ids[sid] = idx
+
+
+def _snapshot_project_mutable_ids(store: Store, project_id: str) -> dict[str, set[str]]:
+    with store.tx() as db:
+        return {
+            "sequences": {r["id"] for r in db.execute("SELECT id FROM sequences WHERE project_id=?", (project_id,)).fetchall()},
+            "imports": {r["id"] for r in db.execute("SELECT id FROM sequence_imports WHERE project_id=?", (project_id,)).fetchall()},
+            "pairs": {r["id"] for r in db.execute("SELECT id FROM saved_pairs WHERE project_id=?", (project_id,)).fetchall()},
+            "runs": {r["id"] for r in db.execute("SELECT id FROM analysis_runs WHERE project_id=?", (project_id,)).fetchall()},
+            "jobs": {r["id"] for r in db.execute("SELECT id FROM jobs WHERE project_id=?", (project_id,)).fetchall()},
+            "lineage": {r["id"] for r in db.execute("SELECT id FROM construct_lineage WHERE project_id=?", (project_id,)).fetchall()},
+        }
+
+
+def _rollback_project_mutable_ids(store: Store, project_id: str, before: dict[str, set[str]]) -> None:
+    """Delete any partial rows written into project_id during a failed compose_plan run (F04)."""
+    with store.tx(write=True) as db:
+        new_lineage = [r["id"] for r in db.execute("SELECT id FROM construct_lineage WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["lineage"]]
+        for lid in new_lineage:
+            db.execute("DELETE FROM construct_lineage WHERE id=?", (lid,))
+        new_seqs = [r["id"] for r in db.execute("SELECT id FROM sequences WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["sequences"]]
+        for sid in new_seqs:
+            db.execute("DELETE FROM sequence_revisions WHERE sequence_id=?", (sid,))
+            db.execute("DELETE FROM sequences WHERE id=?", (sid,))
+        new_imports = [r["id"] for r in db.execute("SELECT id FROM sequence_imports WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["imports"]]
+        for bid in new_imports:
+            db.execute("DELETE FROM sequence_imports WHERE id=?", (bid,))
+        new_pairs = [r["id"] for r in db.execute("SELECT id FROM saved_pairs WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["pairs"]]
+        for pid in new_pairs:
+            db.execute("DELETE FROM saved_pairs WHERE id=?", (pid,))
+        new_runs = [r["id"] for r in db.execute("SELECT id FROM analysis_runs WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["runs"]]
+        for rid in new_runs:
+            db.execute("DELETE FROM analysis_runs WHERE id=?", (rid,))
+        new_jobs = [r["id"] for r in db.execute("SELECT id FROM jobs WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["jobs"]]
+        for jid in new_jobs:
+            db.execute("DELETE FROM job_attempts WHERE job_id=?", (jid,))
+            db.execute("DELETE FROM idempotency_records WHERE job_id=?", (jid,))
+            db.execute("DELETE FROM jobs WHERE id=?", (jid,))
+
+
 def compose_plan(store: Store, project_id: str, body: PlanComposeInput) -> dict[str, Any]:
     """Execute a multi-module declarative recipe deterministically offline and save as an Experiment Plan."""
     with store.tx() as db:
         sequences.ensure_active_project(db, project_id)
+
+    # F04 / F05: Preflight step IDs, $ref graph, and static step schemas BEFORE any DB writes.
+    _preflight_compose_plan(project_id, body)
+    before_ids = _snapshot_project_mutable_ids(store, project_id)
 
     ctx: dict[str, Any] = {"project_id": project_id}
     oligos: list[dict[str, Any]] = []
@@ -1170,69 +1375,67 @@ def compose_plan(store: Store, project_id: str, body: PlanComposeInput) -> dict[
     built_steps: list[dict[str, Any]] = []
     all_warnings: list[str] = []
 
-    for idx, step_in in enumerate(body.steps, 1):
-        if step_in.action not in SUPPORTED_RECIPE_ACTIONS:
-            raise ApiError(
-                422,
-                "UNKNOWN_PLAN_ACTION",
-                f"Step {idx}: unsupported action '{step_in.action}'. Supported: {', '.join(SUPPORTED_RECIPE_ACTIONS)}",
+    try:
+        for idx, step_in in enumerate(body.steps, 1):
+            sid = step_in.id or f"step_{idx}"
+            step_title = step_in.title or step_in.action.replace("_", " ").title()
+            res = _execute_recipe_action(store, project_id, step_in.action, step_in.params, ctx, oligos)
+            ctx[sid] = res
+
+            step_summary, step_metrics, step_warnings = _extract_deliverables_from_step(
+                step_title,
+                step_in.action,
+                res,
+                oligos,
+                reagent_tables,
+                thermocycler_programs,
+                plate_layouts,
+                linked_sequences,
+                linked_primer_pairs,
             )
-        sid = step_in.id or f"step_{idx}"
-        step_title = step_in.title or step_in.action.replace("_", " ").title()
-        res = _execute_recipe_action(store, project_id, step_in.action, step_in.params, ctx, oligos)
-        ctx[sid] = res
+            all_warnings.extend(step_warnings)
+            # Compact stored data for giant SVG strings (already stored cleanly in plate_layouts)
+            stored_data = dict(res)
+            if step_in.action == "plate_layout":
+                stored_data.pop("plate_svg", None)
+            built_steps.append({
+                "index": idx,
+                "step_id": sid,
+                "title": step_title,
+                "category": _ACTION_CATEGORY.get(step_in.action, "note"),
+                "module": step_in.action,
+                "status": "warn" if step_warnings else "ok",
+                "summary": step_summary,
+                "instructions": list(step_in.instructions),
+                "metrics": step_metrics,
+                "warnings": step_warnings,
+                "data": stored_data,
+            })
 
-        step_summary, step_metrics, step_warnings = _extract_deliverables_from_step(
-            step_title,
-            step_in.action,
-            res,
-            oligos,
-            reagent_tables,
-            thermocycler_programs,
-            plate_layouts,
-            linked_sequences,
-            linked_primer_pairs,
+        return _persist_plan(
+            store,
+            project_id,
+            title=body.title,
+            objective=body.objective,
+            summary=body.summary,
+            source_kind="composed",
+            created_by=body.created_by,
+            tags=body.tags,
+            notes=body.notes,
+            steps=built_steps,
+            oligos=oligos,
+            reagent_tables=reagent_tables,
+            thermocycler_programs=thermocycler_programs,
+            plate_layouts=plate_layouts,
+            linked_sequences=linked_sequences,
+            linked_primer_pairs=linked_primer_pairs,
+            qc_checklist=list(body.qc_checklist),
+            warnings=all_warnings,
+            todo_list=list(body.todo_list) if body.todo_list else None,
         )
-        all_warnings.extend(step_warnings)
-        # Compact stored data for giant SVG strings (already stored cleanly in plate_layouts)
-        stored_data = dict(res)
-        if step_in.action == "plate_layout":
-            stored_data.pop("plate_svg", None)
-        built_steps.append({
-            "index": idx,
-            "step_id": sid,
-            "title": step_title,
-            "category": _ACTION_CATEGORY.get(step_in.action, "note"),
-            "module": step_in.action,
-            "status": "warn" if step_warnings else "ok",
-            "summary": step_summary,
-            "instructions": list(step_in.instructions),
-            "metrics": step_metrics,
-            "warnings": step_warnings,
-            "data": stored_data,
-        })
-
-    return _persist_plan(
-        store,
-        project_id,
-        title=body.title,
-        objective=body.objective,
-        summary=body.summary,
-        source_kind="composed",
-        created_by=body.created_by,
-        tags=body.tags,
-        notes=body.notes,
-        steps=built_steps,
-        oligos=oligos,
-        reagent_tables=reagent_tables,
-        thermocycler_programs=thermocycler_programs,
-        plate_layouts=plate_layouts,
-        linked_sequences=linked_sequences,
-        linked_primer_pairs=linked_primer_pairs,
-        qc_checklist=list(body.qc_checklist),
-        warnings=all_warnings,
-        todo_list=list(body.todo_list) if body.todo_list else None,
-    )
+    except Exception:
+        _rollback_project_mutable_ids(store, project_id, before_ids)
+        raise
 
 
 def create_plan_from_pipeline(store: Store, project_id: str, body: PlanFromPipelineInput) -> dict[str, Any]:
@@ -1242,8 +1445,6 @@ def create_plan_from_pipeline(store: Store, project_id: str, body: PlanFromPipel
 
     params = dict(body.params)
     params.setdefault("save_to_project_id", project_id)
-    if body.pipeline == "qpcr-assay-to-qc":
-        params.setdefault("save_primer_pair", True)
 
     result = pipelines.run_pipeline_by_name(body.pipeline, params, store=store)
     return save_pipeline_result_as_plan(
@@ -1256,6 +1457,51 @@ def create_plan_from_pipeline(store: Store, project_id: str, body: PlanFromPipel
         tags=body.tags,
         notes=body.notes,
     )
+
+
+def _observed_plate_layout_entry(
+    plate_layout: dict[str, Any],
+    *,
+    title: str,
+    evidence_run_id: str | None = None,
+) -> dict[str, Any] | None:
+    wells = plate_layout.get("wells")
+    if not isinstance(wells, list) or not wells:
+        return None
+    pfmt = str(plate_layout.get("plate_format") or "96")
+    rows_n = int(plate_layout.get("rows") or (16 if pfmt == "384" else (8 if pfmt == "96" else 0)))
+    cols_n = int(plate_layout.get("cols") or (24 if pfmt == "384" else (12 if pfmt == "96" else 0)))
+    capacity = rows_n * cols_n if (rows_n and cols_n) else len(wells)
+
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf)
+    writer.writerow(["well_id", "row", "col", "sample_id", "assay", "role", "cq", "status", "excluded"])
+    for w in wells:
+        if not isinstance(w, dict):
+            continue
+        writer.writerow([
+            spreadsheet_cell(str(w.get("well_id") or "")),
+            w.get("row", ""),
+            w.get("col", ""),
+            spreadsheet_cell(str(w.get("sample_id") or "")),
+            spreadsheet_cell(str(w.get("assay") or "")),
+            spreadsheet_cell(str(w.get("kind") or "sample")),
+            "" if w.get("cq") is None else w.get("cq"),
+            spreadsheet_cell(str(w.get("status") or "")),
+            bool(w.get("excluded", False)),
+        ])
+    return {
+        "title": title,
+        "layout_kind": "observed_measurement",
+        "plate_format": pfmt,
+        "used_well_count": int(plate_layout.get("mapped_well_count") or len(wells)),
+        "capacity": capacity,
+        "plate_csv": buf.getvalue(),
+        "opentrons_csv": "",
+        "plate_svg": "",
+        "wells_preview": wells[:96],
+        **({"linked_evidence_run_id": evidence_run_id} if evidence_run_id else {}),
+    }
 
 
 def save_pipeline_result_as_plan(
@@ -1290,7 +1536,7 @@ def save_pipeline_result_as_plan(
                 "notes": str(op.get("notes") or ""),
             })
 
-    # Extract wet-lab PCR mixes, assembly mix, oligo prep, and saved sequences from pipeline result
+    # Extract wet-lab PCR mixes, assembly mix, oligo prep, planned plates, and saved sequences from pipeline result
     wet = result.get("wetlab") or {}
     if isinstance(wet, dict):
         if isinstance(wet.get("pcr_mix"), dict):
@@ -1318,6 +1564,45 @@ def save_pipeline_result_as_plan(
                 "Oligo Resuspension", "oligo_calc", wet["oligo_resuspension"],
                 oligos, reagent_tables, thermocycler_programs, plate_layouts, linked_sequences, linked_primer_pairs,
             )
+        if isinstance(wet.get("plate_layout"), dict):
+            _extract_deliverables_from_step(
+                "Planned Reaction Plate", "plate_layout", wet["plate_layout"],
+                oligos, reagent_tables, thermocycler_programs, plate_layouts, linked_sequences, linked_primer_pairs,
+            )
+            if plate_layouts:
+                plate_layouts[-1]["layout_kind"] = "planned"
+
+    # F09: Preserve observed qPCR measurement plate layout so plate_csv export succeeds
+    qc_blk = result.get("qc") or {}
+    archived_ev_runs: list[dict[str, Any]] = []
+    if isinstance(qc_blk, dict):
+        if isinstance(qc_blk.get("archived_evidence_run"), dict):
+            archived_ev_runs.append(qc_blk["archived_evidence_run"])
+        exp_blk = qc_blk.get("experiment") or {}
+        if isinstance(exp_blk, dict) and isinstance(exp_blk.get("plate_layout"), dict):
+            obs_plate = _observed_plate_layout_entry(
+                exp_blk["plate_layout"],
+                title=f"{summ.get('assay_name') or 'qPCR'} Observed Measurement Plate",
+                evidence_run_id=(
+                    qc_blk["archived_evidence_run"].get("id")
+                    if isinstance(qc_blk.get("archived_evidence_run"), dict)
+                    else None
+                ),
+            )
+            if obs_plate is not None:
+                plate_layouts.append(obs_plate)
+
+    # F13 / F14: Collect verification archived evidence runs (single and combined Sanger + Whole-Plasmid)
+    verify_blk = result.get("verify") or {}
+    if isinstance(verify_blk, dict):
+        if isinstance(verify_blk.get("archived_evidence_runs"), list) and verify_blk["archived_evidence_runs"]:
+            for ev_item in verify_blk["archived_evidence_runs"]:
+                if isinstance(ev_item, dict) and ev_item.get("id"):
+                    archived_ev_runs.append(ev_item)
+        elif isinstance(verify_blk.get("archived_evidence_run"), dict) and verify_blk["archived_evidence_run"].get("id"):
+            archived_ev_runs.append(verify_blk["archived_evidence_run"])
+
+    # F13 / F14: Collect saved constructs & primer pairs from all pipeline branches
     design_blk = result.get("design") or {}
     if isinstance(design_blk, dict):
         if isinstance(design_blk.get("pcr_mix"), dict):
@@ -1329,13 +1614,30 @@ def save_pipeline_result_as_plan(
             linked_sequences.append({**design_blk["saved_mutant_sequence"], "role": "mutant_construct"})
         if isinstance(design_blk.get("saved_sequence"), dict):
             linked_sequences.append({**design_blk["saved_sequence"], "role": "mutant_construct"})
+        mut_sub = design_blk.get("mutagenesis") or {}
+        if isinstance(mut_sub, dict) and isinstance(mut_sub.get("saved_sequence"), dict):
+            linked_sequences.append({**mut_sub["saved_sequence"], "role": "mutant_construct"})
         if isinstance(design_blk.get("saved_pair"), dict):
             linked_primer_pairs.append(design_blk["saved_pair"])
+        if isinstance(design_blk.get("saved_primer_pair"), dict):
+            linked_primer_pairs.append(design_blk["saved_primer_pair"])
+        if design_blk.get("saved_pair_id") and not any(
+            str(p.get("saved_pair_id") or p.get("id") or "") == str(design_blk["saved_pair_id"])
+            for p in linked_primer_pairs
+        ):
+            linked_primer_pairs.append({"saved_pair_id": design_blk["saved_pair_id"], "name": f"{pipe_name}_pair"})
     if isinstance(summ.get("saved_sequence"), dict):
-        linked_sequences.append({**summ["saved_sequence"], "role": "expression_plasmid"})
+        linked_sequences.append({**summ["saved_sequence"], "role": "expression_plasmid" if pipe_name == "gene-to-plasmid" else "construct"})
     if isinstance(result.get("cloning_assembly"), dict) and isinstance(result["cloning_assembly"].get("saved_sequence"), dict):
         linked_sequences.append({**result["cloning_assembly"]["saved_sequence"], "role": "expression_plasmid"})
-    if summ.get("saved_sequence_id") and not linked_sequences:
+    if isinstance(result.get("saved_primer_pairs"), list):
+        for pair_obj in result["saved_primer_pairs"]:
+            if isinstance(pair_obj, dict):
+                linked_primer_pairs.append(pair_obj)
+    if summ.get("saved_sequence_id") and not any(
+        str(s.get("sequence_id") or s.get("id") or "") == str(summ["saved_sequence_id"])
+        for s in linked_sequences
+    ):
         linked_sequences.append({
             "sequence_id": summ["saved_sequence_id"],
             "name": str(summ.get("construct_name") or pipe_name),
@@ -1344,8 +1646,23 @@ def save_pipeline_result_as_plan(
             "topology": str(summ.get("construct_topology") or "circular"),
             "role": pipe_name,
         })
-    if summ.get("saved_pair_id") and not linked_primer_pairs:
+    if summ.get("saved_pair_id") and not any(
+        str(p.get("saved_pair_id") or p.get("id") or "") == str(summ["saved_pair_id"])
+        for p in linked_primer_pairs
+    ):
         linked_primer_pairs.append({"saved_pair_id": summ["saved_pair_id"], "name": f"{pipe_name}_pair"})
+
+    # Deduplicate linked_primer_pairs by saved_pair_id
+    dedup_pairs: list[dict[str, Any]] = []
+    seen_pair_ids: set[str] = set()
+    for p_obj in linked_primer_pairs:
+        pid_key = str(p_obj.get("saved_pair_id") or p_obj.get("id") or "").strip()
+        if pid_key and pid_key in seen_pair_ids:
+            continue
+        if pid_key:
+            seen_pair_ids.add(pid_key)
+        dedup_pairs.append(p_obj)
+    linked_primer_pairs = dedup_pairs
 
     steps = []
     for idx, st in enumerate(result.get("steps") or [], 1):
@@ -1370,7 +1687,7 @@ def save_pipeline_result_as_plan(
     auto_title = title or (
         f"{pipe_name}: {summ.get('construct_name') or summ.get('gene_name') or summ.get('assay_name') or 'Automated Protocol'}"
     )
-    return _persist_plan(
+    saved_plan = _persist_plan(
         store,
         project_id,
         title=auto_title[:200],
@@ -1390,6 +1707,48 @@ def save_pipeline_result_as_plan(
         qc_checklist=[],
         warnings=warnings,
     )
+
+    # F13 / F14: Auto-link archived verification/QC evidence runs onto the plan's verification to-do item(s)
+    dedup_ev: list[dict[str, Any]] = []
+    seen_ev_ids: set[str] = set()
+    for ev_item in archived_ev_runs:
+        eid = str(ev_item.get("id") or "").strip()
+        if eid and eid not in seen_ev_ids:
+            seen_ev_ids.add(eid)
+            dedup_ev.append(ev_item)
+    if dedup_ev:
+        ver_todos = [t for t in saved_plan.get("todo_list") or [] if t.get("phase") == "verification"]
+        for idx_ev, ev_item in enumerate(dedup_ev):
+            eid = str(ev_item["id"])
+            target_todo_id: str | None = None
+            if idx_ev < len(ver_todos):
+                # Prefer the last verification todo (sequencing/QC verification) for the first evidence run
+                pick = ver_todos[-1 - idx_ev] if idx_ev == 0 else ver_todos[idx_ev - 1]
+                target_todo_id = str(pick["id"])
+            else:
+                ev_kind = str(ev_item.get("kind") or "evidence")
+                ev_label = str(ev_item.get("label") or ev_item.get("filename") or eid[:10])
+                added = add_plan_todo(
+                    store,
+                    project_id,
+                    saved_plan["plan_id"],
+                    TodoAddInput(
+                        title=f"Verification evidence archived ({_EVIDENCE_KIND_LABELS.get(ev_kind, ev_kind)}: {ev_label})"[:240],
+                        detail="Automatically attached from pipeline verification evidence archive.",
+                        phase="verification",
+                        badge=ev_kind,
+                    ),
+                )
+                target_todo_id = str(added["todo_list"][-1]["id"])
+            if target_todo_id:
+                saved_plan = toggle_plan_todo(
+                    store,
+                    project_id,
+                    saved_plan["plan_id"],
+                    target_todo_id,
+                    linked_evidence_run_id=eid,
+                )
+    return saved_plan
 
 
 def list_plans(store: Store, project_id: str) -> dict[str, Any]:

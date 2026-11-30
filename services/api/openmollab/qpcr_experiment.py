@@ -91,7 +91,10 @@ class QcOptions(StrictModel):
 
 
 class ExperimentSettings(StrictModel):
-    reference_assay: Label
+    reference_assay: Label | None = Field(
+        default=None,
+        description="Primary reference assay name; optional when reference_assays is provided.",
+    )
     reference_assays: list[Label] | None = Field(
         default=None,
         min_length=1,
@@ -122,11 +125,19 @@ class ExperimentSettings(StrictModel):
         description="Measured amplification efficiency by assay; 100 means a factor of 2.",
     )
     qc: QcOptions = Field(default_factory=QcOptions)
+    plate_format: Literal["96", "384", "unknown"] | None = Field(
+        default=None,
+        description="Optional declared plate geometry ('96', '384', or 'unknown') preserved from instrument metadata.",
+    )
 
     @model_validator(mode="after")
     def validate_multi_ref(self):
         if self.reference_assays is not None and len(set(self.reference_assays)) != len(self.reference_assays):
             raise ValueError("reference_assays cannot contain duplicate assay names")
+        if self.reference_assay is None:
+            if not self.reference_assays:
+                raise ValueError("Provide reference_assay or reference_assays")
+            self.reference_assay = self.reference_assays[0]
         return self
 
 
@@ -268,7 +279,7 @@ class PlateWellHeatmapCell(StrictModel):
 
 
 class PlateLayoutSummary(StrictModel):
-    plate_format: Literal["96", "384"]
+    plate_format: Literal["96", "384", "unknown"]
     rows: int
     cols: int
     mapped_well_count: int
@@ -774,7 +785,12 @@ def _compute_biological_statistics(body: QpcrExperiment, groups: dict, compariso
     }
 
 
-def _build_plate_layout(wells: list[MeasuredWell], groups: dict) -> dict:
+def _build_plate_layout(
+    wells: list[MeasuredWell],
+    groups: dict,
+    *,
+    declared_plate_format: Literal["96", "384", "unknown"] | None = None,
+) -> dict:
     cells: list[dict] = []
     unmapped: list[str] = []
     max_row = 0
@@ -822,11 +838,20 @@ def _build_plate_layout(wells: list[MeasuredWell], groups: dict) -> dict:
             "qc_status": status,
             "flags": sorted(set(cell_flags)),
         })
-    is_384 = max_row >= 8 or max_col >= 12
+    is_384 = (declared_plate_format == "384") or max_row >= 8 or max_col >= 12
+    if is_384:
+        pfmt: Literal["96", "384", "unknown"] = "384"
+        rows, cols = 16, 24
+    elif declared_plate_format == "unknown" or (not cells and unmapped):
+        pfmt = "unknown"
+        rows, cols = 0, 0
+    else:
+        pfmt = "96"
+        rows, cols = 8, 12
     return {
-        "plate_format": "384" if is_384 else "96",
-        "rows": 16 if is_384 else 8,
-        "cols": 24 if is_384 else 12,
+        "plate_format": pfmt,
+        "rows": rows,
+        "cols": cols,
         "mapped_well_count": len(cells),
         "unmapped_well_ids": unmapped,
         "wells": cells,
@@ -889,7 +914,7 @@ def analyze_experiment(body: QpcrExperiment):
         run_flags.append("REFERENCE_ASSAY_MISSING")
 
     bio_stats = _compute_biological_statistics(body, groups, comparisons)
-    plate_layout = _build_plate_layout(body.wells, groups)
+    plate_layout = _build_plate_layout(body.wells, groups, declared_plate_format=body.plate_format)
     limitations = [
         "ONE_RUN_ONE_CALIBRATOR_MULTI_REFERENCE_GEOMETRIC_MEAN" if len(ref_ids) > 1 else "ONE_RUN_ONE_CALIBRATOR_ONE_REFERENCE",
         "UNDETERMINED_CALLS_NEVER_IMPUTED",

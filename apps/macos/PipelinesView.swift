@@ -565,10 +565,10 @@ import SwiftUI
                 if st.g2pVectorMode == "preset" {
                     fieldGroup(c.t("内置表达载体", "Preset Vector")) {
                         Picker("", selection: $st.g2pVectorPreset) {
-                            Text("pET-28a(+) (E. coli T7)").tag("pet28a")
-                            Text("pUC19 (Cloning)").tag("puc19")
-                            Text("pcDNA3.1(+) (Mammalian)").tag("pcdna31")
-                            Text("pU6-EF1a-CRISPR").tag("pu6_ef1a_crispr")
+                            Text(c.t("pET-28a(+) 演示骨架 (E. coli T7 · 3,366 bp)", "pET-28a(+) Demo Backbone (3,366 bp)")).tag("pet28a")
+                            Text(c.t("pUC19 演示骨架 (Cloning · 2,749 bp)", "pUC19 Demo Backbone (2,749 bp)")).tag("puc19")
+                            Text(c.t("pcDNA3.1(+) 演示骨架 (Mammalian · 5,131 bp)", "pcDNA3.1(+) Demo Backbone (5,131 bp)")).tag("pcdna3_1")
+                            Text(c.t("pU6-EF1a-CRISPR 演示骨架 (4,511 bp)", "pU6-EF1a-CRISPR Demo Backbone (4,511 bp)")).tag("pu6_ef1a_crispr")
                         }
                         .labelsHidden()
                         .frame(maxWidth: .infinity)
@@ -635,7 +635,7 @@ import SwiftUI
                     fieldGroup(c.t("模板来源", "Template Source")) {
                         ScrollableStringTabBar(options: [
                             ("project", c.t("当前项目序列", "Active Seq")),
-                            ("preset_puc19", "pUC19"),
+                            ("preset_puc19", c.t("pUC19 演示骨架", "pUC19 Demo")),
                             ("inline", c.t("粘贴 DNA", "Inline DNA")),
                         ], selection: $st.m2vTemplateMode)
                     }

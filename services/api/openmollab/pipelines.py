@@ -131,9 +131,14 @@ class GeneToPlasmidInput(StrictModel):
     sequencing_read_length_bp: int = Field(default=700, ge=250, le=1200)
     conditions: thermo.Conditions = Field(default_factory=thermo.Conditions)
 
-    # Optional workspace persistence
+    # Optional workspace persistence & execution gating
     save_to_project_id: str | None = Field(default=None, min_length=1, max_length=128)
     construct_name: Name | None = None
+    save_primers_to_library: bool = False
+    strict_gate: bool = Field(
+        default=False,
+        description="If true, blocking cloning warnings (such as undomesticated internal Type IIS cut sites) mark overall_status as failed.",
+    )
 
     @model_validator(mode="after")
     def validate_sources(self):
@@ -163,6 +168,7 @@ def _resolve_vector_for_pipeline(body: GeneToPlasmidInput, store: Store | None) 
             "sequence": sequences.normalized(vec["sequence"]),
             "topology": vec["topology"],
             "features": list(vec.get("features") or []),
+            "provenance": vec.get("provenance"),
             "project_id": None,
             "sequence_id": None,
             "revision": None,
@@ -725,8 +731,47 @@ def run_gene_to_plasmid(body: GeneToPlasmidInput, store: Store | None = None) ->
         })
     primers_csv = primers_to_csv(order_primers)
 
+    saved_primer_pairs: list[dict[str, Any]] = []
+    if body.save_primers_to_library and body.save_to_project_id and store is not None:
+        for p_idx in range(0, len(cloning_primers) - 1, 2):
+            pf, pr = cloning_primers[p_idx], cloning_primers[p_idx + 1]
+            if pf.get("direction") == "forward" and pr.get("direction") == "reverse":
+                p_name = str(pf.get("name") or f"{cname}_Pair{p_idx // 2 + 1}").removesuffix("_F")
+                saved_pair = primer_library.create_custom_pair(
+                    store,
+                    body.save_to_project_id,
+                    primer_library.CustomPairInput(
+                        name=p_name[:120],
+                        forward=str(pf["sequence"]),
+                        reverse=str(pr["sequence"]),
+                        sequence_id=saved_seq["id"] if isinstance(saved_seq, dict) else None,
+                        revision=saved_seq["revision"] if isinstance(saved_seq, dict) else None,
+                        tags=[body.cloning_method, "pipeline"],
+                        notes=f"Auto-saved from gene-to-plasmid ({cname})",
+                    ),
+                )
+                saved_primer_pairs.append(saved_pair)
+
+    all_warns_dedup = sorted(set(warnings))
+    blocking_warnings = [
+        w for w in all_warns_dedup
+        if "DOMESTICATION_REQUIRED" in w
+        or "INTERNAL_TYPE_IIS_SITE" in w
+        or "FRAMESHIFT" in w
+        or "FRAME_SHIFT" in w
+    ]
+    execution_readiness: Literal["ready", "blocked_requires_action"] = (
+        "blocked_requires_action" if blocking_warnings else "ready"
+    )
+    if body.strict_gate and blocking_warnings:
+        for st_row in steps:
+            if st_row["id"] == "cloning_assembly" and st_row["status"] == "warn":
+                st_row["status"] = "failed"
+
     overall_status: Literal["ok", "warn", "degraded", "failed"] = (
-        "warn" if any(s["status"] == "warn" for s in steps) else "ok"
+        "failed"
+        if any(s["status"] == "failed" for s in steps)
+        else ("warn" if any(s["status"] == "warn" for s in steps) else "ok")
     )
     steps.append(step_record(
         "summary_report",
@@ -739,6 +784,8 @@ def run_gene_to_plasmid(body: GeneToPlasmidInput, store: Store | None = None) ->
         "schema": PIPELINE_SCHEMA,
         "pipeline": "gene-to-plasmid",
         "overall_status": overall_status,
+        "execution_readiness": execution_readiness,
+        "blocking_warnings": blocking_warnings,
         "validation": "untested",
         "summary_text": (
             f"{body.gene_name} ({opt_res['protein_length_aa']} aa) -> {cname} ({construct_len} bp {construct_topo}) "
@@ -749,6 +796,7 @@ def run_gene_to_plasmid(body: GeneToPlasmidInput, store: Store | None = None) ->
             "gene_name": body.gene_name,
             "vector_name": vec["name"],
             "vector_source": vec["source_kind"],
+            "vector_provenance": vec.get("provenance"),
             "host": body.host,
             "cloning_method": body.cloning_method,
             "construct_name": cname,
@@ -757,6 +805,9 @@ def run_gene_to_plasmid(body: GeneToPlasmidInput, store: Store | None = None) ->
             "construct_sha256": asm_res["construct_sha256"],
             "insert_interval": insert_interval,
             "saved_sequence": saved_seq,
+            "saved_primer_pairs": saved_primer_pairs,
+            "execution_readiness": execution_readiness,
+            "blocking_warning_count": len(blocking_warnings),
             "oligos_to_order_count": len(order_primers),
             "stock_universal_primers_count": seq_plan["universal_count"],
             "predicted_seq_coverage_1x_fraction": cov_1x_frac,
@@ -773,7 +824,7 @@ def run_gene_to_plasmid(body: GeneToPlasmidInput, store: Store | None = None) ->
         "sequencing_plan": seq_plan,
         "order_primers": order_primers,
         "primers_csv": primers_csv,
-        "warnings": sorted(set(warnings)),
+        "warnings": all_warns_dedup,
     }
     result["report_html"] = render_pipeline_html(result)
     return result
@@ -828,6 +879,8 @@ class MutagenesisToVerifyInput(StrictModel):
     archive_evidence: bool = True
     archive_label: str = Field(default="", max_length=200)
     saved_pair_id: str | None = Field(default=None, min_length=1, max_length=128)
+    save_primers_to_library: bool = False
+    generate_frozen_report: bool = False
 
     @model_validator(mode="after")
     def validate_stage_inputs(self):
@@ -840,8 +893,8 @@ class MutagenesisToVerifyInput(StrictModel):
         if self.stage in {"verify", "full"}:
             has_sanger = bool(self.sanger_reads)
             has_wp = bool(self.whole_plasmid_text or self.whole_plasmid_base64)
-            if has_sanger == has_wp:
-                raise ValueError("Verify stage requires exactly one evidence mode: sanger_reads OR whole_plasmid_text/whole_plasmid_base64.")
+            if not has_sanger and not has_wp:
+                raise ValueError("Verify stage requires at least one evidence mode: sanger_reads and/or whole_plasmid_text/whole_plasmid_base64.")
         if self.stage == "verify":
             has_exp = bool((self.expected_project_id and self.expected_sequence_id) or self.expected_mutant_sequence)
             if not has_exp:
@@ -1030,6 +1083,32 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
         }
 
         saved_mut = mut_res.get("saved_sequence")
+        saved_mut_pair_id: str | None = body.saved_pair_id
+        if (
+            (body.save_primers_to_library or body.generate_frozen_report)
+            and body.save_to_project_id
+            and store is not None
+            and not saved_mut_pair_id
+            and len(order_primers) >= 2
+        ):
+            pf, pr = order_primers[0], order_primers[1]
+            sp = primer_library.create_custom_pair(
+                store,
+                body.save_to_project_id,
+                primer_library.CustomPairInput(
+                    name=f"{body.construct_name or body.name}_MutPair"[:120],
+                    forward=str(pf["sequence"]),
+                    reverse=str(pr["sequence"]),
+                    sequence_id=saved_mut["id"] if isinstance(saved_mut, dict) else None,
+                    revision=saved_mut["revision"] if isinstance(saved_mut, dict) else None,
+                    tags=["mutagenesis", "pipeline"],
+                    notes="Auto-saved mutagenesis primer pair",
+                ),
+            )
+            saved_mut_pair_id = sp["saved_pair_id"]
+            design_payload["saved_pair"] = sp
+        if saved_mut:
+            design_payload["saved_sequence"] = saved_mut
         if saved_mut and store is not None and body.save_to_project_id:
             with store.tx() as db:
                 mutant_rec = sequences.get_revision(db, saved_mut["id"], saved_mut["revision"], body.save_to_project_id)
@@ -1099,9 +1178,26 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             edit_window_on_mutant = (body.expected_edit_start, max(body.expected_edit_start + 1, e_end))
 
         archived_run: dict[str, Any] | None = None
+        archived_runs: list[dict[str, Any]] = []
+        frozen_rep: dict[str, Any] | None = None
         verify_warns: list[str] = []
+        has_sanger = body.sanger_reads is not None
+        has_wp = bool(body.whole_plasmid_text or body.whole_plasmid_base64)
+        eff_saved_pair_id = (
+            (design_payload.get("saved_pair") or {}).get("saved_pair_id")
+            if isinstance(design_payload, dict)
+            else None
+        ) or body.saved_pair_id
+        can_archive = (
+            body.archive_evidence
+            and store is not None
+            and mutant_rec["id"] not in {"inline-mutant", "inline-expected-mutant"}
+            and mutant_rec["project_id"] != "inline"
+        )
 
-        if body.sanger_reads is not None:
+        sanger_payload: dict[str, Any] | None = None
+        if has_sanger:
+            assert body.sanger_reads is not None
             # 1) Secondary-peak / mixed-clone inspection on every AB1 trace
             trace_checks: list[dict[str, Any]] = []
             mixed_detected = False
@@ -1166,11 +1262,21 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             aligned_cnt = int(asm_res["aligned_read_count"])
             variants = list(asm_res["variants"])
             consensus = str(asm_res["consensus_sequence"])
+            sanger_cov_frac = float((asm_res.get("coverage_summary") or {}).get("fraction_covered_1x") or 0.0)
 
-            # Check target edit coverage & confirmation
-            target_covered = aligned_cnt > 0
-            target_confirmed = aligned_cnt > 0
+            # Check target edit coverage & confirmation — NEVER claim target covered/confirmed if window is omitted!
+            target_covered: bool | None
+            target_confirmed: bool | None
             off_target_variants = list(variants)
+            if aligned_cnt == 0:
+                local_aln_status = "no_alignment"
+            elif variants:
+                local_aln_status = "variants_detected"
+            elif sanger_cov_frac >= 0.9999:
+                local_aln_status = "full_coverage_exact_match"
+            else:
+                local_aln_status = "partial_coverage_local_match"
+
             if edit_window_on_mutant is not None:
                 es, ee = edit_window_on_mutant
                 es_c = max(0, min(len(consensus), es))
@@ -1184,7 +1290,9 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
                 target_confirmed = target_covered and len(edit_variants) == 0
                 off_target_variants = [v for v in variants if v not in edit_variants]
             else:
-                target_confirmed = aligned_cnt > 0 and len(variants) == 0
+                target_covered = None
+                target_confirmed = None
+                verify_warns.append("TARGET_EDIT_WINDOW_UNSPECIFIED")
 
             frameshift_detected = any(
                 eff.get("consequence") == "frameshift"
@@ -1196,7 +1304,7 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
 
             if aligned_cnt == 0:
                 verify_warns.append("NO_SANGER_READS_ALIGNED")
-            if aligned_cnt > 0 and (not target_covered or not target_confirmed):
+            if edit_window_on_mutant is not None and aligned_cnt > 0 and (not target_covered or not target_confirmed):
                 verify_warns.append("TARGET_MUTATION_NOT_CONFIRMED")
             if off_target_variants:
                 verify_warns.append("OFF_TARGET_MUTATIONS_DETECTED")
@@ -1206,25 +1314,21 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
                 verify_warns.append("MIXED_PEAKS_OR_HETEROZYGOSITY_DETECTED")
 
             if aligned_cnt == 0:
-                verdict = "failed_no_alignment"
-            elif not target_covered or not target_confirmed:
-                verdict = "failed_target_edit_not_confirmed"
+                sanger_verdict = "failed_no_alignment"
+            elif edit_window_on_mutant is not None and (not target_covered or not target_confirmed):
+                sanger_verdict = "failed_target_edit_not_confirmed"
             elif off_target_variants:
-                verdict = "failed_off_target_mutations"
+                sanger_verdict = "failed_off_target_mutations"
             elif frameshift_detected or has_het_issue:
-                verdict = "failed_mixed_peaks_or_frameshift"
+                sanger_verdict = "failed_mixed_peaks_or_frameshift"
+            elif edit_window_on_mutant is None:
+                sanger_verdict = "unverified_target_window_unspecified"
             else:
-                verdict = "verified_computational_match"
+                sanger_verdict = "verified_computational_match"
 
-            # Optional immutable archive into evidence_runs
-            can_archive = (
-                body.archive_evidence
-                and store is not None
-                and mutant_rec["id"] not in {"inline-mutant", "inline-expected-mutant"}
-                and mutant_rec["project_id"] != "inline"
-            )
+            sanger_archived: dict[str, Any] | None = None
             if can_archive:
-                archived_run = evidence_runs.archive_sanger_assembly_run(
+                sanger_archived = evidence_runs.archive_sanger_assembly_run(
                     store,
                     mutant_rec["project_id"],
                     evidence_runs.SangerAssemblyArchiveInput(
@@ -1235,16 +1339,19 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
                         mott_error_cutoff=body.mott_error_cutoff,
                         genetic_code=body.genetic_code,
                         label=body.archive_label or f"MutVerify_{mutant_rec['name']}",
-                        saved_pair_id=body.saved_pair_id,
+                        saved_pair_id=eff_saved_pair_id,
                     ),
                 )
+                archived_runs.append(sanger_archived)
 
-            verify_payload = {
+            sanger_payload = {
                 "evidence_mode": "sanger",
-                "verdict": verdict,
+                "verdict": sanger_verdict,
+                "local_alignment_status": local_aln_status,
                 "target_edit_window": list(edit_window_on_mutant) if edit_window_on_mutant else None,
                 "target_edit_covered": target_covered,
                 "target_edit_confirmed": target_confirmed,
+                "coverage_fraction": sanger_cov_frac,
                 "aligned_read_count": aligned_cnt,
                 "total_variant_count": len(variants),
                 "off_target_variant_count": len(off_target_variants),
@@ -1254,10 +1361,12 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
                 "heterozygous_peak_count": total_het_peaks,
                 "trace_qc": trace_checks,
                 "assembly": asm_res,
-                "archived_evidence_run": archived_run,
+                "archived_evidence_run": sanger_archived,
                 "validation": "untested",
             }
-        else:
+
+        wp_payload: dict[str, Any] | None = None
+        if has_wp:
             # Whole-plasmid consensus verification (.fastq / .fasta)
             wp_kwargs: dict[str, Any] = {
                 "consensus_text": body.whole_plasmid_text,
@@ -1280,21 +1389,34 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             )
             wp_variants = list(wp_res["variants"])
             cov_frac = float(wp_res["summary"]["coverage_fraction"])
-            target_covered = cov_frac >= 0.90
+            if cov_frac < 0.50:
+                wp_local_status = "no_alignment"
+            elif wp_variants or wp_res["summary"]["structural_variant_count"] > 0:
+                wp_local_status = "variants_detected"
+            elif bool(wp_res["exact_match"]) and cov_frac >= 0.9999:
+                wp_local_status = "full_coverage_exact_match"
+            else:
+                wp_local_status = "partial_coverage_local_match"
+
+            wp_target_covered: bool | None
+            wp_target_confirmed: bool | None
             if edit_window_on_mutant is not None:
                 es, ee = edit_window_on_mutant
+                wp_target_covered = cov_frac >= 0.90
                 edit_variants = [
                     v for v in wp_variants
                     if _spans_overlap(int(v["ref_start"]), int(v["ref_end"]), es, ee)
                 ]
-                target_confirmed = target_covered and len(edit_variants) == 0
-                off_target_variants = [v for v in wp_variants if v not in edit_variants]
+                wp_target_confirmed = wp_target_covered and len(edit_variants) == 0
+                wp_off_target = [v for v in wp_variants if v not in edit_variants]
             else:
-                edit_variants = []
-                target_confirmed = bool(wp_res["exact_match"])
-                off_target_variants = wp_variants
+                wp_target_covered = None
+                wp_target_confirmed = None
+                wp_off_target = wp_variants
+                if "TARGET_EDIT_WINDOW_UNSPECIFIED" not in verify_warns:
+                    verify_warns.append("TARGET_EDIT_WINDOW_UNSPECIFIED")
 
-            frameshift_detected = any(
+            wp_frameshift = any(
                 eff.get("consequence") == "frameshift"
                 for v in wp_variants
                 for eff in (v.get("cds_effects") or [])
@@ -1302,32 +1424,29 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
 
             if cov_frac < 0.50:
                 verify_warns.append("INSUFFICIENT_WHOLE_PLASMID_ALIGNMENT")
-            if cov_frac >= 0.50 and (not target_covered or not target_confirmed):
+            if edit_window_on_mutant is not None and cov_frac >= 0.50 and (not wp_target_covered or not wp_target_confirmed):
                 verify_warns.append("TARGET_MUTATION_NOT_CONFIRMED")
-            if off_target_variants or wp_res["summary"]["structural_variant_count"] > 0:
+            if wp_off_target or wp_res["summary"]["structural_variant_count"] > 0:
                 verify_warns.append("OFF_TARGET_MUTATIONS_DETECTED")
-            if frameshift_detected:
+            if wp_frameshift:
                 verify_warns.append("FRAMESHIFT_MUTATION_DETECTED")
 
             if cov_frac < 0.50:
-                verdict = "failed_no_alignment"
-            elif not target_covered or not target_confirmed:
-                verdict = "failed_target_edit_not_confirmed"
-            elif off_target_variants or wp_res["summary"]["structural_variant_count"] > 0:
-                verdict = "failed_off_target_mutations"
-            elif frameshift_detected:
-                verdict = "failed_mixed_peaks_or_frameshift"
+                wp_verdict = "failed_no_alignment"
+            elif edit_window_on_mutant is not None and (not wp_target_covered or not wp_target_confirmed):
+                wp_verdict = "failed_target_edit_not_confirmed"
+            elif wp_off_target or wp_res["summary"]["structural_variant_count"] > 0:
+                wp_verdict = "failed_off_target_mutations"
+            elif wp_frameshift:
+                wp_verdict = "failed_mixed_peaks_or_frameshift"
+            elif edit_window_on_mutant is None:
+                wp_verdict = "unverified_target_window_unspecified"
             else:
-                verdict = "verified_computational_match"
+                wp_verdict = "verified_computational_match"
 
-            can_archive = (
-                body.archive_evidence
-                and store is not None
-                and mutant_rec["id"] not in {"inline-mutant", "inline-expected-mutant"}
-                and mutant_rec["project_id"] != "inline"
-            )
+            wp_archived: dict[str, Any] | None = None
             if can_archive:
-                archived_run = evidence_runs.archive_whole_plasmid_run(
+                wp_archived = evidence_runs.archive_whole_plasmid_run(
                     store,
                     mutant_rec["project_id"],
                     evidence_runs.WholePlasmidArchiveInput(
@@ -1338,31 +1457,91 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
                         input_format=body.whole_plasmid_format,
                         genetic_code=body.genetic_code,
                         label=body.archive_label or f"MutVerifyWP_{mutant_rec['name']}",
-                        saved_pair_id=body.saved_pair_id,
+                        saved_pair_id=eff_saved_pair_id,
                     ),
                 )
+                archived_runs.append(wp_archived)
 
-            verify_payload = {
+            wp_payload = {
                 "evidence_mode": "whole_plasmid",
-                "verdict": verdict,
+                "verdict": wp_verdict,
+                "local_alignment_status": wp_local_status,
                 "target_edit_window": list(edit_window_on_mutant) if edit_window_on_mutant else None,
-                "target_edit_covered": target_covered,
-                "target_edit_confirmed": target_confirmed,
+                "target_edit_covered": wp_target_covered,
+                "target_edit_confirmed": wp_target_confirmed,
                 "coverage_fraction": cov_frac,
                 "identity_fraction": wp_res["summary"]["identity_fraction"],
                 "total_variant_count": len(wp_variants),
-                "off_target_variant_count": len(off_target_variants),
-                "off_target_variants": off_target_variants,
-                "frameshift_detected": frameshift_detected,
+                "off_target_variant_count": len(wp_off_target),
+                "off_target_variants": wp_off_target,
+                "frameshift_detected": wp_frameshift,
                 "mixed_clone_or_het_peaks_detected": False,
                 "whole_plasmid_verification": wp_res,
-                "archived_evidence_run": archived_run,
+                "archived_evidence_run": wp_archived,
                 "validation": "untested",
             }
 
+        archived_run = archived_runs[0] if archived_runs else None
+        if body.generate_frozen_report and store is not None and eff_saved_pair_id and archived_runs and mutant_rec["project_id"] != "inline":
+            rep_in = reports.ReportInput(
+                saved_pair_id=eff_saved_pair_id,
+                evidence_run_ids=[r["id"] for r in archived_runs],
+            )
+            frozen_rep = reports.create_sync_report(store, mutant_rec["project_id"], rep_in)
+
+        if sanger_payload is not None and wp_payload is not None:
+            sub_verdicts = [sanger_payload["verdict"], wp_payload["verdict"]]
+            failed_v = next((v for v in sub_verdicts if str(v).startswith("failed_")), None)
+            if failed_v:
+                comb_verdict = failed_v
+            elif "unverified_target_window_unspecified" in sub_verdicts:
+                comb_verdict = "unverified_target_window_unspecified"
+            else:
+                comb_verdict = "verified_computational_match"
+            comb_covered = (
+                None
+                if edit_window_on_mutant is None
+                else bool(sanger_payload["target_edit_covered"] and wp_payload["target_edit_covered"])
+            )
+            comb_confirmed = (
+                None
+                if edit_window_on_mutant is None
+                else bool(sanger_payload["target_edit_confirmed"] and wp_payload["target_edit_confirmed"])
+            )
+            verify_payload = {
+                "evidence_mode": "combined_sanger_and_whole_plasmid",
+                "verdict": comb_verdict,
+                "target_edit_window": list(edit_window_on_mutant) if edit_window_on_mutant else None,
+                "target_edit_covered": comb_covered,
+                "target_edit_confirmed": comb_confirmed,
+                "coverage_fraction": wp_payload["coverage_fraction"],
+                "sanger_coverage_fraction": sanger_payload["coverage_fraction"],
+                "total_variant_count": sanger_payload["total_variant_count"] + wp_payload["total_variant_count"],
+                "off_target_variant_count": sanger_payload["off_target_variant_count"] + wp_payload["off_target_variant_count"],
+                "off_target_variants": [*sanger_payload["off_target_variants"], *wp_payload["off_target_variants"]],
+                "frameshift_detected": bool(sanger_payload["frameshift_detected"] or wp_payload["frameshift_detected"]),
+                "mixed_clone_or_het_peaks_detected": bool(sanger_payload["mixed_clone_or_het_peaks_detected"]),
+                "heterozygous_peak_count": sanger_payload["heterozygous_peak_count"],
+                "trace_qc": sanger_payload["trace_qc"],
+                "sanger_verification": sanger_payload,
+                "whole_plasmid_verification": wp_payload["whole_plasmid_verification"],
+                "whole_plasmid_summary": wp_payload,
+                "archived_evidence_run": archived_run,
+                "archived_evidence_runs": archived_runs,
+                "frozen_report": frozen_rep,
+                "validation": "untested",
+            }
+        elif sanger_payload is not None:
+            verify_payload = {**sanger_payload, "archived_evidence_runs": archived_runs, "frozen_report": frozen_rep}
+        else:
+            assert wp_payload is not None
+            verify_payload = {**wp_payload, "archived_evidence_runs": archived_runs, "frozen_report": frozen_rep}
+
         warnings.extend(verify_warns)
         v_status: Literal["ok", "warn", "failed"] = (
-            "ok" if verify_payload["verdict"] == "verified_computational_match" else "failed"
+            "ok"
+            if verify_payload["verdict"] == "verified_computational_match"
+            else ("warn" if verify_payload["verdict"] == "unverified_target_window_unspecified" else "failed")
         )
         steps.append(step_record(
             "sequencing_verification",
@@ -1372,14 +1551,18 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             f"off-target variants={verify_payload['off_target_variant_count']} · "
             f"frameshift={verify_payload['frameshift_detected']} · "
             f"mixed/het peaks={verify_payload['mixed_clone_or_het_peaks_detected']}"
-            + (f" · archived={archived_run['id']}." if archived_run else "."),
+            + (f" · archived={','.join(r['id'] for r in archived_runs)}." if archived_runs else "."),
             warnings=verify_warns,
             metrics={
                 "verdict": verify_payload["verdict"],
+                "target_edit_covered": verify_payload["target_edit_covered"],
                 "target_edit_confirmed": verify_payload["target_edit_confirmed"],
+                "coverage_fraction": verify_payload.get("coverage_fraction"),
                 "off_target_variant_count": verify_payload["off_target_variant_count"],
                 "frameshift_detected": verify_payload["frameshift_detected"],
                 "archived_evidence_id": archived_run["id"] if archived_run else None,
+                "archived_evidence_ids": [r["id"] for r in archived_runs],
+                "frozen_report_id": frozen_rep["report_id"] if frozen_rep else None,
             },
         ))
 
@@ -1390,6 +1573,11 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
         else ("warn" if any(s["status"] == "warn" for s in steps) else "ok")
     )
     verdict_note = f" · verify={verify_payload['verdict']}" if verify_payload else ""
+    saved_mut_obj = (
+        design_payload.get("saved_sequence")
+        if isinstance(design_payload, dict)
+        else None
+    )
     result: dict[str, Any] = {
         "schema": PIPELINE_SCHEMA,
         "pipeline": "mutagenesis-to-verify",
@@ -1402,12 +1590,27 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             "overall_status": overall_status,
             "mutant_length_bp": len(mutant_rec["sequence"]) if mutant_rec else None,
             "mutant_sha256": mutant_rec["sha256"] if mutant_rec else None,
+            "saved_sequence": saved_mut_obj,
+            "saved_sequence_id": saved_mut_obj["id"] if isinstance(saved_mut_obj, dict) else (
+                mutant_rec["id"] if mutant_rec and mutant_rec["id"] not in {"inline-mutant", "inline-expected-mutant"} else None
+            ),
             "verdict": verify_payload["verdict"] if verify_payload else None,
+            "target_edit_covered": verify_payload["target_edit_covered"] if verify_payload else None,
             "target_edit_confirmed": verify_payload["target_edit_confirmed"] if verify_payload else None,
             "off_target_variant_count": verify_payload["off_target_variant_count"] if verify_payload else None,
             "archived_evidence_id": (
                 verify_payload["archived_evidence_run"]["id"]
                 if verify_payload and verify_payload.get("archived_evidence_run")
+                else None
+            ),
+            "archived_evidence_ids": (
+                [r["id"] for r in (verify_payload.get("archived_evidence_runs") or [])]
+                if verify_payload
+                else []
+            ),
+            "frozen_report_id": (
+                verify_payload["frozen_report"]["report_id"]
+                if verify_payload and verify_payload.get("frozen_report")
                 else None
             ),
         },
@@ -1479,11 +1682,19 @@ class QpcrAssayToQcInput(StrictModel):
     # Standard curve efficiency (optional)
     standard_curve: dict[str, Any] | None = None
 
-    # Evidence archiving & frozen report generation
+    # Evidence archiving, status gating & frozen report generation
     archive_evidence: bool = True
     archive_label: str = Field(default="", max_length=200)
     saved_pair_id: str | None = Field(default=None, min_length=1, max_length=128)
     generate_frozen_report: bool = True
+    require_quantification: bool = Field(
+        default=False,
+        description="If true, fail QC when non-calibrator relative quantification is blocked (e.g. unconfirmed reference stability or efficiency).",
+    )
+    sort_melt_by_temperature: bool = Field(
+        default=False,
+        description="Opt-in temperature sorting for raw instrument melt exports with minor temperature order reversals.",
+    )
 
     @model_validator(mode="after")
     def validate_stage_inputs(self):
@@ -1900,6 +2111,9 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
 
         # Step B1: Import & analyze measured plate (.xlsx / .rdml / direct JSON)
         import_provenance: dict[str, Any] = {"source": "direct_json"}
+        raw_source_bytes: bytes | None = None
+        raw_source_filename: str | None = None
+        raw_source_format: str | None = None
         if body.xlsx_base64 is not None:
             assert body.xlsx_mapping is not None
             try:
@@ -1909,6 +2123,9 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
             conv = lab_excel.convert_qpcr_xlsx(raw_xlsx, body.xlsx_mapping)
             measurement = conv["measurement"]
             import_provenance = {"source": "xlsx", **conv["provenance"]}
+            raw_source_bytes = raw_xlsx
+            raw_source_filename = f"{body.name}_plate.xlsx"
+            raw_source_format = "xlsx"
         elif body.rdml_base64 is not None:
             assert body.rdml_selection is not None
             try:
@@ -1916,28 +2133,70 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
             except (binascii.Error, ValueError) as exc:
                 raise ApiError(422, "INVALID_BASE64", "rdml_base64 is not valid base64.") from exc
             sel = body.rdml_selection
+            allowed_rdml_keys = {
+                "experiment",
+                "run",
+                "reference_assay",
+                "reference_assays",
+                "calibrator_sample_id",
+                "assume_equal_doubling",
+                "reference_stability_confirmed",
+                "efficiency_percent",
+                "qc",
+                "biological_groups",
+                "control_biological_group",
+                "estimate_cq_from_raw_adp",
+            }
+            unknown_rdml_keys = sorted(set(sel) - allowed_rdml_keys)
+            if unknown_rdml_keys:
+                raise ApiError(
+                    422,
+                    "INVALID_RDML_SELECTION",
+                    f"Unsupported rdml_selection field(s): {', '.join(unknown_rdml_keys)}.",
+                    {"unknown_fields": unknown_rdml_keys},
+                )
             try:
                 conv = lab_instruments.convert_rdml(
                     raw_rdml,
                     experiment=str(sel["experiment"]),
                     run=str(sel["run"]),
-                    reference_assay=str(sel["reference_assay"]),
+                    reference_assay=str(sel["reference_assay"]) if sel.get("reference_assay") is not None else None,
+                    reference_assays=list(sel["reference_assays"]) if sel.get("reference_assays") is not None else None,
                     calibrator_sample_id=str(sel["calibrator_sample_id"]),
+                    assume_equal_doubling=sel.get("assume_equal_doubling"),
+                    reference_stability_confirmed=sel.get("reference_stability_confirmed"),
+                    efficiency_percent=sel.get("efficiency_percent"),
+                    qc=sel.get("qc"),
+                    biological_groups=sel.get("biological_groups"),
+                    control_biological_group=sel.get("control_biological_group"),
+                    estimate_cq_from_raw_adp=bool(sel.get("estimate_cq_from_raw_adp", False)),
                 )
-            except (KeyError, ValueError) as exc:
+            except (KeyError, TypeError, ValueError) as exc:
                 raise ApiError(422, "INVALID_RDML", str(exc)) from None
             measurement = dict(conv["measurement"])
-            # Allow caller-supplied analysis settings (e.g. assume_equal_doubling, efficiency_percent, qc) on top of RDML wells.
-            for opt_key in ("assume_equal_doubling", "reference_stability_confirmed", "efficiency_percent", "qc", "biological_groups"):
-                if opt_key in sel and sel[opt_key] is not None:
-                    measurement[opt_key] = sel[opt_key]
             import_provenance = {"source": "rdml", **conv["provenance"]}
+            raw_source_bytes = raw_rdml
+            raw_source_filename = f"{body.name}_plate.rdml"
+            raw_source_format = "rdml"
         else:
             assert body.qpcr_experiment is not None
             measurement = dict(body.qpcr_experiment)
 
+        requested_refs: list[str] = []
+        if isinstance(measurement.get("reference_assays"), list) and measurement["reference_assays"]:
+            requested_refs = [str(r) for r in measurement["reference_assays"]]
+        elif measurement.get("reference_assay"):
+            requested_refs = [str(measurement["reference_assay"])]
+
         validated_exp = qpcr_experiment.QpcrExperiment.model_validate(measurement)
         exp_res = qpcr_experiment.analyze_experiment(validated_exp)
+        applied_refs = list(exp_res["reference_assays_used"])
+        if requested_refs and set(applied_refs) != set(requested_refs):
+            raise ApiError(
+                422,
+                "REFERENCE_ASSAYS_MISMATCH",
+                f"Requested reference assays {requested_refs} do not match applied reference assays {applied_refs}.",
+            )
 
         plate_anomalies: list[str] = list(exp_res["flags"])
         for grp in exp_res["groups"]:
@@ -1974,6 +2233,7 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                 "curves": body.melt_curves,
                 "enable_smoothing": True,
                 "baseline_correction": True,
+                "sort_by_temperature": body.sort_melt_by_temperature,
             }
             if amplicon_seq and re.fullmatch(r"[ACGT]+", amplicon_seq.strip().upper()):
                 melt_payload["expected_amplicon_sequence"] = amplicon_seq.strip().upper()
@@ -2103,6 +2363,10 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                 label=body.archive_label or f"qPCR_{body.name}",
                 saved_pair_id=saved_pair_id,
                 instrument=import_provenance["source"],
+                source_bytes=raw_source_bytes,
+                source_filename=raw_source_filename,
+                source_format=raw_source_format,
+                converter_provenance=import_provenance if raw_source_bytes is not None else None,
             )
             if body.generate_frozen_report and saved_pair_id:
                 rep_in = reports.ReportInput(
@@ -2112,22 +2376,80 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                 )
                 frozen_rep = reports.create_sync_report(store, effective_pid, rep_in)
 
-        all_qc_anomalies = sorted(set(plate_anomalies + melt_anomalies + sc_anomalies))
+        non_cal_comparisons = [
+            comp for comp in exp_res["comparisons"]
+            if comp.get("sample_id") != validated_exp.calibrator_sample_id
+        ]
+        quantified_non_cal = sum(1 for comp in non_cal_comparisons if comp.get("fold_change") is not None)
+        quant_blocking_reasons = sorted({
+            str(r)
+            for comp in non_cal_comparisons
+            for r in (comp.get("blocking_reasons") or [])
+        })
+        quantification_status: Literal["ok", "partial", "blocked", "not_applicable"]
+        if not non_cal_comparisons:
+            quantification_status = "not_applicable"
+        elif quantified_non_cal == 0:
+            quantification_status = "blocked"
+        elif quantified_non_cal < len(non_cal_comparisons):
+            quantification_status = "partial"
+        else:
+            quantification_status = "ok"
+
+        quant_warns: list[str] = []
+        if quantification_status == "blocked":
+            quant_warns.append("QUANTIFICATION_BLOCKED")
+            quant_warns.extend(f"QUANT_{r}" for r in quant_blocking_reasons)
+        elif quantification_status == "partial":
+            quant_warns.append("QUANTIFICATION_PARTIAL")
+            quant_warns.extend(f"QUANT_{r}" for r in quant_blocking_reasons)
+        warnings.extend(quant_warns)
+
+        all_qc_anomalies = sorted(set(plate_anomalies + melt_anomalies + sc_anomalies + quant_warns))
         has_blocking_qc = bool(plate_anomalies or melt_anomalies)
-        qc_status: Literal["pass", "warn", "fail"] = (
-            "fail" if has_blocking_qc else ("warn" if sc_anomalies else "pass")
+        quant_gate_failed = bool(body.require_quantification and quantification_status in {"blocked", "partial"})
+        qc_status: Literal["pass", "warn", "incomplete", "fail"] = (
+            "fail"
+            if (has_blocking_qc or quant_gate_failed)
+            else ("incomplete" if quantification_status in {"blocked", "partial"} else ("warn" if sc_anomalies else "pass"))
         )
+        stage_statuses = {
+            "intake": "ok",
+            "plate_qc": "failed" if plate_anomalies else "ok",
+            "quantification": quantification_status,
+            "melt_qc": ("failed" if melt_anomalies else "ok") if melt_comparisons else "skipped",
+            "standard_curve": ("warn" if sc_anomalies else "ok") if sc_res else "skipped",
+            "archiving": "ok" if archived_ev else "skipped",
+            "frozen_report": "ok" if frozen_rep else "skipped",
+        }
+        requested_norm = {
+            "reference_assays": requested_refs,
+            "calibrator_sample_id": validated_exp.calibrator_sample_id,
+            "reference_stability_confirmed": validated_exp.reference_stability_confirmed,
+            "assume_equal_doubling": validated_exp.assume_equal_doubling,
+            "efficiency_percent": dict(validated_exp.efficiency_percent),
+        }
+        applied_norm = {
+            "reference_assays_used": applied_refs,
+            "calibrator_sample_id": validated_exp.calibrator_sample_id,
+            "reference_stability_confirmed": validated_exp.reference_stability_confirmed,
+            "assume_equal_doubling": validated_exp.assume_equal_doubling,
+            "efficiency_percent": dict(validated_exp.efficiency_percent),
+        }
         steps.append(step_record(
             "qc_archive_and_report",
             "QC Rollup, Evidence Archive & Frozen Report",
-            "failed" if qc_status == "fail" else ("warn" if qc_status == "warn" else "ok"),
-            f"QC status={qc_status} ({len(all_qc_anomalies)} anomaly(ies))"
+            "failed" if qc_status == "fail" else ("warn" if qc_status in {"warn", "incomplete"} else "ok"),
+            f"QC status={qc_status} · quantification={quantification_status} ({len(all_qc_anomalies)} anomaly/notice(s))"
             + (f" · archived evidence={archived_ev['id']}" if archived_ev else "")
             + (f" · frozen report={frozen_rep['report_id']}" if frozen_rep else "")
             + ".",
             warnings=all_qc_anomalies,
             metrics={
                 "qc_status": qc_status,
+                "quantification_status": quantification_status,
+                "quantified_comparisons": quantified_non_cal,
+                "total_non_calibrator_comparisons": len(non_cal_comparisons),
                 "anomaly_count": len(all_qc_anomalies),
                 "archived_evidence_id": archived_ev["id"] if archived_ev else None,
                 "frozen_report_id": frozen_rep["report_id"] if frozen_rep else None,
@@ -2136,6 +2458,11 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
 
         qc_payload = {
             "qc_status": qc_status,
+            "quantification_status": quantification_status,
+            "quantification_blocking_reasons": quant_blocking_reasons,
+            "stage_statuses": stage_statuses,
+            "requested_normalization": requested_norm,
+            "applied_normalization": applied_norm,
             "import_provenance": import_provenance,
             "experiment": exp_res,
             "melt_analysis": melt_res_dict,
@@ -2168,6 +2495,8 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
             "theoretical_amplicon_tm_c": theo_tm_c,
             "saved_pair_id": saved_pair_id,
             "qc_status": qc_payload["qc_status"] if qc_payload else None,
+            "quantification_status": qc_payload["quantification_status"] if qc_payload else None,
+            "stage_statuses": qc_payload["stage_statuses"] if qc_payload else None,
             "qc_anomaly_count": len(qc_payload["qc_anomalies"]) if qc_payload else 0,
             "archived_evidence_id": (
                 qc_payload["archived_evidence_run"]["id"]

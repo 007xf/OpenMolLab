@@ -199,7 +199,7 @@ def parse_records(body: m.ImportInput):
 
     text = body.text.lstrip("\ufeff")
     if fmt == "gff3":
-        parsed = formats.parse_gff3(text, require_fasta=True)
+        parsed = formats.parse_gff3(text, require_fasta=True, topology=body.topology)
         raw_recs = parsed["records"]
         if len(raw_recs) > MAX_RECORDS:
             raise ApiError(413, "TOO_MANY_RECORDS", f"Maximum {MAX_RECORDS} records per import.")
@@ -221,7 +221,7 @@ def parse_records(body: m.ImportInput):
                 "sequence": dna,
                 "sha256": digest,
                 "length": len(dna),
-                "topology": body.topology or "linear",
+                "topology": body.topology or rec.get("topology") or "linear",
                 "source": origin,
                 "features": rec["features"],
                 "warnings": [],

@@ -529,6 +529,8 @@ _WELL_COORD_RE = re.compile(r"^([A-Pa-p])0?([1-9]|1[0-9]|2[0-4])$")
 _ROLE_COLORS: dict[str, str] = {
     "sample": "#2563eb",
     "ntc": "#94a3b8",
+    "no_rt": "#8b5cf6",
+    "negative": "#64748b",
     "positive": "#16a34a",
     "standard": "#d97706",
 }
@@ -537,7 +539,7 @@ _ROLE_COLORS: dict[str, str] = {
 class PlateSampleInput(StrictModel):
     sample_name: str = Field(min_length=1, max_length=120)
     assay_name: str = Field(default="PCR", min_length=1, max_length=120)
-    role: Literal["sample", "ntc", "positive", "standard"] = "sample"
+    role: Literal["sample", "ntc", "no_rt", "negative", "positive", "standard"] = "sample"
     replicates: int = Field(default=1, ge=1, le=96)
     well_ids: list[str] | None = Field(default=None, max_length=96)
     template_ul: float = Field(default=1.0, ge=0.0, le=100.0)
@@ -627,7 +629,7 @@ def _render_plate_svg(title: str, plate_format: str, assigned: list[dict]) -> st
     for role, color in _ROLE_COLORS.items():
         parts.append(f'<circle cx="{lx + 6}" cy="{ly - 4}" r="5" fill="{color}"/>')
         parts.append(f'<text x="{lx + 16}" y="{ly}" font-family="system-ui,sans-serif" font-size="11" fill="#334155">{role.upper()}</text>')
-        lx += 92
+        lx += 82
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
 

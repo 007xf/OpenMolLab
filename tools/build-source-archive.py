@@ -206,6 +206,7 @@ TESTS = (
     "test_pipelines",
     "test_project_exchange",
     "test_qpcr_experiment",
+    "test_qa_f01_f21_regressions",
     "test_quality",
     "test_r2_baseline",
     "test_r3_baseline",

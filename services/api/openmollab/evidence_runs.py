@@ -24,7 +24,7 @@ from .storage import (
 
 router = APIRouter(tags=["Experiment evidence archive"])
 Kind = Literal["sanger", "qpcr", "sanger_assembly", "whole_plasmid"]
-Artifact = Literal["input", "result"]
+Artifact = Literal["input", "result", "source"]
 Label = Annotated[str, Form(max_length=200, pattern=r"^[^\x00-\x1f\x7f]*$")]
 PairId = Annotated[str | None, Form(min_length=1, max_length=128)]
 
@@ -40,6 +40,13 @@ INPUT_TYPES = {
     "sanger_assembly": "application/json",
     "whole_plasmid": "application/json",
 }
+SOURCE_MEDIA_TYPES = {
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".rdml": "application/zip",
+    ".rdm": "application/zip",
+    ".ab1": "application/octet-stream",
+    ".json": "application/json",
+}
 RESULT_LIMIT = 12 * 1024 * 1024
 
 SCHEMA = schema.EVIDENCE_RUNS_SCHEMA
@@ -51,10 +58,16 @@ class Provenance(BaseModel):
     parser_version: str
     openmollab_version: str
     dependencies: dict[str, str]
-    instrument: str | None
+    instrument: str | None = None
     input_sha256: str
     result_encoding: str = "UTF-8 canonical JSON, schema 1"
     result_class: Literal["measured_data_summary"] = "measured_data_summary"
+    source_filename: str | None = None
+    source_format: str | None = None
+    source_sha256: str | None = None
+    source_size: int | None = None
+    source_media_type: str | None = None
+    converter_provenance: dict[str, Any] | None = None
 
 
 class ArchivedRun(BaseModel):
@@ -130,10 +143,14 @@ def parse_measurement(kind, raw):
 
 def _record(row):
     record = dict(row)
-    record["provenance"] = json.loads(record.pop("provenance_json"))
+    prov = json.loads(record.pop("provenance_json"))
+    record["provenance"] = prov
     url = f"/api/v1/projects/{record['project_id']}/evidence-runs/{record['id']}"
     record["detail_url"] = url
-    record["artifacts"] = {artifact: f"{url}/artifacts/{artifact}" for artifact in ("input", "result")}
+    artifacts: dict[str, str] = {artifact: f"{url}/artifacts/{artifact}" for artifact in ("input", "result")}
+    if isinstance(prov, dict) and prov.get("source_sha256") and prov.get("source_size"):
+        artifacts["source"] = f"{url}/artifacts/source"
+    record["artifacts"] = artifacts
     return record
 
 
@@ -388,8 +405,12 @@ def archive_qpcr_measurement_run(
     label: str = "",
     saved_pair_id: str | None = None,
     instrument: str = "",
+    source_bytes: bytes | None = None,
+    source_filename: str | None = None,
+    source_format: str | None = None,
+    converter_provenance: dict[str, Any] | None = None,
 ) -> dict:
-    """Validate and immutably archive a measured qPCR experiment JSON into evidence_runs (kind='qpcr')."""
+    """Validate and immutably archive a measured qPCR experiment JSON (plus optional raw instrument original) into evidence_runs (kind='qpcr')."""
     with store.tx() as db:
         ensure_active_project(db, project_id)
         if saved_pair_id:
@@ -399,6 +420,18 @@ def archive_qpcr_measurement_run(
         raise ApiError(413, "EVIDENCE_TOO_LARGE", "qPCR measurement exceeds the 1 MiB archive limit.")
     analysis, algorithm, parser_version, dependencies = parse_measurement("qpcr", data)
     input_hash = sha256(data)
+    source_hash: str | None = None
+    source_size: int | None = None
+    source_media: str | None = None
+    clean_source_name: str | None = None
+    if source_bytes:
+        if len(source_bytes) > 16 * 1024 * 1024:
+            raise ApiError(413, "EVIDENCE_TOO_LARGE", "Raw instrument source exceeds the 16 MiB archive limit.")
+        source_hash = store.put_blob(source_bytes)
+        source_size = len(source_bytes)
+        clean_source_name = PureWindowsPath(source_filename or "instrument.bin").name[:200] or "instrument.bin"
+        ext = "." + clean_source_name.rsplit(".", 1)[1].lower() if "." in clean_source_name else ""
+        source_media = SOURCE_MEDIA_TYPES.get(ext, "application/octet-stream")
     provenance = Provenance(
         algorithm=algorithm,
         parser_version=parser_version,
@@ -406,6 +439,12 @@ def archive_qpcr_measurement_run(
         dependencies=dependencies,
         instrument=instrument or None,
         input_sha256=input_hash,
+        source_filename=clean_source_name,
+        source_format=source_format,
+        source_sha256=source_hash,
+        source_size=source_size,
+        source_media_type=source_media,
+        converter_provenance=converter_provenance,
     )
     result = {
         "schema_version": 1,
@@ -466,6 +505,14 @@ def download_artifact(project_id: str, run_id: str, artifact: Artifact, request:
     store = store_for(request)
     with store.tx() as db:
         row = require_evidence(db, project_id, run_id)
+    if artifact == "source":
+        prov = row.get("provenance") or {}
+        src_digest = prov.get("source_sha256")
+        if not src_digest or not prov.get("source_size"):
+            raise ApiError(404, "SOURCE_ARTIFACT_NOT_FOUND", "No separate raw instrument source file is attached to this evidence run.")
+        src_name = PureWindowsPath(str(prov.get("source_filename") or f"evidence-{run_id}-source.bin")).name
+        src_media = str(prov.get("source_media_type") or "application/octet-stream")
+        return attachment_response(store.get_blob(str(src_digest)), src_media, src_name, str(src_digest))
     digest = row[f"{artifact}_sha256"]
     media_type = row["input_media_type"] if artifact == "input" else "application/json"
     suffix = "ab1" if artifact == "input" and row["kind"] == "sanger" else "json"

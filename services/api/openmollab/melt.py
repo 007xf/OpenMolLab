@@ -28,12 +28,6 @@ class Curve(StrictModel):
     well_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     points: list[Point] = Field(min_length=4, max_length=4000)
 
-    @model_validator(mode="after")
-    def ordered_samples(self):
-        if any(right.temperature_c - left.temperature_c < 1e-5 for left, right in pairwise(self.points)):
-            raise ValueError("Temperatures must increase, with neighboring values at least 0.00001 °C apart")
-        return self
-
 
 class MeltInput(StrictModel):
     curves: list[Curve] = Field(min_length=1, max_length=48)
@@ -44,6 +38,10 @@ class MeltInput(StrictModel):
     sg_window: int = Field(default=7, ge=5, le=31, description="Odd Savitzky-Golay polynomial window size.")
     sg_polyorder: int = Field(default=2, ge=1, le=4, description="Savitzky-Golay polynomial order (< sg_window).")
     baseline_correction: bool = False
+    sort_by_temperature: bool = Field(
+        default=False,
+        description="Opt-in normalization for raw instrument melt exports with minor temperature order reversals or duplicate temperatures.",
+    )
     expected_amplicon_sequence: str | None = Field(default=None, min_length=10, max_length=20_000)
     expected_amplicon_conditions: Conditions | None = None
 
@@ -61,7 +59,40 @@ class MeltInput(StrictModel):
             clean = re.sub(r"\s+", "", self.expected_amplicon_sequence).upper()
             if len(clean) < 10 or not re.fullmatch(r"[ACGT]+", clean):
                 raise ValueError("expected_amplicon_sequence must contain at least 10 unambiguous ACGT bases")
+        if not self.sort_by_temperature:
+            for curve in self.curves:
+                if any(right.temperature_c - left.temperature_c < 1e-5 for left, right in pairwise(curve.points)):
+                    raise ValueError("Temperatures must increase, with neighboring values at least 0.00001 °C apart")
+        else:
+            for curve in self.curves:
+                pts_norm, _, _ = _normalize_curve_points(curve.points)
+                if len(pts_norm) < 4:
+                    raise ValueError("Each melt curve must retain at least 4 distinct temperature points after sorting")
         return self
+
+
+def _normalize_curve_points(points: list[Point]) -> tuple[list[Point], int, int]:
+    """Sort points by temperature ascending and average duplicate temperatures within 1e-5 °C."""
+    reversals = sum(1 for left, right in pairwise(points) if right.temperature_c < left.temperature_c)
+    ordered = sorted(points, key=lambda p: p.temperature_c)
+    merged: list[Point] = []
+    dup_count = 0
+    i = 0
+    n = len(ordered)
+    while i < n:
+        t0 = ordered[i].temperature_c
+        f_sum = ordered[i].fluorescence
+        cnt = 1
+        j = i + 1
+        while j < n and abs(ordered[j].temperature_c - t0) < 1e-5:
+            f_sum += ordered[j].fluorescence
+            cnt += 1
+            j += 1
+        if cnt > 1:
+            dup_count += cnt - 1
+        merged.append(Point(temperature_c=t0, fluorescence=f_sum / cnt))
+        i = j
+    return merged, reversals, dup_count
 
 
 class IntervalSlope(StrictModel):
@@ -203,14 +234,23 @@ def spectrum(
     sg_window: int = 7,
     sg_polyorder: int = 2,
     baseline_correction: bool = False,
+    sort_by_temperature: bool = False,
     predicted_tm_c: float | None = None,
 ) -> CurveSummary:
+    extra_warnings: list[str] = []
+    pts = curve.points
+    if sort_by_temperature:
+        pts, reversals, dups = _normalize_curve_points(pts)
+        if reversals > 0:
+            extra_warnings.append(f"TEMPERATURE_ORDER_NORMALIZED_REVERSALS_{reversals}")
+        if dups > 0:
+            extra_warnings.append(f"DUPLICATE_TEMPERATURES_AVERAGED_{dups}")
     intervals = [
         IntervalSlope(start_c=left.temperature_c, end_c=right.temperature_c,
                       midpoint_c=(left.temperature_c + right.temperature_c) / 2,
                       negative_slope=(left.fluorescence - right.fluorescence) /
                                      (right.temperature_c - left.temperature_c))
-        for left, right in pairwise(curve.points)
+        for left, right in pairwise(pts)
     ]
     # Treat adjoining intervals with an identical slope as one plateau. A peak
     # must have lower neighbors on both sides, allowing for irregular steps.
@@ -228,8 +268,8 @@ def spectrum(
     sm_points: list[SmoothedPoint] | None = None
     sm_peaks: list[Peak] | None = None
     if enable_smoothing or baseline_correction:
-        temps = np.array([p.temperature_c for p in curve.points], dtype=float)
-        fluor = np.array([p.fluorescence for p in curve.points], dtype=float)
+        temps = np.array([p.temperature_c for p in pts], dtype=float)
+        fluor = np.array([p.fluorescence for p in pts], dtype=float)
         sm_points, raw_sm_peaks = _savitzky_golay_negative_derivative(
             temps,
             fluor,
@@ -239,7 +279,7 @@ def spectrum(
         )
         sm_peaks = [pk for pk in raw_sm_peaks if pk.height >= minimum]
 
-    warnings = [] if peaks else ["NO_INTERIOR_PEAK_OBSERVED"]
+    warnings = ([] if peaks else ["NO_INTERIOR_PEAK_OBSERVED"]) + extra_warnings
     if sm_peaks is not None and not sm_peaks:
         warnings.append("NO_SMOOTHED_INTERIOR_PEAK_OBSERVED")
 
@@ -288,6 +328,8 @@ def summarize_curves(body: MeltInput):
     ]
     if theo_info is not None:
         limitations.append("THEORETICAL_TM_DEPENDS_ON_SALT_AND_DYE_CONDITIONS")
+    if body.sort_by_temperature:
+        limitations.append("RAW_CURVE_SORTED_ASCENDING_BY_TEMPERATURE")
 
     return MeltResult(
         input_sha256=sha256(canonical(body.model_dump(mode="json"))),
@@ -305,6 +347,7 @@ def summarize_curves(body: MeltInput):
                 sg_window=body.sg_window,
                 sg_polyorder=body.sg_polyorder,
                 baseline_correction=body.baseline_correction,
+                sort_by_temperature=body.sort_by_temperature,
                 predicted_tm_c=pred_tm,
             )
             for curve in body.curves

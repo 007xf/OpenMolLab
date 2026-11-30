@@ -24,7 +24,153 @@ from .storage import canonical, load_strict_json, sha256
 
 SCHEMA = "openmollab.terminal-workflow/v1"
 DIGEST_HEADER = "X-OpenMolLab-Lab-Import-SHA256"
+ALLOW_DUPLICATE_HEADER = "X-OpenMolLab-Allow-Duplicate"
 MAX_ZIP = 6 * 1024 * 1024
+PORTABLE_PACKAGE_LIMIT_BYTES = 6 * 1024 * 1024
+
+_RDML_MAPPING_KEYS = {
+    "experiment",
+    "run",
+    "reference_assay",
+    "reference_assays",
+    "calibrator_sample_id",
+    "assume_equal_doubling",
+    "reference_stability_confirmed",
+    "efficiency_percent",
+    "qc",
+    "biological_groups",
+    "control_biological_group",
+    "estimate_cq_from_raw_adp",
+}
+
+
+def _detect_unsupported_modality(source: Path, raw: bytes) -> tuple[str, str, str] | None:
+    """Detect clearly non-qPCR domain files so we never emit a misleading qPCR conversion prompt (T05/T40)."""
+    name_low = source.name.lower()
+    suffix = source.suffix.lower()
+
+    img_exts = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".heic"}
+    img_magic = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*", b"BM", b"GIF8")
+    if suffix in img_exts or any(raw.startswith(m) for m in img_magic):
+        return (
+            "image_or_gel_photo",
+            "Raw image files (gel photos / microscopy) are not qPCR or Sanger measurement tables.",
+            "For agarose gel sizing, annotate ladder/sample band Y coordinates in OpenMolLab.app or run `gel-size --spec coordinates.json`.",
+        )
+
+    if name_low.endswith((".fastq", ".fq", ".fastq.gz", ".fq.gz")):
+        return (
+            "sequencing_fastq",
+            "Short/long-read FASTQ sequencing archives are not qPCR tables.",
+            "For whole-plasmid consensus verification use `verify-plasmid` / `mutagenesis-to-verify`; bulk NGS FASTQ QC/alignment is outside this workflow.",
+        )
+
+    if name_low.endswith((".mtx", ".mtx.gz", ".h5ad", ".loom")):
+        return (
+            "single_cell_matrix",
+            "Single-cell expression matrices (Matrix Market / AnnData / Loom) are outside OpenMolLab's qPCR/Sanger measurement workflow.",
+            "Use a dedicated single-cell analysis pipeline (e.g. Scanpy/Seurat); OpenMolLab does not ingest single-cell count matrices.",
+        )
+
+    if name_low.endswith((".bam", ".sam", ".cram", ".vcf", ".vcf.gz", ".bcf", ".bed")):
+        return (
+            "ngs_alignment_or_variant",
+            "NGS alignment/variant files (BAM/SAM/VCF/BED) are outside this measurement workflow.",
+            "Use a dedicated NGS alignment/variant-calling pipeline; OpenMolLab supports qPCR, Sanger AB1, and plasmid consensus verification.",
+        )
+
+    # Sniff first 4 KiB of text files for MatrixMarket, FASTQ, FACS/single-cell metadata, or ELISA absorbance tables
+    sample_text = raw[:4096].decode("utf-8-sig", errors="ignore")
+    lines = [ln.strip() for ln in sample_text.splitlines() if ln.strip()]
+    if lines:
+        first_line = lines[0]
+        if first_line.startswith("%%MatrixMarket"):
+            return (
+                "single_cell_matrix",
+                "Matrix Market sparse matrix header detected; single-cell matrices are not supported by the qPCR/Sanger workflow.",
+                "Use a dedicated single-cell analysis pipeline (e.g. Scanpy/Seurat).",
+            )
+        if len(lines) >= 4 and first_line.startswith("@") and lines[2].startswith("+") and re.fullmatch(r"[ACGTNacgtn]+", lines[1]):
+            return (
+                "sequencing_fastq",
+                "FASTQ sequencing reads detected; FASTQ files are not qPCR tables.",
+                "For whole-plasmid consensus verification use `verify-plasmid` or `pipeline mutagenesis-to-verify`.",
+            )
+        if suffix in {".csv", ".tsv", ".txt"}:
+            header_low = first_line.lower()
+            cols = [c.strip().strip('"').strip("'") for c in re.split(r"[,;\t]+", header_low)]
+            has_qpcr_col = any(
+                c in {"cq", "ct", "cp", "cycle", "amplification", "target_cq", "cq_value", "ct_value"}
+                or c.startswith(("cq_", "ct_", "cp_"))
+                for c in cols
+            )
+            if not has_qpcr_col:
+                facs_markers = {
+                    "plate.barcode", "cell_ontology_class", "subtissue", "mouse.id",
+                    "facs_selection", "gating", "cell_barcode", "umi_count", "seurat_clusters",
+                }
+                if any(m in cols or m in header_low for m in facs_markers):
+                    return (
+                        "single_cell_or_facs_metadata",
+                        "FACS / single-cell metadata table detected (no qPCR Cq/Ct column present).",
+                        "OpenMolLab does not run single-cell or FACS gating analysis; use a dedicated single-cell/flow-cytometry pipeline.",
+                    )
+                elisa_markers = {
+                    "od450", "od_450", "od570", "od_570", "od450_570", "absorbance",
+                    "elisa", "wavelength_nm", "blank_od", "std_conc_pg_ml", "od_corrected",
+                }
+                if any(m in cols or m in header_low for m in elisa_markers):
+                    return (
+                        "elisa_or_plate_reader_absorbance",
+                        "ELISA / plate-reader optical-density table detected (no qPCR Cq/Ct column present).",
+                        "ELISA 4PL/5PL curve fitting is not currently supported as an OpenMolLab measurement archive; do not convert OD values into qPCR Cq.",
+                    )
+    return None
+
+
+def _safe_zip_member_name(name: str, fallback_ext: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", name.strip()).strip(". ")
+    if not cleaned or not cleaned.lower().endswith(fallback_ext):
+        cleaned = f"source{fallback_ext}"
+    return cleaned[:120]
+
+
+def _build_mapped_instrument_zip(filename: str, raw_source: bytes, mapping: dict) -> bytes:
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr(filename, raw_source)
+        z.writestr(
+            "manifest.json",
+            canonical({
+                "schema_version": 1,
+                "files": [{"filename": filename, "label": filename, "mapping": mapping}],
+            }),
+        )
+    return output.getvalue()
+
+
+def _summarize_quantification_stage(measurements: list[dict]) -> str:
+    qpcr_runs = [m for m in measurements if m.get("kind") == "qpcr"]
+    if not qpcr_runs:
+        return "not_applicable"
+    total_non_cal = 0
+    quantified = 0
+    for run in qpcr_runs:
+        analysis = (run.get("result") or {}).get("analysis") or {}
+        cal = analysis.get("calibrator_sample_id")
+        for comp in analysis.get("comparisons") or []:
+            if comp.get("sample_id") == cal:
+                continue
+            total_non_cal += 1
+            if comp.get("fold_change") is not None:
+                quantified += 1
+    if total_non_cal == 0:
+        return "not_applicable"
+    if quantified == 0:
+        return "blocked"
+    if quantified < total_non_cal:
+        return "partial"
+    return "ok"
 
 
 @contextmanager
@@ -101,6 +247,10 @@ def options(sub):
     p.add_argument("--converted", type=Path, help="Agent-prepared measured qPCR JSON for an unknown format.")
     p.add_argument("--allow-ai-converted", action="store_true", help="Pre-authorize archiving an unverified conversion.")
     p.add_argument("--expect-source-sha256", help="Required when resuming an AI conversion; use the initial source SHA.")
+    p.add_argument("--new-batch", action="store_true",
+                   help="Explicitly create a new independent archive batch even if identical measurements already exist in the project.")
+    p.add_argument("--require-quantification", action="store_true",
+                   help="Fail workflow if qPCR non-calibrator relative quantification is blocked.")
 
 
 def valid_project(project):
@@ -110,6 +260,9 @@ def valid_project(project):
 
 
 def run(root, args):
+    # F19: Preflight output directory before reading/starting workspace or writing anything.
+    if args.out_dir.exists():
+        raise ValueError(f"Output directory already exists: {args.out_dir}")
     raw = read_bounded(args.source, MAX_SOURCE)
     provenance = {"source_sha256": sha256(raw), "source_bytes": len(raw)}
     suffix = args.source.suffix.lower()
@@ -153,13 +306,40 @@ def run(root, args):
                 result = convert_qpcr_xlsx(raw, m)
             else:
                 from .lab_instruments import convert_rdml
-                keys = {"experiment", "run", "reference_assay", "calibrator_sample_id"}
-                if not isinstance(m, dict) or set(m) != keys:
-                    raise ValueError("Invalid RDML mapping fields.")
+                if not isinstance(m, dict):
+                    raise ValueError("Invalid RDML mapping: expected a JSON object.")
+                unknown_keys = sorted(set(m) - _RDML_MAPPING_KEYS)
+                if unknown_keys:
+                    raise ValueError(f"Unsupported RDML mapping field(s): {', '.join(unknown_keys)}.")
+                required_base = {"experiment", "run", "calibrator_sample_id"}
+                if not required_base.issubset(m) or not (m.get("reference_assay") or m.get("reference_assays")):
+                    raise ValueError(
+                        "Invalid RDML mapping fields: require experiment, run, calibrator_sample_id, "
+                        "and reference_assay or reference_assays."
+                    )
                 result = convert_rdml(raw, **m)
             provenance["converter_provenance"] = result["provenance"]
-            archive = build_package(result["measurement"], provenance["source_sha256"])
+            # F18: Pack the raw instrument original + mapping into the lab-import ZIP when within size limits
+            # so both the original file (/artifacts/source) and standardized qPCR JSON (/artifacts/input) are archived.
+            safe_name = _safe_zip_member_name(args.source.name, suffix)
+            mapped_zip = _build_mapped_instrument_zip(safe_name, raw, m)
+            if len(mapped_zip) <= MAX_ZIP and len(raw) <= 5 * 1024 * 1024:
+                archive = mapped_zip
+            else:
+                archive = build_package(result["measurement"], provenance["source_sha256"])
         else:
+            unsupported = _detect_unsupported_modality(args.source, raw)
+            if unsupported is not None:
+                modality, reason, guidance = unsupported
+                return {
+                    "schema": SCHEMA,
+                    **provenance,
+                    "status": "unsupported_input_type",
+                    "detected_modality": modality,
+                    "reason": reason,
+                    "supported_workflow_inputs": contract()["known_inputs"],
+                    "next": guidance,
+                }
             archive = None
     if archive is None:
         args.out_dir.mkdir(mode=0o700)
@@ -175,27 +355,57 @@ def run(root, args):
     # Validate archive and run size before creating a new project or writing any measurements.
     from .lab_import import prepare
     prepare(archive)
-    args.out_dir.mkdir(mode=0o700)
     with running_workspace(root) as client:
         def value(method, path, body=None):
             return json.loads(client.request(method, path, body=body))
+        # F19: Verify project exists and is writable (not archived) BEFORE creating args.out_dir!
         if args.project:
             project = value("GET", "/projects/" + args.project)
+            if project.get("archived"):
+                raise ValueError("PROJECT_ARCHIVED: Cannot import measurements into an archived project.")
         else:
             project = value("POST", "/projects", canonical({"name": args.project_name}).encode())
         lab = "/projects/" + project["id"] + "/lab-import/"
         info = json.loads(client.request("POST", lab + "preview", body=archive, content_type="application/zip"))
+        commit_headers = {DIGEST_HEADER: info["sha256"]}
+        if getattr(args, "new_batch", False):
+            commit_headers[ALLOW_DUPLICATE_HEADER] = "1"
         imported = json.loads(client.request("POST", lab + "commit", body=archive, content_type="application/zip",
-                                            headers={DIGEST_HEADER: info["sha256"]}))
+                                            headers=commit_headers))
         measurements = [value("GET", entry["detail_url"]) for entry in imported["runs"]]
-        result = {"schema": SCHEMA, "status": "completed", "project_id": project["id"], **provenance,
-                  "archived_count": len(measurements), "measurements": measurements,
-                  "interpretation": "Measured QC only. No generated calls or automatic experiment verdict."}
+        quant_stage = _summarize_quantification_stage(measurements)
+        if getattr(args, "require_quantification", False) and quant_stage in {"blocked", "partial"}:
+            raise ValueError(
+                f"QUANTIFICATION_{quant_stage.upper()}: --require-quantification was set, "
+                "but non-calibrator relative quantification is blocked or incomplete."
+            )
+
+        # Create output directory ONLY after workspace & archive commit succeed (F19).
+        args.out_dir.mkdir(mode=0o700)
+        result = {
+            "schema": SCHEMA,
+            "status": "completed",
+            "project_id": project["id"],
+            **provenance,
+            "archived_count": len(measurements),
+            "created_count": imported.get("created_count", len(measurements)),
+            "reused_count": imported.get("reused_count", 0),
+            "stage_statuses": {
+                "intake": "ok",
+                "plate_qc": "ok",
+                "quantification": quant_stage,
+                "archive": "ok",
+            },
+            "measurements": measurements,
+            "interpretation": "Measured QC only. No generated calls or automatic experiment verdict.",
+        }
         write_new(args.out_dir / "result.json", (canonical(result) + "\n").encode())
         text = ("# OpenMolLab measurement workflow\n\n"
-                f"- Archived: {len(measurements)} acquired files\n"
+                f"- Archived: {len(measurements)} acquired files "
+                f"(created: {imported.get('created_count', len(measurements))}, reused: {imported.get('reused_count', 0)})\n"
                 f"- Input SHA-256: {provenance['source_sha256']}\n"
                 f"- Source format: {suffix if suffix in {'.json','.rdml','.rdm','.xlsx','.ab1','.zip'} else 'unknown'}\n"
+                f"- Quantification stage: {quant_stage}\n"
                 "- Details, QC flags and provenance: result.json\n"
                 "- This is a measurement summary, not an experimental verdict.\n")
         if args.converted:
@@ -223,13 +433,43 @@ def run(root, args):
             else:
                 text += f"- {len(analysis.get('base_calls', ''))} called bases; trace and quality values in result.json.\n"
         write_new(args.out_dir / "REPORT.md", text.encode())
-        summary = {"schema": SCHEMA, "status": "completed", "project_id": project["id"],
-                   "archived_count": len(measurements), "result_file": "result.json", "report_file": "REPORT.md",
-                   "conversion": provenance.get("conversion")}
+        stage_statuses = {
+            "intake": "ok",
+            "plate_qc": "ok",
+            "quantification": quant_stage,
+            "archive": "ok",
+            "report": "ok",
+            "portable_package": "ok",
+        }
+        summary = {
+            "schema": SCHEMA,
+            "status": "completed",
+            "project_id": project["id"],
+            "archived_count": len(measurements),
+            "created_count": imported.get("created_count", len(measurements)),
+            "reused_count": imported.get("reused_count", 0),
+            "result_file": "result.json",
+            "report_file": "REPORT.md",
+            "conversion": provenance.get("conversion"),
+            "stage_statuses": stage_statuses,
+        }
         try:
             portable = client.request("GET", "/projects/" + project["id"] + "/sequence-package?include_archive=true")
             write_new(args.out_dir / "project.omlp", portable)
             summary["project_package"] = "project.omlp"
         except ValueError as error:
-            summary["package_status"] = {"status": "not_exported", "message": str(error)}
+            err_msg = str(error)
+            is_size = ("6 MiB" in err_msg) or ("413" in err_msg) or ("PROJECT_ARCHIVE_TOO_LARGE" in err_msg)
+            stage_statuses["portable_package"] = "failed_size_limit" if is_size else "failed"
+            summary["status"] = "completed_with_export_warnings"
+            summary["package_status"] = {
+                "status": "not_exported",
+                "reason": "size_limit_exceeded" if is_size else "export_error",
+                "message": err_msg,
+                "portable_limit_bytes": PORTABLE_PACKAGE_LIMIT_BYTES,
+                "recommended_fallback": (
+                    "Portable .omlp archive exceeded its 6 MiB limit. Use full workspace backup "
+                    "(`openmollab backup <DIR>` or `openmollab hot-backup --action backup`) for complete recovery."
+                ),
+            }
         return summary

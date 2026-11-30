@@ -207,6 +207,30 @@ def _resolve_target_project(root: Path, save_project: str | None, project_name: 
     return store, pid
 
 
+def _delete_orphan_project(store: Store | None, project_id: str | None) -> None:
+    """Remove a newly-created empty project when a CLI command fails after project creation (F04/F08)."""
+    if store is None or not project_id:
+        return
+    with store.tx(write=True) as db:
+        # Only remove if truly empty (zero persisted sequences, plans, evidence, or primer pairs)
+        counts = sum(
+            int(db.execute(f"SELECT count(*) FROM {tbl} WHERE project_id=?", (project_id,)).fetchone()[0])
+            for tbl in ("sequences", "experiment_plans", "evidence_runs", "saved_pairs")
+        )
+        if counts == 0:
+            db.execute("DELETE FROM projects WHERE id=?", (project_id,))
+
+
+def _preflight_new_out_dir(out_dir: Path | None) -> None:
+    if out_dir is not None and out_dir.exists():
+        raise ApiError(409, "OUTPUT_EXISTS", f"Output directory already exists: {out_dir}")
+
+
+def _preflight_new_out_file(out_file: Path | None, *, overwrite: bool = False) -> None:
+    if out_file is not None and not overwrite and out_file.exists():
+        raise ApiError(409, "OUTPUT_EXISTS", f"Output file already exists: {out_file}")
+
+
 def _parse_parts_arg(items: list[str] | None, spec_path: Path | None, project_id: str | None = None) -> list[dict]:
     if spec_path is not None:
         doc = json.loads(read_bounded(spec_path, MAX_TEXT_FILE))
@@ -551,7 +575,13 @@ def launch(root: Path, args) -> dict:
             check_version(args.expected_revision, rec["revision"])
             if rec["source"].get("molecule_type") == "mRNA":
                 raise invalid("Imported mRNA annotations are read-only.")
-            parsed = formats.parse_gff3(text, seq_length=rec["length"], target_seqid=args.seqid, require_fasta=False)
+            parsed = formats.parse_gff3(
+                text,
+                seq_length=rec["length"],
+                target_seqid=args.seqid,
+                require_fasta=False,
+                topology=rec.get("topology"),
+            )
             imported = parsed["features"]
             if not imported:
                 raise invalid("GFF3 input contained no feature records to import.")
@@ -1911,8 +1941,26 @@ def launch(root: Path, args) -> dict:
 
         if args.ladders:
             return gel_sizing.list_gel_ladders()
+        _preflight_new_out_dir(args.out_dir)
         if args.spec is not None:
-            spec = json.loads(read_bounded(args.spec, MAX_TEXT_FILE))
+            raw_spec = read_bounded(args.spec, MAX_TEXT_FILE)
+            img_exts = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".heic"}
+            img_magic = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*", b"BM", b"GIF8")
+            if args.spec.suffix.lower() in img_exts or any(raw_spec.startswith(m) for m in img_magic):
+                raise ApiError(
+                    422,
+                    "INVALID_GEL_SPEC",
+                    "gel-size expects a calibrated JSON coordinate spec (well_y, markers, samples), not a raw gel image file. "
+                    "Annotate ladder/sample band Y coordinates in OpenMolLab.app or pass --spec coordinates.json / --marker Y:BP.",
+                )
+            try:
+                spec = json.loads(raw_spec.decode("utf-8-sig"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ApiError(
+                    422,
+                    "INVALID_GEL_SPEC",
+                    f"gel-size --spec must be valid UTF-8 JSON with well_y, markers, and samples ({exc}).",
+                ) from None
         else:
             if not args.marker or len(args.marker) < 3:
                 raise ValueError("Provide --spec FILE.json, --ladders, or at least 3 --marker Y:BP entries")
@@ -2097,10 +2145,9 @@ def launch(root: Path, args) -> dict:
 
         if args.workflow == "list":
             return pipelines.list_pipelines()
+        # F04: Preflight output directory and spec BEFORE creating any project or running the pipeline.
+        _preflight_new_out_dir(args.out_dir)
         pipe_spec: dict = json.loads(read_bounded(args.spec, 8 * 1024 * 1024).decode("utf-8-sig")) if args.spec is not None else {}
-        target_store, target_pid = _resolve_target_project(root, args.save_project, args.project_name)
-        if target_pid is not None:
-            pipe_spec["save_to_project_id"] = target_pid
         if args.stage:
             pipe_spec["stage"] = args.stage
         if args.gene_name:
@@ -2127,26 +2174,53 @@ def launch(root: Path, args) -> dict:
             mc_raw = json.loads(read_bounded(args.melt_curves, 4 * 1024 * 1024).decode("utf-8-sig"))
             pipe_spec["melt_curves"] = mc_raw["curves"] if isinstance(mc_raw, dict) and "curves" in mc_raw else mc_raw
 
+        # F13: Preflight --save-plan target project before executing
+        want_save_plan = bool(args.save_plan or args.save_plan_title)
+        inferred_spec_pid = (
+            pipe_spec.get("save_to_project_id")
+            or pipe_spec.get("expected_project_id")
+            or pipe_spec.get("project_id")
+        )
+        if want_save_plan and not (args.save_project or args.project_name or inferred_spec_pid):
+            raise ApiError(
+                422,
+                "PLAN_PROJECT_REQUIRED",
+                "--save-plan requires a target project (--save-project, --project-name, or save_to_project_id / expected_project_id in --spec).",
+            )
+
+        created_new_project = bool(args.project_name and not args.save_project)
+        target_store, target_pid = _resolve_target_project(root, args.save_project, args.project_name)
+        if target_pid is not None:
+            pipe_spec["save_to_project_id"] = target_pid
+
         opt_store = target_store or (Store(root) if (root / "workspace.sqlite3").exists() else None)
         if opt_store is not None:
             opt_store.initialize()
-        result = pipelines.run_pipeline_by_name(args.workflow, pipe_spec, store=opt_store)
-        if (args.save_plan or args.save_plan_title) and target_store is not None and target_pid is not None:
-            from . import experiment_plans
+        try:
+            result = pipelines.run_pipeline_by_name(args.workflow, pipe_spec, store=opt_store)
+            if want_save_plan:
+                from . import experiment_plans
 
-            saved_plan = experiment_plans.save_pipeline_result_as_plan(
-                target_store,
-                target_pid,
-                result,
-                title=args.save_plan_title,
-                created_by="ai_cli",
-            )
-            result["saved_plan"] = {
-                "plan_id": saved_plan["plan_id"],
-                "project_id": saved_plan["project_id"],
-                "title": saved_plan["title"],
-                "plan_sha256": saved_plan["plan_sha256"],
-            }
+                plan_pid = str(target_pid or inferred_spec_pid)
+                plan_store = target_store or opt_store or Store(root)
+                plan_store.initialize()
+                saved_plan = experiment_plans.save_pipeline_result_as_plan(
+                    plan_store,
+                    plan_pid,
+                    result,
+                    title=args.save_plan_title,
+                    created_by="ai_cli",
+                )
+                result["saved_plan"] = {
+                    "plan_id": saved_plan["plan_id"],
+                    "project_id": saved_plan["project_id"],
+                    "title": saved_plan["title"],
+                    "plan_sha256": saved_plan["plan_sha256"],
+                }
+        except Exception:
+            if created_new_project:
+                _delete_orphan_project(target_store, target_pid)
+            raise
         if args.out_dir is not None:
             args.out_dir.mkdir(mode=0o700)
             written = ["pipeline-report.json", "pipeline-report.html"]
@@ -2258,8 +2332,8 @@ def launch(root: Path, args) -> dict:
                 "text": payload.decode("utf-8"),
             }
 
-        target_store, target_pid = _resolve_target_project(root, args.project, args.project_name)
-        if target_store is None or target_pid is None:
+        # F04/F08: Validate plan inputs BEFORE creating any project, and roll back newly-created empty project on failure.
+        if not args.project and not args.project_name:
             raise ValueError(f"plan {args.action} requires --project <PROJECT_ID> or --project-name <NAME>")
 
         if args.action == "from-pipeline":
@@ -2275,7 +2349,15 @@ def launch(root: Path, args) -> dict:
                 **({"tags": args.tag} if args.tag else {}),
                 **({"notes": args.notes} if args.notes else {}),
             })
-            return experiment_plans.create_plan_from_pipeline(target_store, target_pid, pf_body)
+            created_new = bool(args.project_name and not args.project)
+            target_store, target_pid = _resolve_target_project(root, args.project, args.project_name)
+            assert target_store is not None and target_pid is not None
+            try:
+                return experiment_plans.create_plan_from_pipeline(target_store, target_pid, pf_body)
+            except Exception:
+                if created_new:
+                    _delete_orphan_project(target_store, target_pid)
+                raise
 
         if args.spec is None:
             raise ValueError(f"plan {args.action} requires --spec FILE.json")
@@ -2290,8 +2372,26 @@ def launch(root: Path, args) -> dict:
             spec_doc["tags"] = [*list(spec_doc.get("tags") or []), *args.tag]
         spec_doc.setdefault("created_by", args.created_by)
         if args.action == "create":
-            return experiment_plans.create_plan(target_store, target_pid, experiment_plans.PlanCreateInput.model_validate(spec_doc))
-        return experiment_plans.compose_plan(target_store, target_pid, experiment_plans.PlanComposeInput.model_validate(spec_doc))
+            create_model = experiment_plans.PlanCreateInput.model_validate(spec_doc)
+            created_new = bool(args.project_name and not args.project)
+            target_store, target_pid = _resolve_target_project(root, args.project, args.project_name)
+            assert target_store is not None and target_pid is not None
+            try:
+                return experiment_plans.create_plan(target_store, target_pid, create_model)
+            except Exception:
+                if created_new:
+                    _delete_orphan_project(target_store, target_pid)
+                raise
+        compose_model = experiment_plans.PlanComposeInput.model_validate(spec_doc)
+        created_new = bool(args.project_name and not args.project)
+        target_store, target_pid = _resolve_target_project(root, args.project, args.project_name)
+        assert target_store is not None and target_pid is not None
+        try:
+            return experiment_plans.compose_plan(target_store, target_pid, compose_model)
+        except Exception:
+            if created_new:
+                _delete_orphan_project(target_store, target_pid)
+            raise
 
     if cmd == "primer-pairs":
         if args.action == "save":

@@ -23,7 +23,7 @@ from pydantic import Field, model_validator
 
 from . import constructs, engines, orfs_restriction
 from .bio import StrictModel
-from .storage import ApiError, spreadsheet_cell, store_for
+from .storage import ApiError, canonical, sha256, spreadsheet_cell, store_for
 
 router = APIRouter(tags=["Real gel sizing & calibration"])
 
@@ -342,12 +342,149 @@ def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
             row["within_tolerance"] = abs(delta_pct) <= body.tolerance_percent
         sized_samples.append(row)
 
+    # Per-lane 1-to-1 expected band matching (F17): detect missing expected bands, extra bands, and ambiguity
+    lane_order: list[str] = []
+    by_lane: dict[str, list[dict[str, Any]]] = {}
+    for row in sized_samples:
+        ln = str(row["lane"])
+        if ln not in by_lane:
+            lane_order.append(ln)
+            by_lane[ln] = []
+        by_lane[ln].append(row)
+
+    lane_assessments: list[dict[str, Any]] = []
+    any_missing_expected = False
+    any_extra_unexpected = False
+    any_ambiguous_match = False
+
+    for ln in lane_order:
+        lane_rows = by_lane[ln]
+        extrap_rows = [
+            {"sample_index": r["index"], "label": r["label"], "estimated_bp": r["estimated_bp"]}
+            for r in lane_rows
+            if r["extrapolated"]
+        ]
+        if not expected_bps:
+            lane_assessments.append({
+                "lane": ln,
+                "observed_count": len(lane_rows),
+                "expected_count": 0,
+                "matched_pairs": [],
+                "missing_expected_bands_bp": [],
+                "extra_unexpected_bands": [],
+                "ambiguous_matches": [],
+                "extrapolated_bands": extrap_rows,
+                "lane_status": "warn" if extrap_rows else "ok",
+            })
+            continue
+
+        # Collect every within-tolerance (obs_pos, exp_pos) candidate pair
+        candidates: list[tuple[float, int, int, float]] = []
+        exp_to_obs: dict[int, list[int]] = {}
+        obs_to_exp: dict[int, list[int]] = {}
+        for obs_i, r in enumerate(lane_rows):
+            est = float(r["estimated_bp"])
+            for exp_i, ebp in enumerate(expected_bps):
+                delta_bp = round(est - ebp, 1)
+                delta_pct = round(100.0 * delta_bp / ebp, 2)
+                if abs(delta_pct) <= body.tolerance_percent:
+                    candidates.append((abs(delta_pct), obs_i, exp_i, delta_pct))
+                    exp_to_obs.setdefault(exp_i, []).append(obs_i)
+                    obs_to_exp.setdefault(obs_i, []).append(exp_i)
+
+        # Record any ambiguity: >=2 observed bands matching same expected band, OR >=2 expected bands matching one observed band
+        ambiguous_matches: list[dict[str, Any]] = []
+        ambiguous_obs_indices: set[int] = set()
+        for exp_i, obs_list in sorted(exp_to_obs.items()):
+            if len(obs_list) > 1:
+                any_ambiguous_match = True
+                ambiguous_obs_indices.update(obs_list)
+                ambiguous_matches.append({
+                    "kind": "multiple_observed_for_expected",
+                    "expected_bp": expected_bps[exp_i],
+                    "candidate_sample_indices": [lane_rows[oi]["index"] for oi in obs_list],
+                    "candidate_labels": [lane_rows[oi]["label"] for oi in obs_list],
+                    "candidate_estimated_bp": [lane_rows[oi]["estimated_bp"] for oi in obs_list],
+                })
+        for obs_i, exp_list in sorted(obs_to_exp.items()):
+            if len(exp_list) > 1:
+                any_ambiguous_match = True
+                ambiguous_obs_indices.add(obs_i)
+                ambiguous_matches.append({
+                    "kind": "multiple_expected_for_observed",
+                    "sample_index": lane_rows[obs_i]["index"],
+                    "label": lane_rows[obs_i]["label"],
+                    "estimated_bp": lane_rows[obs_i]["estimated_bp"],
+                    "candidate_expected_bp": [expected_bps[ei] for ei in exp_list],
+                })
+
+        # Greedy best-delta 1-to-1 assignment (each observed band & each expected band matched at most once)
+        candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+        used_obs: set[int] = set()
+        used_exp: set[int] = set()
+        matched_pairs: list[dict[str, Any]] = []
+        for _abs_pct, obs_i, exp_i, delta_pct in candidates:
+            if obs_i in used_obs or exp_i in used_exp:
+                continue
+            used_obs.add(obs_i)
+            used_exp.add(exp_i)
+            r = lane_rows[obs_i]
+            ebp = expected_bps[exp_i]
+            r["assigned_expected_bp"] = ebp
+            r["match_status"] = "matched_ambiguous" if obs_i in ambiguous_obs_indices else "matched"
+            matched_pairs.append({
+                "sample_index": r["index"],
+                "label": r["label"],
+                "estimated_bp": r["estimated_bp"],
+                "expected_bp": ebp,
+                "delta_bp": round(float(r["estimated_bp"]) - ebp, 1),
+                "delta_percent": delta_pct,
+            })
+
+        missing_expected = [expected_bps[ei] for ei in range(len(expected_bps)) if ei not in used_exp]
+        extra_unexpected: list[dict[str, Any]] = []
+        for obs_i, r in enumerate(lane_rows):
+            if obs_i not in used_obs:
+                r["assigned_expected_bp"] = None
+                r["match_status"] = "ambiguous_extra" if obs_i in ambiguous_obs_indices else "unexpected_extra"
+                extra_unexpected.append({
+                    "sample_index": r["index"],
+                    "label": r["label"],
+                    "estimated_bp": r["estimated_bp"],
+                    "nearest_expected_bp": r.get("nearest_expected_bp"),
+                    "delta_percent": r.get("delta_percent"),
+                    "reason": "duplicate_near_already_matched_expected" if obs_i in ambiguous_obs_indices else "no_matching_expected_band",
+                })
+
+        if missing_expected:
+            any_missing_expected = True
+        if extra_unexpected:
+            any_extra_unexpected = True
+
+        lane_status = (
+            "mismatch"
+            if (missing_expected or extra_unexpected or ambiguous_matches)
+            else ("warn" if extrap_rows else "pass")
+        )
+        lane_assessments.append({
+            "lane": ln,
+            "observed_count": len(lane_rows),
+            "expected_count": len(expected_bps),
+            "matched_pairs": matched_pairs,
+            "missing_expected_bands_bp": missing_expected,
+            "extra_unexpected_bands": extra_unexpected,
+            "ambiguous_matches": ambiguous_matches,
+            "extrapolated_bands": extrap_rows,
+            "lane_status": lane_status,
+        })
+
     # Spreadsheet-safe CSV report
     csv_buf = io.StringIO(newline="")
     writer = csv.writer(csv_buf)
     writer.writerow((
         "index", "lane", "label", "y", "estimated_bp", "extrapolated",
-        "nearest_expected_bp", "delta_bp", "delta_percent", "within_tolerance",
+        "nearest_expected_bp", "assigned_expected_bp", "match_status",
+        "delta_bp", "delta_percent", "within_tolerance",
     ))
     for s in sized_samples:
         writer.writerow((
@@ -358,6 +495,8 @@ def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
             s["estimated_bp"],
             s["extrapolated"],
             s.get("nearest_expected_bp", ""),
+            s.get("assigned_expected_bp", "") if s.get("assigned_expected_bp") is not None else "",
+            spreadsheet_cell(str(s.get("match_status", ""))),
             s.get("delta_bp", ""),
             s.get("delta_percent", ""),
             s.get("within_tolerance", ""),
@@ -368,13 +507,28 @@ def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
         warnings.append("LOW_LOG_LINEAR_R2_CHECK_MARKER_ANNOTATIONS_OR_AGAROSE_NONLINEARITY")
     if any_extrapolated:
         warnings.append("ONE_OR_MORE_SAMPLE_BANDS_OUTSIDE_MARKER_RANGE_EXTRAPOLATED")
+    if any_missing_expected:
+        warnings.append("MISSING_EXPECTED_BANDS")
+    if any_extra_unexpected:
+        warnings.append("EXTRA_UNEXPECTED_BANDS")
+    if any_ambiguous_match:
+        warnings.append("AMBIGUOUS_EXPECTED_MATCH")
 
+    spec_digest = sha256(canonical(body.model_dump(mode="json")))
     return {
         "method": "real_gel_sizing_v1",
         "validation": "untested",
         "ladder_preset": body.ladder_preset,
         "well_y": body.well_y,
         "calibration_method": active_method,
+        "provenance": {
+            "algorithm": "real_gel_sizing_v1",
+            "calibration_method": active_method,
+            "ladder_preset": body.ladder_preset,
+            "input_sha256": spec_digest,
+            "marker_count": len(ordered),
+            "sample_count": len(sized_samples),
+        },
         "calibration": {
             "marker_count": len(ordered),
             "marker_bp_range": [min(bp_vals), max(bp_vals)],
@@ -398,7 +552,9 @@ def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
             "source": expected_source,
             "expected_bands_bp": expected_bps,
             "tolerance_percent": body.tolerance_percent,
+            "lane_assessments": lane_assessments,
         },
+        "lane_assessments": lane_assessments,
         "sample_count": len(sized_samples),
         "sized_samples": sized_samples,
         "csv_report": csv_buf.getvalue(),

@@ -254,12 +254,34 @@ def match_universal_primers(body: UniversalPrimerMatchInput, store=None) -> dict
     }
 
 
+def _vector_provenance(v: dict[str, Any]) -> dict[str, Any]:
+    seq = str(v["sequence"])
+    return {
+        "vector_id": v["id"],
+        "name": v["name"],
+        "reference_kind": v.get("reference_kind", "synthetic_demo_backbone"),
+        "is_canonical_reference": bool(v.get("is_canonical_reference", False)),
+        "source_version": v.get("source_version", "openmollab-demo-v1"),
+        "canonical_reference": v.get("canonical_reference"),
+        "provenance_warning": v.get("provenance_warning", ""),
+        "length_bp": len(seq),
+        "topology": v["topology"],
+        "sha256": sha256(seq),
+        "feature_count": len(v.get("features") or []),
+    }
+
+
 def list_preset_vectors_summary() -> dict[str, Any]:
     lib = load_preset_vectors()
     items = [
         {
             "id": v["id"],
             "name": v["name"],
+            "reference_kind": v.get("reference_kind", "synthetic_demo_backbone"),
+            "is_canonical_reference": bool(v.get("is_canonical_reference", False)),
+            "source_version": v.get("source_version", "openmollab-demo-v1"),
+            "canonical_reference": v.get("canonical_reference"),
+            "provenance_warning": v.get("provenance_warning", ""),
             "category": v["category"],
             "host": v["host"],
             "resistance": v["resistance"],
@@ -267,6 +289,15 @@ def list_preset_vectors_summary() -> dict[str, Any]:
             "length_bp": len(v["sequence"]),
             "sha256": sha256(v["sequence"]),
             "feature_count": len(v["features"]),
+            "features_summary": [
+                {
+                    "type": f.get("type"),
+                    "label": ((f.get("qualifiers") or {}).get("label") or [f.get("type")])[0],
+                    "start": (f.get("segments") or [{}])[0].get("start"),
+                    "end": (f.get("segments") or [{}])[-1].get("end"),
+                }
+                for f in v["features"][:24]
+            ],
             "universal_primers": v.get("universal_primers", []),
             "description": v["description"],
         }
@@ -284,13 +315,23 @@ def get_preset_vector_record(vector_id: str) -> dict[str, Any]:
     lib = load_preset_vectors()
     for v in lib["vectors"]:
         if v["id"] == vector_id:
-            return {**v, "length_bp": len(v["sequence"]), "sha256": sha256(v["sequence"])}
+            return {
+                **v,
+                "reference_kind": v.get("reference_kind", "synthetic_demo_backbone"),
+                "is_canonical_reference": bool(v.get("is_canonical_reference", False)),
+                "source_version": v.get("source_version", "openmollab-demo-v1"),
+                "length_bp": len(v["sequence"]),
+                "sha256": sha256(v["sequence"]),
+                "provenance": _vector_provenance(v),
+            }
     raise ApiError(404, "PRESET_VECTOR_NOT_FOUND", f"Preset vector '{vector_id}' was not found.")
 
 
 def import_preset_vector(store, project_id: str, vector_id: str, *, name_override: str | None = None) -> dict[str, Any]:
-    """Import a bundled reference plasmid backbone into an active project with full curated features."""
+    """Import a bundled plasmid backbone into an active project with full curated features and explicit provenance."""
     vec = get_preset_vector_record(vector_id)
+    warn_text = str(vec.get("provenance_warning") or "").strip()
+    desc = vec["description"] if not warn_text else f"{vec['description']} [{warn_text}]"
     saved = constructs.save_construct(
         store,
         project_id,
@@ -298,10 +339,14 @@ def import_preset_vector(store, project_id: str, vector_id: str, *, name_overrid
         vec["sequence"],
         vec["topology"],
         vec["features"],
-        description=vec["description"],
+        description=desc,
         organism=vec.get("host"),
     )
-    return {"vector_id": vector_id, "record": saved}
+    return {
+        "vector_id": vector_id,
+        "provenance": vec["provenance"],
+        "record": saved,
+    }
 
 
 # ---------------------------------------------------------------------------

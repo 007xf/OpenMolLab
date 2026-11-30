@@ -284,8 +284,13 @@ def parse_gff3(
     seq_length: int | None = None,
     target_seqid: str | None = None,
     require_fasta: bool = False,
+    topology: str | None = None,
 ) -> dict:
-    """Parse GFF3 annotations (and optional embedded ``##FASTA`` sequences) with strict validation."""
+    """Parse GFF3 annotations (and optional embedded ``##FASTA`` sequences) with strict validation.
+
+    Preserves circular topology metadata (``Is_circular=true`` landmark annotations) and supports
+    GFF3 spec-compliant circular origin-spanning features (``1 <= start <= L < end <= start + L - 1``).
+    """
     cleaned = text.lstrip("\ufeff")
     if not cleaned.strip():
         raise _invalid("GFF3 input is empty.")
@@ -302,6 +307,7 @@ def parse_gff3(
 
     seen_version = False
     region_lengths: dict[str, int] = {}
+    circular_seqids: set[str] = set()
     # Keep track of grouped features by (seqid, id_val, type, strand) for lossless multi-segment roundtrips.
     grouped_order: list[tuple[str, str]] = []
     grouped_map: dict[tuple[str, str], dict] = {}
@@ -349,6 +355,15 @@ def parse_gff3(
             raise _invalid("Invalid GFF3 phase (expected 0, 1, 2, or .).", {"line": line_no, "phase": phase_s})
 
         attrs = _parse_gff3_attributes(attrs_s, line_no)
+        is_circ_attr = any(v.strip().lower() == "true" for v in attrs.get("Is_circular") or [])
+        if is_circ_attr:
+            circular_seqids.add(seqid)
+            if raw_ftype.lower() == "region" and start_1 == 1:
+                region_lengths.setdefault(seqid, end_1)
+                # GFF3 spec circular landmark line without extra biological annotations: record topology only.
+                if set(attrs.keys()) <= {"ID", "Name", "Is_circular"}:
+                    continue
+
         ftype, orig_type = _clean_feature_type(raw_ftype)
         strand: m.Strand = -1 if strand_s == "-" else 1
 
@@ -388,13 +403,59 @@ def parse_gff3(
         else:
             grouped_map[group_key]["segments"].append(seg)
 
-    if not seen_version and not grouped_order:
+    if not seen_version and not grouped_order and not circular_seqids:
         raise _invalid("Input is not valid GFF3 (missing ##gff-version 3 header and feature lines).")
 
+    fasta_records: list[dict] = []
+    fasta_lengths: dict[str, int] = {}
+    if fasta_text:
+        if not fasta_text.startswith(">"):
+            raise _invalid("Malformed ##FASTA section in GFF3 file.")
+        for rec in SeqIO.parse(io.StringIO(fasta_text), "fasta"):
+            rid = rec.id or "sequence"
+            raw_seq_str = str(rec.seq)
+            fasta_lengths[rid] = len(raw_seq_str)
+            fasta_records.append({
+                "id": rid,
+                "name": rec.name or rid,
+                "description": rec.description or "",
+                "raw_dna": raw_seq_str,
+            })
+
+    def _normalize_circular_segments(seqid: str, segs: list[m.Part], seq_len: int | None) -> list[m.Part]:
+        if seq_len is None or seq_len <= 0:
+            return segs
+        is_circ = (seqid in circular_seqids) or (topology == "circular")
+        expanded: list[m.Part] = []
+        for seg in segs:
+            if seg.end > seq_len:
+                if is_circ and seg.start < seq_len and (seg.end - seg.start) <= seq_len and seg.end <= 2 * seq_len:
+                    expanded.append(m.Part(start=seg.start, end=seq_len, strand=seg.strand))
+                    wrap_end = seg.end - seq_len
+                    if wrap_end > 0:
+                        expanded.append(m.Part(start=0, end=wrap_end, strand=seg.strand))
+                else:
+                    raise _invalid(
+                        "GFF3 feature interval exceeds target sequence length.",
+                        {"seqid": seqid, "start": seg.start, "end": seg.end, "sequence_length": seq_len},
+                    )
+            else:
+                expanded.append(seg)
+        return expanded
+
     features_by_seqid: dict[str, list[dict]] = {}
+    single_fasta_len = fasta_lengths[fasta_records[0]["id"]] if len(fasta_records) == 1 else None
     for key in grouped_order:
         item = grouped_map[key]
-        segs = item["segments"]
+        sid = item["seqid"]
+        known_len = (
+            seq_length
+            if seq_length is not None
+            else fasta_lengths.get(sid)
+            or (single_fasta_len if len(fasta_records) == 1 else None)
+            or region_lengths.get(sid)
+        )
+        segs = _normalize_circular_segments(sid, item["segments"], known_len)
         # Deduplicate qualifier values while preserving order.
         dedup_q = {k: list(dict.fromkeys(v)) for k, v in item["qualifiers"].items() if v}
         feat = m.Feature(
@@ -403,19 +464,7 @@ def parse_gff3(
             operator="join" if len(segs) > 1 else None,
             qualifiers=dedup_q,
         ).model_dump(exclude_none=True)
-        features_by_seqid.setdefault(item["seqid"], []).append(feat)
-
-    fasta_records: list[dict] = []
-    if fasta_text:
-        if not fasta_text.startswith(">"):
-            raise _invalid("Malformed ##FASTA section in GFF3 file.")
-        for rec in SeqIO.parse(io.StringIO(fasta_text), "fasta"):
-            fasta_records.append({
-                "id": rec.id or "sequence",
-                "name": rec.name or rec.id or "sequence",
-                "description": rec.description or "",
-                "raw_dna": str(rec.seq),
-            })
+        features_by_seqid.setdefault(sid, []).append(feat)
 
     if require_fasta:
         if not fasta_records:
@@ -423,24 +472,38 @@ def parse_gff3(
                 "Standalone GFF3 import requires an embedded ##FASTA sequence section. "
                 "To attach GFF3 annotations to an existing sequence, use /sequences/{id}/features/import-gff3."
             )
-        all_seqids = list(features_by_seqid)
+        all_seqids = list(dict.fromkeys([*features_by_seqid.keys(), *circular_seqids, *region_lengths.keys()]))
         out_records: list[dict] = []
         for rec in fasta_records:
             rid = rec["id"]
             if rid in features_by_seqid:
                 feats = features_by_seqid[rid]
-            elif len(fasta_records) == 1 and len(all_seqids) == 1:
-                feats = features_by_seqid[all_seqids[0]]
+                matched_sid = rid
+            elif len(fasta_records) == 1 and len(features_by_seqid) == 1:
+                matched_sid = next(iter(features_by_seqid))
+                feats = features_by_seqid[matched_sid]
             else:
+                matched_sid = rid
                 feats = []
+            rec_circular = (
+                rid in circular_seqids
+                or matched_sid in circular_seqids
+                or (len(fasta_records) == 1 and len(circular_seqids) == 1)
+            )
             out_records.append({
                 "id": rid,
                 "name": rec["name"],
                 "description": rec["description"],
                 "raw_dna": rec["raw_dna"],
+                "topology": "circular" if rec_circular else "linear",
                 "features": feats,
             })
-        return {"records": out_records, "seqids": all_seqids, "region_lengths": region_lengths}
+        return {
+            "records": out_records,
+            "seqids": all_seqids,
+            "region_lengths": region_lengths,
+            "circular_seqids": sorted(circular_seqids),
+        }
 
     seqids = list(features_by_seqid)
     if target_seqid is not None:
@@ -467,7 +530,12 @@ def parse_gff3(
                         {"feature_index": idx, "end": seg["end"], "sequence_length": seq_length},
                     )
 
-    return {"features": selected, "seqids": seqids, "region_lengths": region_lengths}
+    return {
+        "features": selected,
+        "seqids": seqids,
+        "region_lengths": region_lengths,
+        "circular_seqids": sorted(circular_seqids),
+    }
 
 
 def _gff3_escape(value: str) -> str:
@@ -480,10 +548,13 @@ def render_gff3(row: dict, *, include_fasta: bool = True) -> bytes:
     seqid = (origin.get("accession_version") or origin.get("record_id") or row["id"]).split()[0]
     seqid = re.sub(r"\s+", "_", seqid)
     length = int(row["length"])
+    is_circular = str(row.get("topology") or "linear") == "circular"
     lines = [
         "##gff-version 3",
         f"##sequence-region {seqid} 1 {length}",
     ]
+    if is_circular:
+        lines.append(f"{seqid}\tOpenMolLab\tregion\t1\t{length}\t.\t+\t.\tID={_gff3_escape(seqid)};Is_circular=true")
 
     for idx, feat in enumerate(row.get("features") or [], start=1):
         segs = feat.get("segments") or []

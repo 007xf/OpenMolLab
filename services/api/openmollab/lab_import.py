@@ -9,7 +9,7 @@ import unicodedata
 import zipfile
 import zlib
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
@@ -26,7 +26,9 @@ MAX_RESULT = 24 * 1024 * 1024
 MAX_FILES = 20
 MAX_MANIFEST = 32 * 1024
 HEADER = "X-OpenMolLab-Lab-Import-SHA256"
+ALLOW_DUPLICATE_HEADER = "X-OpenMolLab-Allow-Duplicate"
 TYPE_BY_SUFFIX: dict[str, Literal["sanger", "qpcr"]] = {".ab1": "sanger", ".json": "qpcr"}
+RAW_INSTRUMENT_SUFFIXES: dict[str, Literal["qpcr"]] = {".xlsx": "qpcr", ".rdml": "qpcr", ".rdm": "qpcr"}
 MANIFESTS = {"manifest.json", "manifest.csv"}
 SHA = re.compile(r"[a-f0-9]{64}")
 Meta = Annotated[str, StringConstraints(max_length=200, pattern=r"^[^\x00-\x1f\x7f]*$")]
@@ -41,6 +43,7 @@ class ManifestEntry(Layout):
     kind: evidence_runs.Kind | None = None
     label: Meta = ""
     instrument: Meta = ""
+    mapping: dict[str, Any] | None = None
 
 
 class Manifest(Layout):
@@ -55,6 +58,9 @@ class PreviewFile(BaseModel):
     instrument: str | None
     input_sha256: str
     input_size: int
+    source_format: str | None = None
+    source_sha256: str | None = None
+    source_size: int | None = None
 
 
 class Preview(BaseModel):
@@ -67,6 +73,8 @@ class Imported(BaseModel):
     sha256: str
     count: int
     runs: list[evidence_runs.ArchivedRun]
+    created_count: int = 0
+    reused_count: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +83,7 @@ class Prepared:
     input_bytes: bytes
     result_bytes: bytes
     provenance_json: str
+    source_bytes: bytes | None = None
 
 
 def invalid(message):
@@ -180,8 +189,12 @@ def prepare(raw):
                 total_size += entry.file_size
                 if total_size > MAX_INPUT:
                     raise too_large("Decompressed laboratory inputs exceed 8 MiB.")
-                if key not in MANIFESTS and not any(key.endswith(s) for s in TYPE_BY_SUFFIX):
-                    raise invalid("Use only root-level .ab1 and compatible qPCR .json files, with an optional manifest.")
+                all_supported = (*TYPE_BY_SUFFIX, *RAW_INSTRUMENT_SUFFIXES)
+                if key not in MANIFESTS and not any(key.endswith(s) for s in all_supported):
+                    raise invalid(
+                        f"Unsupported archive member '{entry.orig_filename}'. "
+                        "Use root-level .ab1, compatible qPCR .json, or manifest-mapped .xlsx/.rdml/.rdm files."
+                    )
                 names[key] = entry
             manifests = MANIFESTS.intersection(names)
             if len(manifests) > 1:
@@ -192,16 +205,94 @@ def prepare(raw):
             result_size = 0
             for row in rows:
                 key = _name_key(row.filename)
-                kind = TYPE_BY_SUFFIX["." + key.rsplit(".", 1)[1]]
+                ext = "." + key.rsplit(".", 1)[1] if "." in key else ""
+                is_raw_instrument = ext in RAW_INSTRUMENT_SUFFIXES
+                kind = RAW_INSTRUMENT_SUFFIXES[ext] if is_raw_instrument else TYPE_BY_SUFFIX[ext]
                 if row.kind and row.kind != kind:
                     raise invalid("A manifest measurement kind does not match its filename extension.")
-                data = _read(zip_, names[key], evidence_runs.INPUT_LIMITS[kind])
+                raw_limit = MAX_INPUT if is_raw_instrument else evidence_runs.INPUT_LIMITS[kind]
+                raw_member = _read(zip_, names[key], raw_limit)
+                source_bytes: bytes | None = None
+                source_format: str | None = None
+                source_digest: str | None = None
+                source_size: int | None = None
+                source_media: str | None = None
+                converter_prov: dict[str, Any] | None = None
+
+                if is_raw_instrument:
+                    if not isinstance(row.mapping, dict) or not row.mapping:
+                        raise ApiError(
+                            422,
+                            "INVALID_LAB_IMPORT_ARCHIVE",
+                            f"Raw instrument file '{row.filename}' ({ext}) requires an explicit 'mapping' object in manifest.json.",
+                            {"filename": row.filename, "format": ext, "requires_mapping": True},
+                        )
+                    try:
+                        if ext == ".xlsx":
+                            from .lab_excel import convert_qpcr_xlsx
+
+                            conv = convert_qpcr_xlsx(raw_member, row.mapping)
+                            source_format = "xlsx"
+                        else:
+                            from .lab_instruments import convert_rdml
+
+                            rdml_allowed = {
+                                "experiment", "run", "reference_assay", "reference_assays",
+                                "calibrator_sample_id", "assume_equal_doubling",
+                                "reference_stability_confirmed", "efficiency_percent",
+                                "qc", "biological_groups", "control_biological_group",
+                                "estimate_cq_from_raw_adp",
+                            }
+                            unknown_keys = sorted(set(row.mapping) - rdml_allowed)
+                            if unknown_keys:
+                                raise ApiError(
+                                    422,
+                                    "INVALID_RDML_MAPPING",
+                                    f"Unsupported RDML mapping key(s) for '{row.filename}': {', '.join(unknown_keys)}",
+                                )
+                            conv = convert_rdml(raw_member, **row.mapping)
+                            source_format = "rdml"
+                    except ApiError as exc:
+                        raise ApiError(
+                            exc.status,
+                            "LAB_IMPORT_MEASUREMENT_INVALID",
+                            f"Raw instrument file {row.filename} could not be converted: {exc.message}",
+                            {"filename": row.filename, "measurement_error": exc.code},
+                        ) from None
+                    except ValueError as exc:
+                        raise ApiError(
+                            422,
+                            "LAB_IMPORT_MEASUREMENT_INVALID",
+                            f"Raw instrument file {row.filename} could not be converted: {exc}",
+                            {"filename": row.filename, "measurement_error": "CONVERSION_FAILED"},
+                        ) from None
+                    source_bytes = raw_member
+                    source_digest = sha256(raw_member)
+                    source_size = len(raw_member)
+                    source_media = evidence_runs.SOURCE_MEDIA_TYPES.get(ext, "application/octet-stream")
+                    converter_prov = conv.get("provenance") if isinstance(conv.get("provenance"), dict) else None
+                    data = canonical(conv["measurement"]).encode("utf-8")
+                    if len(data) > evidence_runs.INPUT_LIMITS["qpcr"]:
+                        raise too_large("Converted qPCR JSON exceeds the 1 MiB measurement limit.")
+                else:
+                    data = raw_member
+
                 try:
                     analysis, algorithm, version, dependencies = evidence_runs.parse_measurement(kind, data)
                     digest = sha256(data)
                     provenance = evidence_runs.Provenance(
-                        algorithm=algorithm, parser_version=version, openmollab_version=__version__,
-                        dependencies=dependencies, instrument=row.instrument or None, input_sha256=digest,
+                        algorithm=algorithm,
+                        parser_version=version,
+                        openmollab_version=__version__,
+                        dependencies=dependencies,
+                        instrument=row.instrument or (f"Source {source_format.upper()} SHA-256: {source_digest}" if source_format and source_digest else None),
+                        input_sha256=digest,
+                        source_filename=row.filename if source_bytes is not None else None,
+                        source_format=source_format,
+                        source_sha256=source_digest,
+                        source_size=source_size,
+                        source_media_type=source_media,
+                        converter_provenance=converter_prov,
                     ).model_dump(mode="json")
                     result = canonical({
                         "schema_version": 1, "kind": kind, "input_sha256": digest,
@@ -214,14 +305,97 @@ def prepare(raw):
                 result_size += len(result)
                 if len(result) > evidence_runs.RESULT_LIMIT or result_size > MAX_RESULT:
                     raise too_large("Parsed measurements exceed the result size limit.")
-                view = PreviewFile(filename=row.filename, kind=kind, label=row.label or row.filename,
-                                   instrument=row.instrument or None, input_sha256=digest, input_size=len(data))
-                results.append(Prepared(view, data, result, canonical(provenance)))
+                view = PreviewFile(
+                    filename=row.filename,
+                    kind=kind,
+                    label=row.label or row.filename,
+                    instrument=row.instrument or None,
+                    input_sha256=digest,
+                    input_size=len(data),
+                    source_format=source_format,
+                    source_sha256=source_digest,
+                    source_size=source_size,
+                )
+                results.append(Prepared(view, data, result, canonical(provenance), source_bytes=source_bytes))
             return results
     # Invalid containers and metadata are reported without leaving a partially visible batch.
     except (ValueError, UnicodeError, RecursionError, zipfile.BadZipFile, RuntimeError, NotImplementedError,
             EOFError, csv.Error, zlib.error, ValidationError):
         raise invalid("Could not read the laboratory ZIP or manifest.") from None
+
+
+def preflight_instrument_batch(files: list[tuple[str, bytes]]) -> dict[str, Any]:
+    """Inspect a heterogeneous batch of candidate instrument files without writing to storage.
+
+    Reports per-file format classification, SHA-256, validity/mapping requirements, and ensures
+    invalid or unsupported members are explicitly surfaced instead of silently mixed.
+    """
+    items: list[dict[str, Any]] = []
+    ready_count = 0
+    needs_mapping_count = 0
+    invalid_count = 0
+    for filename, raw in files:
+        ext = "." + filename.rsplit(".", 1)[1].lower() if "." in filename else ""
+        digest = sha256(raw)
+        entry: dict[str, Any] = {
+            "filename": filename,
+            "extension": ext,
+            "size_bytes": len(raw),
+            "sha256": digest,
+        }
+        if ext in TYPE_BY_SUFFIX:
+            kind = TYPE_BY_SUFFIX[ext]
+            try:
+                evidence_runs.parse_measurement(kind, raw)
+                entry.update({"detected_format": kind, "status": "ready", "requires_mapping": False})
+                ready_count += 1
+            except ApiError as exc:
+                entry.update({"detected_format": kind, "status": "invalid", "error_code": exc.code, "error": exc.message})
+                invalid_count += 1
+        elif ext in {".rdml", ".rdm"}:
+            try:
+                from .lab_instruments import inspect_rdml
+
+                info = inspect_rdml(raw)
+                entry.update({
+                    "detected_format": "rdml",
+                    "status": "needs_mapping",
+                    "requires_mapping": True,
+                    "experiments": info["experiments"],
+                })
+                needs_mapping_count += 1
+            except ApiError as exc:
+                entry.update({"detected_format": "rdml", "status": "invalid", "error_code": exc.code, "error": exc.message})
+                invalid_count += 1
+        elif ext == ".xlsx":
+            entry.update({
+                "detected_format": "xlsx",
+                "status": "needs_mapping" if raw[:4] == b"PK\x03\x04" else "invalid",
+                "requires_mapping": raw[:4] == b"PK\x03\x04",
+            })
+            if raw[:4] == b"PK\x03\x04":
+                needs_mapping_count += 1
+            else:
+                entry["error"] = "File is not a valid ZIP-backed XLSX workbook."
+                invalid_count += 1
+        else:
+            entry.update({
+                "detected_format": "unsupported",
+                "status": "unsupported",
+                "requires_mapping": False,
+                "error": f"Extension '{ext or '(none)'}' is not a supported laboratory measurement format.",
+            })
+            invalid_count += 1
+        items.append(entry)
+    return {
+        "total": len(items),
+        "ready_count": ready_count,
+        "needs_mapping_count": needs_mapping_count,
+        "invalid_count": invalid_count,
+        "batch_ready_without_mapping": invalid_count == 0 and needs_mapping_count == 0 and ready_count > 0,
+        "batch_valid_with_mapping": invalid_count == 0 and (ready_count + needs_mapping_count) > 0,
+        "files": items,
+    }
 
 
 def preview_batch(store, project_id, raw):
@@ -231,7 +405,7 @@ def preview_batch(store, project_id, raw):
     return Preview(sha256=sha256(raw), count=len(batch), files=[entry.preview for entry in batch])
 
 
-def commit_batch(store, project_id, raw, digest):
+def commit_batch(store, project_id, raw, digest, *, allow_duplicate: bool = False):
     if len(raw) > MAX_ZIP:
         raise too_large("The compressed laboratory archive exceeds 6 MiB.")
     actual = sha256(raw)
@@ -241,23 +415,41 @@ def commit_batch(store, project_id, raw, digest):
         ensure_active_project(db, project_id)
     batch = prepare(raw)
     runs = []
+    created_count = 0
+    reused_count = 0
     # A single transaction publishes all metadata. Content-addressed blob writes are immutable;
     # unreferenced bytes after a storage fault are not visible and are excluded from backups.
     with store.tx(write=True) as db:
         ensure_active_project(db, project_id)
         for entry in batch:
             view = entry.preview
+            if not allow_duplicate:
+                existing = db.execute(
+                    "SELECT id FROM evidence_runs "
+                    "WHERE project_id=? AND kind=? AND input_sha256=? AND provenance_json=? "
+                    "ORDER BY created_at ASC, id ASC LIMIT 1",
+                    (project_id, view.kind, view.input_sha256, entry.provenance_json),
+                ).fetchone()
+                if existing is not None:
+                    if entry.source_bytes is not None:
+                        store.put_blob(entry.source_bytes)
+                    runs.append(evidence_runs.require_evidence(db, project_id, existing["id"]))
+                    reused_count += 1
+                    continue
+            if entry.source_bytes is not None:
+                store.put_blob(entry.source_bytes)
             result_hash = store.put_blob(entry.result_bytes)
-            digest = store.put_blob(entry.input_bytes)
-            assert digest == view.input_sha256
+            input_digest = store.put_blob(entry.input_bytes)
+            assert input_digest == view.input_sha256
             ident = uid()
             db.execute("""INSERT INTO evidence_runs
                 (id,project_id,saved_pair_id,kind,label,filename,input_media_type,input_sha256,input_size,
                  result_sha256,result_size,provenance_json,created_at) VALUES (?,?,NULL,?,?,?,?,?,?,?,?,?,?)""",
                        (ident, project_id, view.kind, view.label, view.filename, evidence_runs.INPUT_TYPES[view.kind],
-                        digest, view.input_size, result_hash, len(entry.result_bytes), entry.provenance_json, now()))
+                        input_digest, view.input_size, result_hash, len(entry.result_bytes), entry.provenance_json, now()))
             runs.append(evidence_runs.require_evidence(db, project_id, ident))
-    return Imported(sha256=actual, count=len(runs), runs=runs)
+            created_count += 1
+    return Imported(sha256=actual, count=len(runs), runs=runs, created_count=created_count, reused_count=reused_count)
 
 
 async def _body(request):
@@ -275,5 +467,12 @@ async def preview(project_id: str, request: Request):
 
 @router.post("/projects/{project_id}/lab-import/commit", status_code=201, response_model=Imported)
 async def commit(project_id: str, request: Request):
-    return await run_in_threadpool(commit_batch, store_for(request), project_id, await _body(request),
-                                   request.headers.get(HEADER, ""))
+    allow_dup = request.headers.get(ALLOW_DUPLICATE_HEADER, "").strip().lower() in {"1", "true", "yes"}
+    return await run_in_threadpool(
+        commit_batch,
+        store_for(request),
+        project_id,
+        await _body(request),
+        request.headers.get(HEADER, ""),
+        allow_duplicate=allow_dup,
+    )

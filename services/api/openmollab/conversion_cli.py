@@ -110,8 +110,18 @@ def add_commands(sub):
     p.add_argument("source", type=Path)
     p = sub.add_parser("convert-rdml")
     p.add_argument("source", type=Path)
-    for k in ("experiment", "run", "reference-assay", "calibrator-sample-id"):
-        p.add_argument("--" + k, required=True)
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--run", required=True)
+    p.add_argument("--reference-assay", default=None)
+    p.add_argument("--reference-assays", action="append", default=[],
+                   help="One or more reference assays (repeatable or comma-separated).")
+    p.add_argument("--calibrator-sample-id", required=True)
+    p.add_argument("--assume-equal-doubling", action="store_true", default=None)
+    p.add_argument("--reference-stability-confirmed", action="store_true", default=None)
+    p.add_argument("--efficiency", action="append", default=[],
+                   help="Assay amplification efficiency as ASSAY=PERCENT (repeatable).")
+    p.add_argument("--estimate-cq-from-raw-adp", action="store_true",
+                   help="Opt-in deterministic SDM Cq estimation when RDML contains raw fluorescence curves without acquired Cq.")
     p.add_argument("--out", type=Path)
     p = sub.add_parser("lims-fetch", help="Read acquired measurements from an explicit compatible loopback bridge.")
     p.add_argument("--port", type=int, required=True)
@@ -153,8 +163,30 @@ def launch(root, args):
         raw = read_bounded(args.source, MAX_SOURCE)
         if action == "rdml-runs":
             return lab_instruments.list_rdml(raw)
-        return _record_output(lab_instruments.convert_rdml(raw, experiment=args.experiment, run=args.run,
-                    reference_assay=args.reference_assay, calibrator_sample_id=args.calibrator_sample_id), args.out)
+        ref_list: list[str] = []
+        for item in args.reference_assays or []:
+            ref_list.extend(part.strip() for part in str(item).split(",") if part.strip())
+        eff_map: dict[str, float] = {}
+        for item in args.efficiency or []:
+            k_eff, sep, v_eff = str(item).partition("=")
+            if not sep or not k_eff.strip():
+                raise ValueError(f"Invalid --efficiency '{item}'; expected ASSAY=PERCENT.")
+            eff_map[k_eff.strip()] = float(v_eff)
+        return _record_output(
+            lab_instruments.convert_rdml(
+                raw,
+                experiment=args.experiment,
+                run=args.run,
+                reference_assay=args.reference_assay,
+                reference_assays=ref_list or None,
+                calibrator_sample_id=args.calibrator_sample_id,
+                assume_equal_doubling=True if args.assume_equal_doubling else None,
+                reference_stability_confirmed=True if args.reference_stability_confirmed else None,
+                efficiency_percent=eff_map or None,
+                estimate_cq_from_raw_adp=bool(args.estimate_cq_from_raw_adp),
+            ),
+            args.out,
+        )
     from . import lims_import
     if action == "lims-fetch":
         return _record_output(lims_import.fetch_measurements(args.port, args.batch), args.out)

@@ -15,11 +15,14 @@ from .storage import ApiError, canonical, sha256, uid
 SCHEMA = schema.EXCHANGE_ARCHIVE_SCHEMA
 MAX_RUNS = 100
 MAX_REPORTS = 50
+MAX_PLANS = 50
 Hex = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Id = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
 Label = Annotated[str, StringConstraints(min_length=1, max_length=255, pattern=r"^[^\x00-\x1f\x7f]+$")]
 Timestamp = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+00:00$")]
 REPORT_MAX = 3 * 1024 * 1024
+PLAN_MAX = 2 * 1024 * 1024
+SOURCE_MAX = 6 * 1024 * 1024
 
 
 class Blob(m.Model):
@@ -34,6 +37,7 @@ class Run(m.Model):
     created_at: Timestamp
     input: Blob
     result: Blob
+    source: Blob | None = None
 
 
 class Snapshot(m.Model):
@@ -42,9 +46,24 @@ class Snapshot(m.Model):
     links: dict[Id, Annotated[int, Field(strict=True, ge=0, lt=MAX_RUNS)]] = Field(max_length=25)
 
 
+class PlanRecord(m.Model):
+    title: Label
+    objective: str = Field(default="", max_length=4000)
+    summary: str = Field(default="", max_length=4000)
+    source_kind: str = Field(default="custom", max_length=32)
+    created_by: str = Field(default="user", max_length=32)
+    tags_json: str = Field(default="[]", max_length=8000)
+    plan_sha256: Hex
+    created_at: Timestamp
+    updated_at: Timestamp
+    payload: Blob
+    evidence_links: dict[Id, Annotated[int, Field(strict=True, ge=0, lt=MAX_RUNS)]] = Field(default_factory=dict, max_length=50)
+
+
 class Archive(m.Model):
     runs: list[Run] = Field(max_length=MAX_RUNS)
     reports: list[Snapshot] = Field(max_length=MAX_REPORTS)
+    plans: list[PlanRecord] = Field(default_factory=list, max_length=MAX_PLANS)
 
 
 def pack(digest, raw):
@@ -90,7 +109,12 @@ def validate(archive, load, verify_input=True):
         # Validate acquired file format independently; do not overwrite the frozen result.
         if verify_input:
             evidence.parse_measurement(run.kind, raw)
-        runs.append((raw, result, canonical(provenance.model_dump(mode="json"))))
+        source_raw: bytes | None = None
+        if run.source is not None:
+            source_raw = unpack(run.source, SOURCE_MAX)
+            if provenance.source_sha256 and provenance.source_sha256 != run.source.sha256:
+                raise ValueError("Evidence source blob and provenance disagree")
+        runs.append((raw, result, canonical(provenance.model_dump(mode="json")), source_raw))
     snapshots = []
     for report in archive.reports:
         original = unpack(report.original, REPORT_MAX)
@@ -107,7 +131,17 @@ def validate(archive, load, verify_input=True):
             ):
                 raise ValueError("Report links to a different measured result")
         snapshots.append(original)
-    return runs, snapshots
+    plans = []
+    for plan in archive.plans:
+        raw_plan = unpack(plan.payload, PLAN_MAX)
+        plan_obj = load(raw_plan)
+        if not isinstance(plan_obj, dict) or not plan_obj.get("title"):
+            raise ValueError("Invalid archived experiment plan payload")
+        for run_idx in plan.evidence_links.values():
+            if run_idx >= len(archive.runs):
+                raise ValueError("Plan links to a missing evidence run")
+        plans.append(plan_obj)
+    return runs, snapshots, plans
 
 
 def collect(db, store, project, budget):
@@ -117,7 +151,9 @@ def collect(db, store, project, budget):
                                   (project, MAX_REPORTS + 1)).fetchall()
     imported_reports = db.execute("SELECT * FROM imported_reports WHERE project_id=? ORDER BY created_at,id LIMIT ?",
                                   (project, MAX_REPORTS + 1)).fetchall()
-    if len(runs) > MAX_RUNS or len(original_reports) + len(imported_reports) > MAX_REPORTS:
+    plan_rows = db.execute("SELECT * FROM experiment_plans WHERE project_id=? ORDER BY created_at,id LIMIT ?",
+                           (project, MAX_PLANS + 1)).fetchall()
+    if len(runs) > MAX_RUNS or len(original_reports) + len(imported_reports) > MAX_REPORTS or len(plan_rows) > MAX_PLANS:
         raise ApiError(413, "PROJECT_ARCHIVE_TOO_LARGE", "Too many archives for one portable package.")
     remaining = budget
 
@@ -139,6 +175,10 @@ def collect(db, store, project, budget):
         for artifact in ("input", "result"):
             digest = row[f"{artifact}_sha256"]
             record[artifact] = pack(digest, blob(digest))
+        prov = json.loads(row["provenance_json"])
+        src_digest = prov.get("source_sha256") if isinstance(prov, dict) else None
+        if src_digest and prov.get("source_size") and store.blob_path(src_digest).exists():
+            record["source"] = pack(src_digest, blob(src_digest))
         measured.append(record)
     reports = []
     tagged_reports = [(True, r) for r in original_reports] + [(False, r) for r in imported_reports]
@@ -151,13 +191,40 @@ def collect(db, store, project, budget):
             raise ApiError(409, "ARCHIVE_LINK_MISSING", "The report is missing a linked measurement.")
         reports.append({"created_at": row["created_at"], "original": pack(digest, raw),
                         "links": {k: run_ids[v] for k, v in links.items()}})
-    return {"runs": measured, "reports": reports}
+    plans = []
+    for row in plan_rows:
+        raw_plan_bytes = str(row["plan_json"]).encode("utf-8")
+        remaining -= ((len(raw_plan_bytes) + 2) // 3) * 4
+        if remaining < 0:
+            raise ApiError(413, "PROJECT_ARCHIVE_TOO_LARGE", "Project archive exceeds 6 MiB; use workspace backup.")
+        plan_obj = json.loads(raw_plan_bytes)
+        ev_links: dict[str, int] = {}
+        for item in plan_obj.get("todo_list") or []:
+            ev_id = item.get("linked_evidence_run_id") if isinstance(item, dict) else None
+            if ev_id and ev_id in run_ids:
+                ev_links[str(ev_id)] = run_ids[str(ev_id)]
+        plans.append({
+            "title": row["title"],
+            "objective": row["objective"],
+            "summary": row["summary"],
+            "source_kind": row["source_kind"],
+            "created_by": row["created_by"],
+            "tags_json": row["tags_json"],
+            "plan_sha256": row["plan_sha256"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "payload": pack(sha256(raw_plan_bytes), raw_plan_bytes),
+            "evidence_links": ev_links,
+        })
+    return {"runs": measured, "reports": reports, "plans": plans}
 
 
 def restore(db, store, project, archive, validated):
-    inputs, snapshots = validated
+    inputs, snapshots, plans = validated
     ids = [uid() for _ in archive.runs]
-    for ident, run, (raw, result, provenance) in zip(ids, archive.runs, inputs, strict=True):
+    for ident, run, (raw, result, provenance, source_raw) in zip(ids, archive.runs, inputs, strict=True):
+        if source_raw is not None:
+            store.put_blob(source_raw)
         db.execute("""INSERT INTO evidence_runs
             (id,project_id,saved_pair_id,kind,label,filename,input_media_type,input_sha256,input_size,
              result_sha256,result_size,provenance_json,created_at) VALUES(?,?,NULL,?,?,?,?,?,?,?,?,?,?)""",
@@ -167,3 +234,35 @@ def restore(db, store, project, archive, validated):
         db.execute("INSERT INTO imported_reports VALUES(?,?,?,?,?)",
                    (uid(), project, store.put_blob(original),
                     canonical({old: ids[index] for old, index in report.links.items()}), report.created_at))
+    for plan_rec, plan_obj in zip(archive.plans, plans, strict=True):
+        new_plan_id = uid()
+        restored_obj = dict(plan_obj)
+        restored_obj["plan_id"] = new_plan_id
+        restored_obj["project_id"] = project
+        ev_remap = {old_id: ids[idx] for old_id, idx in plan_rec.evidence_links.items()}
+        if ev_remap and isinstance(restored_obj.get("todo_list"), list):
+            updated_todos = []
+            for item in restored_obj["todo_list"]:
+                if isinstance(item, dict) and item.get("linked_evidence_run_id") in ev_remap:
+                    item = {**item, "linked_evidence_run_id": ev_remap[item["linked_evidence_run_id"]]}
+                updated_todos.append(item)
+            restored_obj["todo_list"] = updated_todos
+        restored_json = json.dumps(restored_obj, ensure_ascii=False, separators=(",", ":"))
+        db.execute(
+            "INSERT INTO experiment_plans(id,project_id,title,objective,summary,source_kind,created_by,"
+            "tags_json,plan_json,plan_sha256,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                new_plan_id,
+                project,
+                plan_rec.title,
+                plan_rec.objective,
+                plan_rec.summary,
+                plan_rec.source_kind,
+                plan_rec.created_by,
+                plan_rec.tags_json,
+                restored_json,
+                plan_rec.plan_sha256,
+                plan_rec.created_at,
+                plan_rec.updated_at,
+            ),
+        )

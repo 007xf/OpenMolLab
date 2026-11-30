@@ -1223,6 +1223,11 @@ def _register_extended_tools() -> None:
                 "sg_window": {"type": "integer", "minimum": 5, "maximum": 31, "default": 7},
                 "sg_polyorder": {"type": "integer", "minimum": 1, "maximum": 4, "default": 2},
                 "baseline_correction": {"type": "boolean", "default": False},
+                "sort_by_temperature": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Opt-in temperature sorting for raw instrument melt exports with minor temperature reversals.",
+                },
                 "expected_amplicon_sequence": {"type": "string"},
                 "expected_amplicon_conditions": {"type": "object"},
             }),
@@ -2060,7 +2065,13 @@ def _mcp_manage_features(srv: MCPServer, args: dict[str, Any], ann_mod, fmt_mod)
             sequences.check_version(exp_rev, rec["revision"])
             if rec["source"].get("molecule_type") == "mRNA":
                 raise sequences.invalid("Imported mRNA annotations are read-only.")
-            parsed = fmt_mod.parse_gff3(gff_text, seq_length=rec["length"], target_seqid=args.get("seqid"), require_fasta=False)
+            parsed = fmt_mod.parse_gff3(
+                gff_text,
+                seq_length=rec["length"],
+                target_seqid=args.get("seqid"),
+                require_fasta=False,
+                topology=rec.get("topology"),
+            )
             imported = parsed["features"]
             if not imported:
                 raise sequences.invalid("GFF3 input contained no feature records to import.")
@@ -2107,7 +2118,8 @@ def _mcp_analyze_melt(args: dict[str, Any], melt_mod) -> dict[str, Any]:
         spec = json.loads(raw.decode("utf-8-sig"))
         for key in (
             "minimum_peak_height", "enable_smoothing", "sg_window", "sg_polyorder",
-            "baseline_correction", "expected_amplicon_sequence", "expected_amplicon_conditions",
+            "baseline_correction", "sort_by_temperature",
+            "expected_amplicon_sequence", "expected_amplicon_conditions",
         ):
             if key in args and args[key] is not None:
                 spec[key] = args[key]
@@ -2213,13 +2225,26 @@ def _mcp_run_pipeline(srv: MCPServer, args: dict[str, Any], pipe_mod) -> dict[st
         params["melt_curves"] = mc_doc["curves"] if isinstance(mc_doc, dict) and "curves" in mc_doc else mc_doc
 
     store = srv._init_store()
+    want_save_plan = bool(args.get("save_as_plan"))
+    plan_pid = (
+        params.get("save_to_project_id")
+        or params.get("expected_project_id")
+        or params.get("project_id")
+        or args.get("project_id")
+    )
+    if want_save_plan and not plan_pid:
+        raise ApiError(
+            422,
+            "PLAN_PROJECT_REQUIRED",
+            "save_as_plan=true requires a target project (params.save_to_project_id, params.expected_project_id, or params.project_id).",
+        )
     result = pipe_mod.run_pipeline_by_name(pipeline_id, params, store=store)
-    if bool(args.get("save_as_plan")) and params.get("save_to_project_id"):
+    if want_save_plan and plan_pid:
         from . import experiment_plans
 
         saved = experiment_plans.save_pipeline_result_as_plan(
             store,
-            str(params["save_to_project_id"]),
+            str(plan_pid),
             result,
             title=str(args["plan_title"]) if args.get("plan_title") else None,
             created_by="mcp",
@@ -2235,12 +2260,22 @@ def _mcp_run_pipeline(srv: MCPServer, args: dict[str, Any], pipe_mod) -> dict[st
     return result
 
 
-def _mcp_resolve_or_create_project(srv: MCPServer, args: dict[str, Any]) -> tuple[Store, str]:
+def _mcp_delete_orphan_project(store: Store, project_id: str) -> None:
+    with store.tx(write=True) as db:
+        counts = sum(
+            int(db.execute(f"SELECT count(*) FROM {tbl} WHERE project_id=?", (project_id,)).fetchone()[0])
+            for tbl in ("sequences", "experiment_plans", "evidence_runs", "saved_pairs")
+        )
+        if counts == 0:
+            db.execute("DELETE FROM projects WHERE id=?", (project_id,))
+
+
+def _mcp_resolve_or_create_project(srv: MCPServer, args: dict[str, Any]) -> tuple[Store, str, bool]:
     store = srv._init_store()
     pid = str(args.get("project_id") or "").strip()
     pname = str(args.get("project_name") or "").strip()
     if pid:
-        return store, pid
+        return store, pid, False
     if not pname:
         raise ApiError(422, "PROJECT_TARGET_REQUIRED", "Provide either project_id or project_name.")
     new_id = uid()
@@ -2249,27 +2284,39 @@ def _mcp_resolve_or_create_project(srv: MCPServer, args: dict[str, Any]) -> tupl
             "INSERT INTO projects(id,name,description,created_at) VALUES(?,?,?,?)",
             (new_id, pname[:200], "Created via OpenMolLab MCP experiment plan", now()),
         )
-    return store, new_id
+    return store, new_id, True
 
 
 def _mcp_compose_plan(srv: MCPServer, args: dict[str, Any], ep_mod) -> dict[str, Any]:
-    store, pid = _mcp_resolve_or_create_project(srv, args)
     payload = {
         k: v for k, v in args.items()
         if k not in {"project_id", "project_name"}
     }
     payload.setdefault("created_by", "mcp")
-    return ep_mod.compose_plan(store, pid, ep_mod.PlanComposeInput.model_validate(payload))
+    validated = ep_mod.PlanComposeInput.model_validate(payload)
+    store, pid, created_new = _mcp_resolve_or_create_project(srv, args)
+    try:
+        return ep_mod.compose_plan(store, pid, validated)
+    except Exception:
+        if created_new:
+            _mcp_delete_orphan_project(store, pid)
+        raise
 
 
 def _mcp_save_pipeline_as_plan(srv: MCPServer, args: dict[str, Any], ep_mod) -> dict[str, Any]:
-    store, pid = _mcp_resolve_or_create_project(srv, args)
     payload = {
         k: v for k, v in args.items()
         if k not in {"project_id", "project_name"}
     }
     payload.setdefault("created_by", "mcp")
-    return ep_mod.create_plan_from_pipeline(store, pid, ep_mod.PlanFromPipelineInput.model_validate(payload))
+    validated = ep_mod.PlanFromPipelineInput.model_validate(payload)
+    store, pid, created_new = _mcp_resolve_or_create_project(srv, args)
+    try:
+        return ep_mod.create_plan_from_pipeline(store, pid, validated)
+    except Exception:
+        if created_new:
+            _mcp_delete_orphan_project(store, pid)
+        raise
 
 
 def _mcp_export_plan(srv: MCPServer, args: dict[str, Any], ep_mod) -> dict[str, Any]:

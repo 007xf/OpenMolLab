@@ -1,11 +1,21 @@
 {
   "schema_version": 1,
-  "library_name": "openmollab-classic-vector-presets-v1",
-  "description": "Curated offline reference plasmid backbones (pUC19, pET-28a(+), pcDNA3.1(+), pU6-EF1a-CRISPR) with verified feature coordinates and canonical universal primer sites.",
+  "library_name": "openmollab-demo-vector-presets-v1",
+  "description": "Curated offline compact synthetic demo plasmid backbones (pUC19, pET-28a(+), pcDNA3.1(+), pU6-EF1a-CRISPR) for offline software demonstration and testing. For production wet-lab cloning, import verified canonical vendor or GenBank/DDBJ records and compare sequence SHA-256 and length.",
   "vectors": [
     {
       "id": "puc19",
-      "name": "pUC19 (Reference Cloning Vector)",
+      "name": "pUC19 Demo Backbone (Synthetic 2,749 bp; canonical NEB/DDBJ L09137.2 is 2,686 bp)",
+      "reference_kind": "synthetic_demo_backbone",
+      "is_canonical_reference": false,
+      "source_version": "openmollab-demo-v1",
+      "canonical_reference": {
+        "name": "pUC19 / pUC19c",
+        "accession_or_doc": "DDBJ/GenBank L09137.2 / NEB N3041",
+        "canonical_length_bp": 2686,
+        "url": "https://www.neb.com/products/n3041-puc19-vector"
+      },
+      "provenance_warning": "Compact synthetic demo backbone (2,749 bp) for offline testing; differs from canonical NEB/DDBJ L09137.2 pUC19 (2,686 bp). Import the canonical GenBank record for wet-lab production.",
       "category": "bacterial_cloning",
       "host": "Escherichia coli",
       "resistance": "Ampicillin",
@@ -150,7 +160,17 @@
     },
     {
       "id": "pet28a",
-      "name": "pET-28a(+) (T7 His6 Expression Vector)",
+      "name": "pET-28a(+) Demo Backbone (Synthetic 3,366 bp; canonical Novagen TB074 is 5,369 bp)",
+      "reference_kind": "synthetic_demo_backbone",
+      "is_canonical_reference": false,
+      "source_version": "openmollab-demo-v1",
+      "canonical_reference": {
+        "name": "pET-28a(+)",
+        "accession_or_doc": "Novagen TB074 / 69864",
+        "canonical_length_bp": 5369,
+        "url": "https://www.sigmaaldrich.com/deepweb/assets/sigmaaldrich/product/documents/237/083/tb074vm.pdf"
+      },
+      "provenance_warning": "Compact synthetic demo backbone (3,366 bp) for offline testing; differs from canonical Novagen TB074 pET-28a(+) (5,369 bp). Import the canonical vendor GenBank record for wet-lab production.",
       "category": "bacterial_expression",
       "host": "Escherichia coli",
       "resistance": "Kanamycin",
@@ -364,7 +384,17 @@
     },
     {
       "id": "pcdna3_1",
-      "name": "pcDNA3.1(+) (Mammalian CMV Expression Vector)",
+      "name": "pcDNA3.1(+) Demo Backbone (Synthetic 5,131 bp; canonical Invitrogen V790-20 is 5,428 bp)",
+      "reference_kind": "synthetic_demo_backbone",
+      "is_canonical_reference": false,
+      "source_version": "openmollab-demo-v1",
+      "canonical_reference": {
+        "name": "pcDNA3.1(+)",
+        "accession_or_doc": "Invitrogen V790-20",
+        "canonical_length_bp": 5428,
+        "url": "https://www.thermofisher.com/order/catalog/product/V79020"
+      },
+      "provenance_warning": "Compact synthetic demo backbone (5,131 bp) for offline testing; differs from canonical Invitrogen pcDNA3.1(+) (5,428 bp). Import the canonical vendor GenBank record for wet-lab production.",
       "category": "mammalian_expression",
       "host": "Homo sapiens / Mammalian",
       "resistance": "Ampicillin / Neomycin (G418)",
@@ -580,7 +610,17 @@
     },
     {
       "id": "pu6_ef1a_crispr",
-      "name": "pU6-EF1a-CRISPR (Mammalian gRNA / PuroR Vector)",
+      "name": "pU6-EF1a-CRISPR Demo Backbone (Synthetic 4,511 bp)",
+      "reference_kind": "synthetic_demo_backbone",
+      "is_canonical_reference": false,
+      "source_version": "openmollab-demo-v1",
+      "canonical_reference": {
+        "name": "pU6-EF1a-CRISPR (synthetic demonstration scaffold)",
+        "accession_or_doc": "openmollab-demo-v1",
+        "canonical_length_bp": null,
+        "url": null
+      },
+      "provenance_warning": "Compact synthetic demo backbone (4,511 bp) for offline testing; import your verified Addgene/vendor plasmid record for wet-lab production.",
       "category": "crispr_mammalian",
       "host": "Homo sapiens / Mammalian",
       "resistance": "Ampicillin / Puromycin",

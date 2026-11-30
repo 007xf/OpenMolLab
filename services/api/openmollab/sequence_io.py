@@ -132,6 +132,7 @@ def import_gff3_features(sequence_id: str, body: m.GFF3ImportInput, request: Req
             seq_length=rec["length"],
             target_seqid=body.seqid,
             require_fasta=False,
+            topology=rec.get("topology"),
         )
         imported = parsed["features"]
         if not imported:
