@@ -530,6 +530,7 @@ def _mann_whitney_u_test(xs: list[float], ys: list[float]) -> tuple[float, float
 def _effective_reference_assays(experiment: ExperimentSettings) -> list[str]:
     if experiment.reference_assays:
         return list(experiment.reference_assays)
+    assert experiment.reference_assay is not None
     return [experiment.reference_assay]
 
 

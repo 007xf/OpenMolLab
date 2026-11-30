@@ -5,12 +5,12 @@
 ## 核心能力一览
 
 - **现代生信引擎与 8 项专业引物工作流**：支持界面一键实时切换 **中文 / English**；覆盖 >60 bp 长寡核苷酸全链 Zuker MFE 折叠、SADDLE 大规模多重 PCR 优化与平铺面板、7 种聚合酶缓冲液表观 Tm 与动力学、Pryor 2020 256×256 Golden Gate 实测保真度矩阵、CRISPR Rule Set 2/3 + CFD 脱靶、DNA Chisel 风格 DP+SA 密码子优化、MAFFT/MUSCLE/UPGMA 多序列比对，以及 8 项专业引物工作流（`primer_workflows.py` 7 项：模板发夹避让、简并引物、测序步行、巢式 PCR、SNP/ARMS 分型、BLAST+ 同源区屏蔽、Primer Premier 6 风格单/双侧联动手工微调与本地智能体调优；加 `isoform_pcr.py` 异构体特异 RT-PCR）。可选引擎 `primer3-py`（`--extra engines`）缺失时，非 Primer3 核心功能与 >60 bp 全链 Zuker 折叠仍可正常运行，调用依赖 Primer3 的接口会返回清晰的 `503 PRIMER3_UNAVAILABLE` 提示。
-- **3 条端到端分子生物学自动流水线（Pipelines）与实验方案中心（Experiment Plans）**：一键从起点跑到终点并输出可持久化、可导出的 RUO 实验方案（支持 41 个可编排动作、分阶段可勾选持久化 To-Do 清单与实测归档关联、App 内原生分页打印/PDF 与 11 种分发导出格式）：
-  1. `gene-to-plasmid`：目标基因/蛋白 + 载体（内置/项目）→ 密码子优化驯化 → Gibson/Golden Gate/双酶切组装 → 扩增引物订购表 + PCR/组装配液单 → 通用+步行全长测序验证计划；
-  2. `mutagenesis-to-verify`：定点突变设计 → 测序回传（Sanger `.ab1` 含次峰混菌检测 / 全质粒 `.fastq`/`.fasta` 环状起点归位）一键验收与 `evidence_runs` 归档；
-  3. `qpcr-assay-to-qc`：跨外显子/TaqMan/异构体 qPCR 引物设计 + 本地 BLAST+ 特异性 + 理论 Tm → `.xlsx`/`.rdml`/JSON 实测板分析、实测熔解峰与理论 Tm 比对、标准曲线效率与冻结报告生成。
-- **原生实验工具、质控与数据安全**：支持缩放平移的交互式线性/环状质粒图谱、双链 6 框拖拽框选序列视图与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3/GenBank/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及 **设置 (`⌘,`)** 内置环境自检（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
-- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **89 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v9）。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md) 与 [终端工作流](docs/AGENT-WORKFLOW.md)。
+- **3 条端到端分子生物学自动流水线（Pipelines）与实验方案中心（Experiment Plans）**：一键从起点跑到终点并输出可持久化、可导出的 RUO 实验方案（支持 41 个可编排动作、分阶段可勾选持久化 To-Do 清单与实测归档关联、App 内原生分页打印/PDF 与 11 种分发导出格式，带执行前预检与失败不污染工作区保障）：
+  1. `gene-to-plasmid`：目标基因/蛋白 + 载体（项目/内置演示载体，明确标注 `is_canonical_reference` 溯源与 Golden Gate 内部 Type IIS 位点 `execution_readiness` 门控）→ 密码子优化驯化 → Gibson/Golden Gate/双酶切组装 → 扩增引物订购表 + PCR/组装配液单 → 通用+步行全长测序验证计划；
+  2. `mutagenesis-to-verify`：定点突变设计 → 测序回传（支持 Sanger `.ab1` 含次峰混菌检测与全质粒 `.fastq`/`.fasta` 环状起点归位联合验收、严格校验目标编辑位点覆盖）一键归档 `evidence_runs`、生成冻结报告并导出完整方案 ZIP；
+  3. `qpcr-assay-to-qc`：跨外显子/TaqMan/异构体 qPCR 引物设计 + 本地 BLAST+ 特异性 + 理论 Tm → `.xlsx`/`.rdml`（含期刊单 XML `.zip`、未压缩 RDML `.xml` 与原始扩增荧光 `adp` SDM 估算 Cq）/JSON 实测板分析（支持单/多内参几何平均 `reference_assays`、孔板图与 CSV 导出、非 qPCR 模态拦截、实测熔解峰与理论 Tm 比对、标准曲线效率与冻结报告生成）。
+- **原生实验工具、质控与数据安全**：支持 120 fps Metal 缓存缩放平移与缩放不变折线标注的交互式线性/环状质粒图谱、字节级缓存加速的平滑双链 6 框拖拽框选序列视图与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3（支持环状与跨原点特征往返）/GenBank（含 mRNA 与病毒 `ss-RNA` 按 cDNA 导入并显式告警）/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE，兼容 DNA/RNA `U` 记法 sgRNA）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算（含预期条带缺失检测）、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及 **设置 (`⌘,`)** 内置环境自检（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
+- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **89 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v9）。已通过 **307 项后端自动化测试**、**47 项独立黑盒验收**及 **10 篇已发表论文 41 项端到端真实数据复现验证**。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md) 与 [终端工作流](docs/AGENT-WORKFLOW.md)。
 
 ## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
 

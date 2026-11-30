@@ -156,8 +156,10 @@ def _parse_pcr_format(run_el: ET.Element) -> dict:
     cols_el = fmt_el.find(_tag("columns"))
     r_lbl_el = fmt_el.find(_tag("rowLabel"))
     c_lbl_el = fmt_el.find(_tag("columnLabel"))
-    rows = int(rows_el.text.strip()) if rows_el is not None and (rows_el.text or "").strip().isdigit() else None
-    cols = int(cols_el.text.strip()) if cols_el is not None and (cols_el.text or "").strip().isdigit() else None
+    rows_txt = (rows_el.text or "").strip() if rows_el is not None else ""
+    cols_txt = (cols_el.text or "").strip() if cols_el is not None else ""
+    rows = int(rows_txt) if rows_txt.isdigit() else None
+    cols = int(cols_txt) if cols_txt.isdigit() else None
     r_lbl = (r_lbl_el.text or "").strip() if r_lbl_el is not None else None
     c_lbl = (c_lbl_el.text or "").strip() if c_lbl_el is not None else None
     if rows == 16 and cols == 24:
