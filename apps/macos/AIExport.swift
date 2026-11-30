@@ -347,7 +347,7 @@ enum AIPacket {
                 Button(c.t("关闭", "Close")) { nav.showProposalReview = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
-                "所有构筑物 Diff、合成复杂度、Primer3 聚合酶 Tm/二聚体 ΔG 与定点突变引物均由 OpenMolLab 本机引擎独立重算；必须经人工复核勾选确认后才允许按 validation: untested 写入当前项目。",
+                "所有构筑物 Diff、合成复杂度、Primer3 聚合酶 Tm/二聚体 ΔG 与定点突变引物均由 OpenMolLab 本机引擎独立重算；必须经人工复核勾选确认后才允许按“计算预测 · 未经湿实验验证”写入当前项目。",
                 "All construct diffs, synthesis complexity, Primer3 polymerase Tm/dimer ΔG, and mutagenesis primers are independently computed offline by OpenMolLab. Explicit human confirmation is required before committing as validation: untested."
             )).font(.callout).foregroundStyle(.secondary)
 
@@ -393,7 +393,7 @@ enum AIPacket {
             if !prev.isEmpty {
                 HStack(spacing: 8) {
                     Text(str(prev, "title")).font(.headline)
-                    Text("validation: untested").font(.subheadline.bold())
+                    Text(c.t("计算预测 · 未经湿实验验证", "validation: untested")).font(.subheadline.bold())
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.orange.opacity(0.18), in: Capsule()).foregroundStyle(.orange)
                     Spacer()
@@ -448,7 +448,7 @@ enum AIPacket {
                                         Text(str(row, "name")).font(.body.bold())
                                         Text(str(row, "polymerase")).font(.callout).foregroundStyle(.indigo)
                                         Spacer()
-                                        Text("ΔTm \(dtm) · Heterodimer ΔG \(het) kcal/mol").font(.callout).foregroundStyle(.secondary)
+                                        Text(c.t("ΔTm \(dtm) · 异二聚体 ΔG \(het) kcal/mol", "ΔTm \(dtm) · Heterodimer ΔG \(het) kcal/mol")).font(.callout).foregroundStyle(.secondary)
                                     }
                                     Text("F: \(str(f, "sequence")) · Tm \((f["tm_c"] as? Double).map { String(format: "%.1f°C", $0) } ?? "—") · HP \((f["hairpin_dg_kcal_mol"] as? Double).map { String(format: "%.1f", $0) } ?? "0") kcal")
                                         .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
@@ -498,7 +498,7 @@ enum AIPacket {
                     let uCount = (p.applyResult["updated_sequences"] as? [Object] ?? []).count
                     let pCount = (p.applyResult["saved_primer_pairs"] as? [Object] ?? []).count
                     Label(c.t(
-                        "已人工批准并入库：新增序列 \(cCount) 条、更新修订 \(uCount) 条、保存引物对 \(pCount) 对（validation: untested）。",
+                        "已人工批准并入库：新增序列 \(cCount) 条、更新修订 \(uCount) 条、保存引物对 \(pCount) 对（计算预测 · 未经湿实验验证）。",
                         "Approved & committed: \(cCount) created sequence(s), \(uCount) updated revision(s), \(pCount) saved primer pair(s) (validation: untested)."
                     ), systemImage: "checkmark.circle.fill").font(.callout.bold()).foregroundStyle(.green)
                 }

@@ -610,7 +610,7 @@ def add_commands(sub) -> None:
     p.add_argument("--start-index", type=int, help="Explicit 0-based start codon coordinate.")
     p.add_argument("--scan-all", action="store_true", help="Evaluate multiple start codons across the sequence.")
 
-    p = sub.add_parser("ivt-mrna-qc", help="Quality-check an IVT mRNA template (T7 +1/+2, Poly(A) linker, flush linearization, U%).")
+    p = sub.add_parser("ivt-mrna-qc", help="Quality-check an IVT mRNA template (T7 +1/+2, Poly(A) linker, flush linearization, U%%).")
     add_seq_source_args(p)
     p.add_argument("--capping", choices=["auto", "cleancap_ag", "canonical_ggg"], default="auto")
     p.add_argument("--min-poly-a", type=int, default=80)

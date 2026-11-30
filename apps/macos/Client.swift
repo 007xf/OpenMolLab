@@ -11,6 +11,7 @@ import SwiftUI
         }
     }
     @Published var status = AppLocale.shared.text("正在启动本地服务…", "Starting local service…")
+    @Published var lastError = ""
     @Published var ready = false
     @Published var busy = false
     @Published var currentJob = ""
@@ -54,6 +55,7 @@ import SwiftUI
     var token = ""
     var workspaceRoot: URL?
     private var isWorking = false
+    private var activeTaskTitle = ""
     private var busyDelayTask: Task<Void, Never>?
     private var inspectTask: Task<Void, Never>?
     let session: URLSession = {
@@ -73,8 +75,19 @@ import SwiftUI
     var isArchivedReport: Bool { design.isArchivedReport }
 
     func work(_ title: String, _ task: @escaping () async throws -> Void) {
-        guard ready && !isWorking else { return }
+        if !ready {
+            status = t("本地服务尚未就绪，请稍候…", "Local service is not ready yet…")
+            return
+        }
+        if isWorking {
+            busy = true
+            let cur = activeTaskTitle.isEmpty ? t("当前任务", "current task") : activeTaskTitle
+            status = t("正在执行「\(cur)」，请等待完成后再操作…", "Running \"\(cur)\", please wait for it to finish…")
+            return
+        }
         isWorking = true
+        activeTaskTitle = title
+        lastError = ""
         busyDelayTask?.cancel()
         busyDelayTask = Task {
             try? await Task.sleep(nanoseconds: 180_000_000)
@@ -87,10 +100,18 @@ import SwiftUI
                 busyDelayTask?.cancel()
                 busyDelayTask = nil
                 isWorking = false
+                activeTaskTitle = ""
                 if busy { busy = false }
             }
-            do { try await task(); status = title + t("：完成", ": Done") }
-            catch { status = error.localizedDescription }
+            do {
+                try await task()
+                lastError = ""
+                status = title + t("：完成", ": Done")
+            } catch {
+                let errMsg = "\(title)\(t("失败：", " failed: "))\(error.localizedDescription)"
+                lastError = errMsg
+                status = errMsg
+            }
         }
     }
 
@@ -637,6 +658,7 @@ import SwiftUI
         clear(&viewerState.showExpandedMap)
         clear(&meas.showMeasurements)
         clear(&meas.showWholePlasmid)
+        clear(&meas.showMeasurementsWholePlasmid)
         clear(&design.showCurve)
         clear(&design.showValidation)
         clear(&showReferenceLibrary)
@@ -652,7 +674,7 @@ import SwiftUI
             || nav.showEdit || nav.showFeatureEditor || nav.showLineage || nav.showDiff
             || nav.showGlobalSearch || nav.showProposalReview || nav.showUniversalPrimers
             || nav.showHotBackups || nav.showPipelines || nav.showExperimentPlans
-            || meas.showMeasurements || meas.showWholePlasmid || design.showCurve || design.showValidation
+            || meas.showMeasurements || meas.showWholePlasmid || meas.showMeasurementsWholePlasmid || design.showCurve || design.showValidation
             || showReferenceLibrary || showPluginWorkbench || showDesignStudio || showExcelWizard || showRDMLWizard
     }
 

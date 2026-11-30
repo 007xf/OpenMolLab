@@ -798,7 +798,7 @@ import SwiftUI
 
             if isPartialSelection && selEnd > selStart {
                 let rx = xFor(selStart), rw = max(2, xFor(selEnd) - rx)
-                ctx.fill(Path(CGRect(x: rx, y: 10, width: rw, height: size.height - 18)), with: .color(.yellow.opacity(0.22)))
+                ctx.fill(Path(CGRect(x: rx, y: 10, width: rw, height: size.height - 18)), with: .color(Color.accentColor.opacity(0.18)))
             }
 
             for m in ed.findMatches.prefix(160) {
@@ -1113,24 +1113,24 @@ import SwiftUI
 
             // Center plasmid title + length (guaranteed clear of ticks & arcs)
             if titleLines.count == 1 {
-                ctx.draw(Text(titleLines[0]).font(.system(size: 10.5 * fontScale, weight: .bold)),
-                         at: CGPoint(x: center.x, y: center.y - 8.5 * fontScale))
-                ctx.draw(Text("\(seqLength) bp · circular").font(.system(size: 9.0 * fontScale)).foregroundColor(.secondary),
-                         at: CGPoint(x: center.x, y: center.y + 8.5 * fontScale))
+                ctx.draw(Text(titleLines[0]).font(.system(size: 11.0 * fontScale, weight: .bold)),
+                         at: CGPoint(x: center.x, y: center.y - 9.0 * fontScale))
+                ctx.draw(Text("\(seqLength) bp · circular").font(.system(size: 10.0 * fontScale)).foregroundColor(.secondary),
+                         at: CGPoint(x: center.x, y: center.y + 9.0 * fontScale))
             } else {
-                ctx.draw(Text(titleLines[0]).font(.system(size: 10.0 * fontScale, weight: .bold)),
-                         at: CGPoint(x: center.x, y: center.y - 14.5 * fontScale))
-                ctx.draw(Text(titleLines[1]).font(.system(size: 10.0 * fontScale, weight: .bold)),
+                ctx.draw(Text(titleLines[0]).font(.system(size: 10.5 * fontScale, weight: .bold)),
+                         at: CGPoint(x: center.x, y: center.y - 15.0 * fontScale))
+                ctx.draw(Text(titleLines[1]).font(.system(size: 10.5 * fontScale, weight: .bold)),
                          at: CGPoint(x: center.x, y: center.y - 2.0 * fontScale))
-                ctx.draw(Text("\(seqLength) bp · circular").font(.system(size: 8.8 * fontScale)).foregroundColor(.secondary),
-                         at: CGPoint(x: center.x, y: center.y + 12.5 * fontScale))
+                ctx.draw(Text("\(seqLength) bp · circular").font(.system(size: 9.8 * fontScale)).foregroundColor(.secondary),
+                         at: CGPoint(x: center.x, y: center.y + 13.0 * fontScale))
             }
 
             if isPartialSelection {
                 var selPath = Path()
                 selPath.addArc(center: center, radius: radius, startAngle: .radians(cRad(selStart)),
                                endAngle: .radians(cRad(selEnd)), clockwise: false)
-                ctx.stroke(selPath, with: .color(.yellow.opacity(0.5)), style: StrokeStyle(lineWidth: 9, lineCap: .butt))
+                ctx.stroke(selPath, with: .color(Color.accentColor.opacity(0.45)), style: StrokeStyle(lineWidth: 9, lineCap: .butt))
             }
 
             for m in ed.findMatches.prefix(120) {
@@ -1172,7 +1172,7 @@ import SwiftUI
                     anchor = .leading
                     lblPt = CGPoint(x: center.x + ca * (radius - 7.5), y: center.y + sa * (radius - 7.5))
                 }
-                ctx.draw(Text("\(bp)").font(.system(size: 7.5 * min(1.2, fontScale), design: .monospaced)).foregroundColor(.secondary),
+                ctx.draw(Text("\(bp)").font(.system(size: 9.5 * min(1.15, fontScale), design: .monospaced)).foregroundColor(.secondary),
                          at: lblPt, anchor: anchor)
             }
 
@@ -1226,7 +1226,7 @@ import SwiftUI
                     ctx.fill(Path(roundedRect: pill, cornerRadius: 3.5), with: .color(item.color.opacity(0.18)))
                     ctx.stroke(Path(roundedRect: pill, cornerRadius: 3.5), with: .color(item.color), lineWidth: 1.0)
                 }
-                ctx.draw(Text(clipped).font(.system(size: 8.5 * fontScale, weight: isSel ? .bold : .semibold)).foregroundColor(item.color),
+                ctx.draw(Text(clipped).font(.system(size: 10.0 * fontScale, weight: isSel ? .bold : .semibold)).foregroundColor(item.color),
                          at: CGPoint(x: rightLabelX + (isSel ? 2.0 : 0.0), y: item.finalY), anchor: .leading)
             }
             for item in leftCallouts {
@@ -1240,12 +1240,12 @@ import SwiftUI
                 ctx.stroke(leader, with: .color(item.color.opacity(isSel ? 0.95 : 0.55)), lineWidth: isSel ? 1.8 : 0.9)
                 let clipped = item.label.count > maxLeftChars ? String(item.label.prefix(max(4, maxLeftChars - 1))) + "…" : item.label
                 if isSel {
-                    let estW = CGFloat(clipped.count) * 5.6 * fontScale + 10.0
-                    let pill = CGRect(x: leftLabelX - estW + 3.0, y: item.finalY - 6.5 * fontScale, width: estW, height: 13.0 * fontScale)
+                    let estW = CGFloat(clipped.count) * 6.2 * fontScale + 10.0
+                    let pill = CGRect(x: leftLabelX - estW + 3.0, y: item.finalY - 7.0 * fontScale, width: estW, height: 14.0 * fontScale)
                     ctx.fill(Path(roundedRect: pill, cornerRadius: 3.5), with: .color(item.color.opacity(0.18)))
                     ctx.stroke(Path(roundedRect: pill, cornerRadius: 3.5), with: .color(item.color), lineWidth: 1.0)
                 }
-                ctx.draw(Text(clipped).font(.system(size: 8.5 * fontScale, weight: isSel ? .bold : .semibold)).foregroundColor(item.color),
+                ctx.draw(Text(clipped).font(.system(size: 10.0 * fontScale, weight: isSel ? .bold : .semibold)).foregroundColor(item.color),
                          at: CGPoint(x: leftLabelX - (isSel ? 2.0 : 0.0), y: item.finalY), anchor: .trailing)
             }
 

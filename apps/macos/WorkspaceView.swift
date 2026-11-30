@@ -43,11 +43,21 @@ import SwiftUI
                 }
                 Text(c.status)
                     .font(.caption)
+                    .foregroundStyle(c.lastError.isEmpty ? Color.primary : Color.red)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .textSelection(.enabled)
                     .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
                     .layoutPriority(0)
+                if !c.lastError.isEmpty {
+                    Button {
+                        c.lastError = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(c.t("清除错误提示", "Dismiss error"))
+                }
                 ViewThatFits(in: .horizontal) {
                     Text(c.t("⌘K 检索 · ⌘1 工作台 · ⌘, 设置 · ⌘/ 快捷键", "⌘K Search · ⌘1 Studio · ⌘, Settings · ⌘/ Shortcuts"))
                         .font(.caption2)

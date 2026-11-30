@@ -15,7 +15,10 @@ mkdir -p "$support"
 stage=$(mktemp -d "${dest:h}/.openmollab-bundle.XXXXXX")
 trap '[[ ! -d "$stage" ]] || rm -rf -- "$stage"' EXIT
 bundle="$stage/OpenMolLab.app"
-mkdir -p "$bundle/Contents/MacOS"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+if [[ -f "$script/AppIcon.icns" ]]; then
+  cp -f "$script/AppIcon.icns" "$bundle/Contents/Resources/AppIcon.icns"
+fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export CLANG_MODULE_CACHE_PATH="$stage/clang-cache"
 xcrun swiftc -module-cache-path "$stage/swift-cache" -swift-version 5 -O "$script/Localization.swift" "$script/Support.swift" "$script/ClientStates.swift" "$script/Client.swift" "$script/VectorExporter.swift" "$script/DesignStudioVisuals.swift" "$script/WorkspaceToolsView.swift" "$script/WorkspaceView.swift" "$script/main.swift" "$script/SequenceViewer.swift" "$script/PlasmidMapView.swift" "$script/SequenceOverlaysView.swift" "$script/Measurements.swift" "$script/AIExport.swift" "$script/ProjectExchange.swift" "$script/Advanced.swift" "$script/PluginWorkbench.swift" "$script/Conversion.swift" "$script/DesignStudio.swift" "$script/DesignStudioTabs.swift" "$script/PrimerWorkflowsVisuals.swift" "$script/PrimerWorkflowsView.swift" "$script/M6ToolsView.swift" "$script/M7ToolsView.swift" "$script/M8ToolsView.swift" "$script/PipelinesView.swift" "$script/ExperimentPlansView.swift" "$script/EnvironmentSettingsView.swift" -o "$bundle/Contents/MacOS/OpenMolLab"
@@ -45,6 +48,7 @@ import pathlib, plistlib, sys
 bundle, launch, embed = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 metadata = {"CFBundleIdentifier":"org.openmollab.desktop","CFBundleExecutable":"OpenMolLab",
     "CFBundleDisplayName":"OpenMolLab","CFBundleName":"OpenMolLab","CFBundlePackageType":"APPL",
+    "CFBundleIconFile":"AppIcon",
     "CFBundleShortVersionString":"0.13.1","CFBundleVersion":"18",
     "OpenMolLabWorkspace":".local/share/openmollab-dev-0.13","NSHighResolutionCapable":True}
 if embed == "1":

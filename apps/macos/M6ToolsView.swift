@@ -120,7 +120,7 @@ import SwiftUI
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(badgeColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                     .foregroundStyle(badgeColor)
-                Text(c.t("validation: untested（仅计算比对，不自动代替实验签发）", "validation: untested (computational comparison only; not experimental sign-off)"))
+                Text(c.t("计算预测 · 未经湿实验验证（仅计算比对，不自动代替实验签发）", "validation: untested (computational comparison only; not experimental sign-off)"))
                     .font(.callout).foregroundStyle(.secondary)
             }
             wpMetricsBlock
@@ -241,9 +241,13 @@ import SwiftUI
                     )).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(c.t("关闭", "Close")) { m.showWholePlasmid = false }.keyboardShortcut(.cancelAction)
+                Button(c.t("关闭", "Close")) {
+                    m.showWholePlasmid = false
+                    m.showMeasurementsWholePlasmid = false
+                }.keyboardShortcut(.cancelAction)
             }
             Divider()
+            InlineErrorBanner(c: c)
             HStack(spacing: 8) {
                 Button(c.t("选择 .fasta / .fastq 文件…", "Choose .fasta / .fastq…")) {
                     do { try c.chooseWholePlasmidConsensusFile(wp) }

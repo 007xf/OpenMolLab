@@ -1278,3 +1278,91 @@ def test_real_paper_regressions_nonstandard_rdml_zip_xml_workflow_and_viral_ss_r
     assert rna_guide_input.guide_sequence == "AACCAGTTGCAGGCGCCCCA"
 
 
+# ---------------------------------------------------------------------------
+# Lifecycle & CLI Help Regressions: --help formatting + orphan sidecar watchdog
+# ---------------------------------------------------------------------------
+
+def test_cli_help_formats_cleanly_for_root_and_all_subcommands():
+    import subprocess
+    import sys
+
+    root_help = subprocess.run(
+        [sys.executable, "-m", "openmollab.cli", "--help"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert root_help.returncode == 0, root_help.stderr
+    assert "ivt-mrna-qc" in root_help.stdout
+
+    # Also verify every registered subparser formats help without unescaped '%' format crashes.
+    import argparse
+
+    from openmollab import conversion_cli, design_cli, local_cli, terminal_workflow
+
+    parser = argparse.ArgumentParser(prog="openmollab")
+    sub = parser.add_subparsers(dest="command", required=True)
+    local_cli.add_commands(sub)
+    conversion_cli.add_commands(sub)
+    terminal_workflow.options(sub)
+    design_cli.add_commands(sub)
+    assert len(sub.choices) >= 75
+    assert parser.format_help()
+    for name, subparser in sub.choices.items():
+        rendered = subparser.format_help()
+        assert name in rendered
+
+
+def test_serve_parent_watchdog_exits_on_stdin_eof_and_reports_workspace_lock(tmp_path):
+    import subprocess
+    import sys
+    import time
+
+    ws = tmp_path / "watchdog_ws"
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "openmollab.cli", "--data-dir", str(ws), "serve", "--port", "0", "--watch-stdin"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert proc.stderr is not None
+        ready_line = ""
+        deadline = time.monotonic() + 15.0
+        while time.monotonic() < deadline:
+            line = proc.stderr.readline()
+            if "OpenMolLab ready at http://127.0.0.1:" in line:
+                ready_line = line
+                break
+            if proc.poll() is not None:
+                break
+        assert ready_line, f"Server failed to become ready (rc={proc.poll()})"
+
+        # A second serve instance on the same workspace must exit cleanly with rc=2 and WORKSPACE_LOCKED
+        dup = subprocess.run(
+            [sys.executable, "-m", "openmollab.cli", "--data-dir", str(ws), "serve", "--port", "0"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert dup.returncode == 2 and "WORKSPACE_LOCKED" in dup.stderr
+
+        # Simulate parent GUI force-quit (SIGKILL): OS closes stdin write end -> sidecar must self-exit cleanly
+        assert proc.stdin is not None
+        proc.stdin.close()
+        rc = proc.wait(timeout=6.0)
+        assert rc == 0
+
+        # Lock and session files must be released cleanly immediately after watchdog exit
+        assert not (ws / "session-token").exists()
+        assert not (ws / "session-endpoint.json").exists()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5.0)
+
+
+

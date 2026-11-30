@@ -2,20 +2,95 @@ import argparse
 import json
 import os
 import secrets
+import select
 import signal
 import socket
 import sqlite3
 import sys
+import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
 import uvicorn
 from filelock import FileLock
+from filelock import Timeout as FileLockTimeout
 
 from . import __version__, crispr, engines, local_cli, msa, references, thermo
 from .app import create_app
 from .backup import transfer
 from .storage import ApiError, Store
+
+
+def _parent_is_alive(parent_pid: int) -> bool:
+    if parent_pid <= 1:
+        return False
+    if os.getppid() == 1:
+        return False
+    try:
+        os.kill(parent_pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def _start_parent_watchdog(
+    server: uvicorn.Server,
+    *,
+    parent_pid: int | None,
+    watch_stdin: bool,
+) -> threading.Event | None:
+    """Exit the sidecar promptly if its parent GUI app dies (even via SIGKILL/force-quit)."""
+    if not watch_stdin and parent_pid is None:
+        return None
+    stop_event = threading.Event()
+    stdin_fd: int | None = None
+    if watch_stdin:
+        try:
+            stdin_fd = sys.stdin.fileno()
+        except (OSError, ValueError):
+            stdin_fd = None
+
+    def _trigger_shutdown() -> None:
+        server.should_exit = True
+        try:
+            os.kill(os.getpid(), signal.SIGTERM)
+        except OSError:
+            pass
+        # Failsafe if Uvicorn stalls before releasing locks
+        deadline = time.monotonic() + 3.0
+        while not stop_event.is_set() and time.monotonic() < deadline:
+            stop_event.wait(0.1)
+        if not stop_event.is_set():
+            os._exit(0)
+
+    def _monitor() -> None:
+        while not stop_event.is_set():
+            if parent_pid is not None and not _parent_is_alive(parent_pid):
+                _trigger_shutdown()
+                return
+            if stdin_fd is not None:
+                try:
+                    readable, _, errored = select.select([stdin_fd], [], [stdin_fd], 0.25)
+                    if errored:
+                        _trigger_shutdown()
+                        return
+                    if readable:
+                        chunk = os.read(stdin_fd, 64)
+                        if not chunk:  # EOF: parent closed write end or died (SIGKILL)
+                            _trigger_shutdown()
+                            return
+                except OSError:
+                    _trigger_shutdown()
+                    return
+            else:
+                stop_event.wait(0.25)
+
+    thread = threading.Thread(target=_monitor, name="openmollab-parent-watchdog", daemon=True)
+    thread.start()
+    return stop_event
 
 
 class ReadyServer(uvicorn.Server):
@@ -57,6 +132,8 @@ def main():
     serve = sub.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--origin", action="append", default=[])
+    serve.add_argument("--parent-pid", type=int, default=None, help=argparse.SUPPRESS)
+    serve.add_argument("--watch-stdin", action="store_true", help=argparse.SUPPRESS)
     for name in ("doctor", "migrate", "schema"):
         sub.add_parser(name).add_argument("--json", action="store_true")
     for name in ("backup", "restore"):
@@ -78,27 +155,45 @@ def main():
             return
         if args.command == "serve":
             root.mkdir(parents=True, exist_ok=True, mode=0o700)
-            with FileLock(str(root / ".launcher.lock"), timeout=0):
-                token = secrets.token_urlsafe(32)
-                path = root / "session-token"
-                endpoint = root / "session-endpoint.json"
-                tmp = root / (".session-" + secrets.token_hex(8))
-                try:
-                    config = uvicorn.Config(create_app(root, token, origins=tuple(args.origin)), host="127.0.0.1",
-                                            port=args.port, access_log=False, server_header=False)
-                    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-                        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                        listener.bind(("127.0.0.1", args.port))
-                        for dest, value in ((path, token + "\n"),
-                                            (endpoint, json.dumps({"port": listener.getsockname()[1]}) + "\n")):
-                            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
-                                handle.write(value)
-                            tmp.replace(dest)
-                        ReadyServer(config).run(sockets=[listener])
-                finally:
-                    tmp.unlink(missing_ok=True)
-                    path.unlink(missing_ok=True)
-                    endpoint.unlink(missing_ok=True)
+            try:
+                lock_ctx = FileLock(str(root / ".launcher.lock"), timeout=0)
+                with lock_ctx:
+                    token = secrets.token_urlsafe(32)
+                    path = root / "session-token"
+                    endpoint = root / "session-endpoint.json"
+                    tmp = root / (".session-" + secrets.token_hex(8))
+                    watchdog_stop: threading.Event | None = None
+                    try:
+                        config = uvicorn.Config(create_app(root, token, origins=tuple(args.origin)), host="127.0.0.1",
+                                                port=args.port, access_log=False, server_header=False)
+                        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                            listener.bind(("127.0.0.1", args.port))
+                            for dest, value in ((path, token + "\n"),
+                                                (endpoint, json.dumps({"port": listener.getsockname()[1]}) + "\n")):
+                                with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+                                    handle.write(value)
+                                tmp.replace(dest)
+                            server = ReadyServer(config)
+                            watchdog_stop = _start_parent_watchdog(
+                                server,
+                                parent_pid=args.parent_pid,
+                                watch_stdin=args.watch_stdin,
+                            )
+                            server.run(sockets=[listener])
+                    finally:
+                        if watchdog_stop is not None:
+                            watchdog_stop.set()
+                        tmp.unlink(missing_ok=True)
+                        path.unlink(missing_ok=True)
+                        endpoint.unlink(missing_ok=True)
+            except FileLockTimeout:
+                print(
+                    "OpenMolLab: WORKSPACE_LOCKED: Another OpenMolLab instance is already using this workspace.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                raise SystemExit(2) from None
             return
         if args.command == "doctor":
             result = doctor(root)

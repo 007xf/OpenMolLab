@@ -1,6 +1,6 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 47/47 独立黑盒验收 + 307/307 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
 
 ## 产品目标
 
@@ -83,16 +83,17 @@ rm -rf "$qa"
   - `ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/openmollab-ai`：**0 错误**；
   - `mypy openmollab`（全部 **69** 个 Python 源码文件）：**0 错误、0 `# type: ignore`**；
   - Swift 5 `xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors`（全部 **28** 个 Swift 文件，~21.1k 行，冷缓存）：**0 告警、0 错误**；
-  - 完整 `pytest -q`（含 14 项架构契约守卫 + `test_qa_f01_f21_regressions.py`［F01–F21 与真实论文 RP-01～RP-05 回归守卫］+ `test_r5_baseline.py` + `test_optional_engines.py` + `test_experiment_plans.py` + `test_m3_extensions.py` + `test_pipelines.py` + `test_m5_distribution.py` + 真实 `Primer3 2.6.1`、`BLAST+ 2.17.0+`、`MAFFT v7.526`、`cryptography 46.0.7`）：**307/307 全部通过**（0 失败、0 跳过）；
-  - `tools/build-source-archive.py`：**203 源文件归档完整性 PASS**；`openapi.json`：**155 条路径与在线应用字节级一致**；
+  - 完整 `pytest -q`（含 14 项架构契约守卫 + `test_qa_f01_f21_regressions.py`［F01–F21、真实论文 RP-01～RP-05 及 CLI `--help`/父进程看门狗/工作区锁回归守卫］+ `test_r5_baseline.py` + `test_optional_engines.py` + `test_experiment_plans.py` + `test_m3_extensions.py` + `test_pipelines.py` + `test_m5_distribution.py` + 真实 `Primer3 2.6.1`、`BLAST+ 2.17.0+`、`MAFFT v7.526`、`cryptography 46.0.7`）：**309/309 全部通过**（0 失败、0 跳过）；
+  - `tools/build-source-archive.py`：**204 源文件（含原生 `apps/macos/AppIcon.icns`）归档完整性 PASS**；`openapi.json`：**155 条路径与在线应用字节级一致**；
 - **多场景 QA 21 项缺陷闭环（F01–F21，`ab8b0d3`）与真实论文复现修复（RP-01～RP-05，`4a4eae1`）**：
   - **数据准确性与边界**：修复 Sanger 省略目标坐标假阳性（F01）、RDML 多内参 `reference_assays` 静默回退单内参（F02）、预置演示载体显式 `synthetic_demo_backbone`/`is_canonical_reference` 溯源与门控（F03）、`plan from-pipeline` / `save_pipeline_as_plan` qPCR 多传字段与孔板 CSV 缺失（F09/F10）、Golden Gate 内部 Type IIS 位点机器可读 `execution_readiness` 与 `strict_gate`（F15）、GFF3 环状与跨原点特征往返（F16）、真实胶图缺失预期条带判定（F17）；
   - **幂等性、原始件保留与多模态防护**：失败前预检防半写入与重复运行幂等（F04/F06/F08）、Sanger+全质粒联合验证/冻结报告/方案 ZIP 导出（F13/F14）、原始仪器文件保留为 `/artifacts/source`（F18）、RDML 原始扩增荧光 `adp` SDM 自动估算 Cq（F19）、非 qPCR 模态拦截如 Tabula Muris FACS（F20/F21）；
   - **真实论文兼容补强（RP-01～RP-05）**：兼容期刊非标准单 XML RDML ZIP 成员名、原始 RDML `.zip`/`.xml` 直入 `workflow`、NCBI 病毒 `ss-RNA` GenBank 按 cDNA `T` 导入并告警、CRISPR Sanger 反卷积兼容 RNA `U` 记法 sgRNA、修正超大 `.omlp` 回退命令提示为 `hot-backup --run`；
-- **macOS 原生交互与性能优化（`88a3bb3`–`fbc7cc3`）**：
+- **macOS 原生交互、生命周期稳定性与性能优化（`88a3bb3`–本轮终验）**：
   - 环状质粒图谱 AppKit 拖拽/双指平移与 120 fps Metal 缩放缓存；线性图谱箭头轨道与折线引出标签解耦；
   - 双链序列视图 `DoubleStrandSeqCache` + `FastSeqCodec` 字节查表翻译 + $O(1)$ 选区高亮 + `Equatable` 行视图 + 静态背景，消除长序列滚动卡顿；
   - 全应用 22 弹窗/工作台统一字号、顶部对齐、防跳行工具栏、`Pipelines` 双栏分屏、外置原始 JSON 折叠栏、常规尺寸按钮统一（清零 `.controlSize(.mini)`）；
+  - **生命周期与界面一致性加固**：内置 macOS 原生 `apps/macos/AppIcon.icns`；Python 本地服务新增 `--parent-pid` + `--watch-stdin` 父进程死亡看门狗（App 遭遇 `kill -9` 强退后 ~0.8 s 自动优雅退出并释放工作区锁）、`filelock.Timeout` 独立退出码 2（`WORKSPACE_LOCKED`）、App 退出 2.5 s 有界超时防卡死；解除全质粒核验弹窗双绑定（`showMeasurementsWholePlasmid`）；新增共享 `InlineErrorBanner`（设计工作台/实验记录/Sanger 拼接/全质粒核验）与忙碌状态非静默点击反馈；修复 `ivt-mrna-qc` 帮助文案未转义 `U%%` 导致的 `--help` 崩溃；补全浅色/深色模式对比度（虚拟凝胶/热图/选区底色）与中文界面残余英文词条。
 - **独立黑盒验收与真实论文端到端复现**：
   - 黑盒验收套件（`acceptance/run_all.py` + `acceptance/REPORT.md`）：**47/47 全部通过**；
   - 真实论文 9 套件端到端复现（10 篇公开论文：Untergasser 2021 LinRegPCR、Pfaffl 2001、Vandesompele 2002、pUC19 `L09137.2` + pEGFP-N1 `U55762.1`、Davies 2002 BRAF V600E + Biopython ABI 3730、Bourdon 2005 TP53 α/β、Wu 2020 SARS-CoV-2 `NC_045512.2`、Herman 1996 CDKN2A、Tabula Muris 2018、Conant 2022 Synthego ICE `.ab1` + Pryor 2020）：**41/41 全部通过（0 失败、0 告警）**，报告与结构化证据归档于 `acceptance/01 OpenMolLab 0.13.1 端到端验收/08–10`；

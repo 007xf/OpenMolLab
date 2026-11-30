@@ -222,7 +222,7 @@ struct ManualPrimerSnapshot: Equatable {
                     start: Int(w.manualStart) ?? 0,
                     length: Int(w.manualLength) ?? 20,
                     strand: w.manualCoupledMode ? 1 : w.manualStrand,
-                    sideBadge: w.manualCoupledMode ? "FWD +" : "",
+                    sideBadge: w.manualCoupledMode ? c.t("正向 F+", "FWD +") : "",
                     scoreVal: scoreVal,
                     primerObj: primer,
                     onNudge: { dStart, dLen in nudgeManual(dStart: dStart, dLen: dLen) },
@@ -237,7 +237,7 @@ struct ManualPrimerSnapshot: Equatable {
                         start: Int(w.partnerStart) ?? 320,
                         length: Int(w.partnerLength) ?? 20,
                         strand: -1,
-                        sideBadge: "REV −",
+                        sideBadge: c.t("反向 R−", "REV −"),
                         scoreVal: revScoreVal,
                         primerObj: revPrimer,
                         onNudge: { dStart, dLen in nudgePartner(dStart: dStart, dLen: dLen) },
@@ -1348,7 +1348,7 @@ struct ManualPrimerSnapshot: Equatable {
             }
             .padding(.horizontal, 6).padding(.vertical, 4)
         }
-        .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 5))
+        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5))
         .overlay(RoundedRectangle(cornerRadius: 5).stroke(accent.opacity(0.25), lineWidth: 0.8))
     }
 
@@ -1356,9 +1356,9 @@ struct ManualPrimerSnapshot: Equatable {
         let colBg: Color = cell.in3pAnchor ? accent.opacity(0.24) : (cell.inPrimer ? accent.opacity(0.11) : Color.clear)
         return VStack(spacing: 1) {
             Text(cell.coord % 10 == 0 ? "\(cell.coord)" : "")
-                .font(.system(size: 8.5, design: .monospaced))
+                .font(.system(size: 9.5, design: .monospaced))
                 .foregroundStyle(.secondary)
-                .frame(height: 11)
+                .frame(height: 12)
                 .fixedSize(horizontal: true, vertical: false)
             Group {
                 if strand >= 0 && cell.inPrimer {
@@ -1624,19 +1624,19 @@ struct ManualPrimerSnapshot: Equatable {
         let hdDg = hd["delta_g_kcal_mol"] as? Double ?? 0
         Text(c.t("二级结构碱基配对图", "Secondary Structure Pairing")).font(.callout.bold())
         structMiniCard(
-            title: c.t("发夹 Hairpin", "Hairpin") + String(format: " · ΔG %.2f kcal/mol", hpDg),
+            title: c.t("发夹", "Hairpin") + String(format: " · ΔG %.2f kcal/mol", hpDg),
             ascii: str(hp, "structure"),
             warn: hpDg <= -2.5
         )
         structMiniCard(
-            title: c.t("同二聚体 Homodimer", "Homodimer") + String(format: " · ΔG %.2f kcal/mol", hdDg),
+            title: c.t("同二聚体", "Homodimer") + String(format: " · ΔG %.2f kcal/mol", hdDg),
             ascii: str(hd, "structure"),
             warn: hdDg <= -5.5
         )
         if let het {
             let hetDg = het["delta_g_kcal_mol"] as? Double ?? 0
             structMiniCard(
-                title: c.t("对侧异二聚体 Heterodimer", "Partner Heterodimer") + String(format: " · ΔG %.2f kcal/mol", hetDg),
+                title: c.t("对侧异二聚体", "Partner Heterodimer") + String(format: " · ΔG %.2f kcal/mol", hetDg),
                 ascii: str(het, "structure"),
                 warn: hetDg <= -5.5
             )
@@ -1653,7 +1653,7 @@ struct ManualPrimerSnapshot: Equatable {
                     .padding(5)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 4))
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 4))
         }
         .padding(5).background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
     }

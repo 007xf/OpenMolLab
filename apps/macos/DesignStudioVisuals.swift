@@ -165,9 +165,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                             let hpDg = hp["delta_g_kcal_mol"] as? Double ?? 0
                             let hdDg = hd["delta_g_kcal_mol"] as? Double ?? 0
                             let shift = o["buffer_tm_shift_c"] as? Double ?? 0
+                            let sideTitle: String = side == "forward"
+                                ? c.t("正向引物 F", "FORWARD")
+                                : (side == "reverse" ? c.t("反向引物 R", "REVERSE") : c.t("内探针 P", "PROBE"))
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text(side.uppercased()).font(.callout.bold())
+                                    Text(sideTitle).font(.callout.bold())
                                         .padding(.horizontal, 7).padding(.vertical, 2)
                                         .background(Color.blue.opacity(0.15), in: Capsule())
                                     Text("5'-\(str(o, "sequence"))-3'").font(.system(.body, design: .monospaced).bold()).textSelection(.enabled)
@@ -181,18 +184,19 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     Text(c.t("Tm \(fmtD(o["tm_c"]))°C（标准 \(fmtD(o["standard_tm_c"]))°C，偏移 \(String(format: "%+.1f", shift))°C）",
                                              "Tm \(fmtD(o["tm_c"]))°C (Std \(fmtD(o["standard_tm_c"]))°C, shift \(String(format: "%+.1f", shift))°C)"))
                                         .font(.callout)
-                                    Text("Len \(num(o, "length_bp")) nt · GC \(fmtD(o["gc_percent"], "%.1f"))% · MW \(fmtD(o["molecular_weight_da"], "%.0f")) Da")
+                                    Text(c.t("长度 \(num(o, "length_bp")) nt · GC \(fmtD(o["gc_percent"], "%.1f"))% · 分子量 \(fmtD(o["molecular_weight_da"], "%.0f")) Da",
+                                             "Len \(num(o, "length_bp")) nt · GC \(fmtD(o["gc_percent"], "%.1f"))% · MW \(fmtD(o["molecular_weight_da"], "%.0f")) Da"))
                                         .font(.callout).foregroundStyle(.secondary)
                                 }
                                 HStack(alignment: .top, spacing: 10) {
                                     asciiStructBox(
-                                        title: c.t("发夹 Hairpin · ΔG \(fmtD(hp["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(hp["tm_c"], c.lang))",
+                                        title: c.t("发夹 · ΔG \(fmtD(hp["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(hp["tm_c"], c.lang))",
                                                    "Hairpin · ΔG \(fmtD(hp["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(hp["tm_c"], c.lang))"),
                                         ascii: str(hp, "structure"),
                                         warn: hpDg <= -3.0
                                     )
                                     asciiStructBox(
-                                        title: c.t("同二聚体 Homodimer · ΔG \(fmtD(hd["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(hd["tm_c"], c.lang))",
+                                        title: c.t("同二聚体 · ΔG \(fmtD(hd["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(hd["tm_c"], c.lang))",
                                                    "Homodimer · ΔG \(fmtD(hd["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(hd["tm_c"], c.lang))"),
                                         ascii: str(hd, "structure"),
                                         warn: hdDg <= -6.0
@@ -206,7 +210,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
                     if let h = hetero, !str(h, "structure").isEmpty {
                         asciiStructBox(
-                            title: c.t("正反向异二聚体碱基配对（Heterodimer · ΔG \(fmtD(h["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(h["tm_c"], c.lang))）",
+                            title: c.t("正反向异二聚体碱基配对 · ΔG \(fmtD(h["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(h["tm_c"], c.lang))",
                                        "Forward–Reverse Heterodimer Pairing (ΔG \(fmtD(h["delta_g_kcal_mol"])) kcal/mol · Tm \(fmtDimerTm(h["tm_c"], c.lang)))"),
                             ascii: str(h, "structure"),
                             warn: (h["delta_g_kcal_mol"] as? Double ?? 0) <= -6.0
@@ -283,7 +287,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Color.black.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 4))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -374,7 +378,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     let y = py(tick)
                                     var g = Path(); g.move(to: CGPoint(x: padL, y: y)); g.addLine(to: CGPoint(x: padL + w, y: y))
                                     ctx.stroke(g, with: .color(.secondary.opacity(0.25)), lineWidth: 0.7)
-                                    ctx.draw(Text("\(Int(tick))%").font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary),
+                                    ctx.draw(Text("\(Int(tick))%").font(.system(size: 11, design: .monospaced)).foregroundColor(.secondary),
                                              at: CGPoint(x: 18, y: y))
                                 }
 
@@ -733,10 +737,10 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
     private func dgColor(_ dg: Double?) -> Color {
         guard let v = dg else { return Color.secondary.opacity(0.15) }
-        if v <= -8.0 { return Color.red.opacity(0.82) }
-        if v <= -6.0 { return Color.orange.opacity(0.78) }
-        if v <= -4.0 { return Color.yellow.opacity(0.62) }
-        return Color.green.opacity(0.42)
+        if v <= -8.0 { return Color.red.opacity(0.68) }
+        if v <= -6.0 { return Color.orange.opacity(0.58) }
+        if v <= -4.0 { return Color(red: 0.88, green: 0.66, blue: 0.10).opacity(0.42) }
+        return Color.green.opacity(0.32)
     }
 
     private func buildDimerMatrix(_ interactions: [Object]) -> (keys: [String], matrix: [String: Double]) {

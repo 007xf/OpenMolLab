@@ -223,7 +223,9 @@ enum StudioTab: String, CaseIterable, Identifiable {
                     .fixedSize(horizontal: true, vertical: false)
             }
             ScrollablePillTabBar(items: StudioTab.allCases, selection: $s.tab) { $0.title(c.lang) }
+                .onChange(of: s.tab) { _, _ in c.lastError = "" }
             Divider()
+            InlineErrorBanner(c: c)
             Group {
                 switch s.tab {
                 case .thermoPCR: thermoTab
@@ -243,7 +245,12 @@ enum StudioTab: String, CaseIterable, Identifiable {
             Divider()
             HStack {
                 if c.busy { ProgressView().controlSize(.small) }
-                Text(c.status).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                Text(c.status)
+                    .font(.callout)
+                    .foregroundStyle(c.lastError.isEmpty ? Color.secondary : Color.red)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .textSelection(.enabled)
                 Spacer()
             }
             .frame(minHeight: 20)
@@ -617,11 +624,11 @@ struct VirtualGelView: View {
                 let frac = (maxLog - v) / (maxLog - minLog)
                 return 22 + CGFloat(frac) * (size.height - 32)
             }
-            ctx.draw(Text("bp").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.75)),
+            ctx.draw(Text("bp").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.80)),
                      at: CGPoint(x: 18, y: 11))
-            ctx.draw(Text("M").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.85)),
+            ctx.draw(Text("M").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.88)),
                      at: CGPoint(x: 54, y: 11))
-            ctx.draw(Text("Digest").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.cyan),
+            ctx.draw(Text(lang == .en ? "Digest" : "酶切").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(.cyan),
                      at: CGPoint(x: 100, y: 11))
 
             var lastLadY: CGFloat = -100
@@ -632,7 +639,7 @@ struct VirtualGelView: View {
                 ctx.stroke(p, with: .color(.white.opacity(bp == 3000 || bp == 1000 ? 0.85 : 0.45)), lineWidth: bp == 3000 || bp == 1000 ? 2.0 : 1.4)
                 if [10000, 3000, 1000, 500, 100].contains(bp) && (y - lastLadY >= 13) {
                     let lbl = bp >= 1000 ? "\(bp / 1000)k" : "\(bp)"
-                    ctx.draw(Text(lbl).font(.system(size: 9.5, design: .monospaced)).foregroundColor(.white.opacity(0.78)),
+                    ctx.draw(Text(lbl).font(.system(size: 10.5, design: .monospaced)).foregroundColor(.white.opacity(0.82)),
                              at: CGPoint(x: 36, y: y), anchor: .trailing)
                     lastLadY = y
                 }
@@ -645,7 +652,7 @@ struct VirtualGelView: View {
                 p.move(to: CGPoint(x: 80, y: y)); p.addLine(to: CGPoint(x: 118, y: y))
                 ctx.stroke(p, with: .color(.cyan), lineWidth: 2.5)
                 let lblY = min(size.height - 9, max(lastSampleY + 13, y))
-                ctx.draw(Text("\(bp)").font(.system(size: 9.5, weight: .semibold, design: .monospaced)).foregroundColor(.cyan),
+                ctx.draw(Text("\(bp)").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(.cyan),
                          at: CGPoint(x: 122, y: lblY), anchor: .leading)
                 lastSampleY = lblY
             }
@@ -669,9 +676,10 @@ struct VirtualSDSPageView: View {
                 let frac = (maxLog - v) / (maxLog - minLog)
                 return 20 + CGFloat(frac) * (size.height - 30)
             }
-            ctx.draw(Text("kDa").font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundColor(.secondary),
+            let labelInk = Color(red: 0.22, green: 0.28, blue: 0.42)
+            ctx.draw(Text("kDa").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(labelInk),
                      at: CGPoint(x: 18, y: 10))
-            ctx.draw(Text("SDS-PAGE").font(.system(size: 9.5, weight: .bold)).foregroundColor(.indigo),
+            ctx.draw(Text("SDS-PAGE").font(.system(size: 10.5, weight: .bold)).foregroundColor(Color(red: 0.18, green: 0.24, blue: 0.62)),
                      at: CGPoint(x: size.width * 0.68, y: 10))
             for kda in ladder {
                 let y = yPos(kda)
@@ -680,7 +688,7 @@ struct VirtualSDSPageView: View {
                 let isRef = (kda == 75 || kda == 25)
                 ctx.stroke(lp, with: .color(isRef ? .pink.opacity(0.85) : .indigo.opacity(0.55)), lineWidth: isRef ? 2.2 : 1.5)
                 if [250, 100, 50, 25, 10].contains(Int(kda)) {
-                    ctx.draw(Text("\(Int(kda))").font(.system(size: 9.5, design: .monospaced)).foregroundColor(.secondary),
+                    ctx.draw(Text("\(Int(kda))").font(.system(size: 10.5, design: .monospaced)).foregroundColor(labelInk),
                              at: CGPoint(x: 30, y: y), anchor: .trailing)
                 }
             }

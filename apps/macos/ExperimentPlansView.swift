@@ -362,7 +362,7 @@ extension Client {
                 .textSelection(.enabled)
             }
             Spacer()
-            Text("validation: untested")
+            Text(c.t("计算预测 · 未经湿实验验证", "validation: untested"))
                 .font(.system(.subheadline, design: .monospaced))
                 .padding(.horizontal, 8).padding(.vertical, 2.5)
                 .background(Color.orange.opacity(0.16), in: Capsule())

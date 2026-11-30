@@ -136,6 +136,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var showSangerAssembly = false
     @Published var showCrisprEdit = false
     @Published var showWholePlasmid = false
+    @Published var showMeasurementsWholePlasmid = false
     @Published var showAI = false
 
     @Published var measurementChoice = Measurement.sanger

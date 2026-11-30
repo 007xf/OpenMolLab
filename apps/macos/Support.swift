@@ -296,3 +296,31 @@ extension View {
             }
     }
 }
+
+@MainActor struct InlineErrorBanner: View {
+    @ObservedObject var c: Client
+
+    var body: some View {
+        if !c.lastError.isEmpty {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .padding(.top, 1)
+                Text(c.lastError)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                Spacer(minLength: 8)
+                Button(c.t("关闭提示", "Dismiss")) {
+                    c.lastError = ""
+                }
+                .fixedSize()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.red.opacity(0.35), lineWidth: 1))
+        }
+    }
+}

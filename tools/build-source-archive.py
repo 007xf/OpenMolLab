@@ -15,6 +15,7 @@ FILES = (
     "AGENTS.md",
     "CLAUDE.md",
     "apps/macos/README.md",
+    "apps/macos/AppIcon.icns",
     "apps/macos/build.sh",
     "tools/openmollab-local",
     "tools/openmollab-mcp",

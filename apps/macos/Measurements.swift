@@ -263,7 +263,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     .fixedSize(horizontal: true, vertical: false).disabled(c.busy)
                 Button(c.t("Sanger 多读段拼接…", "Sanger Multi-Read…")) { m.showSangerAssembly = true }
                     .fixedSize(horizontal: true, vertical: false).disabled(c.busy || nav.sid.isEmpty || nav.isMRNA)
-                Button(c.t("全质粒长读长核验…", "Whole-Plasmid Verify…")) { m.showWholePlasmid = true }
+                Button(c.t("全质粒长读长核验…", "Whole-Plasmid Verify…")) { m.showMeasurementsWholePlasmid = true }
                     .fixedSize(horizontal: true, vertical: false).disabled(c.busy || nav.sid.isEmpty || nav.isMRNA)
                 Spacer(minLength: 0)
             }
@@ -280,7 +280,8 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Toggle(c.t("关联当前候选", "Link Selected Pair"),isOn:$m.pairChoice).disabled(!m.archiveChoice || d.selection.isEmpty || m.measurementChoice == .melt)
             }
             if c.busy { ProgressView().controlSize(.small) }
-            Text(c.status).font(.callout).textSelection(.enabled)
+            InlineErrorBanner(c: c)
+            Text(c.status).font(.callout).foregroundStyle(c.lastError.isEmpty ? Color.primary : Color.red).textSelection(.enabled)
             Text(c.t(
                 "只分析已有仪器数据，不自动判定实验成功。未勾选归档时，不保存本次输入。",
                 "Analyzes measured instrument data only—never certifies experimental success. Inputs are not saved unless archiving is checked."
@@ -332,7 +333,7 @@ enum Measurement: String, CaseIterable, Identifiable {
             .sheet(isPresented:$m.showAI) { AIExportView(c:c, m:m) }
             .sheet(isPresented:$m.showSangerAssembly) { SangerAssemblyView(c:c, nav:nav, d:d, m:m, s:c.sangerAssemblyState) }
             .sheet(isPresented:$m.showCrisprEdit) { CrisprEditView(c:c, m:m, s:c.crisprEditState) }
-            .sheet(isPresented:$m.showWholePlasmid) { WholePlasmidVerifySheet(c:c, nav:nav, d:d, m:m, wp:c.wholePlasmidState) }
+            .sheet(isPresented:$m.showMeasurementsWholePlasmid) { WholePlasmidVerifySheet(c:c, nav:nav, d:d, m:m, wp:c.wholePlasmidState) }
             .onChange(of:str(m.measurementResult,"source_sha256") + str(m.measurementResult,"input_sha256")) { _,_ in m.traceOffset=0; m.meltWell=0; m.traceHighlightSample=nil; m.selectedQpcrWellID="" }
     }
 
@@ -685,6 +686,7 @@ private struct SignalPlot: View {
                 "自动执行 Mott 质量裁剪、正反向自动定向比对、质量加权一致性拼接、0× / 单向 1× / 双向 ≥2× 覆盖区间统计及 CDS 氨基酸变异效应注释。",
                 "Performs Mott quality trimming, auto-oriented forward/reverse alignment, quality-weighted consensus calling, 0× / 1× / bidirectional ≥2× coverage tracks, and CDS amino-acid consequence annotation."
             )).font(.callout).foregroundStyle(.secondary)
+            InlineErrorBanner(c: c)
 
             HStack(spacing: 10) {
                 Button(c.t("从本机添加多个 .ab1 文件…", "Add Local .ab1 Files…")) {
@@ -867,7 +869,7 @@ private struct SignalPlot: View {
         if status == "undetermined" || cq == nil { return Color.secondary.opacity(0.28) }
         let span = max(1.0, maxCq - minCq)
         let norm = min(1.0, max(0.0, ((cq ?? minCq) - minCq) / span))
-        return Color(red: 0.12 + 0.80 * norm, green: 0.48 + 0.22 * (1.0 - abs(norm - 0.5)), blue: 0.85 * (1.0 - norm))
+        return Color(red: 0.10 + 0.72 * norm, green: 0.38 + 0.16 * (1.0 - abs(norm - 0.5)), blue: 0.76 * (1.0 - norm))
     }
 
     var body: some View {
@@ -900,14 +902,14 @@ private struct SignalPlot: View {
                     HStack(spacing: 2) {
                         Text("").frame(width: 18)
                         ForEach(1...colCount, id: \.self) { col in
-                            Text("\(col)").font(.system(size: fmt == "384" ? 7 : 9, design: .monospaced))
+                            Text("\(col)").font(.system(size: fmt == "384" ? 8.5 : 10.5, design: .monospaced))
                                 .foregroundStyle(.secondary).frame(width: cellSize)
                         }
                     }
                     ForEach(0..<rowCount, id: \.self) { r in
                         let rChar = String(rowLetters[r])
                         HStack(spacing: 2) {
-                            Text(rChar).font(.system(size: fmt == "384" ? 8 : 10, weight: .semibold, design: .monospaced))
+                            Text(rChar).font(.system(size: fmt == "384" ? 9.0 : 11.0, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.secondary).frame(width: 18)
                             ForEach(1...colCount, id: \.self) { col in
                                 let wid = "\(rChar)\(col)"
@@ -929,7 +931,7 @@ private struct SignalPlot: View {
                                                 )
                                             )
                                         if fmt == "96", let v = cqVal {
-                                            Text(String(format: "%.0f", v)).font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(.white)
+                                            Text(String(format: "%.0f", v)).font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.white)
                                         }
                                     }
                                     .frame(width: cellSize, height: cellSize)
@@ -989,7 +991,7 @@ private struct SignalPlot: View {
                 Button(c.t("关闭", "Close")) { m.showCrisprEdit = false }.keyboardShortcut(.cancelAction)
             }
             Text(c.t(
-                "输入野生型对照（WT）与编辑样本的 .ab1 测序文件及 20 nt Guide 序列，离线执行 Mott 裁剪、上游对齐与非负最小二乘（NNLS）反卷积估算 Indel 分布与移码敲除率（validation: untested，建议结合 NGS/单克隆复核）。",
+                "输入野生型对照（WT）与编辑样本的 .ab1 测序文件及 20 nt 引导序列，离线执行 Mott 裁剪、上游对齐与非负最小二乘（NNLS）反卷积估算 Indel 分布与移码敲除率（计算预测·未经湿实验验证，建议结合 NGS/单克隆复核）。",
                 "Select wild-type control and edited .ab1 traces plus the 20-nt guide spacer for offline Mott trimming, upstream alignment, and NNLS indel deconvolution (validation: untested; confirm by NGS or clone sequencing)."
             )).font(.callout).foregroundStyle(.secondary)
 

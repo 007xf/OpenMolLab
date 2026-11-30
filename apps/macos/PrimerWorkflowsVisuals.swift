@@ -166,7 +166,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                             .textSelection(.enabled)
                             .padding(6)
                     }
-                    .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 5))
+                    .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5))
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)

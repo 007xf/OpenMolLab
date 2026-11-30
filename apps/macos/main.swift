@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import SwiftUI
 
@@ -8,6 +9,7 @@ import SwiftUI
     let client = Client()
     var window: NSWindow!
     var service: Process?
+    var serviceStdinPipe: Pipe?
     var received = Data()
     var root: URL!
     var closed = false
@@ -345,6 +347,27 @@ import SwiftUI
         }
     }
 
+    private func stopServiceSync(timeoutSeconds: Double = 2.5) {
+        if let pipe = serviceStdinPipe {
+            try? pipe.fileHandleForWriting.close()
+            serviceStdinPipe = nil
+        }
+        guard let p = service, p.isRunning else { return }
+        let pid = p.processIdentifier
+        p.terminate()
+        let deadline = Date().addingTimeInterval(timeoutSeconds)
+        while p.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        if p.isRunning && pid > 1 {
+            _ = Darwin.kill(pid, SIGKILL)
+            let killDeadline = Date().addingTimeInterval(0.5)
+            while p.isRunning && Date() < killDeadline {
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
+    }
+
     func start() {
         guard let python = appPython(),
               FileManager.default.isExecutableFile(atPath: python) else {
@@ -353,23 +376,49 @@ import SwiftUI
         }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: python)
-        p.arguments = ["-I", "-B", "-m", "openmollab.cli", "--data-dir", root.path, "serve", "--port", "0"]
+        let appPid = String(ProcessInfo.processInfo.processIdentifier)
+        p.arguments = ["-I", "-B", "-m", "openmollab.cli", "--data-dir", root.path,
+                       "serve", "--port", "0", "--parent-pid", appPid, "--watch-stdin"]
         p.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-        let pipe = Pipe(); p.standardError = pipe; p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
+        let errPipe = Pipe()
+        let inPipe = Pipe()
+        p.standardError = errPipe
+        p.standardInput = inPipe
+        p.standardOutput = FileHandle.nullDevice
+        serviceStdinPipe = inPipe
+        errPipe.fileHandleForReading.readabilityHandler = { [weak self] h in
             let data = h.availableData; if data.isEmpty { h.readabilityHandler = nil; return }
             Task { @MainActor [weak self] in self?.load(data) }
         }
-        p.terminationHandler = { [weak self] _ in
+        p.terminationHandler = { [weak self] proc in
+            let code = proc.terminationStatus
+            errPipe.fileHandleForReading.readabilityHandler = nil
+            let trailing = (try? errPipe.fileHandleForReading.readToEnd()) ?? Data()
             Task { @MainActor [weak self] in
-                if self?.closed == false {
-                    self?.fail(tr("本地服务退出。若终端版正使用同一数据目录，请先停止它。",
-                                  "Local service exited unexpectedly. Stop any CLI instance using the same data directory."))
+                guard let self, !self.closed else { return }
+                if !trailing.isEmpty { self.received.append(trailing) }
+                let stderrText = String(decoding: self.received, as: UTF8.self)
+                let isLocked = (code == 2) || stderrText.contains("WORKSPACE_LOCKED") || stderrText.contains("Timeout")
+                if isLocked {
+                    self.fail(tr(
+                        "当前工作区正被另一个 OpenMolLab 实例（桌面版或终端版）占用，请先关闭另一个实例后重新打开。",
+                        "This workspace is already locked by another OpenMolLab instance (Desktop or CLI). Close the other instance and reopen."
+                    ))
+                } else {
+                    let tailLine = stderrText
+                        .split(whereSeparator: \.isNewline)
+                        .last
+                        .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+                    let detail = tailLine.isEmpty ? "" : "\n\n\(tailLine)"
+                    self.fail(tr(
+                        "本地服务意外退出（退出码 \(code)）。请检查工作区权限或重新构建应用。\(detail)",
+                        "Local service exited unexpectedly (exit code \(code)). Check workspace permissions or rebuild the app.\(detail)"
+                    ))
                 }
             }
         }
         do { try p.run(); service = p }
-        catch { fail(tr("不能启动本地服务。", "Failed to start local service.")) }
+        catch { fail(tr("不能启动本地服务：\(error.localizedDescription)", "Failed to start local service: \(error.localizedDescription)")) }
     }
 
     func load(_ data: Data) {
@@ -390,7 +439,7 @@ import SwiftUI
                     try await checkArchiveAfterReopen()
                     print("Native Mac · archived report and measured input persisted after full app restart: PASS")
                     closed = true
-                    if let p = service, p.isRunning { p.terminate(); p.waitUntilExit() }
+                    stopServiceSync(timeoutSeconds: 2.5)
                     exit(0)
                 }
                 if smoke {
@@ -419,7 +468,7 @@ import SwiftUI
                     try await runFreeDesignSmoke()
                     print("SwiftUI macOS native client · authenticated ACTB + free sequence design workflow and report: PASS")
                     closed = true
-                    if let p = service, p.isRunning { p.terminate(); p.waitUntilExit() }
+                    stopServiceSync(timeoutSeconds: 2.5)
                     exit(0)
                 }
             } catch { fail(error.localizedDescription) }
@@ -537,6 +586,12 @@ import SwiftUI
 
     func fail(_ message: String) {
         guard !closed else { return }; closed = true
+        client.status = message
+        client.lastError = message
+        if let pipe = serviceStdinPipe {
+            try? pipe.fileHandleForWriting.close()
+            serviceStdinPipe = nil
+        }
         if let p = service, p.isRunning { p.terminate() }
         if smoke { FileHandle.standardError.write(Data((message + "\n").utf8)); exit(1) }
         let alert = NSAlert(); alert.messageText = "OpenMolLab"; alert.informativeText = message; alert.runModal()
@@ -546,9 +601,27 @@ import SwiftUI
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         closed = true
+        if let pipe = serviceStdinPipe {
+            try? pipe.fileHandleForWriting.close()
+            serviceStdinPipe = nil
+        }
         if let p = service, p.isRunning {
+            let pid = p.processIdentifier
             p.terminate()
-            DispatchQueue.global().async { p.waitUntilExit(); DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: true) } }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let deadline = Date().addingTimeInterval(2.5)
+                while p.isRunning && Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.05)
+                }
+                if p.isRunning && pid > 1 {
+                    _ = Darwin.kill(pid, SIGKILL)
+                    let killDeadline = Date().addingTimeInterval(0.5)
+                    while p.isRunning && Date() < killDeadline {
+                        Thread.sleep(forTimeInterval: 0.02)
+                    }
+                }
+                DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: true) }
+            }
             return .terminateLater
         }
         return .terminateNow
