@@ -376,7 +376,7 @@ enum AIPacket {
                     """
                     p.confirmed = false
                     p.applyResult = [:]
-                }.controlSize(.small)
+                }
                 Spacer()
                 Button(c.t("本地重算预览 (Diff & 指标)", "Compute Local Preview")) { runPreview() }
                     .buttonStyle(.borderedProminent)

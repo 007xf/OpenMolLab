@@ -374,6 +374,267 @@ enum SequenceSearchEngine {
     }
 }
 
+// MARK: - Fast Byte-Level Double-Strand Sequence Cache & Row View
+
+private final class DoubleStrandSeqCache: ObservableObject {
+    private var key: String = ""
+    private(set) var bytes: [UInt8] = []
+
+    func resolve(sid: String, revision: Int, rawSequence: String) -> [UInt8] {
+        let nextKey = "\(sid):\(revision):\(rawSequence.utf8.count)"
+        if nextKey != key {
+            key = nextKey
+            var out = [UInt8]()
+            out.reserveCapacity(rawSequence.utf8.count)
+            for b in rawSequence.utf8 {
+                // Fast ASCII uppercase (a..z -> A..Z)
+                out.append((b >= 97 && b <= 122) ? (b - 32) : b)
+            }
+            bytes = out
+        }
+        return bytes
+    }
+}
+
+private enum FastSeqCodec {
+    // 64-entry standard genetic code indexed by (b0 << 4) | (b1 << 2) | b2 with A=0, C=1, G=2, T/U=3
+    private static let codonAA: [UInt8] = Array(
+        "KNKNTTTTRSRSIIMIQHQHPPPPRRRRLLLLEDEDAAAAGGGGVVVV*Y*YSSSS*CWCLFLF".utf8
+    )
+
+    @inline(__always)
+    static func base2Bit(_ b: UInt8) -> Int {
+        switch b {
+        case 65: return 0 // A
+        case 67: return 1 // C
+        case 71: return 2 // G
+        case 84, 85: return 3 // T, U
+        default: return -1
+        }
+    }
+
+    @inline(__always)
+    static func complementByte(_ b: UInt8) -> UInt8 {
+        switch b {
+        case 65: return 84 // A -> T
+        case 84, 85: return 65 // T/U -> A
+        case 67: return 71 // C -> G
+        case 71: return 67 // G -> C
+        case 82: return 89 // R -> Y
+        case 89: return 82 // Y -> R
+        case 75: return 77 // K -> M
+        case 77: return 75 // M -> K
+        case 66: return 86 // B -> V
+        case 86: return 66 // V -> B
+        case 68: return 72 // D -> H
+        case 72: return 68 // H -> D
+        case 83, 87, 78: return b // S, W, N
+        default: return 78 // N
+        }
+    }
+
+    static func forwardFrameLine(bytes: [UInt8], blockStart: Int, blockEnd: Int, frameOffset: Int) -> String {
+        let len = blockEnd - blockStart
+        guard len > 0 else { return "" }
+        let seqLen = bytes.count
+        var buf = [UInt8](repeating: 32, count: len) // ASCII space
+        var pos = max(blockStart, frameOffset)
+        let rem = (pos - frameOffset) % 3
+        if rem != 0 { pos += (3 - rem) }
+        while pos < blockEnd && pos + 2 < seqLen {
+            let i0 = base2Bit(bytes[pos])
+            let i1 = base2Bit(bytes[pos + 1])
+            let i2 = base2Bit(bytes[pos + 2])
+            let aa: UInt8 = (i0 >= 0 && i1 >= 0 && i2 >= 0) ? codonAA[(i0 << 4) | (i1 << 2) | i2] : 88 // 'X'
+            let targetIdx = pos - blockStart + 1
+            buf[targetIdx < len ? targetIdx : (pos - blockStart)] = aa
+            pos += 3
+        }
+        return String(decoding: buf, as: UTF8.self)
+    }
+
+    static func reverseFrameLine(bytes: [UInt8], blockStart: Int, blockEnd: Int, frameOffset: Int) -> String {
+        let len = blockEnd - blockStart
+        guard len > 0 else { return "" }
+        let seqLen = bytes.count
+        var buf = [UInt8](repeating: 32, count: len)
+        var pos = blockStart
+        while pos < blockEnd && pos + 2 < seqLen {
+            let revIdxFromEnd = seqLen - 1 - (pos + 2)
+            if revIdxFromEnd >= frameOffset && (revIdxFromEnd - frameOffset) % 3 == 0 {
+                let i0 = base2Bit(complementByte(bytes[pos + 2]))
+                let i1 = base2Bit(complementByte(bytes[pos + 1]))
+                let i2 = base2Bit(complementByte(bytes[pos]))
+                let aa: UInt8 = (i0 >= 0 && i1 >= 0 && i2 >= 0) ? codonAA[(i0 << 4) | (i1 << 2) | i2] : 88
+                let targetIdx = pos - blockStart + 1
+                buf[targetIdx < len ? targetIdx : (pos - blockStart)] = aa
+                pos += 3
+            } else {
+                pos += 1
+            }
+        }
+        return String(decoding: buf, as: UTF8.self)
+    }
+
+    static func complementSlice(bytes: [UInt8], start: Int, end: Int) -> [UInt8] {
+        var out = [UInt8]()
+        out.reserveCapacity(max(0, end - start))
+        var i = start
+        while i < end {
+            out.append(complementByte(bytes[i]))
+            i += 1
+        }
+        return out
+    }
+
+    private static func rowHasSearchHit(_ matches: [SequenceSearchMatch], rowStart: Int, rowEnd: Int) -> Bool {
+        if matches.isEmpty { return false }
+        // Binary search for first match with end > rowStart (matches are sorted by start)
+        var lo = 0, hi = matches.count
+        while lo < hi {
+            let mid = (lo + hi) >> 1
+            if matches[mid].end <= rowStart { lo = mid + 1 } else { hi = mid }
+        }
+        while lo < matches.count && matches[lo].start < rowEnd {
+            if matches[lo].end > rowStart { return true }
+            lo += 1
+        }
+        return false
+    }
+
+    private static func isSearchHit(_ matches: [SequenceSearchMatch], idx: Int) -> Bool {
+        var lo = 0, hi = matches.count
+        while lo < hi {
+            let mid = (lo + hi) >> 1
+            if matches[mid].end <= idx { lo = mid + 1 } else { hi = mid }
+        }
+        return lo < matches.count && idx >= matches[lo].start && idx < matches[lo].end
+    }
+
+    static func styledStrand(
+        prefix: String,
+        strandBytes: [UInt8],
+        rowStart: Int,
+        selStart: Int,
+        selEnd: Int,
+        matches: [SequenceSearchMatch]
+    ) -> AttributedString {
+        let count = strandBytes.count
+        let rowEnd = rowStart + count
+        var out = AttributedString(prefix)
+        guard count > 0 else { return out }
+
+        let hasHit = rowHasSearchHit(matches, rowStart: rowStart, rowEnd: rowEnd)
+        // O(1) fast paths when no search match intersects this row
+        if !hasHit {
+            if selStart == selEnd {
+                out.append(AttributedString(String(decoding: strandBytes, as: UTF8.self)))
+                return out
+            }
+            let fullySelected: Bool
+            let completelyUnselected: Bool
+            if selStart < selEnd {
+                fullySelected = (rowStart >= selStart && rowEnd <= selEnd)
+                completelyUnselected = (rowEnd <= selStart || rowStart >= selEnd)
+            } else {
+                // Circular wrap selection: [selStart, seqLen) U [0, selEnd)
+                fullySelected = (rowStart >= selStart || rowEnd <= selEnd)
+                completelyUnselected = (rowStart >= selEnd && rowEnd <= selStart)
+            }
+            if completelyUnselected {
+                out.append(AttributedString(String(decoding: strandBytes, as: UTF8.self)))
+                return out
+            }
+            if fullySelected {
+                var chunk = AttributedString(String(decoding: strandBytes, as: UTF8.self))
+                chunk.backgroundColor = .yellow.opacity(0.35)
+                out.append(chunk)
+                return out
+            }
+        }
+
+        // General run-length path (only hit for rows crossing a selection boundary or search match)
+        var runStart = 0
+        var runState = -1
+        func stateAt(_ offset: Int) -> Int {
+            let idx = rowStart + offset
+            if hasHit && isSearchHit(matches, idx: idx) { return 2 }
+            if selStart == selEnd { return 0 }
+            if selStart < selEnd { return (idx >= selStart && idx < selEnd) ? 1 : 0 }
+            return (idx >= selStart || idx < selEnd) ? 1 : 0
+        }
+        func flush(_ endOffset: Int) {
+            guard endOffset > runStart else { return }
+            var chunk = AttributedString(String(decoding: strandBytes[runStart..<endOffset], as: UTF8.self))
+            if runState == 2 { chunk.backgroundColor = .pink.opacity(0.38) }
+            else if runState == 1 { chunk.backgroundColor = .yellow.opacity(0.35) }
+            out.append(chunk)
+        }
+        for offset in 0..<count {
+            let st = stateAt(offset)
+            if runState != -1 && st != runState {
+                flush(offset)
+                runStart = offset
+            }
+            runState = st
+        }
+        flush(count)
+        return out
+    }
+}
+
+private struct DoubleStrandRowView: View, Equatable {
+    let rowStart: Int
+    let rowEnd: Int
+    let topText: AttributedString
+    let botText: AttributedString
+    let fwdFrames: [String]
+    let revFrames: [String]
+    let onDragChanged: (CGPoint, CGPoint) -> Void
+    let onDragEnded: () -> Void
+    let onTap: () -> Void
+
+    static func == (lhs: DoubleStrandRowView, rhs: DoubleStrandRowView) -> Bool {
+        lhs.rowStart == rhs.rowStart
+            && lhs.rowEnd == rhs.rowEnd
+            && lhs.topText == rhs.topText
+            && lhs.botText == rhs.botText
+            && lhs.fwdFrames == rhs.fwdFrames
+            && lhs.revFrames == rhs.revFrames
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if !fwdFrames.isEmpty {
+                ForEach(Array(fwdFrames.enumerated()), id: \.offset) { idx, line in
+                    Text(String(format: "  +%d   ", idx + 1) + line)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.indigo)
+                }
+            }
+            Text(topText)
+                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+            Text(botText)
+                .font(.system(size: 11.5, design: .monospaced))
+                .foregroundStyle(.secondary)
+            if !revFrames.isEmpty {
+                ForEach(Array(revFrames.enumerated()), id: \.offset) { idx, line in
+                    Text(String(format: "  -%d   ", idx + 1) + line)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.teal)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 3)
+                .onChanged { val in onDragChanged(val.startLocation, val.location) }
+                .onEnded { _ in onDragEnded() }
+        )
+        .onTapGesture { onTap() }
+    }
+}
+
 // MARK: - Interactive Plasmid & Linear Map (Context Menus + Vector SVG/PDF Export)
 
 @MainActor struct DoubleStrandSequenceView: View {
@@ -381,6 +642,7 @@ enum SequenceSearchEngine {
     @ObservedObject var nav: NavigationState
     @ObservedObject var ed: SequenceEditorState
     @ObservedObject var v: SequenceViewerState
+    @StateObject private var seqCache = DoubleStrandSeqCache()
     private let pageSize = 2400
 
     private static let monoCharWidth: CGFloat = {
@@ -388,27 +650,17 @@ enum SequenceSearchEngine {
         return max(6.0, ("A" as NSString).size(withAttributes: [.font: font]).width)
     }()
 
-    private var fullSeq: [Character] { Array(str(nav.sequence, "sequence").uppercased()) }
-    private var seqLen: Int { fullSeq.count }
-    private var selStart: Int { min(max(0, Int(ed.start) ?? 0), seqLen) }
-    private var selEnd: Int { min(max(0, Int(ed.end) ?? seqLen), seqLen) }
-    private var selectedSpanLength: Int {
-        guard seqLen > 0 else { return 0 }
-        if selEnd > selStart { return selEnd - selStart }
-        if selStart > selEnd { return (seqLen - selStart) + selEnd }
-        return 0
-    }
-    private var hasSubSelection: Bool { selectedSpanLength > 0 && selectedSpanLength < seqLen }
-
-    private func selectedDNA() -> String {
-        guard seqLen > 0, selectedSpanLength > 0 else { return "" }
+    private func selectedDNA(bytes: [UInt8], selStart: Int, selEnd: Int) -> String {
+        let seqLen = bytes.count
+        guard seqLen > 0, selStart != selEnd else { return "" }
         if selEnd > selStart {
-            return String(fullSeq[selStart..<selEnd])
+            return String(decoding: bytes[selStart..<selEnd], as: UTF8.self)
         }
-        return String(fullSeq[selStart..<seqLen]) + String(fullSeq[0..<selEnd])
+        return String(decoding: bytes[selStart..<seqLen], as: UTF8.self)
+            + String(decoding: bytes[0..<selEnd], as: UTF8.self)
     }
 
-    private func baseIndexForDrag(location: CGPoint, rowStart: Int, rowCount: Int, estimatedRowHeight: CGFloat) -> Int {
+    private func baseIndexForDrag(location: CGPoint, rowStart: Int, rowCount: Int, seqLen: Int, estimatedRowHeight: CGFloat) -> Int {
         let prefixW = 7.0 * Self.monoCharWidth
         let col = max(0, min(max(0, rowCount - 1), Int(floor((location.x - prefixW) / Self.monoCharWidth))))
         let rowDelta: Int
@@ -421,76 +673,6 @@ enum SequenceSearchEngine {
         }
         let targetRow = max(0, min(max(0, seqLen - 1), rowStart + rowDelta * v.basesPerRow))
         return max(0, min(max(0, seqLen - 1), targetRow + col))
-    }
-
-    private func isSelected(_ idx: Int) -> Bool {
-        if selStart == selEnd { return false }
-        if selStart < selEnd { return idx >= selStart && idx < selEnd }
-        return idx >= selStart || idx < selEnd
-    }
-
-    private func isSearchHit(_ idx: Int) -> Bool {
-        for m in ed.findMatches {
-            if idx >= m.start && idx < m.end { return true }
-            if m.start > idx { break }
-        }
-        return false
-    }
-
-    private func forwardFrameLine(blockStart: Int, blockEnd: Int, frameOffset: Int) -> String {
-        var chars = Array(repeating: Character(" "), count: blockEnd - blockStart)
-        var pos = blockStart
-        while pos < blockEnd {
-            if pos >= frameOffset && (pos - frameOffset) % 3 == 0 && pos + 2 < seqLen {
-                let codon = String([fullSeq[pos], fullSeq[pos + 1], fullSeq[pos + 2]])
-                let aa = geneticCodeTable1[codon] ?? "X"
-                let targetIdx = pos - blockStart + 1
-                if targetIdx < chars.count { chars[targetIdx] = aa }
-                else { chars[pos - blockStart] = aa }
-            }
-            pos += 1
-        }
-        return String(chars)
-    }
-
-    private func reverseFrameLine(blockStart: Int, blockEnd: Int, frameOffset: Int) -> String {
-        var chars = Array(repeating: Character(" "), count: blockEnd - blockStart)
-        var pos = blockStart
-        while pos < blockEnd {
-            let revIdxFromEnd = seqLen - 1 - (pos + 2)
-            if pos + 2 < seqLen && revIdxFromEnd >= frameOffset && (revIdxFromEnd - frameOffset) % 3 == 0 {
-                let codon = String([complementBase(fullSeq[pos + 2]), complementBase(fullSeq[pos + 1]), complementBase(fullSeq[pos])])
-                let aa = geneticCodeTable1[codon] ?? "X"
-                let targetIdx = pos - blockStart + 1
-                if targetIdx < chars.count { chars[targetIdx] = aa }
-                else { chars[pos - blockStart] = aa }
-            }
-            pos += 1
-        }
-        return String(chars)
-    }
-
-    private func styledDNA(_ slice: ArraySlice<Character>, startIdx: Int) -> AttributedString {
-        var result = AttributedString()
-        var run = ""
-        var runState = 0 // 0=none, 1=selected, 2=searchHit
-        func flush() {
-            guard !run.isEmpty else { return }
-            var chunk = AttributedString(run)
-            if runState == 2 { chunk.backgroundColor = .pink.opacity(0.38) }
-            else if runState == 1 { chunk.backgroundColor = .yellow.opacity(0.35) }
-            result.append(chunk)
-            run = ""
-        }
-        for (offset, ch) in slice.enumerated() {
-            let idx = startIdx + offset
-            let st = isSearchHit(idx) ? 2 : (isSelected(idx) ? 1 : 0)
-            if !run.isEmpty && st != runState { flush() }
-            runState = st
-            run.append(ch)
-        }
-        flush()
-        return result
     }
 
     private var framesPicker: some View {
@@ -510,9 +692,26 @@ enum SequenceSearchEngine {
     }
 
     var body: some View {
+        let seqBytes = seqCache.resolve(
+            sid: nav.sid,
+            revision: num(nav.sequence, "revision"),
+            rawSequence: str(nav.sequence, "sequence")
+        )
+        let seqLen = seqBytes.count
+        let selStart = min(max(0, Int(ed.start) ?? 0), seqLen)
+        let selEnd = min(max(0, Int(ed.end) ?? seqLen), seqLen)
+        let selectedSpanLength: Int = {
+            guard seqLen > 0 else { return 0 }
+            if selEnd > selStart { return selEnd - selStart }
+            if selStart > selEnd { return (seqLen - selStart) + selEnd }
+            return 0
+        }()
+        let hasSubSelection = selectedSpanLength > 0 && selectedSpanLength < seqLen
         let clampedStart = min(v.pageStart, max(0, seqLen - 1))
         let pageEnd = min(seqLen, clampedStart + pageSize)
         let rowStarts = Array(stride(from: clampedStart, to: pageEnd, by: v.basesPerRow))
+        let framesMode = ed.translationFrames
+        let findMatches = ed.findMatches
 
         VStack(alignment: .leading, spacing: 6) {
             // Static-width primary controls stay on 1 line; pagination sits on its own
@@ -562,7 +761,7 @@ enum SequenceSearchEngine {
                     .buttonStyle(.borderedProminent)
                     .fixedSize(horizontal: true, vertical: false)
                     Button(c.t("复制序列", "Copy DNA")) {
-                        let dna = selectedDNA()
+                        let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(dna, forType: .string)
                         c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
@@ -581,78 +780,84 @@ enum SequenceSearchEngine {
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     let rowPitch: CGFloat = {
-                        let extraLines = ed.translationFrames == 0 ? 0 : (ed.translationFrames == 1 ? 1 : (ed.translationFrames == 3 ? 3 : 6))
+                        let extraLines = framesMode == 0 ? 0 : (framesMode == 1 ? 1 : (framesMode == 3 ? 3 : 6))
                         return CGFloat(2 + extraLines) * 15.0 + 10.0
                     }()
                     ForEach(rowStarts, id: \.self) { rowStart in
                         let rowEnd = min(rowStart + v.basesPerRow, seqLen)
                         let rowCount = max(1, rowEnd - rowStart)
-                        let topSlice = fullSeq[rowStart..<rowEnd]
-                        let botChars = topSlice.map(complementBase)
+                        let topBytes = Array(seqBytes[rowStart..<rowEnd])
+                        let botBytes = FastSeqCodec.complementSlice(bytes: seqBytes, start: rowStart, end: rowEnd)
                         let headerCoord = String(format: "%6d ", rowStart)
-
-                        VStack(alignment: .leading, spacing: 1) {
-                            if ed.translationFrames >= 1 {
-                                let frames = ed.translationFrames == 1 ? [0] : [0, 1, 2]
-                                ForEach(frames, id: \.self) { f in
-                                    Text(String(format: "  +%d   ", f + 1) + forwardFrameLine(blockStart: rowStart, blockEnd: rowEnd, frameOffset: f))
-                                        .font(.system(size: 11, design: .monospaced))
-                                        .foregroundStyle(.indigo)
-                                }
-                            }
-                            Text(AttributedString(headerCoord) + styledDNA(topSlice, startIdx: rowStart))
-                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                            Text(AttributedString("   3'  ") + styledDNA(botChars[...], startIdx: rowStart))
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                            if ed.translationFrames == 6 {
-                                ForEach([0, 1, 2], id: \.self) { f in
-                                    Text(String(format: "  -%d   ", f + 1) + reverseFrameLine(blockStart: rowStart, blockEnd: rowEnd, frameOffset: f))
-                                        .font(.system(size: 11, design: .monospaced))
-                                        .foregroundStyle(.teal)
-                                }
-                            }
-                        }
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 3)
-                                .onChanged { val in
-                                    if v.seqDragAnchor == nil {
-                                        v.seqDragAnchor = baseIndexForDrag(
-                                            location: val.startLocation, rowStart: rowStart, rowCount: rowCount, estimatedRowHeight: rowPitch
-                                        )
-                                    }
-                                    let anchor = v.seqDragAnchor ?? rowStart
-                                    let cur = baseIndexForDrag(
-                                        location: val.location, rowStart: rowStart, rowCount: rowCount, estimatedRowHeight: rowPitch
-                                    )
-                                    let lo = min(anchor, cur)
-                                    let hi = min(seqLen, max(anchor, cur) + 1)
-                                    let loStr = String(lo)
-                                    let hiStr = String(hi)
-                                    if ed.start != loStr || ed.end != hiStr {
-                                        ed.start = loStr
-                                        ed.end = hiStr
-                                    }
-                                }
-                                .onEnded { _ in
-                                    v.seqDragAnchor = nil
-                                    c.status = c.t("已框选序列 [\(ed.start), \(ed.end)) · \(selectedSpanLength) bp",
-                                                   "Drag-selected [\(ed.start), \(ed.end)) · \(selectedSpanLength) bp")
-                                }
+                        let topStyled = FastSeqCodec.styledStrand(
+                            prefix: headerCoord, strandBytes: topBytes, rowStart: rowStart,
+                            selStart: selStart, selEnd: selEnd, matches: findMatches
                         )
-                        .onTapGesture {
-                            ed.start = String(rowStart)
-                            ed.end = String(rowEnd)
-                            c.status = c.t("已选中双链块 [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)",
-                                           "Selected dsDNA block [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)")
-                        }
+                        let botStyled = FastSeqCodec.styledStrand(
+                            prefix: "   3'  ", strandBytes: botBytes, rowStart: rowStart,
+                            selStart: selStart, selEnd: selEnd, matches: findMatches
+                        )
+                        let fwdLines: [String] = {
+                            if framesMode == 1 {
+                                return [FastSeqCodec.forwardFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: 0)]
+                            } else if framesMode >= 3 {
+                                return [0, 1, 2].map { FastSeqCodec.forwardFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: $0) }
+                            }
+                            return []
+                        }()
+                        let revLines: [String] = framesMode == 6
+                            ? [0, 1, 2].map { FastSeqCodec.reverseFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: $0) }
+                            : []
+
+                        DoubleStrandRowView(
+                            rowStart: rowStart,
+                            rowEnd: rowEnd,
+                            topText: topStyled,
+                            botText: botStyled,
+                            fwdFrames: fwdLines,
+                            revFrames: revLines,
+                            onDragChanged: { startLoc, curLoc in
+                                if v.seqDragAnchor == nil {
+                                    v.seqDragAnchor = baseIndexForDrag(
+                                        location: startLoc, rowStart: rowStart, rowCount: rowCount, seqLen: seqLen, estimatedRowHeight: rowPitch
+                                    )
+                                }
+                                let anchor = v.seqDragAnchor ?? rowStart
+                                let cur = baseIndexForDrag(
+                                    location: curLoc, rowStart: rowStart, rowCount: rowCount, seqLen: seqLen, estimatedRowHeight: rowPitch
+                                )
+                                let lo = min(anchor, cur)
+                                let hi = min(seqLen, max(anchor, cur) + 1)
+                                let loStr = String(lo)
+                                let hiStr = String(hi)
+                                if ed.start != loStr || ed.end != hiStr {
+                                    ed.start = loStr
+                                    ed.end = hiStr
+                                }
+                            },
+                            onDragEnded: {
+                                v.seqDragAnchor = nil
+                                let curLo = min(max(0, Int(ed.start) ?? 0), seqLen)
+                                let curHi = min(max(0, Int(ed.end) ?? seqLen), seqLen)
+                                let span = curHi > curLo ? (curHi - curLo) : (curLo > curHi ? (seqLen - curLo + curHi) : 0)
+                                c.status = c.t("已框选序列 [\(ed.start), \(ed.end)) · \(span) bp",
+                                               "Drag-selected [\(ed.start), \(ed.end)) · \(span) bp")
+                            },
+                            onTap: {
+                                ed.start = String(rowStart)
+                                ed.end = String(rowEnd)
+                                c.status = c.t("已选中双链块 [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)",
+                                               "Selected dsDNA block [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)")
+                            }
+                        )
+                        .equatable()
                     }
                 }
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08), lineWidth: 0.8))
         }
         .onChange(of: nav.sid) { _, _ in v.pageStart = 0 }
     }

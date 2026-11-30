@@ -486,7 +486,7 @@ struct ManualPrimerSnapshot: Equatable {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString("F: \(pair.forward)\nR: \(pair.reverse)", forType: .string)
                 c.status = c.t("已复制 F+R 引物对", "Copied F+R primer pair")
-            }.controlSize(.small).fixedSize()
+            }.fixedSize()
         }
         .padding(.horizontal, 9).padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -510,7 +510,7 @@ struct ManualPrimerSnapshot: Equatable {
                     } else {
                         jumpManual(start: st, length: ln, strand: strnd)
                     }
-                }.controlSize(.small)
+                }
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 5)

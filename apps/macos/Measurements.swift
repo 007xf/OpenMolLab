@@ -362,7 +362,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                 TextField("0.20", text: $m.sangerHetThreshold).frame(width: 44).font(.callout)
                 Button(c.t("重算", "Re-scan")) {
                     c.work(c.t("重算次峰杂合位点", "Re-scan secondary peaks")) { try await c.reparseLastSanger() }
-                }.controlSize(.small).disabled(m.lastSangerRawData == nil || c.busy)
+                }.disabled(m.lastSangerRawData == nil || c.busy)
             }
             if mixedClone {
                 Text(c.t(
@@ -379,7 +379,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     let svg = VectorExporter.sangerTraceSVG(channels: channels, peaks: peaks, calls: calls, startSample: a, endSample: b, highlightSample: m.traceHighlightSample, title: traceLabel)
                     do { try c.saveTextToDisk(svg, suggested: "sanger-trace-\(a)-\(b).svg") }
                     catch { c.status = error.localizedDescription }
-                }.controlSize(.small).disabled(lines.isEmpty)
+                }.disabled(lines.isEmpty)
                 Button(c.t("峰图 PDF…", "PDF…")) {
                     let pdfView = VStack(alignment: .leading, spacing: 6) {
                         Text("\(traceLabel) · Samples \(a)–\(max(a, b - 1))").font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
@@ -389,7 +389,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                         do { try c.saveDataToDisk(pdf, suggested: "sanger-trace-\(a)-\(b).pdf") }
                         catch { c.status = error.localizedDescription }
                     }
-                }.controlSize(.small).disabled(lines.isEmpty)
+                }.disabled(lines.isEmpty)
             }
             SignalPlot(lines:lines,labels:labels,highlightSample:m.traceHighlightSample).drawingGroup().frame(height:190).accessibilityLabel(c.t("Sanger 四通道峰图", "Sanger 4-channel trace plot"))
             if !hetPeaks.isEmpty {
@@ -567,7 +567,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     .font(.system(.callout, design: .monospaced))
                 Button(c.t("重算", "Re-run")) {
                     c.work(c.t("重算熔解曲线", "Re-analyze melt curve")) { try await c.reanalyzeLastMelt() }
-                }.controlSize(.small).disabled(m.lastMeltRawData == nil || c.busy)
+                }.disabled(m.lastMeltRawData == nil || c.busy)
             }
             Picker(c.t("测量孔", "Well"),selection:$m.meltWell) {
                 ForEach(Array(curves.enumerated()),id:\.offset) { i,row in Text(str(row,"well_id")).tag(i) }

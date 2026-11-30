@@ -487,7 +487,8 @@ import SwiftUI
                         .padding(6)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08), lineWidth: 0.8))
             }
             let featCount = (nav.sequence["features"] as? [Object] ?? []).count
             DisclosureGroup(c.t("注释（\(featCount)）", "Annotations (\(featCount))")) {
@@ -715,15 +716,15 @@ import SwiftUI
                 let rs = str(r, "order_sequence").isEmpty ? str(r, "sequence") : str(r, "order_sequence")
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("F: \(fs)").font(.system(.caption2, design: .monospaced)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                        Text("R: \(rs)").font(.system(.caption2, design: .monospaced)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                        Text("F: \(fs)").font(.system(.caption, design: .monospaced)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                        Text("R: \(rs)").font(.system(.caption, design: .monospaced)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                     }
                     Spacer(minLength: 4)
                     Button(c.t("复制", "Copy")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString("F: \(fs)\nR: \(rs)", forType: .string)
                         c.status = c.t("已复制所选引物对（5'→3'）", "Copied selected primer pair (5'→3')")
-                    }.controlSize(.small).fixedSize(horizontal: true, vertical: false)
+                    }.fixedSize(horizontal: true, vertical: false)
                 }
             }
 

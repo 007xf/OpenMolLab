@@ -1068,7 +1068,6 @@ extension Client {
             } label: {
                 Label(c.t("导出 PDF", "Export PDF"), systemImage: "doc.richtext")
             }
-            .controlSize(.small)
             .disabled(s.exporting)
 
             Button {
@@ -1079,7 +1078,6 @@ extension Client {
             } label: {
                 Label(c.t("打印", "Print"), systemImage: "printer")
             }
-            .controlSize(.small)
             .disabled(s.exporting)
 
             Menu {
@@ -1117,7 +1115,6 @@ extension Client {
             } label: {
                 Label(c.t("导出待办清单", "Export To-Do"), systemImage: "square.and.arrow.up")
             }
-            .controlSize(.small)
             .fixedSize(horizontal: true, vertical: false)
             .disabled(s.exporting)
         }

@@ -403,19 +403,19 @@ extension DesignStudioView {
                         Button(c.t("导出板图 SVG…", "Export SVG…")) {
                             do { try c.saveTextToDisk(str(s.wlPlateResult, "plate_svg"), suggested: "openmollab-plate.svg") }
                             catch { c.status = error.localizedDescription }
-                        }.controlSize(.small)
+                        }
                         Button(c.t("导出板图 CSV…", "Plate CSV…")) {
                             do { try c.saveTextToDisk(str(s.wlPlateResult, "plate_csv"), suggested: "openmollab-plate.csv") }
                             catch { c.status = error.localizedDescription }
-                        }.controlSize(.small)
+                        }
                         Button(c.t("Opentrons CSV…", "Opentrons CSV…")) {
                             do { try c.saveTextToDisk(str(s.wlPlateResult, "opentrons_csv"), suggested: "openmollab-opentrons.csv") }
                             catch { c.status = error.localizedDescription }
-                        }.controlSize(.small)
+                        }
                         Button(c.t("热循环卡 HTML…", "PCR Card HTML…")) {
                             do { try c.saveTextToDisk(str(card, "html"), suggested: "openmollab-thermocycler-card.html") }
                             catch { c.status = error.localizedDescription }
-                        }.controlSize(.small)
+                        }
                     }
                 }
             }

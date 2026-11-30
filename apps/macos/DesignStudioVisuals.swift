@@ -20,7 +20,6 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
                     } label: {
                         Label(c.t("复制 JSON", "Copy JSON"), systemImage: "doc.on.doc")
                     }
-                    .controlSize(.small)
                     ScrollView {
                         Text(rawText)
                             .font(.system(.callout, design: .monospaced))
@@ -239,7 +238,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     Button(c.t("复制产物", "Copy Amplicon")) {
                                         NSPasteboard.general.clearContents()
                                         NSPasteboard.general.setString(amp, forType: .string)
-                                    }.controlSize(.small)
+                                    }
                                 }
                             }
                             .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
@@ -410,7 +409,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(dna, forType: .string)
                                 c.status = c.t("已复制优化后 DNA 序列", "Copied optimized DNA sequence")
-                            }.controlSize(.small)
+                            }
                         }
                         Text(dna).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             .padding(8).frame(maxWidth: .infinity, alignment: .leading)
@@ -862,7 +861,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(str(res, "order_csv"), forType: .string)
                     c.status = c.t("已复制平铺多重 PCR 订购 CSV", "Copied tiled multiplex order CSV")
-                }.controlSize(.small)
+                }
             }
         }
         ForEach(Array(pools.enumerated()), id: \.offset) { idx, pool in
@@ -982,7 +981,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(tsv, forType: .string)
                                 c.status = c.t("已复制全部 \(primers.count) 条克隆引物", "Copied all \(primers.count) cloning primers")
-                            }.controlSize(.small)
+                            }
                         }
                         ForEach(Array(primers.enumerated()), id: \.offset) { _, pr in
                             HStack(spacing: 8) {
@@ -1091,7 +1090,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(txt, forType: .string)
                 c.status = c.t("已复制 PCR 预混加样表", "Copied PCR master mix table")
-            }.controlSize(.small)
+            }
         }
         Text(c.t("PCR 预混液加样表", "PCR Master Mix Table")).font(.headline)
         ForEach(Array(mm.enumerated()), id: \.offset) { _, row in
@@ -1154,7 +1153,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(str(res, "order_sheet"), forType: .string)
                 c.status = c.t("已复制引物订购单", "Copied oligo order sheet")
-            }.controlSize(.small)
+            }
         }
         ForEach(Array(oligos.enumerated()), id: \.offset) { _, o in
             let wd = o["working_dilution"] as? Object ?? [:]

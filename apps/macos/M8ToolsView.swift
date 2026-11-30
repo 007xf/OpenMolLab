@@ -506,11 +506,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Button(c.t("导出 CSV…", "Export CSV…")) {
                         do { try c.saveTextToDisk(str(m8.gelResult, "csv_report"), suggested: "openmollab-gel-sizing.csv") }
                         catch { c.status = error.localizedDescription }
-                    }.controlSize(.small)
+                    }
                     Button(c.t("导出 JSON…", "Export JSON…")) {
                         do { try c.saveTextToDisk(pretty(m8.gelResult), suggested: "openmollab-gel-sizing.json") }
                         catch { c.status = error.localizedDescription }
-                    }.controlSize(.small)
+                    }
                 }
 
                 if !warnings.isEmpty {
@@ -1034,7 +1034,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(text, forType: .string)
                                 c.status = c.t("已复制配方到剪贴板", "Copied buffer recipe to clipboard")
-                            }.controlSize(.small)
+                            }
                         }
                         ForEach(Array(comps.enumerated()), id: \.offset) { _, comp in
                             HStack {
@@ -1226,7 +1226,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                     try await c.restoreHotBackup(from: path)
                                     m8.backupMessage = c.t("已成功恢复到全新目录（当前工作区未修改）。", "Restored to a brand-new folder (active workspace untouched).")
                                 }
-                            }.controlSize(.small).disabled(c.busy)
+                            }.disabled(c.busy)
                         }
                         .padding(8)
                         .background(selected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08),
