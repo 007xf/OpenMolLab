@@ -9,7 +9,7 @@
 >    MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors apps/macos/*.swift
 >    ```
 >    若新增/删除/重命名了 `apps/macos/*.swift`，必须同步更新 `apps/macos/build.sh` 第 24 行的 `swiftc` 文件列表（**使用双引号 `"$script/FileName.swift"`**），并在交付说明中列出增删的文件名，由验收方同步登记至 `tools/build-source-archive.py` 并运行全套后端测试、`.app` 重编签名、双语 `--smoke` 及实机功能对账。
-> 3. **禁止丢失任何既有功能、按钮、导出格式、快捷键、手势、API 字段或原生冒烟钩子**。UI 架构、布局层次、样式系统、组件拆分可以彻底重构优化，但第 1–9 节列出的每一项能力都必须在重构后完整保留并可交互。
+> 3. **禁止丢失任何既有功能、按钮、导出格式、快捷键、手势、API 字段或原生冒烟钩子**。本次重构目标是**一步到位完成全应用全局视觉统一**（详见第 8 节概念图落地规范与 `DesignTokens.swift` 体系），只重塑视觉系统与布局外壳，**不破坏**既有业务逻辑、高性能缓存、原生手势、矢量导出与第 1–9 节列出的全部功能。
 
 ---
 
@@ -382,24 +382,63 @@
 
 ---
 
-## 8. 视觉、对比度、排版与无障碍验收契约
+## 8. 全局视觉统一蓝图、概念图落地细则与对比度/排版契约
 
-重构视觉系统时必须全面满足以下体验标准（均为前几轮实机验收打磨定型的基线）：
-1. **浅色 / 深色模式双适配**：
-   - 通用容器/卡片使用 `.regularMaterial` 或 `.background`，代码块/ASCII 结构框/微调条底色使用自适应 `Color.primary.opacity(0.055)`（禁止写死仅深色可见的 `Color.black.opacity(...)` 导致浅色失调，亦禁止在浅色底使用浅黄 `.yellow` 低对比度字/选区，主选区用 `Color.accentColor.opacity(0.18/0.45)`）。
-   - **暗色 UV 凝胶**（`VirtualGelView`、`IsoformVirtualGelView`、`RealGelSizingView`）固定暗底配高亮青/白/绿；**浅色考马斯 SDS-PAGE 凝胶**（`VirtualSDSPageView`）固定淡蓝底配深蓝灰墨水 `RGB(0.22, 0.28, 0.42)`（深色模式下绝不可退回浅灰 `.secondary`）。
-   - qPCR 96/384 孔热图与多重 PCR 热图单元格必须确保浅色/深色模式下数值清晰可读。
-2. **字号与按钮尺寸统一**：
-   - 全应用 **零 `.controlSize(.mini)`**；凡有充足空间的按钮均使用常规尺寸（默认 `.regular`），仅在紧凑单行卡片内辅助动作保留 `.small`。
-   - 语义正文最低 `.subheadline`（主力 `.callout` / `.body`），无极小 `< 9.5 pt` 不可读微字（Canvas 微标下限 `9.5–10.5 pt`）。
-3. **对齐与空间纪律**：
-   - 所有工具栏使用 `ViewThatFits` 或 `ScrollablePillTabBar` 防折行跳动；所有弹窗 `.frame(..., alignment: .topLeading)` 顶部对齐。
-   - **`RawJSONDisclosure` 一律放在主结果 `ScrollView` 外部下方**，绝不嵌入结果滚动区造成双滚动或底部大块空白。
-   - KPI 卡片等高定宽居中（`72–76 pt` 或 `62 pt` 家族），并排二级结构框 1:1 等宽等高。
-4. **全中文零英文残留**：
-   - 中文模式不得残留未译标签（如 `"FORWARD"`、`"REVERSE"`、`"FWD +"`、`"REV −"`、`"Hairpin"`、`"Homodimer"`、`"Heterodimer"`、`"Digest"`、`"validation: untested"` 均已有对应中文文案；保留学术缩写 `Tm`/`GC`/`ΔG`/`PCR`/`CRISPR`/`BLAST+`/`SDS-PAGE`/`CSV`/`SVG`/`PDF`）。
-5. **显式错误与非静默反馈**：
-   - `DesignStudioView`、`MeasurementsView`、`SangerAssemblyView`、`WholePlasmidVerifySheet` 顶部展示 `InlineErrorBanner(c: c)`（重构时强烈建议推广至其余主要工作台/弹窗），底部状态栏报错标红且可一键清除。
+本次前端重构采取**一步到位的全应用全局视觉统一**（主窗口 + 全部工作台/弹窗共享同一套 Design System），按概念图的美学方向整体升级，同时严守以下工程与体验标准：
+
+### 8.1 统一设计令牌文件：`apps/macos/DesignTokens.swift`（新建并登记至 `apps/macos/build.sh`）
+- **品牌色与状态色严格分离**：
+  - 主品牌强调色采用偏冷的**深蓝青（Deep Teal）**（浅色模式参考 `#0F766E`，深色模式参考 `#14B8A6`，低饱和选中态使用带透明度的青绿底色），应用于主 CTA（如通栏 `自由设计`）、选中项目/序列、当前页签、双链/图谱主选区高亮。
+  - 语义状态色必须与品牌青绿拉开区分：**成功态用纯翠绿（PASS/稳定）**、**警告态用琥珀橙**、**错误/高危用珊瑚红**、**信息/参考用靛蓝**。
+- **浅色 / 深色双模式一等公民设计**：
+  - 概念图展示了深色模式，但实验室用户在明亮环境下大量使用**浅色模式**，必须在 `DesignTokens.swift` 中为 Light / Dark 双模式同等精细调校表面色阶：
+    - 浅色模式：浅灰侧栏（如 `#F5F6F8` / 语义材质）+ 纯白或极浅主画布 + `0.5pt` 克制描边，确保高通透度与清晰层级。
+    - 深色模式：沉稳碳灰三层表面（窗口底 / 侧栏与面板 / 卡片浮层）+ 低饱和描边与青绿强调。
+  - 代码块 / ASCII 二级结构框 / 微调条底色统一采用自适应 `Color.primary.opacity(0.055)`（禁止写死仅深色可见的 `Color.black.opacity(...)`，亦禁止在浅色底使用浅黄 `.yellow` 低对比度字/选区）。
+- **专用科学画布色彩隔离（不受普通 Light/Dark 表面色覆盖）**：
+  - **暗色 UV 凝胶**（`VirtualGelView`、`IsoformVirtualGelView`、`RealGelSizingView`）：固定暗底配高亮青/白/绿。
+  - **浅色考马斯 SDS-PAGE 凝胶**（`VirtualSDSPageView`）：固定淡蓝底 `RGB(0.90, 0.94, 0.99)` 配深蓝灰墨水 `RGB(0.22, 0.28, 0.42)`（深色模式下绝不可退回浅灰 `.secondary`）。
+  - qPCR 96/384 孔热图与多重 PCR 交叉二聚体热图单元格须在 Light / Dark 双模式下均保持数字清晰可读。
+- **字号、间距、圆角与按钮尺寸阶梯**：
+  - 用 `DesignTokens` 取代全应用 300+ 处散落写死字号与 100+ 处硬编码颜色名。
+  - 全应用 **零 `.controlSize(.mini)`**；有充裕空间的按钮一律使用常规尺寸（`.regular`），仅在紧凑单行卡片内辅助动作保留 `.small`。
+  - 语义正文最低 `.subheadline`（主力 `.callout` / `.body`），严禁出现 `< 9.5 pt` 不可读微字（Canvas 微标下限 `9.5–10.5 pt`）。
+  - 统一 KPI 卡片等高定宽居中（`72–76 pt` 或 `62 pt` 家族），并排二级结构框保持 1:1 等宽等高。
+
+### 8.2 主窗口概念图 ①–⑩ 精确落地与防漏映射（`WorkspaceView.swift` + `PlasmidMapView.swift` + `SequenceViewer.swift`）
+1. **① 统一原生标题栏**：左侧栏切换按钮 + **动态显示当前序列名为主标题**（如 `pUC19 Demo Backbone`）与副标题（`项目名 · 长度 bp`，无序列时回退 `OpenMolLab`）；右上角务必保留一个低调的**齿轮图标（`设置 ⌘,`）**方便进入语言与 BLAST+ 设置，后台有异步作业时动态展示 `取消作业`。
+2. **② 去边框原生工具栏**：改为极简无框图标 + 短标签按钮：**`工作台` (`⌘1`)、`流水线` (`⌘2`)、`方案` (`⌘5`)、`对比` (`⌘3`)、`质控` (`⌘4`)、`数据 ▾`（完整保留原 14 项）**，窄屏优雅折入 `工具 ▾`，零折行抖动。
+3. **③ 顶栏全局检索框 + 右栏开关**：原生风格的 `🔍 检索  ⌘K` 伪搜索框（点击打开 `GlobalSearchView`）+ 右侧 Inspector 栏切换按钮。
+4. **④⑤ 极简 Source List 左侧栏**：
+   - `项目` 区段头右侧放 `+` 按钮（打开新建项目弹窗 `⌘N`），移除原占高行的常驻新建输入框。
+   - `序列` 区段头带数量徽标；列表项左侧显示**环状 (`○`) / 线性 (`├─┤`) 拓扑微图标**，右侧等宽千分位长度（如 `2,749`），选中态用低饱和品牌青绿。
+   - 底部固定条收敛为 **`+ 导入 ▾` 下拉菜单**，完整承接：从文件导入…（含 FASTA/GenBank/EMBL/SnapGene `.dna`/GFF3 格式选择或按扩展名智能识别）、粘贴序列… (`⇧⌘V`)、内置参考转录本（子菜单动态列 `nav.catalog`）、经典基础载体（子菜单动态列 `nav.presetVectors`）。**不要渲染无后端接口的假 `−` 删除按钮**。
+5. **⑥ 中栏标题区、可拖动 `VSplitView` 与坐标基准**：
+   - 标题行：当前序列名 + 精炼一行元数据（修订、拓扑、长度、GC%）；右侧放 **`⌘F` 查找图标按钮**（开关 `SequenceFindBar`）+ 分段视图切换 **`分屏 | 仅图谱 | 仅双链 | 文本`**（保留「图谱 + 双链同屏联动」体验）。
+   - **默认分屏模式中间使用可上下拖拽调节比例的原生 `VSplitView`**（上半图谱、下半双链六框序列）。
+   - **严格保持 `0-based half-open [start, end)` 坐标体系**：区段输入框与前后端全链路保持 0-based（不要改成 1-based，避免与 Diff、Sanger 比对、AI 协议产生 1 bp 偏移）。
+6. **⑦ 环状 / 线性图谱视觉升级（不动底层高性能引擎）**：
+   - 环状图谱右侧增加整洁的**元件类型色彩图例**（启动子 / CDS / 复制起点 / 抗性标记 / 多克隆位点 / 引物 / 调控元件 / 终止子，支持双语）。
+   - 原缩放滑块/倍率、拖拽平移 vs 框选模式切换与大图窗按钮 `⤢` 收纳为**图谱右下角半透明浮动胶囊**（`-  1.0×  +  ✋/⬚  ⤢`），顶栏仅留精炼 `区间` / `反链` / `翻译` / `查看区间` / `单切酶` / `设为目标` / 导出（SVG/PDF）。
+   - **严禁重写或回退**：120 fps Metal 缓存 (`SettledCircularCanvasHost` + `PannableCircularViewport`)、AppKit `CircularMapInteractionNSView` 拖拽/双指平移/捏合/角度选区/双击复位、线性图谱缩放不变 4 轨算法、`←`/`→`/`Esc` 键盘导航、以及特征 6 项 & 单切酶 3 项右键 `.contextMenu`。
+7. **⑧⑨ 双链六框视图与底部收束栏（不动底层 O(1) 缓存）**：
+   - 选区高亮切换为低饱和品牌青绿（替代刺眼亮黄）；**完整保留** `DoubleStrandSeqCache` + `FastSeqCodec` + `DoubleStrandRowView: Equatable` + `2400 bp` 分页 + `翻译框 (0/1/3/6)` / `每行 (60/90 bp)` / `跳转到选区` + 拖拽框选浮条（`设为设计目标` / `复制序列` / `全选重置`）。
+   - 底部操作栏收束为 5 组清晰入口，完整覆盖原 8 项动作：**`历史版本 ▾`**（动态修订）、**`编辑`**、**`注释 ▾`**（编辑特征… / 自动注释 / 导入 GFF3… / 展开注释列表）、**`···`**（血缘谱系… / 通用引物… / 恢复旧版）、右对齐 **`导出 ▾`**（FASTA / GenBank / EMBL / GFF3 / ORIGINAL）。
+8. **⑩ 右栏渐进披露 Inspector**：
+   - 顶部区段头 `引物设计` + `···` 菜单；参数区紧凑呈现 `预设`、`候选数`、折叠 `高级参数`（完整保留原 7 聚合酶等全部高级控件）、`使用目标区段`、通栏**品牌深青绿主按钮 `自由设计`**。
+   - 候选区采用**渐进披露**：未设计/未选中时呈现极简空态（如概念图）；**选中任意候选引物后**自然展开当前序列条 + `复制` + `热力学 / 模板模拟 / BLAST 匹配` 复核按钮组 + `BLAST 参考库 ▾` + `实验记录` + `MainAnalysisSummaryView`。
+   - 报告区：`历史报告` 折叠栏带数量徽标 + `保存报告` + `实测质控 ▾`（3 项），`报告附最近 20 条归档`、`下载报告 ▾`、`打开导入报告` 顺畅收纳在报告区或 `···` 菜单内零遗漏。
+9. **底栏状态条**：左侧圆点状态灯（就绪绿点 / 运行中进度条或转圈 / 报错红点 + 红字 + 一键清除 `xmark.circle.fill`），右侧精炼快捷键提示（如 `⌘K 检索 · ⌘1 工作台 · ⌘/ 快捷键`）。
+
+### 8.3 全应用工作台与全部弹窗一步到位视觉统一
+将以下全部二级工作台与弹窗统一切换至 `DesignTokens.swift` 视觉体系（**只升级视觉皮肤、层次与错误提示，不改动底层算法、API 字段与交互逻辑**）：
+- **工作台与核心窗口**：`DesignStudio.swift` + `DesignStudioTabs.swift` + `DesignStudioVisuals.swift`（10 页签）、`PrimerWorkflowsView.swift` + `PrimerWorkflowsVisuals.swift`（8 子模式含 Primer Premier 6 微调）、`PipelinesView.swift`（3 流水线分屏）、`ExperimentPlansView.swift`（方案中心 + To-Do + 11 导出）、`Measurements.swift`（实测质控 + Sanger 拼接 + CRISPR 编辑）、`M6ToolsView.swift` / `M7ToolsView.swift` / `M8ToolsView.swift`、`WorkspaceToolsView.swift`（序列对比 + 全局检索）。
+- **工具与设置弹窗**：`Conversion.swift`、`AIExport.swift`、`Advanced.swift`、`PluginWorkbench.swift`、`EnvironmentSettingsView.swift`（含 `KeyboardShortcutsSheetView`）。
+- **全应用统一纪律**：
+  - 所有弹窗顶部对齐（`.frame(..., alignment: .topLeading)`）、统一头栏样式（标题 + 副标题 + 操作 + 关闭）、统一药丸 Tab 栏与青绿主按钮、**`RawJSONDisclosure` 严格置于主结果 `ScrollView` 外部下方**。
+  - **显式错误横幅全覆盖**：所有主要工作台与弹窗顶部统一展示 `InlineErrorBanner(c: c)`，杜绝报错后界面空白无提示。
+  - **全中文零英文残留**：中文模式不得残留未译标签（如 `"FORWARD"`、`"REVERSE"`、`"FWD +"`、`"REV −"`、`"Hairpin"`、`"Homodimer"`、`"Heterodimer"`、`"Digest"`、`"validation: untested"` 均已有对应中文文案；保留学术缩写 `Tm`/`GC`/`ΔG`/`PCR`/`CRISPR`/`BLAST+`/`SDS-PAGE`/`CSV`/`SVG`/`PDF`）。
+  - **零逻辑回退禁区**：不要重写 `Client.swift` 网络鉴权/轮询/并发提示、`main.swift` Watchdog/退出超时/Smoke 流程、`VectorExporter.swift` SVG/PDF 生成器、`ProjectExchange.swift` 一次性读盘与加密导出、`DoubleStrandSeqCache`/`FastSeqCodec` 与 `PlasmidMapView` Metal/AppKit 交互引擎。
 
 ---
 
