@@ -420,8 +420,8 @@ def test_v4_to_v6_incremental_migration_preserves_evidence_and_creates_lineage(t
     store = Store(tmp_path)
     store.initialize()
     with store.tx() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 9
-        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 17
+        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == list(range(1, 18))
         ev = db.execute("SELECT id, kind, label FROM evidence_runs WHERE id='ev_v4'").fetchone()
         assert ev is not None and ev["kind"] == "qpcr" and ev["label"] == "v4 qPCR run"
         tbl = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='construct_lineage'").fetchone()

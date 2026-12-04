@@ -1,11 +1,11 @@
-"""Authoritative, immutable SQLite DDL migrations (schema versions 1 through 9).
+"""Authoritative, immutable SQLite DDL migrations (schema versions 1 through 13).
 
 Layer 0 foundation module with zero internal package imports so ``storage.py`` never
 imports upward into domain modules. Do not modify historical migrations in place;
 append new versions monotonically when schema changes are approved.
 """
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 17
 
 SEQUENCES_SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects(
@@ -271,6 +271,278 @@ CREATE TABLE experiment_plans(
 CREATE INDEX experiment_plans_project_idx ON experiment_plans(project_id, created_at DESC, id);
 """
 
+EVIDENCE_RUNS_V10_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v10(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v10
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v10 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V11_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v11(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v11
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v11 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V12_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v12(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel','fastq_qc','single_cell_qc')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v12
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v12 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V13_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v13(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel','fastq_qc','single_cell_qc','fastq_alignment','single_cell_downstream')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v13
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v13 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V14_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v14(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel','fastq_qc','single_cell_qc','fastq_alignment','single_cell_downstream','rna_seq','single_cell_expression')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v14
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v14 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V15_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v15(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel','fastq_qc','single_cell_qc','fastq_alignment','single_cell_downstream','rna_seq','single_cell_expression','single_cell_umi')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v15
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v15 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V16_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v16(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel','fastq_qc','single_cell_qc','fastq_alignment','single_cell_downstream','rna_seq','single_cell_expression','single_cell_umi','rna_transcript_quant','rna_count_merge')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v16
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v16 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
+EVIDENCE_RUNS_V17_MIGRATION = """
+DROP TRIGGER IF EXISTS evidence_runs_immutable_update;
+DROP TRIGGER IF EXISTS evidence_runs_immutable_delete;
+CREATE TABLE evidence_runs_v17(
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    saved_pair_id TEXT REFERENCES saved_pairs(id),
+    kind TEXT NOT NULL CHECK(kind IN ('sanger','qpcr','sanger_assembly','whole_plasmid','elisa','dpcr','gel','fastq_qc','single_cell_qc','fastq_alignment','single_cell_downstream','rna_seq','single_cell_expression','single_cell_umi','rna_transcript_quant','rna_count_merge','bulk_rna_de')),
+    label TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    input_media_type TEXT NOT NULL,
+    input_sha256 TEXT NOT NULL CHECK(length(input_sha256)=64),
+    input_size INTEGER NOT NULL CHECK(input_size>0),
+    result_sha256 TEXT NOT NULL CHECK(length(result_sha256)=64),
+    result_size INTEGER NOT NULL CHECK(result_size>0),
+    provenance_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+INSERT INTO evidence_runs_v17
+    SELECT id,project_id,saved_pair_id,kind,label,filename,input_media_type,
+           input_sha256,input_size,result_sha256,result_size,provenance_json,created_at
+    FROM evidence_runs;
+DROP TABLE evidence_runs;
+ALTER TABLE evidence_runs_v17 RENAME TO evidence_runs;
+CREATE INDEX evidence_runs_project_time ON evidence_runs(project_id,created_at,id);
+CREATE INDEX evidence_runs_pair_time ON evidence_runs(saved_pair_id,created_at,id);
+CREATE TRIGGER evidence_runs_immutable_update BEFORE UPDATE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+CREATE TRIGGER evidence_runs_immutable_delete BEFORE DELETE ON evidence_runs BEGIN
+    SELECT RAISE(ABORT, 'Experiment evidence is immutable');
+END;
+"""
+
 MIGRATIONS = (
     (
         "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);\n"
@@ -284,4 +556,12 @@ MIGRATIONS = (
     JOBS_PROGRESS_V7_MIGRATION,
     EVIDENCE_RUNS_V8_MIGRATION,
     EXPERIMENT_PLANS_V9_MIGRATION,
+    EVIDENCE_RUNS_V10_MIGRATION,
+    EVIDENCE_RUNS_V11_MIGRATION,
+    EVIDENCE_RUNS_V12_MIGRATION,
+    EVIDENCE_RUNS_V13_MIGRATION,
+    EVIDENCE_RUNS_V14_MIGRATION,
+    EVIDENCE_RUNS_V15_MIGRATION,
+    EVIDENCE_RUNS_V16_MIGRATION,
+    EVIDENCE_RUNS_V17_MIGRATION,
 )

@@ -28,7 +28,7 @@ Kind = Literal["sample", "ntc", "no_rt", "negative"]
 _PLATE_WELL_RE = re.compile(r"^([A-Pa-p])0?([1-9]|1[0-9]|2[0-4])$")
 
 
-def _canonical_well_id(well_id: str) -> str:
+def canonical_well_id(well_id: str) -> str:
     """Normalize standard 96/384-well coordinates (e.g. 'A01'/'a01' -> 'A1') to prevent silent physical-well collisions."""
     cleaned = well_id.strip()
     match = _PLATE_WELL_RE.fullmatch(cleaned)
@@ -150,7 +150,7 @@ class QpcrExperiment(ExperimentSettings):
         locations: dict[str, tuple[str, str]] = {}
         assays = set()
         for well in self.wells:
-            canon_well = _canonical_well_id(well.well_id)
+            canon_well = canonical_well_id(well.well_id)
             key = (canon_well, well.assay)
             if key in identities:
                 raise ValueError("A well/assay observation can only be supplied once")
@@ -300,6 +300,19 @@ class ExperimentResult(StrictModel):
     flags: list[str]
     limitations: list[str]
     sources: list[str]
+
+
+def plate_qc_anomalies(result: dict) -> list[str]:
+    """Summarize blocking plate flags consistently for qPCR workflow entry points."""
+    anomalies = set(result.get("flags", ()))
+    for group in result.get("groups", ()):
+        anomalies.update(
+            f"GROUP_{group['sample_id']}_{group['assay']}:{flag}" for flag in group["blocking_flags"]
+        )
+    for control in result.get("controls", ()):
+        if control["assessment"] == "signal_observed":
+            anomalies.add(f"CONTROL_{control['kind'].upper()}_{control['assay']}:SIGNAL_OBSERVED")
+    return sorted(anomalies)
 
 
 def _group_stats(wells: list[MeasuredWell], qc: QcOptions) -> dict:

@@ -52,4 +52,4 @@ tools/build-dmg.sh "$PWD/OpenMolLab 0.13.1 Dev.app" "/tmp/OpenMolLab-0.13.1-arm6
 - **本地 BLAST+ 配置（零自动联网下载）**：NCBI BLAST+ 2.17.0+ 不随 `.app` 打包。首次打开应用后，打开 **设置 (`⌘,`)**（`Environment & Settings…`），可实时查看 Python、Primer3、BLAST+、MAFFT 状态，点击 **「选择本地 BLAST+ 目录…」** 指向本机 `blastn`/`makeblastdb` 所在 `bin` 目录，应用会即时校验并持久化保存至当前工作区 `local-settings.json`（不修改全局 shell 配置）。
 - **与 `0.9`–`0.12` 数据目录平滑兼容**：
   - 开发版默认使用独立工作区目录（`~/.local/share/openmollab-dev-0.13`），绝不会自动覆写或破坏原有 `0.9`–`0.12` 数据；
-  - OpenMolLab 数据库 Schema（v1–v9）保持向前增量迁移兼容：如需整体迁移旧工作区，推荐在旧版中通过「数据 → 备份到新目录」或在 `0.13.1` 中导出/导入 `.omlp` 项目包（支持明文 v1/v2 与口令加密包），也可显式通过 `OPENMOLLAB_DATA_DIR=~/.local/share/openmollab-dev-0.12` 启动并只读核查。
+  - OpenMolLab 数据库 Schema（v1–v15）保持向前增量迁移兼容：如需整体迁移旧工作区，推荐在旧版中通过「数据 → 备份到新目录」或在 `0.13.1` 中导出/导入 `.omlp` 项目包（支持明文 v1/v2 与口令加密包），也可显式通过 `OPENMOLLAB_DATA_DIR=~/.local/share/openmollab-dev-0.12` 启动并只读核查。

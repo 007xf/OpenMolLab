@@ -6,17 +6,23 @@ import json
 import os
 import re
 import sqlite3
+import stat
 import tempfile
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import local
+from time import monotonic, sleep
+from typing import BinaryIO
 from uuid import uuid4
 
 from fastapi import Request, Response
+from fastapi.responses import FileResponse
 
 from .schema import MIGRATIONS, SCHEMA_VERSION
 
 DIGEST = re.compile(r"[0-9a-f]{64}")
+DB_TIMEOUT_SECONDS = 5
 
 
 class ApiError(Exception):
@@ -70,20 +76,61 @@ def spreadsheet_cell(value) -> str:
     return text
 
 
-def attachment_response(data: bytes, media_type: str, filename: str, digest: str) -> Response:
-    """Return an integrity-stamped, sandboxed HTTP file download response."""
-    return Response(
-        data,
-        media_type=media_type,
-        headers={
+def _attachment_headers(filename: str, digest: str) -> dict[str, str]:
+    return {
             "Content-Disposition": f'attachment; filename="{filename}"',
             "ETag": f'"{digest}"',
             "X-Content-SHA256": digest,
             "Content-Digest": "sha-256=:" + base64.b64encode(bytes.fromhex(digest)).decode() + ":",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'",
-        },
-    )
+    }
+
+
+def attachment_response(data: bytes, media_type: str, filename: str, digest: str) -> Response:
+    return Response(data, media_type=media_type, headers=_attachment_headers(filename, digest))
+
+
+def attachment_file_response(path: Path, media_type: str, filename: str, digest: str) -> FileResponse:
+    return FileResponse(path, media_type=media_type, headers=_attachment_headers(filename, digest))
+
+
+def file_identity(path: Path, output: BinaryIO | None = None) -> tuple[str, int]:
+    """Hash a regular local file, optionally copying it with bounded memory."""
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+            size += len(block)
+            if output is not None:
+                output.write(block)
+    return digest.hexdigest(), size
+
+
+def read_bounded(path: Path, limit: int = 8 * 1024 * 1024) -> bytes:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as source:
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise ValueError("Use a regular file.")
+        data = source.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"File exceeds {limit} bytes.")
+    return data
+
+
+def copy_new_verified(source: Path, target: Path, digest: str, size: int) -> None:
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as output:
+            if file_identity(source, output) != (digest, size):
+                raise ApiError(409, "BLOB_CORRUPT", "Archived content failed its checksum")
+    except FileNotFoundError:
+        target.unlink(missing_ok=True)
+        raise ApiError(409, "BLOB_MISSING", "Archived content is unavailable") from None
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 
 
 class Store:
@@ -92,9 +139,10 @@ class Store:
         self.database = self.root / "workspace.sqlite3"
         self.blobs = self.root / "blobs"
         self.references = self.root / "references"
+        self._atomic = local()
 
     def connect(self):
-        db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
+        db = sqlite3.connect(self.database, timeout=DB_TIMEOUT_SECONDS, isolation_level=None)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA synchronous = FULL")
@@ -102,6 +150,20 @@ class Store:
 
     @contextmanager
     def tx(self, *, write=False):
+        active = getattr(self._atomic, "connection", None)
+        if active is not None:
+            savepoint = f"nested_{uid()}"
+            active.execute(f"SAVEPOINT {savepoint}")
+            try:
+                yield active
+            except BaseException:
+                if active.in_transaction:
+                    active.execute(f"ROLLBACK TO {savepoint}")
+                    active.execute(f"RELEASE {savepoint}")
+                raise
+            else:
+                active.execute(f"RELEASE {savepoint}")
+            return
         db = self.connect()
         try:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
@@ -113,6 +175,17 @@ class Store:
         finally:
             db.close()
 
+    @contextmanager
+    def atomic_write(self):
+        """Commit a synchronous operation and its nested transactions together."""
+        with self.tx(write=True) as db:
+            previous = getattr(self._atomic, "connection", None)
+            self._atomic.connection = db
+            try:
+                yield db
+            finally:
+                self._atomic.connection = previous
+
     def initialize(self):
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         for folder in (self.blobs, self.references):
@@ -122,13 +195,21 @@ class Store:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if not 0 <= version <= SCHEMA_VERSION:
                 raise RuntimeError(f"Unsupported workspace schema version {version}")
-            db.execute("PRAGMA journal_mode = WAL")
-            for next_version in range(version + 1, SCHEMA_VERSION + 1):
-                db.executescript(
-                    "BEGIN IMMEDIATE;\n" + MIGRATIONS[next_version - 1]
-                    + f"\nINSERT INTO schema_migrations VALUES ({next_version}, '{now()}');"
-                    + f"\nPRAGMA user_version = {next_version};\nCOMMIT;"
-                )
+            _enable_wal(db)
+            if version == SCHEMA_VERSION:
+                return
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                # Another initializer may have migrated while this connection waited.
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                if not 0 <= version <= SCHEMA_VERSION:
+                    raise RuntimeError(f"Unsupported workspace schema version {version}")
+                for next_version in range(version + 1, SCHEMA_VERSION + 1):
+                    _apply_migration(db, next_version)
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
         finally:
             db.close()
 
@@ -163,6 +244,63 @@ class Store:
             raise ApiError(409, "BLOB_CORRUPT", "Archived content failed its checksum")
         return data
 
+    def put_blob_file(self, source: Path, digest: str, size: int) -> str:
+        path = self.blob_path(digest)
+        if path.is_file() and file_identity(path) == (digest, size):
+            return digest
+        fd, pending = tempfile.mkstemp(dir=self.blobs, prefix=".pending-")
+        try:
+            with os.fdopen(fd, "wb") as output:
+                if file_identity(source, output) != (digest, size):
+                    raise ApiError(409, "BLOB_CORRUPT", "Source contents changed before archiving")
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(pending, path)
+        finally:
+            Path(pending).unlink(missing_ok=True)
+        return digest
+
+    def verified_blob_file(self, digest: str, size: int) -> Path:
+        path = self.blob_path(digest)
+        try:
+            observed = file_identity(path)
+        except FileNotFoundError:
+            raise ApiError(409, "BLOB_MISSING", "Archived content is unavailable") from None
+        if observed != (digest, size):
+            raise ApiError(409, "BLOB_CORRUPT", "Archived content failed its checksum")
+        return path
+
 
 def store_for(request: Request) -> Store:
     return request.app.state.store
+
+
+def _enable_wal(db: sqlite3.Connection) -> None:
+    deadline = monotonic() + DB_TIMEOUT_SECONDS
+    while True:
+        try:
+            if db.execute("PRAGMA journal_mode").fetchone()[0] == "wal":
+                return
+            if db.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal":
+                return
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode not in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED} or monotonic() >= deadline:
+                raise
+        if monotonic() >= deadline:
+            raise RuntimeError("Could not enable WAL for workspace")
+        sleep(0.01)
+
+
+def _apply_migration(db: sqlite3.Connection, version: int) -> None:
+    # executescript commits an existing SQLite transaction before executing SQL.
+    # complete_statement keeps a trigger body together under the migration lock.
+    statement = ""
+    for line in MIGRATIONS[version - 1].splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            db.execute(statement)
+            statement = ""
+    if statement.strip():
+        raise RuntimeError(f"Incomplete workspace migration {version}")
+    db.execute("INSERT INTO schema_migrations VALUES (?, ?)", (version, now()))
+    db.execute(f"PRAGMA user_version = {version}")

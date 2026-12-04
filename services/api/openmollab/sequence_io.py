@@ -111,11 +111,18 @@ def render_export(store, row: dict, format: str = "fasta") -> tuple[bytes, str]:
         SeqIO.write(record, buffer, format)
         data = buffer.getvalue().encode("utf-8")
         extension = "gb" if format == "genbank" else format
+    elif format == "snapgene":
+        flags = 2  # New DNA documents default to double stranded.
+        if row["source"]["format"] == "snapgene":
+            original = store.get_blob(row["original_sha256"])
+            flags = formats.parse_snapgene_dna(original)["dna_flags"]
+        data = formats.render_snapgene(row, flags)
+        extension = "dna"
     elif format == "gff3":
         data = formats.render_gff3(row, include_fasta=True)
         extension = "gff3"
     else:
-        raise invalid("Use fasta, genbank, embl, gff3 or original")
+        raise invalid("Use fasta, genbank, embl, gff3, snapgene or original")
     return data, extension
 
 

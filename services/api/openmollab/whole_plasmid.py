@@ -532,6 +532,23 @@ def _classify_event(
     return "substitution", extra
 
 
+def _target_bases_in_block(
+    target_span: tuple[int, int] | None,
+    ref_start: int,
+    ref_end: int,
+    observed: str,
+    observed_start: int,
+) -> int:
+    if target_span is None:
+        return 0
+    left = max(target_span[0], ref_start)
+    right = min(target_span[1], ref_end)
+    if left >= right:
+        return 0
+    start = observed_start + left - ref_start
+    return sum(base in "ACGT" for base in observed[start:start + right - left])
+
+
 def _align_gap_events(
     ref_full: str,
     obs_full: str,
@@ -541,12 +558,13 @@ def _align_gap_events(
     q_end: int,
     *,
     sv_min_bp: int,
-) -> tuple[list[tuple[int, int, int, int, str, dict[str, Any]]], int, int]:
-    """Align one inter-anchor gap and return (events, aligned_ref_bp, matching_bp)."""
+    target_span: tuple[int, int] | None,
+) -> tuple[list[tuple[int, int, int, int, str, dict[str, Any]]], int, int, int]:
+    """Align an inter-anchor gap and count aligned, matching and covered target bases."""
     dr = r_end - r_start
     dq = q_end - q_start
     if dr == 0 and dq == 0:
-        return [], 0, 0
+        return [], 0, 0, 0
 
     ref_sub = ref_full[r_start:r_end]
     obs_sub = obs_full[q_start:q_end]
@@ -555,11 +573,11 @@ def _align_gap_events(
     if dr >= sv_min_bp and dq >= sv_min_bp:
         rc_frac = _kmer_overlap_fraction(obs_sub, reverse_complement(ref_sub), k=11 if min(dr, dq) >= 40 else 7)
         if rc_frac >= 0.65:
-            return [(r_start, r_end, q_start, q_end, "inversion", {"inversion_match_fraction": round(rc_frac, 3)})], 0, 0
+            return [(r_start, r_end, q_start, q_end, "inversion", {"inversion_match_fraction": round(rc_frac, 3)})], 0, 0, 0
 
     if dr == 0 or dq == 0 or dr > MAX_PAIRWISE_GAP_BP or dq > MAX_PAIRWISE_GAP_BP:
         kind, extra = _classify_event(ref_full, obs_full, r_start, r_end, q_start, q_end, sv_min_bp=sv_min_bp)
-        return [(r_start, r_end, q_start, q_end, kind, extra)], 0, 0
+        return [(r_start, r_end, q_start, q_end, kind, extra)], 0, 0, 0
 
     aligner = _make_aligner()
     aln = aligner.align(ref_sub, obs_sub)[0]
@@ -568,6 +586,7 @@ def _align_gap_events(
     events: list[tuple[int, int, int, int, str, dict[str, Any]]] = []
     aligned_ref = 0
     matching = 0
+    covered_target = 0
     cur_r = 0
     cur_q = 0
 
@@ -582,6 +601,7 @@ def _align_gap_events(
         # Scan inside ungapped aligned block for substitutions (coalescing adjacent mismatches).
         block_len = rb1 - rb0
         aligned_ref += block_len
+        covered_target += _target_bases_in_block(target_span, r_start + rb0, r_start + rb1, obs_sub, qb0)
         i = 0
         while i < block_len:
             if ref_sub[rb0 + i] == obs_sub[qb0 + i]:
@@ -609,9 +629,9 @@ def _align_gap_events(
     # If alignment inside a large block had very poor identity (<55%), collapse as single rearrangement SV.
     if dr >= sv_min_bp and dq >= sv_min_bp and (matching / max(1, max(dr, dq))) < 0.50:
         kind, extra = _classify_event(ref_full, obs_full, r_start, r_end, q_start, q_end, sv_min_bp=sv_min_bp)
-        return [(r_start, r_end, q_start, q_end, kind, extra)], 0, 0
+        return [(r_start, r_end, q_start, q_end, kind, extra)], 0, 0, 0
 
-    return events, aligned_ref, matching
+    return events, aligned_ref, matching, covered_target
 
 
 def _summarize_fastq_quality(phred: list[int] | None, low_q_threshold: int) -> dict[str, Any]:
@@ -653,7 +673,12 @@ def _summarize_fastq_quality(phred: list[int] | None, low_q_threshold: int) -> d
     }
 
 
-def verify_whole_plasmid(body: WholePlasmidVerifyInput, store=None) -> dict[str, Any]:
+def verify_whole_plasmid(
+    body: WholePlasmidVerifyInput,
+    store=None,
+    *,
+    target_span: tuple[int, int] | None = None,
+) -> dict[str, Any]:
     """Verify a Nanopore / Plasmidsaurus whole-plasmid consensus against an expected construct."""
     if bool(body.consensus_text) == bool(body.consensus_base64):
         raise ApiError(422, "CONSENSUS_INPUT_REQUIRED", "Provide exactly one of consensus_text or consensus_base64.")
@@ -713,24 +738,27 @@ def verify_whole_plasmid(body: WholePlasmidVerifyInput, store=None) -> dict[str,
     raw_events: list[tuple[int, int, int, int, str, dict[str, Any]]] = []
     aligned_ref_bp = 0
     matching_bp = 0
+    covered_target_bp = 0
 
     prev_r = 0
     prev_q = 0
     for rb0, rb1, qb0, qb1 in blocks:
-        gap_events, gap_aln, gap_match = _align_gap_events(
-            ref_seq, obs_seq, prev_r, rb0, prev_q, qb0, sv_min_bp=body.sv_min_bp
+        gap_events, gap_aln, gap_match, gap_covered = _align_gap_events(
+            ref_seq, obs_seq, prev_r, rb0, prev_q, qb0, sv_min_bp=body.sv_min_bp, target_span=target_span
         )
         raw_events.extend(gap_events)
         aligned_ref_bp += gap_aln + (rb1 - rb0)
         matching_bp += gap_match + (rb1 - rb0)
+        covered_target_bp += gap_covered + _target_bases_in_block(target_span, rb0, rb1, obs_seq, qb0)
         prev_r, prev_q = rb1, qb1
 
-    tail_events, tail_aln, tail_match = _align_gap_events(
-        ref_seq, obs_seq, prev_r, n_ref, prev_q, n_obs, sv_min_bp=body.sv_min_bp
+    tail_events, tail_aln, tail_match, tail_covered = _align_gap_events(
+        ref_seq, obs_seq, prev_r, n_ref, prev_q, n_obs, sv_min_bp=body.sv_min_bp, target_span=target_span
     )
     raw_events.extend(tail_events)
     aligned_ref_bp += tail_aln
     matching_bp += tail_match
+    covered_target_bp += tail_covered
 
     # Build enriched variant list with homopolymer detection, Phred context, and CDS annotation.
     variants: list[dict[str, Any]] = []
@@ -841,6 +869,7 @@ def verify_whole_plasmid(body: WholePlasmidVerifyInput, store=None) -> dict[str,
             "matching_bp": matching_bp,
             "coverage_fraction": coverage_fraction,
             "identity_fraction": identity_fraction,
+            **({"target_covered_bp": covered_target_bp} if target_span is not None else {}),
             "total_variants": len(variants),
             "substitution_count": substitution_count,
             "small_indel_count": small_indel_count,

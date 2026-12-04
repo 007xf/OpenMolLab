@@ -1,7 +1,9 @@
 """Local deterministic Multiple Sequence Alignment (MAFFT / MUSCLE v5 / UPGMA Progressive) & conserved primer design."""
 from __future__ import annotations
 
+import io
 import os
+import re
 import shutil
 import tempfile
 from collections import Counter
@@ -9,7 +11,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from Bio.Align import PairwiseAligner
+from Bio import AlignIO
+from Bio.Align import MultipleSeqAlignment, PairwiseAligner
+from Bio.Data.IUPACData import extended_protein_letters, protein_letters
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
 from fastapi import APIRouter, Request
 from pydantic import Field, model_validator
 
@@ -51,6 +57,8 @@ class MSASequenceEntry(StrictModel):
 
 
 class MSAInput(StrictModel):
+    molecule_type: Literal["dna", "protein"] = "dna"
+    alignment_format: Literal["fasta", "clustal"] | None = None
     sequences: list[MSASequenceEntry] = Field(min_length=2, max_length=64)
     min_block_bp: int = Field(default=18, ge=8, le=500)
     min_conservation: float = Field(default=1.0, ge=0.5, le=1.0)
@@ -58,6 +66,7 @@ class MSAInput(StrictModel):
 
 
 class MSAPrimerInput(MSAInput):
+    molecule_type: Literal["dna"] = "dna"
     parameters: engines.DesignParams = Field(default_factory=engines.DesignParams)
 
 
@@ -126,7 +135,7 @@ def capability() -> dict:
     }
 
 
-def _resolve_msa_sequences(store, entries: list[MSASequenceEntry]) -> list[tuple[str, str]]:
+def _resolve_msa_sequences(store, entries: list[MSASequenceEntry], molecule_type: str = "dna") -> list[tuple[str, str]]:
     resolved: list[tuple[str, str]] = []
     seen_names: set[str] = set()
     for entry in entries:
@@ -134,15 +143,23 @@ def _resolve_msa_sequences(store, entries: list[MSASequenceEntry]) -> list[tuple
             raise ApiError(422, "DUPLICATE_MSA_NAME", f"Duplicate sequence name '{entry.name}' in MSA input")
         seen_names.add(entry.name)
         if entry.sequence is not None:
-            seq = normalized(entry.sequence)
+            if molecule_type == "protein":
+                seq = re.sub(r"[ \t\r\n\f\v]+", "", entry.sequence)
+                if not seq.isascii() or not seq or set(seq.upper()) - set(extended_protein_letters):
+                    raise ApiError(422, "INVALID_MSA_PROTEIN", "Expected unaligned single-letter amino acid residues.")
+                seq = seq.upper()
+            else:
+                seq = normalized(entry.sequence)
         else:
+            if molecule_type == "protein":
+                raise ApiError(422, "MSA_PROTEIN_SOURCE", "Project sequence records contain DNA; supply protein residues directly.")
             if store is None:
                 raise ApiError(422, "WORKSPACE_REQUIRED", "Project sequence lookup requires a local workspace")
             with store.tx() as db:
                 rec = get_revision(db, entry.sequence_id, entry.revision, entry.project_id)
             seq = normalized(rec["sequence"])
         if len(seq) > MAX_MSA_SEQ_LEN:
-            raise ApiError(413, "MSA_SEQUENCE_TOO_LONG", f"Sequence '{entry.name}' exceeds {MAX_MSA_SEQ_LEN} bp MSA limit")
+            raise ApiError(413, "MSA_SEQUENCE_TOO_LONG", f"Sequence '{entry.name}' exceeds {MAX_MSA_SEQ_LEN} residues")
         resolved.append((entry.name, seq))
     return resolved
 
@@ -174,27 +191,27 @@ def _parse_aligned_fasta(text: str, entries: list[tuple[str, str]]) -> list[tupl
     return aligned
 
 
-def _mafft_align(entries: list[tuple[str, str]], mafft_bin: str) -> list[tuple[str, str]]:
+def _mafft_align(entries: list[tuple[str, str]], mafft_bin: str, molecule_type: str) -> list[tuple[str, str]]:
     with tempfile.TemporaryDirectory(prefix="openmollab-mafft-") as tmp:
         in_fa = Path(tmp) / "input.fa"
         in_fa.write_text("".join(f">s{i}\n{seq}\n" for i, (_, seq) in enumerate(entries)), encoding="utf-8")
-        args = [mafft_bin, "--auto", "--quiet", "--anysymbol", "--thread", "1", str(in_fa)]
+        args = [mafft_bin, "--amino" if molecule_type == "protein" else "--nuc", "--auto", "--quiet", "--anysymbol", "--thread", "1", str(in_fa)]
         out = processes.execute(args, timeout=45, combine=False)
     return _parse_aligned_fasta(out, entries)
 
 
-def _muscle_align(entries: list[tuple[str, str]], muscle_bin: str) -> list[tuple[str, str]]:
+def _muscle_align(entries: list[tuple[str, str]], muscle_bin: str, molecule_type: str) -> list[tuple[str, str]]:
     with tempfile.TemporaryDirectory(prefix="openmollab-muscle-") as tmp:
         in_fa = Path(tmp) / "input.fa"
         out_fa = Path(tmp) / "aligned.fa"
         in_fa.write_text("".join(f">s{i}\n{seq}\n" for i, (_, seq) in enumerate(entries)), encoding="utf-8")
-        args = [muscle_bin, "-align", str(in_fa), "-output", str(out_fa), "-threads", "1"]
+        args = [muscle_bin, "-align", str(in_fa), "-amino" if molecule_type == "protein" else "-nt", "-output", str(out_fa), "-threads", "1"]
         processes.execute(args, timeout=45, combine=True)
         out = out_fa.read_text("utf-8")
     return _parse_aligned_fasta(out, entries)
 
 
-def _profile_column_score(col_a: Counter, n_a: int, col_b: Counter, n_b: int) -> float:
+def _profile_column_score(col_a: Counter, n_a: int, col_b: Counter, n_b: int, alphabet: str) -> float:
     """Sum-of-pairs normalized match/mismatch/gap score between two alignment profile columns."""
     total = 0.0
     for ca, fa in col_a.items():
@@ -204,14 +221,14 @@ def _profile_column_score(col_a: Counter, n_a: int, col_b: Counter, n_b: int) ->
                 continue
             if ca == "-" or cb == "-":
                 total -= 1.0 * w
-            elif ca == cb and ca in "ACGT":
+            elif ca == cb and ca in alphabet:
                 total += 2.0 * w
             else:
                 total -= 1.0 * w
     return total
 
 
-def _align_profiles(prof_a: list[str], prof_b: list[str]) -> list[str]:
+def _align_profiles(prof_a: list[str], prof_b: list[str], alphabet: str) -> list[str]:
     """Global affine-gap profile-profile Needleman-Wunsch alignment for UPGMA progressive & iterative MSA."""
     len_a, len_b = len(prof_a[0]), len(prof_b[0])
     if len_a * len_b > MAX_MSA_CELLS:
@@ -255,7 +272,7 @@ def _align_profiles(prof_a: list[str], prof_b: list[str]) -> list[str]:
             left = row_cur + (j - 1)
 
             # Match/mismatch step
-            sc = _profile_column_score(ca, n_a, cols_b[j - 1], n_b)
+            sc = _profile_column_score(ca, n_a, cols_b[j - 1], n_b, alphabet)
             dm, dix, diy = M[diag], Ix[diag], Iy[diag]
             if dm >= dix and dm >= diy:
                 M[cur] = dm + sc
@@ -339,7 +356,7 @@ def _align_profiles(prof_a: list[str], prof_b: list[str]) -> list[str]:
     return ["".join(reversed(chars)) for chars in out_a] + ["".join(reversed(chars)) for chars in out_b]
 
 
-def _sum_of_pairs_score(aligned_seqs: list[str]) -> float:
+def _sum_of_pairs_score(aligned_seqs: list[str], alphabet: str) -> float:
     n = len(aligned_seqs)
     if n < 2:
         return 0.0
@@ -355,7 +372,7 @@ def _sum_of_pairs_score(aligned_seqs: list[str]) -> float:
                     continue
                 if ci == "-" or cj == "-":
                     total -= 1.0
-                elif ci == cj and ci in "ACGT":
+                elif ci == cj and ci in alphabet:
                     total += 2.0
                 else:
                     total -= 1.0
@@ -367,11 +384,11 @@ def _strip_all_gap_cols(seqs: list[str]) -> list[str]:
     return ["".join(s[c] for c in keep) for s in seqs]
 
 
-def _progressive_upgma_align(entries: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[dict]]:
+def _progressive_upgma_align(entries: list[tuple[str, str]], alphabet: str) -> tuple[list[tuple[str, str]], list[dict]]:
     """Built-in UPGMA distance-matrix guide-tree progressive alignment + iterative leave-one-out refinement."""
     n = len(entries)
     if n == 2:
-        merged = _align_profiles([entries[0][1]], [entries[1][1]])
+        merged = _align_profiles([entries[0][1]], [entries[1][1]], alphabet)
         return [(entries[0][0], merged[0]), (entries[1][0], merged[1])], [{"merge": [entries[0][0], entries[1][0]], "distance": 0.0}]
 
     # 1. Pairwise distance matrix using Biopython global aligner (or k-mer distance for very long sequences)
@@ -415,7 +432,7 @@ def _progressive_upgma_align(entries: list[tuple[str, str]]) -> tuple[list[tuple
         ca, cb = best_pair
         members_a, prof_a = clusters.pop(ca)
         members_b, prof_b = clusters.pop(cb)
-        merged_prof = _align_profiles(prof_a, prof_b)
+        merged_prof = _align_profiles(prof_a, prof_b, alphabet)
         clusters[next_id] = (members_a + members_b, merged_prof)
         merge_steps.append({
             "left": [entries[m][0] for m in members_a],
@@ -431,19 +448,19 @@ def _progressive_upgma_align(entries: list[tuple[str, str]]) -> tuple[list[tuple
 
     # 3. Iterative leave-one-out refinement (1 pass when bounded in length)
     if n >= 3 and len(ordered[0]) <= 2500:
-        best_sp = _sum_of_pairs_score(ordered)
+        best_sp = _sum_of_pairs_score(ordered, alphabet)
         for leave in range(n):
             single = ordered[leave].replace("-", "")
             rest_idxs = [k for k in range(n) if k != leave]
             rest_prof = _strip_all_gap_cols([ordered[k] for k in rest_idxs])
             if len(single) * len(rest_prof[0]) > MAX_MSA_CELLS // 2:
                 continue
-            cand_merged = _align_profiles(rest_prof, [single])
+            cand_merged = _align_profiles(rest_prof, [single], alphabet)
             trial = [""] * n
             for pos_r, orig_k in enumerate(rest_idxs):
                 trial[orig_k] = cand_merged[pos_r]
             trial[leave] = cand_merged[-1]
-            cand_sp = _sum_of_pairs_score(trial)
+            cand_sp = _sum_of_pairs_score(trial, alphabet)
             if cand_sp > best_sp + 0.5:
                 ordered = trial
                 best_sp = cand_sp
@@ -510,7 +527,10 @@ def _center_star_align(entries: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def align_multiple_sequences(body: MSAInput, store=None) -> dict:
-    resolved = _resolve_msa_sequences(store, body.sequences)
+    protein = body.molecule_type == "protein"
+    alphabet = protein_letters if protein else "ACGT"
+    unit = "aa" if protein else "bp"
+    resolved = _resolve_msa_sequences(store, body.sequences, body.molecule_type)
     cap = capability()
     eng_choice = body.engine
     if eng_choice == "auto":
@@ -521,18 +541,18 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
         info = cap["engines"]["mafft"]
         if not info["available"] or not info["path"]:
             raise ApiError(503, "MAFFT_UNAVAILABLE", "Local MAFFT binary is not installed or configured via OPENMOLLAB_MAFFT_BIN")
-        aligned = _mafft_align(resolved, info["path"])
+        aligned = _mafft_align(resolved, info["path"], body.molecule_type)
         method = "mafft_msa_v1"
         engine_meta = {"name": "mafft", "version": info["version"]}
     elif eng_choice == "muscle":
         info = cap["engines"]["muscle"]
         if not info["available"] or not info["path"]:
             raise ApiError(503, "MUSCLE_UNAVAILABLE", "Local MUSCLE v5 binary is not installed or configured via OPENMOLLAB_MUSCLE_BIN")
-        aligned = _muscle_align(resolved, info["path"])
+        aligned = _muscle_align(resolved, info["path"], body.molecule_type)
         method = "muscle5_msa_v1"
         engine_meta = {"name": "muscle", "version": info["version"]}
     elif eng_choice == "progressive":
-        aligned, guide_tree = _progressive_upgma_align(resolved)
+        aligned, guide_tree = _progressive_upgma_align(resolved, alphabet)
         method = "upgma_progressive_iterative_msa_v1"
         engine_meta = {"name": "openmollab_upgma_progressive", "version": "1.0"}
     else:
@@ -562,14 +582,14 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
         else:
             iupac = _IUPAC_BY_SET.get(frozenset(non_gap), "N")
         consensus_iupac.append(iupac)
-        if frac == 1.0 and top_char in "ACGT":
+        if frac == 1.0 and top_char in alphabet:
             exact_conserved_cols += 1
         else:
             variant_sites.append({
                 "column": col,
                 "conservation": frac,
-                "consensus_base": top_char,
-                "iupac": iupac,
+                ("consensus_residue" if protein else "consensus_base"): top_char,
+                **({} if protein else {"iupac": iupac}),
                 "alleles": dict(sorted(counts.items())),
             })
 
@@ -579,7 +599,7 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
         is_ok = (
             col < aln_len
             and conservation[col] >= body.min_conservation
-            and consensus_majority[col] in "ACGT"
+            and consensus_majority[col] in alphabet
             and all(row[1][col] != "-" for row in aligned)
         )
         if is_ok and start is None:
@@ -590,7 +610,7 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
                 conserved_blocks.append({
                     "start": start,
                     "end": col,
-                    "length_bp": col - start,
+                    f"length_{unit}": col - start,
                     "mean_conservation": round(sum(conservation[start:col]) / (col - start), 4),
                     "sequence": block_seq,
                 })
@@ -598,8 +618,10 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
 
     cons_str = "".join(consensus_majority)
     iupac_str = "".join(consensus_iupac)
-    sp_score = _sum_of_pairs_score([row[1] for row in aligned]) if aln_len <= 4000 else None
-    return {
+    sp_score = _sum_of_pairs_score([row[1] for row in aligned], alphabet) if aln_len <= 4000 else None
+    result = {
+        "molecule_type": body.molecule_type,
+        "alignment_unit": unit,
         "method": method,
         "engine_used": eng_choice,
         "engine": engine_meta,
@@ -609,10 +631,10 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
         **({"sum_of_pairs_score": sp_score} if sp_score is not None else {}),
         **({"guide_tree": guide_tree} if guide_tree is not None else {}),
         "consensus_majority": cons_str,
-        "consensus_iupac": iupac_str,
+        **({} if protein else {"consensus_iupac": iupac_str}),
         "consensus_sha256": sha256(cons_str),
         "aligned_sequences": [
-            {"name": name, "original_length_bp": len(orig_seq), "aligned_sequence": aln_seq}
+            {"name": name, f"original_length_{unit}": len(orig_seq), "aligned_sequence": aln_seq}
             for (name, orig_seq), (_, aln_seq) in zip(resolved, aligned)
         ],
         "conserved_blocks": conserved_blocks,
@@ -620,6 +642,25 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
         "variant_sites": variant_sites[:500],
         "validation": "untested",
     }
+    if body.alignment_format:
+        result["alignment_export"] = alignment_export(result, body.alignment_format)
+    return result
+
+
+def alignment_export(result: dict, fmt: str) -> dict:
+    rows = result["aligned_sequences"]
+    # The Clustal writer truncates long IDs and replaces spaces. Use a lossless ID map in both formats.
+    use_names = all(re.fullmatch(r"[A-Za-z0-9_.-]{1,30}", row["name"]) for row in rows)
+    records = []
+    names = {}
+    for idx, row in enumerate(rows, 1):
+        ident = row["name"] if use_names else f"seq_{idx:04d}"
+        names[ident] = row["name"]
+        records.append(SeqRecord(Seq(row["aligned_sequence"]), id=ident, description=""))
+    buffer = io.StringIO()
+    AlignIO.write(MultipleSeqAlignment(records), buffer, fmt)
+    text = buffer.getvalue()
+    return {"format": fmt, "text": text, "sha256": sha256(text), "sequence_names": names}
 
 
 def design_conserved_primers(body: MSAPrimerInput, store=None) -> dict:
@@ -704,6 +745,7 @@ def design_conserved_primers(body: MSAPrimerInput, store=None) -> dict:
     return {
         "method": "msa_conserved_primer_design_v1",
         "msa": {
+            **({"alignment_export": msa["alignment_export"]} if "alignment_export" in msa else {}),
             "method": msa["method"],
             "engine_used": msa["engine_used"],
             "sequence_count": msa["sequence_count"],

@@ -35,7 +35,7 @@ from openmollab import (
     terminal_workflow,
     wetlab,
 )
-from openmollab.storage import ApiError, Store, sha256
+from openmollab.storage import ApiError, Store, canonical, sha256
 from test_evidence_runs import _qpcr_file, _trace
 
 BASE = "/api/v1"
@@ -550,7 +550,8 @@ def test_f08_f09_qpcr_plan_from_pipeline_mcp_cli_parity_plate_csv_and_no_rt_role
     exp_json["assume_equal_doubling"] = True
     exp_json["reference_stability_confirmed"] = True
     spec_file = tmp_path / "qpcr-spec.json"
-    spec_file.write_text(json.dumps({"stage": "qc", "qpcr_experiment": exp_json}), encoding="utf-8")
+    params = {"stage": "qc", "qpcr_experiment": exp_json, "archive_evidence": True}
+    spec_file.write_text(json.dumps(params), encoding="utf-8")
 
     # F08: CLI plan from-pipeline works on qpcr-assay-to-qc (previously crashed due to bogus save_primer_pair)
     rc, out, err = _run_cli(
@@ -583,10 +584,17 @@ def test_f08_f09_qpcr_plan_from_pipeline_mcp_cli_parity_plate_csv_and_no_rt_role
         {
             "project_name": "MCP_qPCR_Plan",
             "pipeline": "qpcr-assay-to-qc",
-            "params": {"stage": "qc", "qpcr_experiment": exp_json},
+            "params": params,
         },
     )
     assert mcp_plan["plan_id"] and len(mcp_plan["plate_layouts"]) == 1
+    for plan in (cli_plan, mcp_plan):
+        linked = [todo for todo in plan["todo_list"] if todo.get("linked_evidence_run_id")]
+        assert len(linked) == 1 and linked[0]["linked_evidence_kind"] == "qpcr"
+        assert linked[0]["linked_evidence_run_id"] == plan["plate_layouts"][0]["linked_evidence_run_id"]
+        assert linked[0]["done"] and linked[0]["title"].startswith("Verification evidence archived (qPCR:")
+        bench_checks = [todo for todo in plan["todo_list"] if todo.get("phase") == "verification" and todo not in linked]
+        assert bench_checks and all(not todo["done"] for todo in bench_checks)
 
     with _client(tmp_path) as c:
         before_projects = c.get(f"{BASE}/projects").json()["total"]
@@ -1047,7 +1055,8 @@ def test_f18_mixed_zip_raw_rdml_source_artifact_and_atomic_rejection(tmp_path):
     assert pf["batch_valid_with_mapping"] is False
 
 
-def test_f20_omlp_archive_preserves_experiment_plans_todos_and_raw_sources(tmp_path):
+@pytest.mark.parametrize("link_mode", ["current", "plate-only", "legacy-plate-only"])
+def test_f20_omlp_archive_preserves_experiment_plans_todos_and_raw_sources(tmp_path, link_mode):
     src_ws, dst_ws = tmp_path / "src_ws", tmp_path / "dst_ws"
     rdml_bytes = _build_rdml_zip(_dual_ref_rdml_xml())
     with _client(src_ws) as c_src:
@@ -1074,9 +1083,24 @@ def test_f20_omlp_archive_preserves_experiment_plans_todos_and_raw_sources(tmp_p
         )
         assert plan_resp.status_code == 200, plan_resp.text
         orig_plan = plan_resp.json()
+        orig_plate = orig_plan["plate_layouts"][0]
+        eid = orig_plate["linked_evidence_run_id"]
+        todo = next(item for item in orig_plan["todo_list"] if item.get("linked_evidence_run_id") == eid)
+        if link_mode != "current":
+            removed = c_src.delete(f"{BASE}/projects/{pid}/plans/{orig_plan['plan_id']}/todos/{todo['id']}")
+            assert removed.status_code == 200, removed.text
         pkg = c_src.get(f"{BASE}/projects/{pid}/sequence-package?include_archive=true")
         assert pkg.status_code == 200, pkg.text
-        raw_omlp = pkg.content
+        envelope = pkg.json()
+        payload = envelope["payload"]
+        plan_record = payload["archive"]["plans"][0]
+        if link_mode == "legacy-plate-only":
+            # Older exporters indexed only the to-do links, which have been removed here.
+            plan_record.pop("evidence_links")
+            envelope["sha256"] = sha256(canonical(payload))
+        else:
+            assert plan_record["evidence_links"] == {eid: 0}
+        raw_omlp = canonical(envelope).encode()
 
     with _client(dst_ws) as c_dst:
         pre = c_dst.post(f"{BASE}/sequence-packages/preview", content=raw_omlp,
@@ -1100,12 +1124,24 @@ def test_f20_omlp_archive_preserves_experiment_plans_todos_and_raw_sources(tmp_p
         assert restored_plans["count"] == 1
         restored_plan = c_dst.get(f"{BASE}/projects/{new_pid}/plans/{restored_plans['items'][0]['plan_id']}").json()
         assert restored_plan["title"] == orig_plan["title"]
-        assert restored_plan["plan_sha256"] == orig_plan["plan_sha256"]
+        assert restored_plan["plan_sha256"] != orig_plan["plan_sha256"]
+        restored_payload = {key: value for key, value in restored_plan.items() if key != "plan_sha256"}
+        assert restored_plan["plan_sha256"] == sha256(canonical(restored_payload))
 
-        # Linked evidence on restored todo points to the NEW project's restored evidence run, AND raw .rdml source survives!
+        # Restore all navigable evidence references and keep original instrument bytes.
         restored_ev = c_dst.get(f"{BASE}/projects/{new_pid}/evidence-runs").json()["items"][0]
+        assert restored_ev["id"] != eid
         linked_ids = [t["linked_evidence_run_id"] for t in restored_plan["todo_list"] if t.get("linked_evidence_run_id")]
-        assert restored_ev["id"] in linked_ids
+        assert linked_ids == ([restored_ev["id"]] if link_mode == "current" else [])
+        restored_plate = restored_plan["plate_layouts"][0]
+        assert restored_plate["plate_csv"] == orig_plate["plate_csv"]
+        unresolved = "PORTABLE_PLAN_EVIDENCE_LINKS_UNRESOLVED" in restored_plan["warnings"]
+        if link_mode == "legacy-plate-only":
+            assert unresolved
+            assert restored_plate["linked_evidence_run_id"] == eid
+        else:
+            assert not unresolved
+            assert restored_plate["linked_evidence_run_id"] == restored_ev["id"]
         src_dl = c_dst.get(restored_ev["artifacts"]["source"])
         assert src_dl.status_code == 200 and src_dl.content == rdml_bytes
 

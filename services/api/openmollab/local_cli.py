@@ -1,14 +1,19 @@
 """Owner-operated CLI for the same private loopback API used by the macOS client."""
+import hashlib
 import json
 import os
 import re
 import stat
+import tempfile
 import time
 import uuid
+from http.client import IncompleteRead
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+from .storage import read_bounded
 
 BASE = "/api/v1"
 MAX_FILE = 8 * 1024 * 1024
@@ -17,23 +22,13 @@ TOKEN_RE = re.compile(r"^[A-Za-z0-9_\-]{40,90}$")
 SEGMENT = r"[^/?#\\%]+"
 HEADER_NAMES = ("Idempotency-Key", "X-OpenMolLab-Package-SHA256", "X-OpenMolLab-Lab-Import-SHA256")
 OPERATIONS = {"get", "post", "patch"}
+FILE_EXPORT = re.compile(r"/api/v1/projects/[^/]+/evidence-runs/[^/]+/artifacts/(?:bam|matrix|droplet_analysis|result)")
 
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, hdrs, newurl):
         # Credentials and laboratory data must not be forwarded to another service.
         return None
-
-
-def read_bounded(path, limit=MAX_FILE):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as source:
-        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
-            raise ValueError("Use a regular file.")
-        data = source.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"File exceeds {limit} bytes.")
-    return data
 
 
 def read_private(path, bound):
@@ -89,7 +84,7 @@ class LocalClient:
         self.known = operations()
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def request(self, method, path, *, body=None, content_type=None, headers=None):
+    def request(self, method, path, *, body=None, content_type=None, headers=None, output=None):
         guarded = checked_url(method, path, self.known)
         header = {"Authorization": "Bearer " + self.token, **(headers or {})}
         if body is not None:
@@ -97,6 +92,8 @@ class LocalClient:
         request = Request(self.base + guarded, data=body, headers=header, method=method.upper())
         try:
             with self.opener.open(request, timeout=45) as response:
+                if output is not None:
+                    return _archive_download(response, Path(output))
                 raw = response.read(MAX_RESPONSE + 1)
                 if len(raw) > MAX_RESPONSE:
                     raise ValueError("Local response exceeds the CLI size limit.")
@@ -109,6 +106,8 @@ class LocalClient:
                 raise ValueError(f"Local operation failed: HTTP {exc.code}.") from None
         except URLError:
             raise ValueError("Cannot reach the running local OpenMolLab service.") from None
+        except IncompleteRead:
+            raise ValueError("The local archive download ended before the file was complete.") from None
 
     def wait(self, result, seconds):
         job = json.loads(result)
@@ -125,6 +124,30 @@ class LocalClient:
                 raise ValueError("Local job " + state + "; inspect it with GET " + path)
             time.sleep(.1)
         raise ValueError("Local job is still running; inspect it with GET " + path)
+
+
+def _archive_download(response, target: Path) -> dict:
+    expected = response.headers.get("X-Content-SHA256", "")
+    length = response.headers.get("Content-Length", "")
+    if not re.fullmatch(r"[a-f0-9]{64}", expected) or not re.fullmatch(r"[0-9]{1,20}", length):
+        raise ValueError("Archived file response is missing its checksum or size.")
+    size = int(length)
+    if target.exists() or target.is_symlink():
+        raise ValueError("Choose a new output file.")
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".openmollab-download-") as pending:
+        actual = hashlib.sha256()
+        written = 0
+        for block in iter(lambda: response.read(1024 * 1024), b""):
+            written += len(block)
+            if written > size:
+                raise ValueError("Archived file response exceeds its declared size.")
+            actual.update(block)
+            pending.write(block)
+        if written != size or actual.hexdigest() != expected:
+            raise ValueError("Archived file response failed its checksum or size check.")
+        pending.flush()
+        os.link(pending.name, target)
+    return {"bytes": size, "exported": True}
 
 
 def pairs(values, *, allow=None):
@@ -201,6 +224,8 @@ def launch(root, args):
     if args.wait is not None and not 1 <= args.wait <= 300:
         raise ValueError("Use --wait between 1 and 300 seconds.")
     client = LocalClient(root)
+    if args.out and args.method == "GET" and args.wait is None and FILE_EXPORT.fullmatch(checked_url(args.method, args.path, client.known)):
+        return client.request(args.method, args.path, headers=pairs(args.header, allow=HEADER_NAMES), output=args.out)
     raw = client.request(args.method, args.path, body=data, content_type=media,
                          headers=pairs(args.header, allow=HEADER_NAMES))
     if args.wait is not None:

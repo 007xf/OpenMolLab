@@ -12,8 +12,13 @@ dependencies = [
   "cryptography>=44,<47",
   "fastapi==0.165.0",
   "filelock==3.32.7",
+  "mappy==2.30",
+  "pillow==13.0.0",
   "pydantic==2.14.4",
+  "pysam==0.24.1",
   "python-multipart>=0.0.22,<1",
+  "rdmlpython==1.7.2",
+  "scipy>=1.10,<2",
   "uvicorn==0.54.0",
 ]
 

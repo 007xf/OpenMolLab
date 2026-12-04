@@ -1,0 +1,253 @@
+"""Streaming deterministic quality summaries for local FASTQ, without storing read content."""
+from __future__ import annotations
+
+import gzip
+import io
+import os
+import stat
+from contextlib import ExitStack
+from dataclasses import dataclass
+from hashlib import sha256
+from itertools import zip_longest
+from pathlib import Path
+from typing import BinaryIO
+from zlib import error as ZlibError
+
+import numpy as np
+
+from .storage import ApiError
+
+VERSION = "fastq_qc_v1"
+MAX_READ_LENGTH = 1_000_000
+MAX_INPUT = 64 * 1024**3
+MAX_EXPANDED = 256 * 1024**3
+# FASTQ reads may contain IUPAC ambiguity codes.
+ALLOWED_BASES = b"ACGTRYSWKMBDHVN"
+Q_RANGE = 94
+BATCH_BASES = 192 * 1024
+
+
+def invalid(message: str) -> ApiError:
+    return ApiError(422, "INVALID_FASTQ", message)
+
+
+class DigestStream(io.RawIOBase):
+    def __init__(self, file: BinaryIO):
+        self.file = file
+        self.digest = sha256()
+        self.length = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        data = self.file.read(len(buffer))
+        read = len(data)
+        memoryview(buffer)[:read] = data
+        self.length += read
+        if self.length > MAX_INPUT:
+            raise ApiError(413, "FASTQ_INPUT_LIMIT", "FASTQ exceeds the 64 GiB source limit.")
+        self.digest.update(data)
+        return read
+
+
+class Source:
+    def __init__(self, path: Path, stack: ExitStack):
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        self.file = stack.enter_context(os.fdopen(fd, "rb"))
+        self.initial = os.fstat(self.file.fileno())
+        if not stat.S_ISREG(self.initial.st_mode):
+            raise invalid("Use a regular FASTQ file.")
+        if not 0 < self.initial.st_size <= MAX_INPUT:
+            raise invalid("Use a nonempty FASTQ input within the 64 GiB source limit.")
+        self.raw = DigestStream(self.file)
+        buffered = stack.enter_context(io.BufferedReader(self.raw))
+        self.compressed = buffered.peek(2)[:2] == b"\x1f\x8b"
+        self.reader = stack.enter_context(gzip.GzipFile(fileobj=buffered)) if self.compressed else buffered
+        self.path = path
+        self.expanded = 0
+
+    def line(self, number: int) -> bytes | None:
+        data = self.reader.readline(MAX_READ_LENGTH + 3)
+        if not data:
+            return None
+        self.expanded += len(data)
+        if self.expanded > MAX_EXPANDED:
+            raise ApiError(413, "FASTQ_INPUT_LIMIT", "Expanded FASTQ exceeds the 256 GiB limit.")
+        line = data.removesuffix(b"\n").removesuffix(b"\r")
+        if len(line) > MAX_READ_LENGTH:
+            raise invalid(f"FASTQ line or read exceeds 1,000,000 bytes at record {number}.")
+        return line
+
+    def provenance(self, role: str) -> dict:
+        final = os.fstat(self.file.fileno())
+        if (final.st_size, final.st_mtime_ns, final.st_ctime_ns) != (
+            self.initial.st_size, self.initial.st_mtime_ns, self.initial.st_ctime_ns
+        ) or self.raw.length != self.initial.st_size:
+            raise invalid("FASTQ changed during the quality calculation.")
+        return {"role": role, "filename": self.path.name, "sha256": self.raw.digest.hexdigest(),
+                "bytes": self.raw.length, "format": "fastq.gz" if self.compressed else "fastq",
+                "expanded_bytes": self.expanded}
+
+
+@dataclass(frozen=True)
+class Record:
+    identifier: bytes
+    mate: int | None
+    bases: bytes
+    quality: bytes
+
+
+def records(source: Source, offset: int):
+    number = 0
+    while (header := source.line(number + 1)) is not None:
+        number += 1
+        identifier, mate = read_name(header, number)
+        bases = bytearray()
+        while (line := source.line(number)) is not None and not line.startswith(b"+"):
+            if not line:
+                raise invalid(f"Blank sequence line at record {number}.")
+            bases.extend(line.upper())
+            if len(bases) > MAX_READ_LENGTH:
+                raise invalid(f"Read at record {number} exceeds 1,000,000 bases.")
+        if line is None or not bases or bases.translate(None, ALLOWED_BASES):
+            raise invalid(f"Missing or invalid nucleotide sequence at record {number}.")
+        if line[1:].strip():
+            repeated_id, repeated_mate = read_name(b"@" + line[1:], number)
+            if repeated_id != identifier or repeated_mate not in (None, mate):
+                raise invalid(f"Repeated FASTQ identifier disagrees at record {number}.")
+        quality = bytearray()
+        while len(quality) < len(bases):
+            fragment = source.line(number)
+            if not fragment:
+                raise invalid(f"Truncated or blank quality data at record {number}.")
+            if min(fragment) < offset or max(fragment) > 126:
+                raise invalid(f"Quality characters at record {number} disagree with the selected Phred encoding.")
+            quality.extend(fragment)
+        if len(quality) != len(bases):
+            raise invalid(f"Sequence and quality lengths disagree at record {number}.")
+        yield Record(identifier, mate, bytes(bases), bytes(quality))
+
+
+def read_name(header: bytes, number: int) -> tuple[bytes, int | None]:
+    fields = header[1:].split(maxsplit=1)
+    if (not header.startswith(b"@") or not fields
+            or not all(33 <= ch <= 126 for ch in fields[0])):
+        raise invalid(f"Missing or invalid FASTQ identifier at record {number}.")
+    name = fields[0]
+    suffix_mate = int(name[-1:]) if name.endswith((b"/1", b"/2")) else None
+    description_mate = (int(fields[1][:1]) if len(fields) > 1 and fields[1].startswith((b"1:", b"2:")) else None)
+    if suffix_mate is not None and description_mate not in (None, suffix_mate):
+        raise invalid(f"Conflicting mate identifiers at record {number}.")
+    name = name[:-2] if suffix_mate is not None else name
+    if not name:
+        raise invalid(f"Empty FASTQ identifier at record {number}.")
+    return name, suffix_mate or description_mate
+
+
+class Accumulator:
+    def __init__(self, offset: int, max_cycles: int):
+        self.offset = offset
+        self.max_cycles = max_cycles
+        self.reads = self.bases = 0
+        self.shortest: int | None = None
+        self.longest = 0
+        self.histogram = np.zeros(Q_RANGE, dtype=np.int64)
+        self.composition = np.zeros(128, dtype=np.int64)
+        self.cycle_n, self.cycle_q, self.cycle_q30 = np.zeros((3, max_cycles), dtype=np.int64)
+        self.lengths: dict[int, list[bytes]] = {}
+        self.base_chunks: list[bytes] = []
+        self.quality_chunks: list[bytes] = []
+        self.pending = 0
+
+    def consume(self, read: Record):
+        n = len(read.bases)
+        self.reads += 1
+        self.bases += n
+        self.shortest = n if self.shortest is None else min(self.shortest, n)
+        self.longest = max(self.longest, n)
+        self.base_chunks.append(read.bases)
+        self.quality_chunks.append(read.quality)
+        cycles = min(n, self.max_cycles)
+        self.lengths.setdefault(cycles, []).append(read.quality[:cycles])
+        self.pending += n
+        if self.pending >= BATCH_BASES or len(self.base_chunks) >= 4096:
+            self.flush()
+
+    def flush(self):
+        if not self.pending:
+            return
+        bases = np.frombuffer(b"".join(self.base_chunks), dtype=np.uint8)
+        self.composition += np.bincount(bases, minlength=128)
+        quality = np.frombuffer(b"".join(self.quality_chunks), dtype=np.uint8) - self.offset
+        self.histogram += np.bincount(quality, minlength=Q_RANGE)
+        for cycles, chunks in self.lengths.items():
+            block = np.frombuffer(b"".join(chunks), dtype=np.uint8).reshape(-1, cycles) - self.offset
+            self.cycle_n[:cycles] += block.shape[0]
+            self.cycle_q[:cycles] += block.sum(axis=0, dtype=np.int64)
+            self.cycle_q30[:cycles] += (block >= 30).sum(axis=0, dtype=np.int64)
+        self.lengths.clear()
+        self.base_chunks.clear()
+        self.quality_chunks.clear()
+        self.pending = 0
+
+    def finish(self) -> dict:
+        self.flush()
+        counts = {letter: int(self.composition[ord(letter)]) for letter in "ACGTN"}
+        canonical = sum(counts[c] for c in "ACGT")
+        quality_sum = sum(i * int(n) for i, n in enumerate(self.histogram))
+        return {
+            "read_count": self.reads, "base_count": self.bases,
+            "length_min": self.shortest, "length_max": self.longest,
+            "length_mean": self.bases / self.reads,
+            "base_counts": counts, "ambiguous_bases": self.bases - canonical,
+            "gc_fraction_of_acgt": (counts["G"] + counts["C"]) / canonical if canonical else None,
+            "mean_phred": quality_sum / self.bases,
+            "q20_fraction": int(self.histogram[20:].sum()) / self.bases,
+            "q30_fraction": int(self.histogram[30:].sum()) / self.bases,
+            "quality_histogram": {str(i): int(n) for i, n in enumerate(self.histogram) if n},
+            "cycles": [
+                {"cycle": i + 1, "base_count": int(n), "mean_phred": int(self.cycle_q[i]) / int(n),
+                 "q30_fraction": int(self.cycle_q30[i]) / int(n)}
+                for i, n in enumerate(self.cycle_n) if n
+            ],
+        }
+
+
+def analyze(path: Path, mate_path: Path | None = None, *, phred_offset: int = 33, max_profile_cycles: int = 500) -> dict:
+    if phred_offset not in (33, 64) or not 1 <= max_profile_cycles <= 2000:
+        raise invalid("Use Phred+33 or +64 and a cycle limit between 1 and 2000.")
+    paths = [path] if mate_path is None else [path, mate_path]
+    accum = [Accumulator(phred_offset, max_profile_cycles) for _ in paths]
+    try:
+        with ExitStack() as stack:
+            sources = [Source(item, stack) for item in paths]
+            if len(sources) == 2 and os.path.samestat(sources[0].initial, sources[1].initial):
+                raise invalid("Mate paths point to the same file.")
+            iterators = [records(item, phred_offset) for item in sources]
+            for index, reads in enumerate(zip_longest(*iterators), 1):
+                if len(reads) == 2:
+                    a, b = reads
+                    if a is None or b is None:
+                        raise invalid(f"Mate files have unequal read counts (pair {index}).")
+                    if a.identifier != b.identifier or a.mate not in (None, 1) or b.mate not in (None, 2):
+                        raise invalid(f"Mate IDs or orientation disagree at pair {index}.")
+                for metric, read in zip(accum, reads, strict=True):
+                    assert read is not None
+                    metric.consume(read)
+            if accum[0].reads == 0:
+                raise invalid("FASTQ contains no reads.")
+            roles = ("read",) if mate_path is None else ("read1", "read2")
+            provenance = [item.provenance(role) for item, role in zip(sources, roles, strict=True)]
+    except (gzip.BadGzipFile, EOFError, ZlibError):
+        raise invalid("FASTQ gzip is corrupt or truncated.") from None
+    profiles = [{"role": role, **metric.finish()} for metric, role in zip(accum, roles, strict=True)]
+    return {
+        "analysis_version": VERSION, "validation": "not_assessed", "status": "qc_complete",
+        "layout": "single_end" if mate_path is None else "paired_end",
+        "analysis_options": {"phred_offset": phred_offset, "max_profile_cycles": max_profile_cycles},
+        "sources": provenance, "reads": profiles,
+        "combined": {"read_count": sum(p["read_count"] for p in profiles), "base_count": sum(p["base_count"] for p in profiles)},
+        "warnings": ["CYCLE_PROFILE_TRUNCATED"] if any(p["length_max"] > max_profile_cycles for p in profiles) else [],
+        "limitations": ["This report uses the specified Phred offset.", "The report summarizes input reads without trimming, alignment, or adapter and duplication tests."],
+    }

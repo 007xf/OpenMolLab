@@ -1,6 +1,6 @@
 # OpenMolLab 0.13.1 macOS 原生前端全量功能、按钮与重构契约清单
 
-> **文档用途**：本文件专为 **仅操作 `apps/macos/` 的前端重构** 编写，完整收录全部 28 个 Swift 文件（21,298 行，394 个 `Button`、24 个 `Menu`、30 处 `.sheet`/浮层/右键菜单、36+1 个原生菜单项、近百条本地 HTTP 接口调用）的**每一项功能、每一个按钮/菜单项/开关/选择器/快捷键/手势、每一条隐藏自动化测试守卫与性能/视觉契约**。
+> **文档用途**：本文件专为 **仅操作 `apps/macos/` 的前端重构** 编写（已同步至 **2026-12-04 build 20 / schema v17 / 541 项测试基线**），完整收录全部 28 个 Swift 文件（约 21.5k 行，398 个 `Button`、24 个 `Menu`、30 处 `.sheet`/浮层/右键菜单、36+1 个原生菜单项、全部 16 类实测/组学归档视图及近百条本地 HTTP 接口调用）的**每一项功能、每一个按钮/菜单项/开关/选择器/快捷键/手势、每一条隐藏自动化测试守卫与性能/视觉契约**。
 >
 > **重构协作边界（请严格遵守）**：
 > 1. **只读/只改 `apps/macos/`**：不要读取 `services/api/` 下的 Python 源码或测试文件，也不要运行 `pytest` 或任何后端 CLI 命令。本文件已将后端所有接口路径、参数约定和自动化测试对前端的静态检查规则完整摘出。
@@ -25,7 +25,7 @@
 4. **扁平目录与 `build.sh` 单行编译守卫**：
    - 全部前端 `.swift` 文件必须直接放在 `apps/macos/` 根目录（**不可建子目录放 `.swift`**，正则要求 `^[A-Za-z0-9_]+\.swift$`）。
    - `apps/macos/build.sh` 中只能有 **1 条** 活跃 `xcrun swiftc` 命令，且每个文件必须写作双引号 `"$script/Foo.swift"`（不能用 `${script}`），与 `apps/macos/*.swift` 100% 一一对应、无遗漏、无重复。
-   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.13.1"`、`CFBundleIconFile = "AppIcon"` 及复制 `apps/macos/AppIcon.icns` 的逻辑。
+   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.13.1"`、`CFBundleVersion = "20"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
 5. **零告警编译**：`MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors` 必须 **0 error、0 warning**。
 6. **`Client.swift` 瘦身守卫**：`Client.swift` 中的 `@Published var` 数量必须 **`<= 15`**（当前为 13；精细状态放在 `ClientStates.swift` 或各功能独立 `ObservableObject` Store 中）。
 7. **自动化测试锁定的精确文件名与符号名（`test_m3_extensions.py`）**：
@@ -121,6 +121,7 @@
 - **`Client` 13 个 `@Published`**（须维持 `<= 15`）：`lang`, `status`, `lastError`, `ready`, `busy`, `currentJob`, `jobProgress`, `jobStage`, `showReferenceLibrary`, `showPluginWorkbench`, `showDesignStudio`, `showExcelWizard`, `showRDMLWizard`。
 - **24 个细粒度子 Store**：`nav`, `ed`, `design`, `meas`, `referenceState`, `pluginState`, `studioState`, `wizardState`, `viewerState`, `sangerAssemblyState`, `crisprEditState`, `workflowState`, `featureEditorState`, `diffState`, `globalSearchState`, `proposalState`, `wholePlasmidState`, `universalPrimerState`, `isoformState`, `m7State`, `m8State`, `pipelinesState`, `plansState`, `envState`。
 - **网络与安全**：`URLSessionConfiguration.ephemeral`（禁 Cookie、禁代理、35s 超时）；`raw()` 强制断言 `url.host == "127.0.0.1" && url.port == origin.port` 并附带 `Authorization: Bearer <token>`；非 2xx 解析 JSON `error.code` + `error.message`。
+- **大型归档流式下载与 SHA-256 校验（build 20 新增，严禁改为内存 `Data`）**：`Client.swift` 引入 `CryptoKit` 并提供 `saveArchivedFile(_ uri: String, suggested: String)`，通过 `session.download(for:)` 直接流式落盘暂存，按 1 MiB 分块计算 `SHA256` 核对响应头 `X-Content-SHA256`，校验通过后原子替换目标文件（用于数百 MiB 的 `bam` / `matrix` / `droplet_analysis` 归档导出）。
 - **非静默任务调度 `Client.work(_:_:)`（严禁改回静默丢弃）**：
   - `!ready` 时写入明确提示 `"本地服务仍在启动，请稍候再试。"` / `"Local service is still starting; please try again shortly."`。
   - `isWorking == true` 时立即置 `busy = true` 并写入 `"正在执行「\(activeTaskTitle)」，请稍候完成后再操作。"`，不静默吞掉用户点击。
@@ -310,7 +311,7 @@
      - `离心机换算`（`RPM → RCF` / `RCF → RPM` + **`常用转子` 3 预设 `Menu`**：`8.4 / 12.5 / 16.0 cm`）
      - `常用缓冲液配方`（**12 缓冲液/培养基预设 `Picker`** + `250 / 500 / 1000 mL` 3 快捷按钮 + `按体积缩放配方` + `复制配方`）。
   6. `真实凝胶测算`（`RealGelSizingView`）：`打开凝胶照片…`（含 `.onDrop` 拖拽本地图片 ≤25MB，绝不上传图片）、`载入示例凝胶`（CoreGraphics 合成胶）、`计算条带大小`、**6 项 Marker 预设 `Picker`**、**4 项拟合算法 `Picker`**；点选模式分段 `Picker`（`设加样孔线` / `标 Marker` / `标样本条带`）+ `撤销 Marker`/`撤销样本`/`清空标注`；暗色照片交互画布（黄虚线加样孔、青 Marker 线与防重叠标签、绿样本点与实时测算 bp）；右侧预期条带比对 3 模式（`手动 bp`/`虚拟酶切`/`PCR`）+ 容差 ±% + `导出 CSV…`/`导出 JSON…` + 残差折叠 + 外置 `RawJSONDisclosure`。
-- **Tab 8 `多序列比对`**：`载入当前项目全部序列`、5 引擎 `Picker`（`auto/mafft/muscle/progressive/center_star`）、`执行多序列比对`、`在保守区设计通用引物`、`TextEditor` → `MSAStructuredView`（彩色 60 列对齐矩阵 + 保守区胶囊 + 通用引物带 `复制` + 外置 `RawJSONDisclosure`）。
+- **Tab 8 `多序列比对`**：`载入当前项目全部序列`、5 引擎 `Picker`（`auto/mafft/muscle/progressive/center_star`）、`执行多序列比对`、`在保守区设计通用引物`、`TextEditor` → `MSAStructuredView`（彩色 60 列对齐矩阵 + 保守区胶囊 + 通用引物带 `复制` + 外置 `RawJSONDisclosure`）。**［build 20 后端新增可顺手接入］**：`POST /tools/msa` 现已支持 `molecule_type: "dna" | "protein"`（默认 `"dna"`）与 `alignment_format: "fasta" | "clustal" | null`，重构时可顺手加一个 `DNA / 蛋白` 分子类型切换 `Picker`（选 `protein` 时禁用“在保守区设计通用引物”按钮）。
 - **Tab 9 `引物库`**：`刷新`、`导出 CSV…`、`二聚体检查 (N)`、`SADDLE 多池拆分`、`扩增子`/`池数` 输入、`平铺多重面板`；手工录入 4 输入 + `手动录入`；左栏多选引物库列表，右栏 `MultiplexStructuredView`（N×N 2D 交叉二聚体热力矩阵 + 高危列表 / SADDLE 分池带 `复制订购 CSV` + 外置 `RawJSONDisclosure`）。
 - **Tab 10 `表观/等温/RNA`（`M7ToolsContainerView`，5 子页签，均有外置 `RawJSONDisclosure`）**：
   1. `CpG 与 BSP/MSP`：输入 + `载入示例`、阈值 + `检测 CpG 岛`、`亚硫酸氢盐转化`（结果带 `复制 M`/`复制 U`）、BSP/MSP 分段 + 正/反链 + Tm + `设计 BSP/MSP 引物`（BSP 带 `复制`，MSP 带 `复制 4 条`）。
@@ -332,7 +333,7 @@
 - 顶部 3 条流水线 Tab + 左右 `HSplitView`（左表单 + 吸底红字报错与 `一键运行流水线` 主按钮；右空态蓝图预览或结构化结果 + 3 导出按钮 `导出 HTML 报告…` / `导出 JSON…` / 条件 `导出引物 CSV…` + 步骤清单带 `instantTooltip` + 引物订购表 + 警告 + 外置 `RawJSONDisclosure`）：
   1. **`gene-to-plasmid`**：基因名、蛋白/DNA CDS 切换、`TextEditor`（默认 eGFP 演示）、5 宿主、N 端 7 标签、C 端 6 标签；载体来源（4 内置演示骨架 `pet28a/puc19/pcdna3_1/pu6_ef1a_crispr` 或当前项目序列）、3 克隆方法（`gibson/golden_gate/restriction_ligation`，Golden Gate 显 4 酶 `BsaI/BsmBI/BbsI/Esp3I`）、4 聚合酶、构筑物名、`自动保存构筑物与血缘到当前项目` Toggle。
   2. **`mutagenesis-to-verify`**：3 阶段（`design`/`verify`/`full`）；模板来源（项目 / `pUC19` / 粘贴 DNA）；起/止/替换、3 引物策略、3 聚合酶、`保存预期突变体` Toggle；阶段 B 测序类型（Sanger `.ab1`/FASTA 多选按钮 vs 全质粒 `.fastq`/`.fasta` 单选按钮）+ `自动归档核验结果` Toggle。
-  3. **`qpcr-assay-to-qc`**：3 阶段（`design`/`qc`/`full`）；项目名、模板来源（内置 `NM_001101.5` / 项目 / 自定义）、产物区间、`跨外显子接头` & `TaqMan 探针` Toggle、BLAST release ID、`保存首选引物对` Toggle；阶段 B 3 格式（`JSON` / `Excel .xlsx` 选文件+映射 JSON / `RDML .rdml` 选文件+选择 JSON）+ `加载熔解曲线 JSON（可选）…` + `归档实测数据并生成冻结报告` Toggle。
+  3. **`qpcr-assay-to-qc`**：3 阶段（`design`/`qc`/`full`）；项目名、模板来源（内置 `NM_001101.5` / 项目 / 自定义）、产物区间、`跨外显子接头` & `TaqMan 探针` Toggle、BLAST release ID、`保存首选引物对` Toggle；阶段 B 3 格式（`JSON` / `Excel .xlsx` 选文件+映射 JSON / `RDML .rdml` 选文件+选择 JSON）+ `加载熔解曲线 JSON（可选）…` + `归档实测数据并生成冻结报告` Toggle。**［build 20 后端新增可选字段］**：`require_quantification: bool`（严格定量门禁，默认 `false`）与 `sort_melt_by_temperature: bool`（熔解曲线按温度排序，默认 `false`），可按需在阶段 B 补充轻量开关。
 - 须保留提交前本地 preflight 校验，且运行结束后自动刷新项目序列、证据归档与报告。
 
 ### 6.2 实验方案中心（`ExperimentPlansView.swift`，`⌘5`，`860×620` min / `1120×760` ideal）
@@ -344,15 +345,25 @@
   - **`实验待办清单 (todo)`**：顶部进度卡；3 筛选胶囊（全部/待办/已完成）+ 待办零浏览器 `导出 PDF`/`打印` + `导出待办清单` 菜单（5 项：保存 HTML/浏览器预览/保存 MD/保存 CSV/复制 MD）；6 固定分组卡片（`prep/design/wetlab/reaction/verification/custom`）；每条支持点击勾选持久化、绿色已关联实测归档跳转按钮 + `解绑`、右侧回形针菜单关联最近 15 条实测归档（关联自动勾完成）或跳转实测中心、`×` 删除；底部新增待办栏（`TextField` + 5 阶段 `Picker` + `添加`）。
   - **`完整实验方案与配液表 (protocol)`**：总览卡、关联序列（每条带 `在主窗口打开` 按钮）、引物表（每行带 `复制` 按钮）、配液表、热循环程序、步骤、核对表、附加备注。
 
-### 6.3 实测质控中心（`Measurements.swift`，`⌘4`，`760×560` min / `900×620` ideal）
+### 6.3 实测质控中心（`Measurements.swift`，`⌘4`，`760×560` min / `900×620` ideal，**build 20 已扩展至 16 类 `Measurement`**）
+- **枚举 `Measurement` 全部 16 项（严禁删减任何枚举值）**：
+  - 本地文件上传支持（`acceptsFilePicker == true`，文件选择 `Picker` 仅列出这 3 项）：`.sanger`、`qpcr`、`melt`。
+  - CLI/MCP 写入并可在客户端浏览/导出的 **13 类新增归档类型**（`acceptsFilePicker == false`）：`.elisa`（`ELISA 标曲`）、`.dpcr`（`数字 PCR`）、`.gel`（`凝胶原图归档`）、`.fastqQC`（`fastq_qc`）、`.singleCellQC`（`single_cell_qc`）、`.fastqAlignment`（`fastq_alignment`）、`.singleCellDownstream`（`single_cell_downstream`）、`.rnaSeq`（`rna_seq`）、`.rnaTranscriptQuant`（`rna_transcript_quant`）、`.rnaCountMerge`（`rna_count_merge`）、`.bulkRNADE`（`bulk_rna_de`）、`.singleCellExpression`（`single_cell_expression`）、`.singleCellUMI`（`single_cell_umi`）。
+  - 源清单标志 `storesSourceManifest`（覆盖 `fastqQC`/`fastqAlignment`/`rnaSeq`/`rnaTranscriptQuant`/`rnaCountMerge`/`bulkRNADE`/`singleCellUMI`）：左栏导出按钮文案动态切换为 `"导出来源清单"`/`"Export Source Manifest"`（其余为 `"导出原件"`/`"Export Raw"`）。
 - 顶栏：`导出给 AI…`、`关闭`；次级入口：`CRISPR 编辑分析 (ICE/TIDE)…`、`Sanger 多读段拼接…`、`全质粒长读长核验…`（**绑定 `m.showMeasurementsWholePlasmid`**）。
-- 读取栏：`Picker`（`Sanger 峰图`/`qPCR 实验`/`qPCR 熔解曲线`）、`选择 .ab1/.json 文件…`（qPCR 选非 JSON 自动降级调用 `conversionFallback`）、`归档到项目` & `关联当前候选` Toggle、**`InlineErrorBanner(c: c)`**。
-- 左栏归档历史列表（支持 5 类归档）+ `导出原件` + `导出分析`。
-- 右栏 5 类详情：
+- 读取栏：`Picker`（仅 `acceptsFilePicker` 3 项：`Sanger 峰图`/`qPCR 实验`/`qPCR 熔解曲线`）、`选择 .ab1/.json 文件…`（qPCR 选非 JSON 自动降级调用 `conversionFallback`）、`归档到项目` & `关联当前候选` Toggle、**`InlineErrorBanner(c: c)`**。
+- 左栏归档历史列表（支持全部 16 类 + 拼接/全质粒归档）+ 导出按钮组：
+  - 基础 2 按钮：`导出原件`（或 `导出来源清单`）+ `导出分析`（`exportEvidence` 须保留按 `input_media_type` 映射 `xml`/`rdml`/`zip`/`mtx`/`mtx.gz`/`png`/`jpg`/`tiff` 的逻辑）。
+  - **条件大文件导出按钮（4 个，严禁丢失）**：
+    - `m.measurementKind == .rnaSeq`：`导出 BAM`（`bam` → `alignments.bam`，走流式 `saveArchivedFile`）+ 当 `artifacts["bam_index"] != nil` 显示 `导出 BAM 索引`（`bam_index` → `alignments.bam.csi`）。
+    - `m.measurementKind == .singleCellUMI`：`导出计数矩阵`（`matrix` → `matrix.zip`，走流式 `saveArchivedFile`）+ 当 `artifacts["droplet_analysis"] != nil` 显示 `导出细胞识别与校正`（`droplet_analysis` → `droplet-analysis.zip`，走流式 `saveArchivedFile`）。
+- 右栏全部详情视图：
   - **Sanger 峰图**：`次峰阈值` + `重算`、混菌告警、`上一段`/`下一段`（500 样点翻页）、`峰图 SVG…`/`峰图 PDF…`、`SignalPlot` 4 色峰图 `Canvas`（`.drawingGroup()` + 橙色高亮带）、最多 30 处可点击杂合双峰按钮、`与当前序列区间比对` + 比对块 + 最多 50 处可点击差异点。
   - **qPCR 实验**：多内参提示、**`QpcrPlateHeatmapView`**（96/384 孔交互热图，点击孔展示详情）、技术重复、对照、相对定量、生物重复组统计与组间检验、flags/limitations。
   - **熔解曲线**：`SG 平滑导数` & `基线校正` Toggle、预期扩增子 `TextField`、`重算`、测量孔 `Picker`、双曲线 `SignalPlot`、理论 Tm 对照、平滑与原始峰列表。
   - **归档拼接 / 归档全质粒**：分别复用 `SangerAssemblySummaryView` 与 `WholePlasmidSummaryView`。
+  - **build 20 新增 13 类归档摘要视图**（重构时请用 `DesignTokens` KPI 卡/结构化列表一并美化，但必须完整保留每个字段名与 `measurementWarnings`）：
+    - `elisaSummary`（4PL `R²` + 样本浓度/超出标定范围）、`partitionSummary`（dPCR `experiment`/`run`/`assay` + 逐孔 `copies/µL`）、`gelArchiveSummary`（泳道数 + 逐泳道条带数）、`omicsSummary`（其余 10 类组学汇总字段：`fastqQC` `read_count/base_count`、`singleCellQC` `cell_count/feature_count/total_counts`、`fastqAlignment` `fragment_count/counted_fragments`、`singleCellDownstream` `retained_cells/retained_features`、`rnaSeq` `assigned_fragments/spliced_reads`、`rnaTranscriptQuant` `assigned_fragments/ambiguous_fragments`、`rnaCountMerge` `sample_count/gene_count/transcript_count`、`bulkRNADE` `sample_count/tested_genes/significant_genes_fdr_0_05`、`singleCellExpression` `included_cells/tested_rows`、`singleCellUMI` `barcode_count/distinct_umis`）。
 - **嵌套弹窗 `SangerAssemblyView`**：含 **`InlineErrorBanner(c: c)`**、`关闭`、多选本地 `.ab1`、`清空本地文件`、`Mott 质量裁剪` Toggle、2 档阈值 `Picker` (`Q13`/`Q20`)、`拼接并核验`、归档名 + `关联当前候选引物对` + `一键归档到项目证据库`；左栏勾选已归档/本地 AB1，右栏 3 色覆盖轨道 `Canvas` + 读段比对 + 前 100 处共识变异与 CDS 蛋白效应。
 - **嵌套弹窗 `CrisprEditView`**：`关闭`、选野生型/编辑样本 `.ab1`、`Mott 裁剪` Toggle、`Guide` (17–25 nt) / `切点偏移` / `最大 Indel`、`反卷积分析`；4 KPI + NNLS Indel 柱状图。
 
@@ -365,7 +376,7 @@
   - `RDMLMappingWizardView`（`540×340`）：4 级联 `Picker`（实验 → 运行 → 参考基因 → 校准样本）+ `转换并预览归档`。
   - 转换二次确认 `NSAlert`（含 `confirmation_sha256` + 本地 CLI `conversion-preview`/`conversion-import --confirm`）；不支持格式降级弹 `conversion-brief` + `复制转换提示词`；`reviewAgentWorkflow()` 审阅终端工作流 JSON 并支持一键打开项目。
 - **`AIExport.swift`**：
-  - `AIExportView`：勾选未归档结果与最多 20 条归档、`复制分析提示`、`保存交接包…`（脱敏写 `measurements.json`/`summary.csv`/`README.md`，CSV 防公式注入）。
+  - `AIExportView`：勾选未归档结果与最多 20 条归档、`复制分析提示`、`保存交接包…`（脱敏写 `measurements.json`/`summary.csv`/`README.md`，CSV 防公式注入；`AIPacket.record(...)` **必须保留全部 16 类 `Measurement` 枚举分支的脱敏字段白名单投影**，含 build 20 新增的 13 类 ELISA/dPCR/Gel/FASTQ/RNA-seq/Bulk DE/Single-cell 投影）。
   - `projectContext()` 与 `chooseProjectDraft()`（64 KB 白名单校验 + 只读 `NSTextView` 确认弹窗 + `PATCH`）。
   - `AIDesignProposalView`：`关闭`、`选择提案 JSON 文件…`、`载入示例模板`、`本地重算预览`、折叠原始 JSON 编辑器、3 类预览（构筑物 Diff / 引物对 / 定点突变）+ **强制人工勾选 `Toggle`** + `批准并入库`（带 `expected_preview_sha256`）。
 - **`ProjectExchange.swift`**：
@@ -423,7 +434,7 @@
    - **严禁重写或回退**：120 fps Metal 缓存 (`SettledCircularCanvasHost` + `PannableCircularViewport`)、AppKit `CircularMapInteractionNSView` 拖拽/双指平移/捏合/角度选区/双击复位、线性图谱缩放不变 4 轨算法、`←`/`→`/`Esc` 键盘导航、以及特征 6 项 & 单切酶 3 项右键 `.contextMenu`。
 7. **⑧⑨ 双链六框视图与底部收束栏（不动底层 O(1) 缓存）**：
    - 选区高亮切换为低饱和品牌青绿（替代刺眼亮黄）；**完整保留** `DoubleStrandSeqCache` + `FastSeqCodec` + `DoubleStrandRowView: Equatable` + `2400 bp` 分页 + `翻译框 (0/1/3/6)` / `每行 (60/90 bp)` / `跳转到选区` + 拖拽框选浮条（`设为设计目标` / `复制序列` / `全选重置`）。
-   - 底部操作栏收束为 5 组清晰入口，完整覆盖原 8 项动作：**`历史版本 ▾`**（动态修订）、**`编辑`**、**`注释 ▾`**（编辑特征… / 自动注释 / 导入 GFF3… / 展开注释列表）、**`···`**（血缘谱系… / 通用引物… / 恢复旧版）、右对齐 **`导出 ▾`**（FASTA / GenBank / EMBL / GFF3 / ORIGINAL）。
+   - 底部操作栏收束为 5 组清晰入口，完整覆盖原 8 项动作：**`历史版本 ▾`**（动态修订）、**`编辑`**、**`注释 ▾`**（编辑特征… / 自动注释 / 导入 GFF3… / 展开注释列表）、**`···`**（血缘谱系… / 通用引物… / 恢复旧版）、右对齐 **`导出 ▾`**（FASTA / GenBank / EMBL / GFF3 / **SnapGene `.dna`［build 20 后端已支持 `?format=snapgene`］** / ORIGINAL）。
 8. **⑩ 右栏渐进披露 Inspector**：
    - 顶部区段头 `引物设计` + `···` 菜单；参数区紧凑呈现 `预设`、`候选数`、折叠 `高级参数`（完整保留原 7 聚合酶等全部高级控件）、`使用目标区段`、通栏**品牌深青绿主按钮 `自由设计`**。
    - 候选区采用**渐进披露**：未设计/未选中时呈现极简空态（如概念图）；**选中任意候选引物后**自然展开当前序列条 + `复制` + `热力学 / 模板模拟 / BLAST 匹配` 复核按钮组 + `BLAST 参考库 ▾` + `实验记录` + `MainAnalysisSummaryView`。
@@ -451,7 +462,7 @@
 - **设计工作台与专业引物**：`POST /tools/{thermo,pcr,orfs,restriction,codon-optimize,synthesis-check,crispr,msa,msa/primers,sequence-diff}`、`POST /tools/protein/properties`、`POST /tools/cloning/{gibson,golden-gate,golden-gate/overhangs,restriction-ligation,mutagenesis}`、`POST /tools/primers/{manual-evaluate,manual-optimize,match-partner,template-structure,degenerate,walking,nested,snp-genotyping,homology-masked,isoform-rt-pcr}`、`POST /tools/universal-primers/match`
 - **表观/等温/RNA/湿实验/凝胶**：`POST /tools/epigenetics/{cpg-islands,bisulfite-convert,primers}`、`POST /tools/isothermal/{lamp,rpa}`、`POST /tools/rna/{translation-initiation,ivt-mrna-qc,sirna-shrna}`、`POST /tools/wetlab/{pcr-mix,assembly-mix,oligos,plate-layout,solution,nanodrop,culture,centrifuge,buffers/scale}`、`POST /tools/gel/size`
 - **流水线与实验方案**：`POST /pipelines/{gene-to-plasmid,mutagenesis-to-verify,qpcr-assay-to-qc}`、`GET /projects/{pid}/plans`、`GET/DELETE /projects/{pid}/plans/{plan_id}`、`GET /projects/{pid}/plans/{plan_id}/export?format=...`（11 种格式）、`POST/PATCH/DELETE /projects/{pid}/plans/{plan_id}/todos[/{todo_id}]`
-- **实测质控与证据归档**：`GET/POST /projects/{pid}/evidence-runs[/{id}|/sanger-assembly|/whole-plasmid]`、`GET /projects/{pid}/evidence-runs/{id}/artifacts/{input,result}`、`POST /quality/sanger/{trace,align,assemble,crispr-edit}`、`POST /quality/qpcr/{experiment,melt,standard-curve}`、`POST /quality/plasmid/verify`
+- **实测质控与证据归档**：`GET/POST /projects/{pid}/evidence-runs[/{id}|/sanger-assembly|/whole-plasmid]`、`GET /projects/{pid}/evidence-runs/{id}/artifacts/{input,result,source,bam,bam_index,matrix,droplet_analysis}`、`POST /quality/sanger/{trace,align,assemble,crispr-edit}`、`POST /quality/qpcr/{experiment,melt,standard-curve}`、`POST /quality/plasmid/verify`
 - **转换、归档交换、参考库、插件、备份与环境**：`POST /conversions/{excel-preview,excel-convert,rdml-preview,rdml-convert}`、`POST /projects/{pid}/lab-import/{preview,commit}`、`GET /projects/{pid}/export-package`、`POST /projects/import-package/{preview,commit}`、`GET/POST /projects/{pid}/reference-library[/{key}/versions[/{v}/records[/{n}]]]`、`GET /references[/catalog]`、`POST /references/{import,custom}`、`GET /safe-plugins/capabilities`、`POST /safe-plugins/{preview,run}`、`POST /projects/{pid}/ai-proposals/{preview,apply}`、`GET /workspace/backups`、`POST /workspace/backups/run`、`GET /environment`、`POST /environment/blast`
 - **本地 CLI 子进程委托**（`python -I -B -m openmollab.cli --data-dir <workspaceRoot>`）：`serve`（含 `--parent-pid` / `--watch-stdin`）、`backup`、`restore`、`conversion-brief`、`conversion-preview`、`conversion-import --confirm`、`call`（仅 smoke）。
 
@@ -465,5 +476,5 @@
    - 在回复中给出变更文件清单（新增/删除/重命名的 `.swift`）以及重构亮点摘要。
 2. **交付后由验收方（Antigravity）执行的完整回归与功能对账**：
    - 同步 `tools/build-source-archive.py`（若有增删文件）并做结构化基线比对（逐项核对 28 弹窗、36+1 菜单项、14 项数据菜单、11 种方案导出、全部 HTTP 路由与按钮覆盖率）。
-   - 跑全套 `ruff` + `mypy` + **309+ 项 `pytest`**（含 `test_architecture.py`、`test_r5_baseline.py`、`test_m3_extensions.py`、`test_m5_distribution.py`）。
-   - 原子重编并签名 `OpenMolLab 0.13.1 Dev.app`，运行中英双语 `--smoke --lang zh/en`、`tools/openmollab-local --help` 及 `kill -9` 侧车自退出复现测试。
+   - 跑全套 `ruff` + `mypy` + **541+ 项 `pytest`**（含 `test_architecture.py`、`test_r5_baseline.py`、`test_m3_extensions.py`、`test_m5_distribution.py` 与 schema v17 迁移测试）。
+   - 原子重编并签名 `OpenMolLab 0.13.1 Dev.app`（build 20+，含原生 `minimap2`、`mappy`、`pysam`），运行中英双语 `--smoke --lang zh/en`、`tools/openmollab-local --help` 及 `kill -9` 侧车自退出复现测试。

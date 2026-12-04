@@ -81,6 +81,25 @@ def _record_output(result, path):
     return result
 
 
+def fetch_lims_preview(port: int, batch: str, out=None):
+    from . import lims_import
+    preview = lims_import.fetch_measurements(port, batch)
+    if out is None:
+        return preview
+    write_new(out, (canonical(preview) + "\n").encode("utf-8"))
+    return {"saved": True, "batch": preview["batch"], "count": preview["count"], "sha256": preview["sha256"]}
+
+
+def package_lims_preview(preview_path, confirmation_sha256: str, out):
+    from . import lims_import
+    # Older CLI versions pretty-printed the normalized preview. It can be much
+    # larger than the 2 MiB incoming HTTP body, even for a valid bridge batch.
+    preview = load_strict_json(read_bounded(preview_path, MAX_SOURCE))
+    data = lims_import.prepare_archive(preview, confirmation_sha256)
+    write_new(out, data)
+    return {"saved": True, "bytes": len(data), "sha256": sha256(data)}
+
+
 def build_package(parsed, source_hash):
     target = io.BytesIO()
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -123,6 +142,11 @@ def add_commands(sub):
     p.add_argument("--estimate-cq-from-raw-adp", action="store_true",
                    help="Opt-in deterministic SDM Cq estimation when RDML contains raw fluorescence curves without acquired Cq.")
     p.add_argument("--out", type=Path)
+    p = sub.add_parser("linregpcr", help="Analyze raw RDML amplification curves using the published LinRegPCR engine.")
+    p.add_argument("source", type=Path)
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--run", required=True)
+    p.add_argument("--out", type=Path, help="Write the original engine result TSV without overwriting a file.")
     p = sub.add_parser("lims-fetch", help="Read acquired measurements from an explicit compatible loopback bridge.")
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--batch", required=True)
@@ -187,9 +211,12 @@ def launch(root, args):
             ),
             args.out,
         )
-    from . import lims_import
+    if action == "linregpcr":
+        from . import linregpcr
+        result = linregpcr.analyze(read_bounded(args.source, MAX_SOURCE), args.experiment, args.run)
+        if args.out:
+            write_new(args.out, result["results_tsv"].encode("utf-8"))
+        return result
     if action == "lims-fetch":
-        return _record_output(lims_import.fetch_measurements(args.port, args.batch), args.out)
-    data = lims_import.prepare_archive(load_strict_json(read_bounded(args.preview, MAX_JSON)), args.confirm)
-    write_new(args.out, data)
-    return {"saved": True, "bytes": len(data)}
+        return fetch_lims_preview(args.port, args.batch, args.out)
+    return package_lims_preview(args.preview, args.confirm, args.out)

@@ -10,6 +10,7 @@ import argparse
 import base64
 import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -85,6 +86,25 @@ class MCPServer:
 
         if name in _EXTRA_TOOL_HANDLERS:
             return _ensure_validation_tag(_EXTRA_TOOL_HANDLERS[name](self, args))
+
+        if name == "analyze_linregpcr":
+            from . import linregpcr
+            file_path = args.get("file_path")
+            if not isinstance(file_path, str) or not file_path.strip():
+                raise ApiError(422, "INVALID_LINREGPCR_INPUT", "Provide the local RDML file path.")
+            return linregpcr.analyze(read_bounded(Path(file_path)), args["experiment"], args["run"])
+
+        if name in {"fetch_lims_preview", "package_lims_preview"}:
+            from . import conversion_cli
+            paths = ("preview_path",) if name == "fetch_lims_preview" else ("preview_path", "archive_path")
+            for field in paths:
+                if not isinstance(args.get(field), str) or not args[field].strip():
+                    raise ApiError(422, "INVALID_LIMS_BRIDGE", f"{field} must name a local file.")
+            if name == "fetch_lims_preview":
+                return conversion_cli.fetch_lims_preview(args["port"], args["batch"], args["preview_path"])
+            return conversion_cli.package_lims_preview(
+                args["preview_path"], args["confirmation_sha256"], args["archive_path"]
+            )
 
         if name == "list_projects":
             store = self._init_store()
@@ -388,6 +408,9 @@ class MCPServer:
         return out
 
     def _tool_run_workflow(self, args: dict[str, Any]) -> dict[str, Any]:
+        for flag in ("allow_ai_converted", "require_quantification", "new_batch"):
+            if flag in args and not isinstance(args[flag], bool):
+                raise ApiError(422, "INVALID_PARAMETERS", f"{flag} must be a JSON boolean")
         source = Path(str(args["source_path"]))
         out_dir = Path(str(args["out_dir"]))
         project_name = args.get("project_name")
@@ -401,8 +424,10 @@ class MCPServer:
             project=project_id,
             mapping=Path(args["mapping_path"]) if args.get("mapping_path") else None,
             converted=Path(args["converted_path"]) if args.get("converted_path") else None,
-            allow_ai_converted=bool(args.get("allow_ai_converted", False)),
+            allow_ai_converted=args.get("allow_ai_converted", False),
             expect_source_sha256=args.get("expect_source_sha256"),
+            require_quantification=args.get("require_quantification", False),
+            new_batch=args.get("new_batch", False),
         )
         result = terminal_workflow.run(self.root, ns)
         result["validation"] = "not_assessed"
@@ -567,6 +592,7 @@ def _register_extended_tools() -> None:
         annotations,
         backup,
         crispr,
+        elisa_workflow,
         epigenetics,
         evidence_runs,
         formats,
@@ -574,14 +600,152 @@ def _register_extended_tools() -> None:
         isothermal,
         lab_excel,
         lab_instruments,
+        measurement_workflow,
         melt,
         msa,
+        omics_workflow,
         package_crypto,
         primer_workflows,
         rna_regulation,
         sequence_io,
         wetlab,
         workspace_search,
+    )
+
+    register_tool(
+        {
+            "name": "analyze_elisa",
+            "description": "Fit a four-parameter logistic calibration to an OD450 CSV. An optional project ID archives the original CSV and frozen results.",
+            "inputSchema": make_schema({
+                "input_file": {"type": "string", "description": "Local UTF-8 plate CSV path."},
+                "project_id": {"type": "string"},
+                "label": {"type": "string", "maxLength": 200},
+                "instrument": {"type": "string", "maxLength": 200},
+            }, ["input_file"]),
+        },
+        lambda srv, a: elisa_workflow.run(srv.store, elisa_workflow.AnalysisOptions.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "get_elisa_measurement",
+            "description": "Read a project's frozen ELISA result and optionally export the original CSV in base64.",
+            "inputSchema": make_schema({
+                "project_id": {"type": "string"},
+                "run_id": {"type": "string"},
+                "include_input": {"type": "boolean", "default": False},
+            }, ["project_id", "run_id"]),
+        },
+        lambda srv, a: elisa_workflow.read_archive(srv._init_store(), elisa_workflow.ReadOptions.model_validate(a)),
+    )
+
+    register_tool(
+        {
+            "name": "analyze_dpcr",
+            "description": "Quantify preclassified digital PCR partitions in a local RDML file; optionally archive source and result.",
+            "inputSchema": measurement_workflow.PartitionRequest.model_json_schema(),
+        },
+        lambda srv, a: measurement_workflow.run(
+            srv.store, "dpcr", measurement_workflow.PartitionRequest.model_validate(a)
+        ),
+    )
+    register_tool(
+        {
+            "name": "analyze_gel_image",
+            "description": ("Detect lanes and bands in a local PNG, JPEG or TIFF. Options can specify a crop, polarity, "
+                            "lane ranges and an explicit ladder. A project ID archives reviewed-quality results."),
+            "inputSchema": measurement_workflow.GelRequest.model_json_schema(),
+        },
+        lambda srv, a: measurement_workflow.run(
+            srv.store, "gel", measurement_workflow.GelRequest.model_validate(a)
+        ),
+    )
+    register_tool(
+        {
+            "name": "analyze_fastq_qc",
+            "description": "Stream local FASTQ or FASTQ.gz, check pairing, and report read and base quality. The optional project archive contains QC and original-file digests.",
+            "inputSchema": omics_workflow.FastqRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.FastqRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "analyze_single_cell_qc",
+            "description": "Import local Matrix Market counts and optional feature/barcode labels, and report unfiltered per-cell and per-feature QC.",
+            "inputSchema": omics_workflow.MatrixRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.MatrixRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "align_fastq",
+            "description": "Align short FASTQ reads to an explicit local FASTA. Report fragment counts per contig and optionally BED feature.",
+            "inputSchema": omics_workflow.FastqAlignmentRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.FastqAlignmentRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "analyze_single_cell_downstream",
+            "description": "Filter local single-cell counts, normalize, compute PCA and cluster. Export cells, features and a sparse normalized matrix.",
+            "inputSchema": omics_workflow.CellAnalysisRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.CellAnalysisRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "analyze_rna_seq",
+            "description": "Splice-align local RNA-seq reads to a FASTA with GTF exon annotations. Export gene counts, coordinate-sorted BAM and CSI index, with optional project archiving.",
+            "inputSchema": omics_workflow.RNASeqRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.RNASeqRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "quantify_rna_transcripts",
+            "description": "Estimate transcript and gene fragment counts and TPM from local FASTQ, transcriptome FASTA and transcript-to-gene TSV.",
+            "inputSchema": omics_workflow.TranscriptQuantRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.TranscriptQuantRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "merge_rna_counts",
+            "description": "Merge comparable RNA count reports from a local JSON samples manifest into feature-by-sample count tables.",
+            "inputSchema": omics_workflow.CountMergeRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.CountMergeRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "analyze_bulk_rna_de",
+            "description": "Test bulk RNA-seq differential expression from merged count reports and sample metadata. Optionally model batch and export an adjusted log-expression matrix.",
+            "inputSchema": omics_workflow.BulkRNARequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.BulkRNARequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "analyze_single_cell_expression",
+            "description": "Rank cluster markers or test a pseudobulk condition contrast from local counts, with optional paired-subject and batch adjustment from barcode metadata.",
+            "inputSchema": omics_workflow.CellExpressionRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.CellExpressionRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "count_single_cell_umis",
+            "description": "Count gene UMIs in paired barcode/UMI and cDNA FASTQ. Export 10x MEX with optional barcode correction, automatic or threshold-based cell calling, ambient RNA correction and candidate doublet scores.",
+            "inputSchema": omics_workflow.CellUMIRequest.model_json_schema(),
+        },
+        lambda srv, a: omics_workflow.run(srv.store, omics_workflow.CellUMIRequest.model_validate(a)),
+    )
+    register_tool(
+        {
+            "name": "get_measurement_evidence",
+            "description": "Read a frozen result. Export archived input bytes or re-export FASTQ, RNA-seq (including BAM) and single-cell analysis files.",
+            "inputSchema": measurement_workflow.ReadRequest.model_json_schema(),
+        },
+        lambda srv, a: measurement_workflow.read(srv.store, measurement_workflow.ReadRequest.model_validate(a)),
     )
 
     register_tool(
@@ -706,10 +870,12 @@ def _register_extended_tools() -> None:
     register_tool(
         {
             "name": "align_sequences",
-            "description": "Run local MSA (auto-detecting local MAFFT/MUSCLE v5 or UPGMA progressive+iterative fallback), reporting consensus, conserved blocks, and variant sites.",
+            "description": "Align local DNA or protein sequences; optionally return aligned FASTA or Clustal text. Run MSA (auto-detecting local MAFFT/MUSCLE v5 or UPGMA progressive+iterative fallback), reporting consensus, conserved blocks, and variant sites.",
             "inputSchema": make_schema({
                 "sequences": {"type": "array", "minItems": 2, "maxItems": 64, "items": {"type": "object"}},
                 "engine": {"type": "string", "enum": ["auto", "mafft", "muscle", "progressive", "center_star"], "default": "auto"},
+                "molecule_type": {"type": "string", "enum": ["dna", "protein"], "default": "dna"},
+                "alignment_format": {"type": "string", "enum": ["fasta", "clustal"]},
                 "min_block_bp": {"type": "integer", "default": 18},
                 "min_conservation": {"type": "number", "default": 1.0},
             }, required=["sequences"]),
@@ -1084,12 +1250,12 @@ def _register_extended_tools() -> None:
     register_tool(
         {
             "name": "export_sequence",
-            "description": "Export a saved sequence revision as FASTA, GenBank, EMBL, or GFF3 (with embedded ##FASTA).",
+            "description": "Export a saved sequence revision as FASTA, GenBank, EMBL, GFF3, or a new SnapGene .dna (base64_data).",
             "inputSchema": make_schema({
                 "sequence_id": {"type": "string", "minLength": 1},
                 "project_id": {"type": "string"},
                 "revision": {"type": "integer", "minimum": 1},
-                "format": {"type": "string", "enum": ["fasta", "genbank", "embl", "gff3"], "default": "genbank"},
+                "format": {"type": "string", "enum": ["fasta", "genbank", "embl", "gff3", "snapgene"], "default": "genbank"},
             }, required=["sequence_id"]),
         },
         lambda srv, a: _mcp_export_sequence(srv, a, sequence_io),
@@ -2011,7 +2177,7 @@ def _mcp_export_sequence(srv: MCPServer, args: dict[str, Any], seq_io_mod) -> di
         "format": fmt,
         "extension": ext,
         "sha256": sha256(payload),
-        "text": payload.decode("utf-8"),
+        **({"base64_data": base64.b64encode(payload).decode("ascii")} if fmt == "snapgene" else {"text": payload.decode("utf-8")}),
     }
 
 
@@ -2238,23 +2404,28 @@ def _mcp_run_pipeline(srv: MCPServer, args: dict[str, Any], pipe_mod) -> dict[st
             "PLAN_PROJECT_REQUIRED",
             "save_as_plan=true requires a target project (params.save_to_project_id, params.expected_project_id, or params.project_id).",
         )
-    result = pipe_mod.run_pipeline_by_name(pipeline_id, params, store=store)
-    if want_save_plan and plan_pid:
-        from . import experiment_plans
+    with store.atomic_write() if plan_pid else nullcontext():
+        if want_save_plan:
+            from . import experiment_plans
 
-        saved = experiment_plans.save_pipeline_result_as_plan(
-            store,
-            str(plan_pid),
-            result,
-            title=str(args["plan_title"]) if args.get("plan_title") else None,
-            created_by="mcp",
-        )
-        result["saved_plan"] = {
-            "plan_id": saved["plan_id"],
-            "project_id": saved["project_id"],
-            "title": saved["title"],
-            "plan_sha256": saved["plan_sha256"],
-        }
+            experiment_plans.require_pipeline_save_project(params, str(plan_pid))
+            with store.tx() as db:
+                sequences.ensure_active_project(db, str(plan_pid))
+        result = pipe_mod.run_pipeline_by_name(pipeline_id, params, store=store)
+        if want_save_plan:
+            saved = experiment_plans.save_pipeline_result_as_plan(
+                store,
+                str(plan_pid),
+                result,
+                title=str(args["plan_title"]) if args.get("plan_title") else None,
+                created_by="mcp",
+            )
+            result["saved_plan"] = {
+                "plan_id": saved["plan_id"],
+                "project_id": saved["project_id"],
+                "title": saved["title"],
+                "plan_sha256": saved["plan_sha256"],
+            }
     if not bool(args.get("include_report_html", True)):
         result = {k: v for k, v in result.items() if k != "report_html"}
     return result

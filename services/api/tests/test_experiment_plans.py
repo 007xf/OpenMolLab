@@ -258,8 +258,8 @@ def test_schema_v8_to_v9_migration_preserves_legacy_data(tmp_path):
     store = Store(tmp_path)
     store.initialize()
     with store.tx() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 9
-        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 17
+        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == list(range(1, 18))
         tbl = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='experiment_plans'").fetchone()
         assert tbl is not None
         proj = db.execute("SELECT name FROM projects WHERE id='p_v8'").fetchone()

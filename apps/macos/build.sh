@@ -26,6 +26,11 @@ embed="${OPENMOLLAB_EMBED_RUNTIME:-1}"
 if [[ "$embed" == 1 ]]; then
   runtime="$bundle/Contents/Resources/PythonRuntime"
   venv_python="$UV_PROJECT_ENVIRONMENT/bin/python"
+  native_engine_args=()
+  if [[ -n "${OPENMOLLAB_MINIMAP2_SOURCE_ARCHIVE:-}" ]]; then
+    native_engine_args=(--archive "$OPENMOLLAB_MINIMAP2_SOURCE_ARCHIVE")
+  fi
+  "$venv_python" -B "$root/tools/build-minimap2-engine.py" "$bundle/Contents/Resources/Tools" "${native_engine_args[@]}"
   base=$("$venv_python" -Ic 'import sys; print(sys.base_prefix)')
   packages=$("$venv_python" -Ic 'import sysconfig; print(sysconfig.get_path("purelib"))')
   version=$("$venv_python" -Ic 'import platform; print(platform.python_version())')
@@ -41,7 +46,7 @@ if [[ "$embed" == 1 ]]; then
   if [[ -d "$base/share" ]]; then /usr/bin/ditto "$base/share" "$runtime/share"; fi
   find "$runtime" -type d -name __pycache__ -prune -exec rm -rf -- {} +
   find "$runtime" -type f -name direct_url.json -path '*.dist-info/*' -delete
-  HOME="$stage" PATH=/usr/bin:/bin "$runtime/bin/python3.13" -IB -c 'import pathlib,sys,openmollab.cli,primer3; assert pathlib.Path(openmollab.cli.__file__).is_relative_to(pathlib.Path(sys.executable).parent.parent)'
+  HOME="$stage" PATH=/usr/bin:/bin "$runtime/bin/python3.13" -IB -c 'import pathlib,sys,mappy,openmollab.cli,primer3,pysam; assert pathlib.Path(openmollab.cli.__file__).is_relative_to(pathlib.Path(sys.executable).parent.parent)'
 fi
 "$UV_PROJECT_ENVIRONMENT/bin/python" - "$bundle" "$UV_PROJECT_ENVIRONMENT/bin/python" "$embed" <<'PY'
 import pathlib, plistlib, sys
@@ -49,7 +54,7 @@ bundle, launch, embed = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 metadata = {"CFBundleIdentifier":"org.openmollab.desktop","CFBundleExecutable":"OpenMolLab",
     "CFBundleDisplayName":"OpenMolLab","CFBundleName":"OpenMolLab","CFBundlePackageType":"APPL",
     "CFBundleIconFile":"AppIcon",
-    "CFBundleShortVersionString":"0.13.1","CFBundleVersion":"18",
+    "CFBundleShortVersionString":"0.13.1","CFBundleVersion":"20",
     "OpenMolLabWorkspace":".local/share/openmollab-dev-0.13","NSHighResolutionCapable":True}
 if embed == "1":
     metadata["OpenMolLabBundledPython"] = "PythonRuntime/bin/python3.13"

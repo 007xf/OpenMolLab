@@ -2,13 +2,14 @@
 import base64
 import hmac
 import json
+from collections.abc import Iterator
 from pathlib import PureWindowsPath
 from typing import Annotated
 
 from pydantic import Field, StringConstraints
 
 from . import evidence_runs as evidence
-from . import schema
+from . import rna_index, schema
 from . import sequence_models as m
 from .storage import ApiError, canonical, sha256, uid
 
@@ -38,6 +39,8 @@ class Run(m.Model):
     input: Blob
     result: Blob
     source: Blob | None = None
+    bam_index: Blob | None = None
+    droplet_analysis: Blob | None = None
 
 
 class Snapshot(m.Model):
@@ -57,7 +60,9 @@ class PlanRecord(m.Model):
     created_at: Timestamp
     updated_at: Timestamp
     payload: Blob
-    evidence_links: dict[Id, Annotated[int, Field(strict=True, ge=0, lt=MAX_RUNS)]] = Field(default_factory=dict, max_length=50)
+    evidence_links: dict[Id, Annotated[int, Field(strict=True, ge=0, lt=MAX_RUNS)]] = Field(
+        default_factory=dict, max_length=MAX_RUNS,
+    )
 
 
 class Archive(m.Model):
@@ -98,7 +103,7 @@ def validate(archive, load, verify_input=True):
         if PureWindowsPath(run.filename).name != run.filename or run.filename in {".", ".."}:
             raise ValueError("Not a safe display filename")
         raw = unpack(run.input, evidence.INPUT_LIMITS[run.kind])
-        result = unpack(run.result, evidence.RESULT_LIMIT)
+        result = unpack(run.result, evidence.result_limit(run.kind))
         value = load(result)
         if (value["schema_version"] != 1 or value["kind"] != run.kind
                 or value["input_sha256"] != run.input.sha256 or not isinstance(value["analysis"], dict)):
@@ -106,15 +111,65 @@ def validate(archive, load, verify_input=True):
         provenance = evidence.Provenance.model_validate(value["provenance"])
         if provenance.input_sha256 != run.input.sha256:
             raise ValueError("Evidence provenance and input disagree")
-        # Validate acquired file format independently; do not overwrite the frozen result.
-        if verify_input:
-            evidence.parse_measurement(run.kind, raw)
+        analysis = value["analysis"]
+        content_type = evidence.input_type(run.kind, analysis)
+        # Validate the original source where the archive contains it. FASTQ keeps
+        # the source descriptor, which must agree with the frozen report.
+        if run.kind == "fastq_qc":
+            evidence.validate_fastq_manifest(raw, analysis)
+        elif run.kind == "fastq_alignment":
+            evidence.validate_alignment_manifest(raw, analysis)
+        elif run.kind == "single_cell_expression":
+            evidence.validate_expression_archive(raw, analysis, parse=verify_input)
+        elif run.kind in evidence.RNA_TABLE_KINDS:
+            evidence.validate_rna_table_manifest(run.kind, raw, analysis)
+        elif verify_input and run.kind not in {"rna_seq", "single_cell_umi"}:
+            kind = run.kind
+            options = analysis["analysis_options"] if kind in evidence.CONFIGURED_KINDS else None
+            if kind == "single_cell_downstream":
+                kind = "single_cell_qc"
+                options = {key: value for key, value in analysis["analysis_options"].items()
+                           if key in {"orientation", "mitochondrial_prefix"}}
+            parsed, _, _, _ = evidence.parse_measurement(kind, raw, options)
+            if evidence.input_type(kind, parsed) != content_type:
+                raise ValueError("Evidence input media type and frozen result disagree.")
+            if kind == "single_cell_qc" and (
+                parsed["source_sha256"] != analysis["source_sha256"]
+                or parsed["source_files"] != analysis["source_files"]
+            ):
+                raise ValueError("Archived matrix contents and the reported source digests disagree.")
         source_raw: bytes | None = None
         if run.source is not None:
             source_raw = unpack(run.source, SOURCE_MAX)
             if provenance.source_sha256 and provenance.source_sha256 != run.source.sha256:
                 raise ValueError("Evidence source blob and provenance disagree")
-        runs.append((raw, result, canonical(provenance.model_dump(mode="json")), source_raw))
+        if provenance.source_size is not None and (
+            source_raw is None or provenance.source_size != len(source_raw) or not provenance.source_sha256
+        ):
+            raise ValueError("The archived instrument file is missing or disagrees with its recorded size or digest")
+        index_raw = unpack(run.bam_index, rna_index.MAX_BYTES) if run.bam_index is not None else None
+        droplets_raw = unpack(run.droplet_analysis, SOURCE_MAX) if run.droplet_analysis is not None else None
+        if run.kind == "rna_seq":
+            if (source_raw is None or provenance.source_size != len(source_raw)
+                    or provenance.source_sha256 != analysis["bam"]["sha256"]
+                    or provenance.source_filename != "alignments.bam" or provenance.source_format != "bam"
+                    or provenance.source_media_type != evidence.BAM_MEDIA_TYPE):
+                raise ValueError("The archived RNA-seq alignment is missing or disagrees with its provenance.")
+            evidence.validate_rna_archive(raw, analysis, source_raw, index=index_raw,
+                                          archived_index=provenance.bam_index, verify_records=verify_input)
+        elif index_raw is not None or provenance.bam_index is not None:
+            raise ValueError("CSI is only supported on RNA-seq evidence.")
+        if run.kind == "single_cell_umi":
+            matrix = analysis["matrix"]["matrix.zip"]
+            if (source_raw is None or provenance.source_size != matrix["bytes"] or provenance.source_sha256 != matrix["sha256"]
+                    or provenance.source_filename != "matrix.zip" or provenance.source_format != "10x_mex_zip"
+                    or provenance.source_media_type != "application/zip"):
+                raise ValueError("The archived UMI matrix is missing or disagrees with its provenance.")
+            evidence.validate_umi_archive(raw, analysis, source_raw)
+            evidence.validate_droplet_archive(analysis, droplets_raw, provenance.droplet_analysis)
+        elif droplets_raw is not None or provenance.droplet_analysis is not None:
+            raise ValueError("Derived droplet outputs are only supported on single-cell UMI evidence.")
+        runs.append((raw, result, canonical(provenance.model_dump(mode="json")), source_raw, index_raw, droplets_raw, content_type))
     snapshots = []
     for report in archive.reports:
         original = unpack(report.original, REPORT_MAX)
@@ -142,6 +197,17 @@ def validate(archive, load, verify_input=True):
                 raise ValueError("Plan links to a missing evidence run")
         plans.append(plan_obj)
     return runs, snapshots, plans
+
+
+def _plan_evidence_references(plan: dict) -> Iterator[tuple[dict, str]]:
+    for key in ("todo_list", "plate_layouts"):
+        entries = plan.get(key)
+        if not isinstance(entries, list):
+            continue
+        for item in entries:
+            evidence_id = item.get("linked_evidence_run_id") if isinstance(item, dict) else None
+            if isinstance(evidence_id, str) and evidence_id:
+                yield item, evidence_id
 
 
 def collect(db, store, project, budget):
@@ -177,8 +243,14 @@ def collect(db, store, project, budget):
             record[artifact] = pack(digest, blob(digest))
         prov = json.loads(row["provenance_json"])
         src_digest = prov.get("source_sha256") if isinstance(prov, dict) else None
-        if src_digest and prov.get("source_size") and store.blob_path(src_digest).exists():
+        if src_digest and prov.get("source_size"):
             record["source"] = pack(src_digest, blob(src_digest))
+        if row["kind"] == "rna_seq" and isinstance(prov, dict) and prov.get("bam_index"):
+            index_digest = prov["bam_index"]["sha256"]
+            record["bam_index"] = pack(index_digest, blob(index_digest))
+        if row["kind"] == "single_cell_umi" and isinstance(prov, dict) and prov.get("droplet_analysis"):
+            droplet_digest = prov["droplet_analysis"]["sha256"]
+            record["droplet_analysis"] = pack(droplet_digest, blob(droplet_digest))
         measured.append(record)
     reports = []
     tagged_reports = [(True, r) for r in original_reports] + [(False, r) for r in imported_reports]
@@ -198,11 +270,11 @@ def collect(db, store, project, budget):
         if remaining < 0:
             raise ApiError(413, "PROJECT_ARCHIVE_TOO_LARGE", "Project archive exceeds 6 MiB; use workspace backup.")
         plan_obj = json.loads(raw_plan_bytes)
-        ev_links: dict[str, int] = {}
-        for item in plan_obj.get("todo_list") or []:
-            ev_id = item.get("linked_evidence_run_id") if isinstance(item, dict) else None
-            if ev_id and ev_id in run_ids:
-                ev_links[str(ev_id)] = run_ids[str(ev_id)]
+        ev_links = {
+            evidence_id: run_ids[evidence_id]
+            for _, evidence_id in _plan_evidence_references(plan_obj)
+            if evidence_id in run_ids
+        }
         plans.append({
             "title": row["title"],
             "objective": row["objective"],
@@ -219,16 +291,36 @@ def collect(db, store, project, budget):
     return {"runs": measured, "reports": reports, "plans": plans}
 
 
-def restore(db, store, project, archive, validated):
+def _remap_sequence_references(value, sequence_remap, old_project, new_project):
+    if isinstance(value, list):
+        return [_remap_sequence_references(item, sequence_remap, old_project, new_project) for item in value]
+    if not isinstance(value, dict):
+        return value
+    mapped = {}
+    for key, item in value.items():
+        if isinstance(item, str) and key in {"id", "sequence_id", "saved_sequence_id"}:
+            mapped[key] = sequence_remap.get(item, item)
+        elif key == "project_id" and old_project is not None and item == old_project:
+            mapped[key] = new_project
+        else:
+            mapped[key] = _remap_sequence_references(item, sequence_remap, old_project, new_project)
+    return mapped
+
+
+def restore(db, store, project, archive, validated, sequence_remap):
     inputs, snapshots, plans = validated
     ids = [uid() for _ in archive.runs]
-    for ident, run, (raw, result, provenance, source_raw) in zip(ids, archive.runs, inputs, strict=True):
+    for ident, run, (raw, result, provenance, source_raw, index_raw, droplets_raw, media_type) in zip(ids, archive.runs, inputs, strict=True):
         if source_raw is not None:
             store.put_blob(source_raw)
+        if index_raw is not None:
+            store.put_blob(index_raw)
+        if droplets_raw is not None:
+            store.put_blob(droplets_raw)
         db.execute("""INSERT INTO evidence_runs
             (id,project_id,saved_pair_id,kind,label,filename,input_media_type,input_sha256,input_size,
              result_sha256,result_size,provenance_json,created_at) VALUES(?,?,NULL,?,?,?,?,?,?,?,?,?,?)""",
-                   (ident, project, run.kind, run.label, run.filename, evidence.INPUT_TYPES[run.kind],
+                   (ident, project, run.kind, run.label, run.filename, media_type,
                     store.put_blob(raw), len(raw), store.put_blob(result), len(result), provenance, run.created_at))
     for report, original in zip(archive.reports, snapshots, strict=True):
         db.execute("INSERT INTO imported_reports VALUES(?,?,?,?,?)",
@@ -236,17 +328,28 @@ def restore(db, store, project, archive, validated):
                     canonical({old: ids[index] for old, index in report.links.items()}), report.created_at))
     for plan_rec, plan_obj in zip(archive.plans, plans, strict=True):
         new_plan_id = uid()
-        restored_obj = dict(plan_obj)
+        restored_obj = _remap_sequence_references(plan_obj, sequence_remap, plan_obj.get("project_id"), project)
+        warnings_to_add: set[str] = set()
+        links = plan_obj.get("linked_sequences")
+        if isinstance(links, list) and any(
+            isinstance(link, dict) and str(link.get("sequence_id", "")) not in sequence_remap for link in links
+        ):
+            warnings_to_add.add("PORTABLE_PLAN_SEQUENCE_LINKS_UNRESOLVED")
+        ev_remap = {old_id: ids[idx] for old_id, idx in plan_rec.evidence_links.items()}
+        for item, evidence_id in _plan_evidence_references(restored_obj):
+            if evidence_id in ev_remap:
+                item["linked_evidence_run_id"] = ev_remap[evidence_id]
+            else:
+                warnings_to_add.add("PORTABLE_PLAN_EVIDENCE_LINKS_UNRESOLVED")
+        if warnings_to_add:
+            previous_warnings = restored_obj.get("warnings")
+            warnings = {warning for warning in previous_warnings if isinstance(warning, str)} if isinstance(previous_warnings, list) else set()
+            restored_obj["warnings"] = sorted(warnings | warnings_to_add)
         restored_obj["plan_id"] = new_plan_id
         restored_obj["project_id"] = project
-        ev_remap = {old_id: ids[idx] for old_id, idx in plan_rec.evidence_links.items()}
-        if ev_remap and isinstance(restored_obj.get("todo_list"), list):
-            updated_todos = []
-            for item in restored_obj["todo_list"]:
-                if isinstance(item, dict) and item.get("linked_evidence_run_id") in ev_remap:
-                    item = {**item, "linked_evidence_run_id": ev_remap[item["linked_evidence_run_id"]]}
-                updated_todos.append(item)
-            restored_obj["todo_list"] = updated_todos
+        restored_obj.pop("plan_sha256", None)
+        digest = sha256(canonical(restored_obj))
+        restored_obj["plan_sha256"] = digest
         restored_json = json.dumps(restored_obj, ensure_ascii=False, separators=(",", ":"))
         db.execute(
             "INSERT INTO experiment_plans(id,project_id,title,objective,summary,source_kind,created_by,"
@@ -261,7 +364,7 @@ def restore(db, store, project, archive, validated):
                 plan_rec.created_by,
                 plan_rec.tags_json,
                 restored_json,
-                plan_rec.plan_sha256,
+                digest,
                 plan_rec.created_at,
                 plan_rec.updated_at,
             ),

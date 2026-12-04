@@ -39,6 +39,34 @@ def _call_ok(server: MCPServer, name: str, arguments: dict) -> dict:
     return parsed
 
 
+def test_measurement_workflow_declares_and_enforces_archive_flags(tmp_path):
+    server = MCPServer(tmp_path / "workspace")
+    name = "run_measurement_workflow"
+    tools = _rpc(server, "tools/list")["result"]["tools"]
+    flags = next(tool["inputSchema"]["properties"] for tool in tools if tool["name"] == name)
+    for flag in ("require_quantification", "new_batch"):
+        assert flags[flag]["type"] == "boolean" and flags[flag]["default"] is False
+
+    source = tmp_path / "plate.json"
+    plate = json.loads((ROOT / "examples" / "qpcr-batch-a.json").read_text())
+    plate["wells"] = [well for well in plate["wells"] if well["sample_id"] == plate["calibrator_sample_id"]]
+    source.write_text(json.dumps(plate))
+    args = {"source_path": str(source), "out_dir": str(tmp_path / "rejected"), "project_name": "Synthetic"}
+    for invalid_flag, message in [({"require_quantification": True}, "QUANTIFICATION_NOT_APPLICABLE"),
+                                  ({"new_batch": "false"}, "new_batch must be a JSON boolean")]:
+        result = _rpc(server, "tools/call", {"name": name, "arguments": {**args, **invalid_flag}})["result"]
+        assert result["isError"] and message in result["content"][0]["text"]
+    assert not (tmp_path / "rejected").exists()
+    assert _call_ok(server, "list_projects", {})["total"] == 0
+
+    first = _call_ok(server, name, {**args, "out_dir": str(tmp_path / "first")})
+    same_project = {"source_path": str(source), "project_id": first["project_id"]}
+    retry = _call_ok(server, name, {**same_project, "out_dir": str(tmp_path / "retry")})
+    independent = _call_ok(server, name, {**same_project, "out_dir": str(tmp_path / "independent"), "new_batch": True})
+    assert first["created_count"] == 1 and retry["reused_count"] == 1
+    assert independent["created_count"] == 1 and independent["reused_count"] == 0
+
+
 @pytest.mark.real_engine
 def test_mcp_protocol_and_all_core_tools(tmp_path):
     assert references.capability()["available"]

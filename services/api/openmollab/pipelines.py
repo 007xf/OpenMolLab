@@ -36,6 +36,7 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+from contextlib import nullcontext
 from typing import Any, Literal
 
 from Bio.Seq import Seq
@@ -899,6 +900,10 @@ class MutagenesisToVerifyInput(StrictModel):
             has_exp = bool((self.expected_project_id and self.expected_sequence_id) or self.expected_mutant_sequence)
             if not has_exp:
                 raise ValueError("Verify-only stage requires expected mutant reference: (expected_project_id + expected_sequence_id) or expected_mutant_sequence.")
+            if self.expected_edit_end is not None and (
+                self.expected_edit_start is None or self.expected_edit_end <= self.expected_edit_start
+            ):
+                raise ValueError("The expected edit end requires a start and must be greater than it.")
         return self
 
 
@@ -1174,8 +1179,12 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
                     "source": {},
                 }
         if edit_window_on_mutant is None and body.expected_edit_start is not None:
-            e_end = body.expected_edit_end if body.expected_edit_end is not None else (body.expected_edit_start + 1)
-            edit_window_on_mutant = (body.expected_edit_start, max(body.expected_edit_start + 1, e_end))
+            edit_end = body.expected_edit_end if body.expected_edit_end is not None else body.expected_edit_start + 1
+            edit_window_on_mutant = (body.expected_edit_start, edit_end)
+        if edit_window_on_mutant is not None:
+            edit_start, edit_end = edit_window_on_mutant
+            if not 0 <= edit_start < edit_end <= len(mutant_rec["sequence"]):
+                raise ApiError(422, "INVALID_EDIT_WINDOW", "The expected edit window is outside the reference sequence.")
 
         archived_run: dict[str, Any] | None = None
         archived_runs: list[dict[str, Any]] = []
@@ -1279,13 +1288,11 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
 
             if edit_window_on_mutant is not None:
                 es, ee = edit_window_on_mutant
-                es_c = max(0, min(len(consensus), es))
-                ee_c = max(es_c + 1, min(len(consensus), ee))
-                target_slice = consensus[es_c:ee_c]
-                target_covered = bool(target_slice) and ("N" not in target_slice)
+                target_slice = consensus[es:ee]
+                target_covered = len(target_slice) == ee - es and all(base in "ACGT" for base in target_slice)
                 edit_variants = [
                     v for v in variants
-                    if _spans_overlap(int(v["reference_span"][0]), int(v["reference_span"][1]), es_c, ee_c)
+                    if _spans_overlap(int(v["reference_span"][0]), int(v["reference_span"][1]), es, ee)
                 ]
                 target_confirmed = target_covered and len(edit_variants) == 0
                 off_target_variants = [v for v in variants if v not in edit_variants]
@@ -1386,6 +1393,7 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             wp_res = whole_plasmid.verify_whole_plasmid(
                 whole_plasmid.WholePlasmidVerifyInput.model_validate(wp_kwargs),
                 store=store,
+                target_span=edit_window_on_mutant,
             )
             wp_variants = list(wp_res["variants"])
             cov_frac = float(wp_res["summary"]["coverage_fraction"])
@@ -1402,7 +1410,7 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             wp_target_confirmed: bool | None
             if edit_window_on_mutant is not None:
                 es, ee = edit_window_on_mutant
-                wp_target_covered = cov_frac >= 0.90
+                wp_target_covered = wp_res["summary"]["target_covered_bp"] == ee - es
                 edit_variants = [
                     v for v in wp_variants
                     if _spans_overlap(int(v["ref_start"]), int(v["ref_end"]), es, ee)
@@ -1578,6 +1586,9 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
         if isinstance(design_payload, dict)
         else None
     )
+    saved_reference = (
+        mutant_rec if mutant_rec and mutant_rec["id"] not in {"inline-mutant", "inline-expected-mutant"} else None
+    )
     result: dict[str, Any] = {
         "schema": PIPELINE_SCHEMA,
         "pipeline": "mutagenesis-to-verify",
@@ -1591,9 +1602,11 @@ def run_mutagenesis_to_verify(body: MutagenesisToVerifyInput, store: Store | Non
             "mutant_length_bp": len(mutant_rec["sequence"]) if mutant_rec else None,
             "mutant_sha256": mutant_rec["sha256"] if mutant_rec else None,
             "saved_sequence": saved_mut_obj,
-            "saved_sequence_id": saved_mut_obj["id"] if isinstance(saved_mut_obj, dict) else (
-                mutant_rec["id"] if mutant_rec and mutant_rec["id"] not in {"inline-mutant", "inline-expected-mutant"} else None
-            ),
+            "saved_sequence_id": saved_reference["id"] if saved_reference else None,
+            "saved_sequence_name": saved_reference["name"] if saved_reference else None,
+            "saved_sequence_revision": saved_reference["revision"] if saved_reference else None,
+            "saved_sequence_topology": saved_reference["topology"] if saved_reference else None,
+            "saved_sequence_length_bp": len(saved_reference["sequence"]) if saved_reference else None,
             "verdict": verify_payload["verdict"] if verify_payload else None,
             "target_edit_covered": verify_payload["target_edit_covered"] if verify_payload else None,
             "target_edit_confirmed": verify_payload["target_edit_confirmed"] if verify_payload else None,
@@ -1689,7 +1702,7 @@ class QpcrAssayToQcInput(StrictModel):
     generate_frozen_report: bool = True
     require_quantification: bool = Field(
         default=False,
-        description="If true, fail QC when non-calibrator relative quantification is blocked (e.g. unconfirmed reference stability or efficiency).",
+        description="If true, require complete non-calibrator relative quantification before archiving measurements.",
     )
     sort_melt_by_temperature: bool = Field(
         default=False,
@@ -1776,6 +1789,10 @@ def _extract_amplicon_from_pair(seq: str, fwd: str, rev: str, prod_min: int, pro
 
 def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -> dict[str, Any]:
     """Execute Pipeline 3: qPCR/isoform primer design -> BLAST+ specificity -> measured plate QC & frozen report."""
+    if body.rdml_selection is not None and not isinstance(
+        body.rdml_selection.get("estimate_cq_from_raw_adp", False), bool
+    ):
+        raise ApiError(422, "INVALID_RDML_SELECTION", "estimate_cq_from_raw_adp must be a boolean.")
     effective_pid = body.save_to_project_id or body.project_id
     needs_write = bool(
         body.save_to_project_id
@@ -2169,7 +2186,7 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                     qc=sel.get("qc"),
                     biological_groups=sel.get("biological_groups"),
                     control_biological_group=sel.get("control_biological_group"),
-                    estimate_cq_from_raw_adp=bool(sel.get("estimate_cq_from_raw_adp", False)),
+                    estimate_cq_from_raw_adp=sel.get("estimate_cq_from_raw_adp", False),
                 )
             except (KeyError, TypeError, ValueError) as exc:
                 raise ApiError(422, "INVALID_RDML", str(exc)) from None
@@ -2198,14 +2215,7 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                 f"Requested reference assays {requested_refs} do not match applied reference assays {applied_refs}.",
             )
 
-        plate_anomalies: list[str] = list(exp_res["flags"])
-        for grp in exp_res["groups"]:
-            for bf in grp["blocking_flags"]:
-                plate_anomalies.append(f"GROUP_{grp['sample_id']}_{grp['assay']}:{bf}")
-        for ctrl in exp_res["controls"]:
-            if ctrl["assessment"] == "signal_observed":
-                plate_anomalies.append(f"CONTROL_{ctrl['kind'].upper()}_{ctrl['assay']}:SIGNAL_OBSERVED")
-        plate_anomalies = sorted(set(plate_anomalies))
+        plate_anomalies = qpcr_experiment.plate_qc_anomalies(exp_res)
         warnings.extend(plate_anomalies)
         steps.append(step_record(
             "measured_plate_qc",
@@ -2227,8 +2237,20 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
         melt_anomalies: list[str] = []
         melt_comparisons: list[dict[str, Any]] = []
         tol = float(body.melt_tm_tolerance_c)
-
+        ref_set = set(exp_res["reference_assays_used"])
+        sample_wells = [well for well in validated_exp.wells if well.kind == "sample"]
+        target_wells = [
+            well for well in sample_wells
+            if well.assay == body.target_assay_name or (body.target_assay_name is None and well.assay not in ref_set)
+        ]
+        if body.target_assay_name is not None and not target_wells:
+            raise ApiError(422, "MELT_TARGET_NOT_FOUND", "The selected target assay has no sample wells on this plate.")
+        measured_melt_assays = {well.assay for well in target_wells if well.melt_peaks_c}
         if body.melt_curves is not None:
+            assays_by_well: dict[str, list[str]] = {}
+            for well in target_wells:
+                well_id = qpcr_experiment.canonical_well_id(well.well_id)
+                assays_by_well.setdefault(well_id, []).append(well.assay)
             melt_payload: dict[str, Any] = {
                 "curves": body.melt_curves,
                 "enable_smoothing": True,
@@ -2238,7 +2260,24 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
             if amplicon_seq and re.fullmatch(r"[ACGT]+", amplicon_seq.strip().upper()):
                 melt_payload["expected_amplicon_sequence"] = amplicon_seq.strip().upper()
                 melt_payload["expected_amplicon_conditions"] = body.conditions.model_dump(mode="json")
-            m_res = melt.summarize_curves(melt.MeltInput.model_validate(melt_payload)).model_dump(mode="json")
+            melt_input = melt.MeltInput.model_validate(melt_payload)
+            curve_assays: dict[str, str] = {}
+            curve_wells: set[str] = set()
+            for curve in melt_input.curves:
+                well_id = qpcr_experiment.canonical_well_id(curve.well_id)
+                if well_id in curve_wells:
+                    raise ApiError(422, "DUPLICATE_MELT_WELL", f"Multiple melt curves refer to well {well_id!r}.")
+                curve_wells.add(well_id)
+                assays = assays_by_well.get(well_id, [])
+                if len(assays) != 1:
+                    raise ApiError(
+                        422, "MELT_WELL_NOT_UNIQUE",
+                        f"Melt curve {curve.well_id!r} must match exactly one target sample observation on this plate.",
+                        {"well_id": curve.well_id, "matching_assays": assays},
+                    )
+                curve_assays[curve.well_id] = assays[0]
+            measured_melt_assays.update(curve_assays.values())
+            m_res = melt.summarize_curves(melt_input).model_dump(mode="json")
             melt_res_dict = m_res
             for c_sum in m_res["curves"]:
                 wid = c_sum["well_id"]
@@ -2263,6 +2302,7 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                     )
                 melt_comparisons.append({
                     "well_id": wid,
+                    "assay": curve_assays[wid],
                     "observed_primary_tm_c": obs_tm,
                     "theoretical_amplicon_tm_c": theo_tm_c,
                     "delta_tm_c": delta,
@@ -2272,18 +2312,20 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
 
         # Also check instrument-reported melt_peaks_c on target assay wells if present and theo_tm_c is known.
         if theo_tm_c is not None:
-            ref_set = set(exp_res["reference_assays_used"])
-            for w in validated_exp.wells:
-                if w.kind != "sample" or not w.melt_peaks_c:
-                    continue
-                if body.target_assay_name and w.assay != body.target_assay_name:
-                    continue
-                if not body.target_assay_name and w.assay in ref_set:
+            if len(measured_melt_assays) > 1:
+                raise ApiError(
+                    422, "MELT_TARGET_REQUIRED", "Choose one target assay before comparing melt data to a single expected Tm."
+                )
+            compared = {
+                (qpcr_experiment.canonical_well_id(mc["well_id"]), mc["assay"]) for mc in melt_comparisons
+            }
+            for w in target_wells:
+                if not w.melt_peaks_c:
                     continue
                 obs_tm = float(w.melt_peaks_c[0])
                 delta = round(obs_tm - theo_tm_c, 2)
                 within = abs(delta) <= tol
-                if not any(mc["well_id"] == w.well_id for mc in melt_comparisons):
+                if (qpcr_experiment.canonical_well_id(w.well_id), w.assay) not in compared:
                     melt_comparisons.append({
                         "well_id": w.well_id,
                         "assay": w.assay,
@@ -2352,30 +2394,6 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
                 "No standard curve levels supplied.",
             ))
 
-        # Step B4: Archive Measured Evidence & Generate Frozen RUO Report
-        archived_ev: dict[str, Any] | None = None
-        frozen_rep: dict[str, Any] | None = None
-        if body.archive_evidence and store is not None and effective_pid:
-            archived_ev = evidence_runs.archive_qpcr_measurement_run(
-                store,
-                effective_pid,
-                validated_exp.model_dump(mode="json", exclude_none=False),
-                label=body.archive_label or f"qPCR_{body.name}",
-                saved_pair_id=saved_pair_id,
-                instrument=import_provenance["source"],
-                source_bytes=raw_source_bytes,
-                source_filename=raw_source_filename,
-                source_format=raw_source_format,
-                converter_provenance=import_provenance if raw_source_bytes is not None else None,
-            )
-            if body.generate_frozen_report and saved_pair_id:
-                rep_in = reports.ReportInput(
-                    saved_pair_id=saved_pair_id,
-                    specificity_run_id=spec_run_id,
-                    evidence_run_ids=[archived_ev["id"]],
-                )
-                frozen_rep = reports.create_sync_report(store, effective_pid, rep_in)
-
         non_cal_comparisons = [
             comp for comp in exp_res["comparisons"]
             if comp.get("sample_id") != validated_exp.calibrator_sample_id
@@ -2396,6 +2414,7 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
         else:
             quantification_status = "ok"
 
+        quant_gate_failed = body.require_quantification and quantification_status != "ok"
         quant_warns: list[str] = []
         if quantification_status == "blocked":
             quant_warns.append("QUANTIFICATION_BLOCKED")
@@ -2403,11 +2422,36 @@ def run_qpcr_assay_to_qc(body: QpcrAssayToQcInput, store: Store | None = None) -
         elif quantification_status == "partial":
             quant_warns.append("QUANTIFICATION_PARTIAL")
             quant_warns.extend(f"QUANT_{r}" for r in quant_blocking_reasons)
+        elif quant_gate_failed:
+            quant_warns.append("QUANTIFICATION_NOT_APPLICABLE")
         warnings.extend(quant_warns)
+
+        # Retain the analysis for diagnosis while a failed strict gate blocks archiving.
+        archived_ev: dict[str, Any] | None = None
+        frozen_rep: dict[str, Any] | None = None
+        if not quant_gate_failed and body.archive_evidence and store is not None and effective_pid:
+            archived_ev = evidence_runs.archive_qpcr_measurement_run(
+                store,
+                effective_pid,
+                validated_exp.model_dump(mode="json", exclude_none=False),
+                label=body.archive_label or f"qPCR_{body.name}",
+                saved_pair_id=saved_pair_id,
+                instrument=import_provenance["source"],
+                source_bytes=raw_source_bytes,
+                source_filename=raw_source_filename,
+                source_format=raw_source_format,
+                converter_provenance=import_provenance if raw_source_bytes is not None else None,
+            )
+            if body.generate_frozen_report and saved_pair_id:
+                rep_in = reports.ReportInput(
+                    saved_pair_id=saved_pair_id,
+                    specificity_run_id=spec_run_id,
+                    evidence_run_ids=[archived_ev["id"]],
+                )
+                frozen_rep = reports.create_sync_report(store, effective_pid, rep_in)
 
         all_qc_anomalies = sorted(set(plate_anomalies + melt_anomalies + sc_anomalies + quant_warns))
         has_blocking_qc = bool(plate_anomalies or melt_anomalies)
-        quant_gate_failed = bool(body.require_quantification and quantification_status in {"blocked", "partial"})
         qc_status: Literal["pass", "warn", "incomplete", "fail"] = (
             "fail"
             if (has_blocking_qc or quant_gate_failed)
@@ -2590,16 +2634,26 @@ def list_pipelines() -> dict[str, Any]:
 @router.post("/pipelines/gene-to-plasmid")
 def api_gene_to_plasmid(body: GeneToPlasmidInput, request: Request) -> dict[str, Any]:
     """Run Pipeline 1: Gene/protein -> expression plasmid design, wet-lab prep, and sequencing plan."""
-    return run_gene_to_plasmid(body, store=store_for(request))
+    store = store_for(request)
+    with store.atomic_write() if body.save_to_project_id else nullcontext():
+        return run_gene_to_plasmid(body, store=store)
 
 
 @router.post("/pipelines/mutagenesis-to-verify")
 def api_mutagenesis_to_verify(body: MutagenesisToVerifyInput, request: Request) -> dict[str, Any]:
     """Run Pipeline 2: Site-directed mutagenesis design -> Sanger/whole-plasmid verification."""
-    return run_mutagenesis_to_verify(body, store=store_for(request))
+    store = store_for(request)
+    writes = body.save_to_project_id or (
+        body.stage in {"verify", "full"} and body.archive_evidence and (body.expected_project_id or body.project_id)
+    )
+    with store.atomic_write() if writes else nullcontext():
+        return run_mutagenesis_to_verify(body, store=store)
 
 
 @router.post("/pipelines/qpcr-assay-to-qc")
 def api_qpcr_assay_to_qc(body: QpcrAssayToQcInput, request: Request) -> dict[str, Any]:
     """Run Pipeline 3: qPCR/isoform assay design -> measured plate QC, melt Tm match, and frozen report."""
-    return run_qpcr_assay_to_qc(body, store=store_for(request))
+    store = store_for(request)
+    writes = body.save_to_project_id or (body.stage in {"qc", "full"} and body.archive_evidence and body.project_id)
+    with store.atomic_write() if writes else nullcontext():
+        return run_qpcr_assay_to_qc(body, store=store)

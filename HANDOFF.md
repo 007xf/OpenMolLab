@@ -1,6 +1,129 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `20`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+
+
+## 2026-12-04 Bulk RNA-seq 差异表达与自动液滴
+
+- 根目录 OpenMolLab 0.13.1 Dev.app build 20，签名 `e03162b5841313c240a3b48f1dfcd5249da19b79`。默认 CLI 与 stdio MCP 使用包内 Python 3.13.5，MCP 107 项，schema v17。备份核对后同卷替换，最终复跑通过后清理旧包与备份。
+- `bulk-rna-de`／`analyze_bulk_rna_de` 接入 `rna-count-merge`，支持基因组整数计数与转录本估计计数。导出差异检验、设计、归一化 log 表达和批次校正矩阵。实包核对条件系数、标准误和 p 值，完全混杂正确拦截。冻结归档可逐字节恢复。
+- 单细胞 UMI 增加自动深度分界、给定阴性标记的环境 RNA 比例估计和模拟表达混合的双细胞评分。实包估得 40% 污染比例，校正后 13 个 UMI。在另一夹具检出 6/6 异型双细胞，2 个同型未检出。评分不改变计数矩阵。新输出可从项目包或整库恢复。
+- ACTB 10/10，第二轮 46 项分类与上版相同。541 项 Python 测试、Swift 类型检查、中英文冒烟和 v16 → v17 迁移通过。生产 LIMS 和真实仪器暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/51 OpenMolLab Bulk RNA-seq 与自动液滴实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/52 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/53 OpenMolLab Bulk RNA-seq 与自动液滴实包证据.json>) · [复跑脚本与固定输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/54 OpenMolLab 两轮复跑脚本与固定输入.zip>)
+
+## 2026-12-04 RNA 转录本定量、计数合并和单细胞液滴
+
+- 根目录 OpenMolLab 0.13.1 Dev.app build 19，签名指纹 `56e29523001743acbe7e8675b69a87a63cbb744a`。默认 CLI 与 stdio MCP 由包内 Python 3.13.5 启动。MCP 106 项，schema v16。备份核对后同卷替换，实包通过两轮后已清理旧包和备份。
+- `rna-transcript-quant`／`quantify_rna_transcripts` 导出 EM 估计片段数、有效长度与 TPM。`rna-count-merge`／`merge_rna_counts` 合并相同参考和计数设置的 RNA 报告。定量与合并冻结 CSV 对应结果和来源摘要，可用 `--summary-only` 留存表格并压缩响应。已跑通每样本 21 万转录本的规模样例及整库恢复。
+- `single-cell-umi`／`count_single_cell_umis` 新增可选唯一低质量单错配条码修正、UMI 阈值识别和指定比例环境 RNA 扣减。归档同时保留观测、识别和校正矩阵。合成输入中去除 5 个 UMI，校正矩阵重读为 15。背景不足时保留已完成结果。
+- ACTB 10/10。第二轮 46 项逐项与上一版核对，29 项闭环、7 项计算、9 项预期拦截、1 项部分完成。504 项 Python 测试、Swift 类型检查、中英文冒烟和隔离 v15 → v16 迁移通过。生产 LIMS 和真实仪器暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/47 OpenMolLab RNA 转录本与单细胞液滴实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/48 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/49 OpenMolLab RNA 转录本与单细胞液滴实包证据.json>) · [复跑脚本与固定输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/50 OpenMolLab 两轮复跑脚本与固定输入.zip>)
+
+## 2026-12-04 RNA-seq 流式处理、索引复用与单细胞 UMI
+
+- 根目录现行 App 0.13.1（build 18）签名为 `ca98a61a4708730dc9834b931798e2fbdee79f39`。默认 CLI 与 MCP 均使用包内 Python 3.13.5，MCP 104 项，工作区 schema v15。旧包先备份，最终验收通过后删除旧包和回滚副本。
+- RNA-seq 流式比对、排序及归档 BAM 和 CSI。实包跑通 2,000,003 条读段及 227.1 MiB BAM，以整库备份逐字节恢复。3.06 GiB 参考的分块索引跨 CLI／MCP 复用，缓存损坏会重建。
+- 单细胞 FASTQ 可生成 MEX。实包核对基因和条码计数、直接进入既有 QC，以及便携包和完整备份恢复。冻结记录保留 MEX 和来源摘要。
+- ACTB 10/10。第二轮 46 项为 29 项闭环、7 项计算、9 项预期拦截、1 项部分完成。476 项 Python 测试和 Swift 类型检查通过。生产 LIMS 和真实仪器继续暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/43 OpenMolLab RNA-seq 流式处理与单细胞 UMI 实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/44 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/45 OpenMolLab 流式处理与 UMI 实包证据.json>) · [复跑脚本和输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/46 OpenMolLab 两轮复跑脚本与固定输入.zip>)
+
+## 2026-12-03 整基因组参考、CSI 和单细胞配对与批次模型
+
+- 根目录现行 App 0.13.1（build 18）签名为 `35be9374e313ae663715487af14cb81222598e4e`。默认 CLI 和 stdio MCP 均从包内启动，MCP 103 项，数据库 schema v14。先备份再换包，最终两轮通过后已清理旧包和回滚副本。
+- RNA-seq 可流式导入至多 4 GiB 展开参考并在分块间合并候选。实包 3.06 GiB 参考的跨分块比对与随机访问通过。BAM 与 CSI 原件和冻结分析一起归档，可从便携包和整库备份逐字节恢复，旧 v1 归档仍可读写原 BAM。
+- 单细胞支持配对固定效应、分类批次协变量及联合模型。导出设计矩阵、样本聚合和差异结果。完整配对不足保留部分结果，条件与批次完全混杂拒绝分析。
+- ACTB 10/10，第二轮 46 项为 29 闭环、7 计算、9 按预期拦截、1 部分完成。462 项 Python 测试及 Swift 类型检查通过。生产 LIMS 和真实仪器继续暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/39 OpenMolLab 整基因组与单细胞模型实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/40 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/41 OpenMolLab 整基因组与单细胞模型实包证据.json>) · [复跑脚本和输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/42 OpenMolLab 两轮复跑脚本与固定输入.zip>)
+
+## 2026-12-03 RNA-seq、单细胞表达分析与实包替换
+
+- 现行根目录 App 为 0.13.1（build 18），签名 `28b8a148f1d0e920541c28865e7ca819a4a98187`。默认 CLI 与 stdio MCP 从包内 Python 3.13.5 启动，MCP 枚举 103 个工具。备份核对后换包，实包通过两轮验收后删除旧包。
+- `rna-seq` / `analyze_rna_seq` 提供短读段剪接比对、按 GTF 外显子计数及坐标排序 BAM。文件大小、结果、BAM 和 FASTQ/FASTA/GTF 来源摘要可归档与恢复。
+- `single-cell-expression` / `analyze_single_cell_expression` 提供簇标记和独立样本条件比较，导出 CSV、JSON 和样本级原始聚合计数。原矩阵、标签与冻结结果可恢复。独立样本不足会给出部分完成，保持可用聚合。
+- ACTB 10/10。第二轮 46 项中，29 闭环、7 计算、9 预期拦截、1 部分完成。两种归档恢复逐字节验证，v13 至 v14 隔离迁移保留旧结果。451 项后端测试及 1 项 Swift 类型检查通过。生产 LIMS 和真实仪器暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/35 OpenMolLab RNA-seq 与单细胞表达实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/36 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/37 OpenMolLab RNA-seq 与单细胞表达实包证据.json>) · [复跑脚本和输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/38 OpenMolLab 两轮复跑脚本与固定输入.zip>)
+
+## 2026-12-03 FASTQ 比对、单细胞下游分析与实包验收
+
+- 根目录 OpenMolLab 0.13.1 Dev.app（build 18）签名指纹为 `adcb4bfd13b46225a3a2a1e8cb6498fa0596d5b9`。默认 CLI 与 stdio MCP 均从包内 Python 3.13.5 启动，MCP 列出 101 个工具。旧包已在实包验收通过后删除。
+- `fastq-align` / `align_fastq` 提供本地连续短读段比对、双端片段计数和可选 BED 特征计数。导出比对 TSV、计数 CSV、JSON，归档冻结结果及源文件 SHA-256。
+- `single-cell-analyze` / `analyze_single_cell_downstream` 提供稀疏矩阵过滤、库大小归一化、`log1p`、PCA 和 k-means，导出条码、特征、归一化矩阵及 JSON。无法完成聚类时报告部分完成。归档保存矩阵原件、标签和结果。两个流程的便携项目包及完整工作区备份均完成逐字节恢复。
+- ACTB 第一轮 10 项通过。第二轮 46 项中，29 项闭环、7 项计算、9 项按预期拦截、1 项部分完成。423 项源码测试一次通过，首次超时的 Swift 类型检查单独复跑通过。中英文原生冒烟、默认入口、155 条 OpenAPI 路径一致性和旧包 v12 到 v13 的隔离迁移通过。生产 LIMS 和真实仪器暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/31 OpenMolLab FASTQ 比对与单细胞下游实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/32 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/33 OpenMolLab 下游分析与实包证据.json>) · [复跑脚本与输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/34 OpenMolLab 两轮复跑脚本与固定输入.zip>)
+
+## 2026-12-02 FASTQ、单细胞质控与实包替换
+
+- 现行 0.13.1（build 18）签名指纹为 `338578e960df0474ec2834d10fbd16f15c1caa78`。默认 CLI 和 MCP 都使用包内后端。备份后完成替换，实包复验通过后已删除旧副本。
+- FASTQ 和 gzip 双端／单端读段支持流式基础质控。单细胞支持 Matrix Market 和 10x MEX 计数、特征及条码注释。两类分析可导出 JSON/CSV、归档和从冻结结果再导出。FASTQ 归档含来源摘要，矩阵归档含矩阵及标签原件。
+- 源码 402 项通过。ACTB 第一轮 10 项通过。第二轮 46 项为 29 项闭环、7 项计算、9 项正确拦截、1 项部分完成。隔离 v11 到 v12 迁移保留 qPCR、dPCR 与凝胶记录。生产 LIMS 和真实仪器暂缓。[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/27 OpenMolLab FASTQ 与单细胞质控实包验收.md>)、[逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/28 OpenMolLab 两轮复验矩阵.csv>)、[实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/29 OpenMolLab FASTQ 与单细胞复验证据.json>)、[复跑脚本](<acceptance/01 OpenMolLab 0.13.1 端到端验收/30 OpenMolLab 两轮复跑脚本与固定输入.zip>)。
+
+## 2026-12-02 本机数字 PCR、凝胶原图与实包替换
+
+- 根目录 0.13.1（build 18）的签名指纹为 `05120107310e23508cd3417965351d0f153c484b`。默认 CLI 与 MCP 均使用包内 Python。先备份并核对旧包，同卷替换后复验，已删除旧包和回滚副本。
+- 增加 `dpcr` / `analyze_dpcr`，按 RDML 已分类分区和声明体积计算反应液浓度及 95% 区间。增加 `gel-image` / `analyze_gel_image`，识别泳道及条带，按指定梯度估算区间内大小。待复核图像拒绝归档。两类归档保留原件和分析选项，便携项目包和完整备份均已逐字节恢复。
+- 源码 387 项通过，实际工作区结构 v10 到 v11 的隔离迁移通过。ACTB 第一轮 10 项通过。第二轮 46 项为 28 项闭环、7 项计算、10 项正确拦截、1 项部分完成。生产 LIMS 和真实仪器验收暂缓。[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/23 OpenMolLab dPCR 与凝胶原图实包验收.md>)、[逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/24 OpenMolLab 两轮复验矩阵.csv>)、[实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/25 OpenMolLab 本机测量与实包证据.json>)、[复跑脚本](<acceptance/01 OpenMolLab 0.13.1 端到端验收/26 OpenMolLab 两轮复跑脚本和固定输入.zip>)。
+
+## 2026-12-02 补齐五项部分验收并更新实包
+
+- 0.13.1 build 18 已安装在项目根目录，签名指纹 `483600203488f68447aab42b49e33776ec0a4d78`。默认 CLI 与 stdio MCP 共用包内 Python 3.13.5 和同一项目工作区。MCP 现有 94 个工具。备份确认后做同卷交换，实包复验通过后已删除旧包与回滚副本。
+- 已覆盖官方 LinRegPCR 扩增分析、SnapGene 新文件、DNA 与蛋白多序列比对、ELISA 4PL 计算及两类归档恢复。本机 LIMS 预览、摘要确认、打包和归档在 CLI 和 MCP 间交接通过。生产联调需系统方提供兼容的本机只读端口、获准的脱敏批次与独立导出。
+- 本轮源码 363 项通过，ACTB 第一轮 10 项通过。第二轮 46 项中，26 项闭环通过、7 项计算通过、12 项正确拦截、1 项部分完成。独立的 v9 工作区迁移到 v10 后保留原实测证据。真实酶标仪复验所需资料见报告。[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/20 OpenMolLab 五项补齐与实包验收.md>), [46 项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/21 OpenMolLab 两轮复验矩阵.csv>), [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/22 OpenMolLab 五项与两轮复验记录.json>)。
+
+## 2026-12-02 后端修复、优化与实包替换
+
+- 根目录现行开发包为 0.13.1（build 18），签名指纹 `9cadb330f50853dcbda8f6899c0249d5ae1cf685`。默认 CLI 和 stdio MCP 都从包内 Python 3.13.5 启动，MCP 读到 CLI 创建的同一项目。旧包和本次备份已在复验通过后清理。
+- 带映射的 RDML、XLSX 保留原件、字节数和 SHA-256。便携包超限时明确报告，可使用完整工作区备份恢复。项目包声明已保留原件时，缺少原件或字节数不符会拒绝导入。孔板和待办的实测记录引用在恢复时共同更新，缺少映射的历史记录保留原 ID 并显示警告。
+- MCP 的 `run_measurement_workflow` 支持 `require_quantification` 与 `new_batch`。严格定量失败时不会归档。批次完整准备从 3 次减为 2 次，服务端保留独立提交校验。自动化脚本可用 `pipeline --fail-on-blocked` 识别退出码 4，默认草案行为兼容。
+- 源码测试 349 项通过，Ruff、mypy、OpenAPI 核对、中英文原生冒烟均通过。根目录实包第一轮 10 项通过。第二轮 46 项中，24 项闭环通过、5 项计算通过、12 项正确拦截、5 项部分完成。剩余项目和复测细节见 [本轮报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/17 OpenMolLab 后端修复与实包验收.md>)、[逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/18 OpenMolLab 后端复验矩阵.csv>)、[机器可读证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/19 OpenMolLab 后端实包回归证据.json>)。
+
+## 2026-12-01 后端复审与修复
+
+本轮改动基于本地 Git `e54fa35`，保存在工作树。修复前的 309 项测试在隔离快照全部通过，本次补充覆盖并发、恢复及测量输入的反例。后文的 11 月 30 日验收数字保留为历史记录。
+
+### 已修复
+
+- 方案组合、流水线与方案保存使用 SQLite 事务。失败的组合仅撤销自身写入。CLI 先预留输出目录，项目归属冲突在写入前拒绝。工作区并发初始化时，每个数据库迁移只执行一次。
+- 测序验证拒绝倒置和越界目标坐标。全质粒覆盖按目标区间内可判读的对齐计算。方案及其 ZIP 使用实际验证的序列修订、拓扑和名称，新导出的 `.omlp` 在恢复时重建方案的序列链接。
+- `workflow` 按实际孔板对照和重复孔异常报告质控。严格定量要求可用的非校准样本比较，并在归档前检查。缺字段的 RDML 清单返回明确错误，同一批内字节相同但文件名或标签不同的记录各自保存。
+- 原始 RDML 的 Cq 估算需要显式布尔值，过滤瞬时脉冲和持续漂移。管线将熔解数据与孔位、测定项对应。便携包导出失败时，标准输出、`result.json` 和 `REPORT.md` 一致记录结果。
+- 工作区备份保留 XLSX、RDML 原件，备份列表逐项核对完整性。负链 GFF3 跨原点的分段与 CDS phase 可以往返，叠加仅按选定 contig 的长度校验。凝胶匹配先最大化合法配对数，再比较误差。服务启动前已收到 stdin EOF 时也会清理连接文件。
+
+### 验证
+
+- 隔离源码快照全量测试 334 项通过，0 失败、0 跳过，比修复前增加 25 项。48 项重点回归通过。测试保留一条基线已有的 Starlette `TestClient` 弃用警告。Ruff、69 个 Python 文件的 mypy、Swift 5 类型检查和 155 路径的 OpenAPI 一致性检查通过。源码 ZIP 的 208 个条目通过完整性校验，包含四组新增回归。
+- 在临时目录从当前源码重新构建 `0.13.1 Dev.app`（build 18）。签名通过，包内 78 个后端源码和数据文件与源码逐字节一致。打包 CLI 通过正常 qPCR、阴性对照有信号和仅有校准样本三个用例。四个打包 MCP 进程并发打开同一新工作区，均列出 89 个工具并成功调用 `list_projects`。中文和英文原生 `--smoke` 均通过。
+- 回归入口见 [事务](services/api/tests/test_backend_transactions_review.py)、[测量](services/api/tests/test_backend_measurements_review.py)、[验证与启动](services/api/tests/test_backend_pipeline_review.py)、[备份与格式](services/api/tests/test_backend_boundaries_review.py)。
+
+### 2026-12-01 本机实包替换
+
+- 项目根目录的 [OpenMolLab 0.13.1 Dev.app](OpenMolLab%200.13.1%20Dev.app) 已从本轮源码重建并替换到原路径。版本为 0.13.1（build 18），新包的签名指纹 `CDHash=9c8e6b402e5a1cc2ee2804141f65a992965b8293`。安装后通过 `codesign --verify --deep --strict`，包内 78 个后端源码和数据文件与替换时的源码一致。
+- 取消 `OPENMOLLAB_PYTHON` 覆盖后，从项目根目录运行默认的 `tools/openmollab-local` 和 `tools/openmollab-mcp`。通过 CLI 执行跟踪和 MCP 进程命令行确认，两者都启动了当前 App 内的 Python。CLI 通过合成 qPCR 的归档、重跑复用、阴性对照有信号和仅有校准样本时拒写的检查。MCP 列出 89 个工具，能读到 CLI 创建的项目，并拒绝与孔板不匹配的熔解曲线。4 个 MCP 进程并行初始化同一新工作区，每个迁移只执行一次。
+- 替换后在隔离工作区运行中文及英文原生 `--smoke` 并通过，退出时会话文件已清理。验证使用临时工作区，现行工作区仍位于 `~/.local/share/openmollab-dev-0.13`。
+- 替换前备份了 11 月 30 日的旧包，签名及 3,614 个文件和链接逐项比对通过。安装后上述验证全部通过，旧包及其临时备份已删除。
+
+### 接手注意
+
+- 旧 `.omlp` 可导入，缺少序列 ID 映射时会标记无法恢复的方案引用。含新映射的项目包请使用本次修复后的后端导入。旧快照若漏存了仪器原件，完整性检查会报缺项，需要从仍保留原件的工作区重新备份。
+
+## 2026-12-01 两轮默认 CLI / MCP 复验
+
+- 当时的 App（build 18，`CDHash=9c8e6b402e5a1cc2ee2804141f65a992965b8293`）通过默认 CLI 和 stdio MCP，在独立工作区复跑历史 01–07。第一轮 ACTB qPCR 10 项均通过，定量为 4.4382778883 倍，原始 XLSX、冻结报告及待办关联可跨工作区恢复。第二轮现行包 46 项中，20 项闭环通过、5 项计算通过、11 项正确拦截、10 项部分完成。F01–F21 逐项结论见复验报告。
+- 本轮工作树修复严格 qPCR 定量的漏拦截、克隆及仅验证方案漏链引物、qPCR 归档误勾选测序待办，以及 GFF3/EMBL/SnapGene 原件阻断便携包。隔离候选包用默认入口复验了这四处，签名指纹为 `ed14e8984ac9c650ac082e93c7fd5d31cf68ef41`，包内 78 个后端文件与源码快照一致。全量自动测试 338 项通过、0 失败、0 跳过，Ruff 和 69 个 Python 文件的 mypy 通过。计入候选包定向复验后，第二轮为 24 项闭环通过、5 项计算通过、11 项正确拦截、6 项部分完成。
+- 这轮复跑时项目根目录仍是上一个包，候选修复随后按下一节验证并替换。项目的数据能力边界和未测集成列在复验报告末节。
+- [两轮复验报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/11 OpenMolLab 新包两轮端到端复验.md>) · [46 项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/12 OpenMolLab 新包逐项复验矩阵.csv>) · [复验证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/13 OpenMolLab 新包复验证据.json>)
+
+## 2026-12-01 四处修复实包替换与两轮复验
+
+- 项目根目录的 0.13.1 Dev.app（build 18）已从工作树重新打包并替换。签名指纹为 `CDHash=c566b24a3ad0c1a583871ceec5afcf047d3dff3e`，包内 78 个后端文件与源码一致。旧包与备份比对通过，验收完成后已删除。
+- 默认 CLI 和 MCP 均启动根目录 App 内的 Python 3.13.5，MCP 列出 89 项工具。严格 qPCR 定量、引物方案链接、归档待办、跨格式便携包四处修复均已在现行实包复验。原生中文和英文冒烟均通过。
+- 第一轮 ACTB 10 项通过。第二轮共 46 项，24 项闭环通过、5 项计算通过、11 项正确拦截、6 项部分完成。旧问题 F01–F21 逐项结论和剩余能力边界见验收报告。本次实包复验未发现新增回归。
+- [实包验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/14 OpenMolLab 实包安装与两轮复验.md>) · [46 项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/15 OpenMolLab 实包逐项复验矩阵.csv>) · [机器可读证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/16 OpenMolLab 实包复验证据.json>)
 
 ## 产品目标
 
@@ -97,7 +220,7 @@ rm -rf "$qa"
 - **独立黑盒验收与真实论文端到端复现**：
   - 黑盒验收套件（`acceptance/run_all.py` + `acceptance/REPORT.md`）：**47/47 全部通过**；
   - 真实论文 9 套件端到端复现（10 篇公开论文：Untergasser 2021 LinRegPCR、Pfaffl 2001、Vandesompele 2002、pUC19 `L09137.2` + pEGFP-N1 `U55762.1`、Davies 2002 BRAF V600E + Biopython ABI 3730、Bourdon 2005 TP53 α/β、Wu 2020 SARS-CoV-2 `NC_045512.2`、Herman 1996 CDKN2A、Tabula Muris 2018、Conant 2022 Synthego ICE `.ab1` + Pryor 2020）：**41/41 全部通过（0 失败、0 告警）**，报告与结构化证据归档于 `acceptance/01 OpenMolLab 0.13.1 端到端验收/08–10`；
-- **`OpenMolLab 0.13.1 Dev.app` 实包终验**：位于本地 `~/Developer/OpenMolLab/OpenMolLab 0.13.1 Dev.app`，`codesign --verify --strict` **PASS**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）；`services/api/.venv` 与临时缓存已清理。
+- **11 月 30 日实包终验**：当时的 `OpenMolLab 0.13.1 Dev.app` 通过 `codesign --verify --strict`（build `18`）。12 月 1 日的本机实包替换记录见上文。
 
 ## 发布前最后两项待办（所有者决策与实机验收）
 

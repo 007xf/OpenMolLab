@@ -54,11 +54,9 @@ def _start_parent_watchdog(
             stdin_fd = None
 
     def _trigger_shutdown() -> None:
+        # The server observes this flag during startup and in its main loop.
+        # Sending a signal here could terminate it before its handlers are active.
         server.should_exit = True
-        try:
-            os.kill(os.getpid(), signal.SIGTERM)
-        except OSError:
-            pass
         # Failsafe if Uvicorn stalls before releasing locks
         deadline = time.monotonic() + 3.0
         while not stop_event.is_set() and time.monotonic() < deadline:
@@ -107,7 +105,7 @@ class ReadyServer(uvicorn.Server):
 
     async def startup(self, sockets=None):
         await super().startup(sockets=sockets)
-        if self.started and sockets:
+        if self.started and not self.should_exit and sockets:
             print(f"OpenMolLab ready at http://127.0.0.1:{sockets[0].getsockname()[1]}", file=sys.stderr, flush=True)
 
 
@@ -141,9 +139,22 @@ def main():
     mcp_parser = sub.add_parser("mcp", help="Run the local offline MCP JSON-RPC 2.0 server over stdio.")
     mcp_parser.add_argument("--data-dir", dest="mcp_data_dir", type=Path, default=None,
                             help="Override workspace directory for the MCP server.")
-    from . import conversion_cli, design_cli, terminal_workflow
+    from . import (
+        conversion_cli,
+        design_cli,
+        measurement_workflow,
+        omics_workflow,
+        terminal_workflow,
+    )
+    elisa_cmd = sub.add_parser("elisa", help="Fit an OD450 plate CSV and optionally archive the original and 4PL results.")
+    elisa_cmd.add_argument("input_file", type=Path)
+    elisa_cmd.add_argument("--project-id", help="Existing project for the immutable measurement archive.")
+    elisa_cmd.add_argument("--label", default="")
+    elisa_cmd.add_argument("--instrument", default="")
     local_cli.add_commands(sub)
     conversion_cli.add_commands(sub)
+    measurement_workflow.add_commands(sub)
+    omics_workflow.add_commands(sub)
     terminal_workflow.options(sub)
     design_cli.add_commands(sub)
     args = parser.parse_args()
@@ -210,18 +221,36 @@ def main():
             result = transfer(args.path, root, restoring=True)
         elif args.command in {"surface", "call"}:
             result = local_cli.launch(root, args)
+        elif args.command == "elisa":
+            from . import elisa_workflow
+
+            options = elisa_workflow.AnalysisOptions(input_file=str(args.input_file), project_id=args.project_id,
+                                            label=args.label, instrument=args.instrument)
+            result = elisa_workflow.run(Store(root), options)
         elif args.command == "workflow-contract":
             result = terminal_workflow.contract()
         elif args.command == "workflow":
             result = terminal_workflow.run(root, args)
+        elif args.command in omics_workflow.COMMANDS:
+            result = omics_workflow.launch(root, args)
+        elif args.command in measurement_workflow.COMMANDS:
+            result = measurement_workflow.launch(root, args)
+            if args.command == "gel-image" and result.get("status") == "needs_review":
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                raise SystemExit(3)
         elif args.command in design_cli.COMMANDS:
             result = design_cli.launch(root, args)
         else:
             result = conversion_cli.launch(root, args)
         if result is not None:
             print(json.dumps(result, ensure_ascii=False, indent=2))
+            if args.command == "pipeline" and args.fail_on_blocked and (
+                result.get("overall_status") == "failed"
+                or result.get("execution_readiness") == "blocked_requires_action"
+            ):
+                raise SystemExit(4)
             if isinstance(result, dict) and result.get("status") in {
-                "needs_mapping", "needs_conversion", "unsupported_input_type",
+                "needs_mapping", "needs_conversion", "unsupported_input_type", "partial_analysis",
             }:
                 raise SystemExit(3)
     except ApiError as exc:

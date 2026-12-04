@@ -28,6 +28,33 @@ def make_schema(properties: dict[str, Any], required: list[str] | None = None, *
 def core_tool_definitions() -> list[dict[str, Any]]:
     return [
         {
+            "name": "analyze_linregpcr",
+            "description": "Analyze raw RDML 1.2/1.3 amplification curves with the published LinRegPCR engine and return its TSV.",
+            "inputSchema": make_schema({
+                "file_path": {"type": "string", "minLength": 1},
+                "experiment": {"type": "string", "minLength": 1},
+                "run": {"type": "string", "minLength": 1},
+            }, required=["file_path", "experiment", "run"]),
+        },
+        {
+            "name": "fetch_lims_preview",
+            "description": "Read one qPCR batch from the selected loopback LIMS bridge, save a new preview file and return its confirmation digest.",
+            "inputSchema": make_schema({
+                "port": {"type": "integer", "minimum": 1024, "maximum": 65535},
+                "batch": {"type": "string", "minLength": 1, "maxLength": 64},
+                "preview_path": {"type": "string", "minLength": 1},
+            }, required=["port", "batch", "preview_path"]),
+        },
+        {
+            "name": "package_lims_preview",
+            "description": "Verify a previously saved preview and its digest, then write a new lab ZIP for run_measurement_workflow.",
+            "inputSchema": make_schema({
+                "preview_path": {"type": "string", "minLength": 1},
+                "confirmation_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "archive_path": {"type": "string", "minLength": 1},
+            }, required=["preview_path", "confirmation_sha256", "archive_path"]),
+        },
+        {
             "name": "list_projects",
             "description": "List local OpenMolLab projects stored in the shared SQLite workspace.",
             "inputSchema": make_schema({
@@ -320,6 +347,10 @@ def core_tool_definitions() -> list[dict[str, Any]]:
                 "converted_path": {"type": "string"},
                 "allow_ai_converted": {"type": "boolean", "default": False},
                 "expect_source_sha256": {"type": "string"},
+                "require_quantification": {"type": "boolean", "default": False,
+                                           "description": "Require complete non-calibrator relative quantification before archiving qPCR data."},
+                "new_batch": {"type": "boolean", "default": False,
+                              "description": "Archive a new independent batch even if identical measurements already exist."},
             }, required=["source_path", "out_dir"]),
         },
     ]

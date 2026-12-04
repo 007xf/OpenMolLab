@@ -13,6 +13,7 @@ import stat
 import struct
 import unicodedata
 from hashlib import sha256
+from statistics import median
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 from zlib import error as ZlibError
@@ -134,6 +135,16 @@ def _one(parent: ET.Element, tag: str, optional: bool = False) -> ET.Element | N
     raise ValueError(f"RDML entry must contain one {tag} element.")
 
 
+def select_run(raw: bytes, experiment: str, run: str) -> tuple[ET.Element, ET.Element]:
+    """Load bounded RDML and select a run using the exact IDs in its manifest."""
+    root, _ = _parse(raw)
+    experiment_node = _index(root, "experiment").get(experiment)
+    node = None if experiment_node is None else _index(experiment_node, "run").get(run)
+    if node is None:
+        raise ValueError("Select an experiment and run listed by rdml-runs.")
+    return root, node
+
+
 def list_rdml(raw: bytes) -> dict:
     root, container = _parse(raw)
     return {
@@ -216,6 +227,10 @@ def _estimate_sdm_cq_from_adp(data_el: ET.Element) -> float | None:
     amplitude = max(fls) - base_mean
     if amplitude <= max(1e-6, 10.0 * base_sd, 0.05 * max(abs(base_mean), 1.0)):
         return None
+    # A transient fluorescence pulse may pass the amplitude check but returns to baseline.
+    tail_n = max(3, min(5, len(fls) // 10))
+    if median(fls[-tail_n:]) < base_mean + 0.6 * amplitude:
+        return None
     # Light 3-point moving average before discrete second derivative to suppress single-cycle sensor noise.
     sm = [
         fls[0] if i == 0 else (fls[-1] if i == len(fls) - 1 else (fls[i - 1] + 2.0 * fls[i] + fls[i + 1]) / 4.0)
@@ -236,6 +251,15 @@ def _estimate_sdm_cq_from_adp(data_el: ET.Element) -> float | None:
         return None
     best_i, best_val = max(d2, key=lambda pair: pair[1])
     if best_val <= 0:
+        return None
+    # Only estimate an SDM when the signal also shows a subsequent slowdown.
+    # A trace still accelerating at the end cannot distinguish a rise from baseline drift.
+    followup_slopes = [
+        (sm[i + 1] - sm[i]) / (cycs[i + 1] - cycs[i])
+        for i in range(best_i, len(sm) - 2)
+        if cycs[i + 1] > cycs[i]
+    ]
+    if len(followup_slopes) < 3 or median(followup_slopes[-3:]) >= 0.8 * max(followup_slopes):
         return None
     # Parabolic vertex refinement around best_i if neighbors exist in d2.
     d2_map = dict(d2)
@@ -369,6 +393,8 @@ def convert_rdml(
     control_biological_group: str | None = None,
     estimate_cq_from_raw_adp: bool = False,
 ) -> dict:
+    if not isinstance(estimate_cq_from_raw_adp, bool):
+        raise TypeError("estimate_cq_from_raw_adp must be a Boolean.")
     req_refs: list[str] = []
     if reference_assays is not None:
         if not isinstance(reference_assays, list) or not reference_assays or not all(isinstance(r, str) and r.strip() for r in reference_assays):
@@ -400,7 +426,7 @@ def convert_rdml(
     excluded_by_reason: dict[str, int] = {}
     for react_id, reaction in reactions.items():
         if reaction.find(_tag("partitions")) is not None:
-            raise ValueError("The selected RDML run contains digital-PCR partitions, not supported by measured qPCR import.")
+            raise ValueError("The selected RDML run contains digital-PCR partitions. Use the dpcr command or analyze_dpcr MCP tool.")
         rows = reaction.findall(_tag("data"))
         if not rows:
             continue  # Never interpret traces/partitions as measured Cq.

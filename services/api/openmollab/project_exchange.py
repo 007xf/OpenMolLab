@@ -35,7 +35,7 @@ OriginalId = Annotated[int, Field(strict=True, ge=0, lt=MAX_SEQUENCES)]
 
 
 class Original(m.Model):
-    media: Literal["raw", "fasta", "genbank"]
+    media: m.ImportFormat
     sha256: HEX
     bytes_base64: str = Field(min_length=1, max_length=5_333_336)
 
@@ -65,6 +65,7 @@ class Payload(m.Model):
 
 class ArchivePayload(Payload):
     archive: archives.Archive
+    sequence_ids: list[archives.Id] | None = Field(default=None, max_length=MAX_SEQUENCES)
 
 
 class Envelope(m.Model):
@@ -118,20 +119,35 @@ def decode(raw, *, verify_input=True):
         p = env.payload
         if not count_ok(p.sequences):
             raise bad("Too many revisions in one package.", 413)
+        sequence_ids = p.sequence_ids if isinstance(p, ArchivePayload) else None
+        if sequence_ids is not None and (
+            len(sequence_ids) != len(p.sequences) or len(set(sequence_ids)) != len(p.sequences)
+        ):
+            raise bad("Portable sequence IDs do not match the packaged sequence records.")
+        references = {entry.original for entry in p.sequences}
+        if references != set(range(len(p.originals))):
+            raise bad("An original-file reference is missing or unused.")
+        topologies: dict[int, set[m.Topology]] = {}
+        for entry in p.sequences:
+            topologies.setdefault(entry.original, set()).add(entry.history[0].topology)
         originals = []
         original_records = []
-        for item in p.originals:
+        for index, item in enumerate(p.originals):
             binary = base64.b64decode(item.bytes_base64, validate=True)
             if not binary or len(binary) > 4_000_000 or not hmac.compare_digest(sha256(binary), item.sha256):
                 raise bad("An original file failed validation.")
             originals.append(binary)
-            parsed = parse_records(m.ImportInput(format=item.media, text=binary.decode("utf-8-sig")))
+            topology = next(iter(topologies[index])) if len(topologies[index]) == 1 else None
+            source = (
+                m.ImportInput(format="snapgene", base64_data=item.bytes_base64, topology=topology)
+                if item.media == "snapgene"
+                else m.ImportInput(format=item.media, text=binary.decode("utf-8-sig"),
+                                   topology=topology if item.media == "gff3" else None)
+            )
+            parsed = parse_records(source)
             original_records.append([(row["sha256"], row["source"].get("molecule_type"),
                                       row["features"] if row["source"].get("molecule_type") else None)
                                      for row in parsed])
-        references = {entry.original for entry in p.sequences}
-        if references != set(range(len(originals))):
-            raise bad("An original-file reference is missing or unused.")
         seen = set()
         for entry in p.sequences:
             k = (entry.original, entry.original_record)
@@ -177,7 +193,7 @@ def export_bytes(store, project_id, include_archive=False, *, passphrase: str | 
     project = {}
     originals: list[dict] = []
     indices = {}
-    records = []
+    records: list[tuple[str, dict]] = []
     rev_count = 0
     size_hint = 0
     with store.tx() as db:
@@ -209,14 +225,17 @@ def export_bytes(store, project_id, include_archive=False, *, passphrase: str | 
                 if size_hint > MAX_BYTES:
                     raise bad("Package exceeds 6 MiB; use the full workspace backup instead.", 413)
                 history.append(rec)
-            records.append({"original": indices[row["batch_id"]], "original_record": row["original_record"],
-                            "history": history})
+            records.append((row["id"], {
+                "original": indices[row["batch_id"]], "original_record": row["original_record"], "history": history,
+            }))
         archive = archives.collect(db, store, project_id, MAX_BYTES - size_hint) if include_archive else None
     # Canonical order follows data, not per-Mac IDs or millisecond timestamps.
     groups: list[list[dict]] = [[] for _ in originals]
-    for record in records:
-        group = groups[record["original"]]
-        group.append({k: v for k, v in record.items() if k != "original"})
+    sequence_ids: list[list[str]] = [[] for _ in originals]
+    for sequence_id, record in records:
+        original = record["original"]
+        groups[original].append({k: v for k, v in record.items() if k != "original"})
+        sequence_ids[original].append(sequence_id)
     order = sorted(range(len(originals)), key=lambda i: (
         originals[i]["sha256"], originals[i]["media"], sha256(canonical(groups[i]))
     ))
@@ -225,6 +244,8 @@ def export_bytes(store, project_id, include_archive=False, *, passphrase: str | 
                              for j, i in enumerate(order) for record in groups[i]]}
     if archive is not None:
         payload["archive"] = archive
+        if archive["plans"]:
+            payload["sequence_ids"] = [sequence_id for i in order for sequence_id in sequence_ids[i]]
     inner_schema = ARCHIVE_SCHEMA if include_archive else SCHEMA
     encoded = (canonical({"schema_id": inner_schema, "sha256": sha256(canonical(payload)), "payload": payload}) + "\n").encode("utf-8")
     if len(encoded) > MAX_BYTES:
@@ -251,6 +272,8 @@ def overview(env, enc_meta: dict | None = None):
         "Does not recreate live design jobs, primer library entities, validation attachments, or local BLAST reference caches; use workspace backup (`openmollab backup` / `hot-backup`) for full-workspace migration.",
         *LIMITATIONS[1:],
     ] if archive else LIMITATIONS)
+    if isinstance(p, ArchivePayload) and p.sequence_ids is None and p.archive.plans:
+        limitations.append("This older archive has no sequence ID map; restored plans can contain unresolved sequence links.")
     encryption_fields = (
         {"encrypted": True, "cipher": enc_meta["cipher"], "kdf": enc_meta["kdf"], "encryption_schema": enc_meta["encryption_schema"]}
         if enc_meta
@@ -279,6 +302,7 @@ def restore(store, env, originals, validated):
     p = env.payload
     project_id = uid()
     batch_ids = [uid() for _ in originals]
+    sequence_ids = [uid() for _ in p.sequences]
     with store.tx(write=True) as db:
         db.execute("INSERT INTO projects(id,name,description,created_at) VALUES(?,?,?,?)",
                    (project_id, p.project.name, p.project.description, now()))
@@ -286,15 +310,16 @@ def restore(store, env, originals, validated):
             digest = store.put_blob(raw)
             db.execute("INSERT INTO sequence_imports(id,project_id,original_sha256,format,created_at) VALUES(?,?,?,?,?)",
                        (batch_ids[i], project_id, digest, item.media, now()))
-        for entry in p.sequences:
-            seq = uid()
+        for seq, entry in zip(sequence_ids, p.sequences, strict=True):
             db.execute("INSERT INTO sequences(id,project_id,batch_id,original_record,current_revision) VALUES(?,?,?,?,1)",
                        (seq, project_id, batch_ids[entry.original], entry.original_record))
             for i, rev in enumerate(entry.history, start=1):
                 item = rev.model_dump(exclude_unset=True)
                 add_revision(db, seq, i, {**item, "length": len(rev.sequence)})
         if isinstance(env, ArchiveEnvelope):
-            archives.restore(db, store, project_id, p.archive, validated)
+            original_ids = env.payload.sequence_ids
+            sequence_remap = dict(zip(original_ids, sequence_ids, strict=True)) if original_ids is not None else {}
+            archives.restore(db, store, project_id, p.archive, validated, sequence_remap)
         return dict(ensure_project(db, project_id))
 
 

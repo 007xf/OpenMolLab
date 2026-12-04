@@ -250,6 +250,14 @@ def prepare(raw):
                                     "INVALID_RDML_MAPPING",
                                     f"Unsupported RDML mapping key(s) for '{row.filename}': {', '.join(unknown_keys)}",
                                 )
+                            required = {"experiment", "run", "calibrator_sample_id"}
+                            if not required.issubset(row.mapping) or not (
+                                row.mapping.get("reference_assay") or row.mapping.get("reference_assays")
+                            ):
+                                raise ValueError(
+                                    "RDML mapping requires experiment, run, calibrator_sample_id, "
+                                    "and reference_assay or reference_assays."
+                                )
                             conv = convert_rdml(raw_member, **row.mapping)
                             source_format = "rdml"
                     except ApiError as exc:
@@ -259,7 +267,7 @@ def prepare(raw):
                             f"Raw instrument file {row.filename} could not be converted: {exc.message}",
                             {"filename": row.filename, "measurement_error": exc.code},
                         ) from None
-                    except ValueError as exc:
+                    except (TypeError, ValueError) as exc:
                         raise ApiError(
                             422,
                             "LAB_IMPORT_MEASUREMENT_INVALID",
@@ -426,9 +434,9 @@ def commit_batch(store, project_id, raw, digest, *, allow_duplicate: bool = Fals
             if not allow_duplicate:
                 existing = db.execute(
                     "SELECT id FROM evidence_runs "
-                    "WHERE project_id=? AND kind=? AND input_sha256=? AND provenance_json=? "
+                    "WHERE project_id=? AND kind=? AND filename=? AND label=? AND input_sha256=? AND provenance_json=? "
                     "ORDER BY created_at ASC, id ASC LIMIT 1",
-                    (project_id, view.kind, view.input_sha256, entry.provenance_json),
+                    (project_id, view.kind, view.filename, view.label, view.input_sha256, entry.provenance_json),
                 ).fetchone()
                 if existing is not None:
                     if entry.source_bytes is not None:

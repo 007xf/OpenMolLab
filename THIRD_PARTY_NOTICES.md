@@ -20,13 +20,13 @@
 
 ---
 
-## 3. Complete `uv.lock` Dependency & Compatibility Audit (All 38 Entries)
+## 3. Complete `uv.lock` Dependency & Compatibility Audit (All 54 Entries)
 
-Every entry in [`services/api/uv.lock`](services/api/uv.lock) (38 total entries: 7 direct runtime, 14 transitive runtime including 2 `numpy` Python-version pins, 1 optional engine, 15 dev/test-only, and `openmollab` itself) was verified directly against locked wheel metadata (`CPython 3.13.5 / Apple Silicon macOS`) and evaluated against **both** (a) **MIT source code** and (b) **GPL-3.0-or-later combined binary/DMG distribution**.
+Every entry in [`services/api/uv.lock`](services/api/uv.lock) (54 lock entries, including Python-version alternatives for several numerical dependencies) was verified directly against locked wheel metadata (`CPython 3.13.5 / Apple Silicon macOS`) and evaluated against **both** (a) **MIT source code** and (b) **GPL-3.0-or-later combined binary/DMG distribution**.
 
 ### Compatibility Audit Verdict
 
-- **Incompatible packages with MIT source + GPL-3.0-or-later combined distribution**: **0 / 38 (None)**.
+- **Incompatible packages with MIT source + GPL-3.0-or-later combined distribution**: **0 / 54 (None)**.
 - **Critical compatibility boundary flagged during audit**:
   1. **`Apache-2.0` runtime packages (`python-multipart==0.0.34`, `opentelemetry-api==1.45.2`) + `primer3-py==2.4.0` (`GPL-2.0-or-later`)**: Per the FSF license compatibility matrix, `Apache-2.0` is **incompatible with `GPL-2.0-only`**, and **compatible with `GPL-3.0-or-later`**. Therefore, bundled distributions containing `primer3-py` **MUST** be distributed under **`GPL-3.0-or-later`** (never `GPL-2.0-only`). (`cryptography==46.0.7` is dual-licensed `Apache-2.0 OR BSD-3-Clause`, compatible with both.)
   2. **`biopython==1.88` (`LicenseRef-Biopython-License-Agreement`)**: Verified directly from `biopython-1.88.dist-info/licenses/LICENSE.rst` — the Biopython License Agreement is a permissive BSD/HPND-style notice-retention license (with selected files dual-licensed `BSD-3-Clause`), compatible with both MIT source and `GPL-3.0-or-later` distribution provided copyright and permission notices are preserved (included in Section 5 below).
@@ -82,7 +82,7 @@ Every entry in [`services/api/uv.lock`](services/api/uv.lock) (38 total entries:
 | 29 | `librt` | `0.17.0` | `MIT` | Compatible (dev-only) | Not bundled | https://github.com/mypyc/librt |
 | 30 | `mypy` | `1.20.2` | `MIT` | Compatible (dev-only) | Not bundled | https://github.com/python/mypy |
 | 31 | `mypy-extensions` | `1.2.0` | `MIT` | Compatible (dev-only) | Not bundled | https://github.com/python/mypy_extensions |
-| 32 | `packaging` | `26.4` | `Apache-2.0 OR BSD-2-Clause` | Compatible (dev-only) | Not bundled | https://github.com/pypa/packaging |
+| 32 | `packaging` | `26.4` | `Apache-2.0 OR BSD-2-Clause` | Compatible (runtime and dev) | Bundled through Matplotlib | https://github.com/pypa/packaging |
 | 33 | `pathspec` | `1.1.1` | `MPL-2.0` | Compatible (dev-only) | Not bundled (also GPL-3.0+ compatible) | https://github.com/cpburnz/python-path-specification |
 | 34 | `pluggy` | `1.7.0` | `MIT` | Compatible (dev-only) | Not bundled | https://github.com/pytest-dev/pluggy |
 | 35 | `pygments` | `2.21.0` | `BSD-2-Clause` | Compatible (dev-only) | Not bundled | https://github.com/pygments/pygments |
@@ -113,3 +113,33 @@ Per the `Biopython License Agreement` (`biopython==1.88`), the following permiss
 > Permission to use, copy, modify, and distribute this software and its documentation with or without modifications and for any purpose and without fee is hereby granted, provided that any copyright notices appear in all copies and that both those copyright notices and this permission notice appear in supporting documentation, and that the names of the contributors or copyright holders not be used in advertising or publicity pertaining to distribution of the software without specific prior permission.
 >
 > THE CONTRIBUTORS AND COPYRIGHT HOLDERS OF THIS SOFTWARE DISCLAIM ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT SHALL THE CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+### LinRegPCR and ELISA runtime additions
+
+The selected wheels and their license files travel together in the bundled Python runtime. The lock contains alternatives by Python version.
+
+| Package | Locked versions | Role | Wheel license |
+|---|---|---|---|
+| `rdmlpython` | `1.7.2` | LinRegPCR amplification analysis | MIT |
+| `scipy` | `1.17.1` / `1.18.1` | RDML fitting and ELISA calibration | BSD-3-Clause; see the wheel notices for bundled components |
+| `contourpy` | `1.3.3` / `1.4.0` | Matplotlib | BSD-3-Clause |
+| `cycler` | `0.12.1` | Matplotlib | BSD-3-Clause |
+| `fonttools` | `4.69.1` | Matplotlib | MIT |
+| `kiwisolver` | `1.5.1` | Matplotlib | BSD-3-Clause |
+| `lxml` | `6.2.1` | RDML parsing in rdmlpython | BSD-3-Clause; the wheel also includes XML library notices |
+| `matplotlib` | `3.11.2` | rdmlpython import dependency | Matplotlib license (PSF-style); wheel includes font and third-party notices |
+| `pillow` | `13.0.0` | Direct gel-image decoder and Matplotlib | MIT-CMU; see wheel notices |
+| `pyparsing` | `3.3.3` | Matplotlib | MIT |
+| `python-dateutil` | `4.0.0` | Matplotlib | BSD-3-Clause or Apache-2.0 per wheel notices |
+| `tzdata` | `2026.6` | python-dateutil | Apache-2.0; wheel includes IANA data notices |
+| `packaging` | `26.4` | Matplotlib and dev tooling | Apache-2.0 OR BSD-2-Clause |
+
+
+### Minimap2 Alignment Engine
+
+`mappy` is pinned to `2.30` for local short-read alignment. The Apple Silicon build uses its locked source archive to bundle the Python extension and the native Minimap2 command for whole-reference RNA-seq. The executable and the upstream Minimap2 and SSE-to-NEON notices are in `Contents/Resources/Tools`. Alignment uses the local runtime.
+
+| Package | Version | Role | License |
+|---|---:|---|---|
+| `mappy` | `2.30` | Minimap2 Python binding for short-read alignment | `MIT` ([source and license](https://github.com/lh3/minimap2/tree/v2.30)) |
+| `pysam` | `0.24.1` | BAM encoding and coordinate sorting for local RNA-seq | `MIT`; preserves the bundled wheel notices ([upstream license](https://github.com/pysam-developers/pysam/blob/master/COPYING)) |

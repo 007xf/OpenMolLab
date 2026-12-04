@@ -272,7 +272,7 @@ def create_app(root: Path, token: str, *, start_worker: bool = True, origins=())
                                             "translation_initiation", "ivt_mrna_qc", "sirna_shrna",
                                             "sequence_diff", "global_search"]},
                 "sequence_formats": {"import": ["raw", "fasta", "genbank", "embl", "snapgene", "gff3"],
-                                     "export": ["fasta", "genbank", "embl", "gff3", "original"]},
+                                     "export": ["fasta", "genbank", "embl", "gff3", "snapgene", "original"]},
                 "measured_data": {"sanger_trace": True, "sanger_double_peaks": True, "sanger_crispr_edit": True,
                                   "sanger_alignment": True, "sanger_assembly": True, "sanger_assembly_archive": True,
                                   "whole_plasmid_verify": True, "whole_plasmid_archive": True,

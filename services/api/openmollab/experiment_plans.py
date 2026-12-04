@@ -1318,52 +1318,9 @@ def _preflight_compose_plan(project_id: str, body: PlanComposeInput) -> None:
         seen_ids[sid] = idx
 
 
-def _snapshot_project_mutable_ids(store: Store, project_id: str) -> dict[str, set[str]]:
-    with store.tx() as db:
-        return {
-            "sequences": {r["id"] for r in db.execute("SELECT id FROM sequences WHERE project_id=?", (project_id,)).fetchall()},
-            "imports": {r["id"] for r in db.execute("SELECT id FROM sequence_imports WHERE project_id=?", (project_id,)).fetchall()},
-            "pairs": {r["id"] for r in db.execute("SELECT id FROM saved_pairs WHERE project_id=?", (project_id,)).fetchall()},
-            "runs": {r["id"] for r in db.execute("SELECT id FROM analysis_runs WHERE project_id=?", (project_id,)).fetchall()},
-            "jobs": {r["id"] for r in db.execute("SELECT id FROM jobs WHERE project_id=?", (project_id,)).fetchall()},
-            "lineage": {r["id"] for r in db.execute("SELECT id FROM construct_lineage WHERE project_id=?", (project_id,)).fetchall()},
-        }
-
-
-def _rollback_project_mutable_ids(store: Store, project_id: str, before: dict[str, set[str]]) -> None:
-    """Delete any partial rows written into project_id during a failed compose_plan run (F04)."""
-    with store.tx(write=True) as db:
-        new_lineage = [r["id"] for r in db.execute("SELECT id FROM construct_lineage WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["lineage"]]
-        for lid in new_lineage:
-            db.execute("DELETE FROM construct_lineage WHERE id=?", (lid,))
-        new_seqs = [r["id"] for r in db.execute("SELECT id FROM sequences WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["sequences"]]
-        for sid in new_seqs:
-            db.execute("DELETE FROM sequence_revisions WHERE sequence_id=?", (sid,))
-            db.execute("DELETE FROM sequences WHERE id=?", (sid,))
-        new_imports = [r["id"] for r in db.execute("SELECT id FROM sequence_imports WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["imports"]]
-        for bid in new_imports:
-            db.execute("DELETE FROM sequence_imports WHERE id=?", (bid,))
-        new_pairs = [r["id"] for r in db.execute("SELECT id FROM saved_pairs WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["pairs"]]
-        for pid in new_pairs:
-            db.execute("DELETE FROM saved_pairs WHERE id=?", (pid,))
-        new_runs = [r["id"] for r in db.execute("SELECT id FROM analysis_runs WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["runs"]]
-        for rid in new_runs:
-            db.execute("DELETE FROM analysis_runs WHERE id=?", (rid,))
-        new_jobs = [r["id"] for r in db.execute("SELECT id FROM jobs WHERE project_id=?", (project_id,)).fetchall() if r["id"] not in before["jobs"]]
-        for jid in new_jobs:
-            db.execute("DELETE FROM job_attempts WHERE job_id=?", (jid,))
-            db.execute("DELETE FROM idempotency_records WHERE job_id=?", (jid,))
-            db.execute("DELETE FROM jobs WHERE id=?", (jid,))
-
-
 def compose_plan(store: Store, project_id: str, body: PlanComposeInput) -> dict[str, Any]:
     """Execute a multi-module declarative recipe deterministically offline and save as an Experiment Plan."""
-    with store.tx() as db:
-        sequences.ensure_active_project(db, project_id)
-
-    # F04 / F05: Preflight step IDs, $ref graph, and static step schemas BEFORE any DB writes.
     _preflight_compose_plan(project_id, body)
-    before_ids = _snapshot_project_mutable_ids(store, project_id)
 
     ctx: dict[str, Any] = {"project_id": project_id}
     oligos: list[dict[str, Any]] = []
@@ -1375,7 +1332,8 @@ def compose_plan(store: Store, project_id: str, body: PlanComposeInput) -> dict[
     built_steps: list[dict[str, Any]] = []
     all_warnings: list[str] = []
 
-    try:
+    with store.atomic_write() as db:
+        sequences.ensure_active_project(db, project_id)
         for idx, step_in in enumerate(body.steps, 1):
             sid = step_in.id or f"step_{idx}"
             step_title = step_in.title or step_in.action.replace("_", " ").title()
@@ -1433,30 +1391,43 @@ def compose_plan(store: Store, project_id: str, body: PlanComposeInput) -> dict[
             warnings=all_warnings,
             todo_list=list(body.todo_list) if body.todo_list else None,
         )
-    except Exception:
-        _rollback_project_mutable_ids(store, project_id, before_ids)
-        raise
 
 
 def create_plan_from_pipeline(store: Store, project_id: str, body: PlanFromPipelineInput) -> dict[str, Any]:
     """Run one of the 3 automated molecular biology pipelines and persist its full protocol into the project."""
-    with store.tx() as db:
-        sequences.ensure_active_project(db, project_id)
-
     params = dict(body.params)
-    params.setdefault("save_to_project_id", project_id)
+    require_pipeline_save_project(params, project_id)
+    params["save_to_project_id"] = project_id
 
-    result = pipelines.run_pipeline_by_name(body.pipeline, params, store=store)
-    return save_pipeline_result_as_plan(
-        store,
-        project_id,
-        result,
-        title=body.title,
-        objective=body.objective,
-        created_by=body.created_by,
-        tags=body.tags,
-        notes=body.notes,
-    )
+    with store.atomic_write() as db:
+        sequences.ensure_active_project(db, project_id)
+        result = pipelines.run_pipeline_by_name(body.pipeline, params, store=store)
+        return save_pipeline_result_as_plan(
+            store,
+            project_id,
+            result,
+            title=body.title,
+            objective=body.objective,
+            created_by=body.created_by,
+            tags=body.tags,
+            notes=body.notes,
+        )
+
+
+def require_pipeline_save_project(params: dict[str, Any], project_id: str) -> None:
+    """Reject a request that splits the plan and its saved artifacts between projects."""
+    if params.get("save_to_project_id") not in (None, project_id):
+        raise ApiError(
+            422,
+            "PIPELINE_PROJECT_MISMATCH",
+            "save_to_project_id must match the project receiving the experiment plan.",
+        )
+    if params.get("stage") == "verify" and params.get("expected_project_id") not in (None, project_id):
+        raise ApiError(
+            422,
+            "PIPELINE_PROJECT_MISMATCH",
+            "expected_project_id must match the project receiving the verification plan.",
+        )
 
 
 def _observed_plate_layout_entry(
@@ -1630,20 +1601,22 @@ def save_pipeline_result_as_plan(
         linked_sequences.append({**summ["saved_sequence"], "role": "expression_plasmid" if pipe_name == "gene-to-plasmid" else "construct"})
     if isinstance(result.get("cloning_assembly"), dict) and isinstance(result["cloning_assembly"].get("saved_sequence"), dict):
         linked_sequences.append({**result["cloning_assembly"]["saved_sequence"], "role": "expression_plasmid"})
-    if isinstance(result.get("saved_primer_pairs"), list):
-        for pair_obj in result["saved_primer_pairs"]:
-            if isinstance(pair_obj, dict):
-                linked_primer_pairs.append(pair_obj)
+    for saved_pairs in (result.get("saved_primer_pairs"), summ.get("saved_primer_pairs")):
+        if isinstance(saved_pairs, list):
+            linked_primer_pairs.extend(pair for pair in saved_pairs if isinstance(pair, dict))
     if summ.get("saved_sequence_id") and not any(
         str(s.get("sequence_id") or s.get("id") or "") == str(summ["saved_sequence_id"])
         for s in linked_sequences
     ):
         linked_sequences.append({
             "sequence_id": summ["saved_sequence_id"],
-            "name": str(summ.get("construct_name") or pipe_name),
-            "revision": 1,
-            "length_bp": int(summ.get("construct_length_bp") or summ.get("assembled_length_bp") or summ.get("mutant_length_bp") or 0),
-            "topology": str(summ.get("construct_topology") or "circular"),
+            "name": str(summ.get("saved_sequence_name") or summ.get("construct_name") or pipe_name),
+            "revision": int(summ.get("saved_sequence_revision") or 1),
+            "length_bp": int(
+                summ.get("saved_sequence_length_bp") or summ.get("construct_length_bp")
+                or summ.get("assembled_length_bp") or summ.get("mutant_length_bp") or 0
+            ),
+            "topology": str(summ.get("saved_sequence_topology") or summ.get("construct_topology") or "circular"),
             "role": pipe_name,
         })
     if summ.get("saved_pair_id") and not any(
@@ -1662,6 +1635,17 @@ def save_pipeline_result_as_plan(
         if pid_key:
             seen_pair_ids.add(pid_key)
         dedup_pairs.append(p_obj)
+    pair_sources = list(archived_ev_runs)
+    if isinstance(verify_blk, dict) and isinstance(verify_blk.get("frozen_report"), dict):
+        pair_sources.append(verify_blk["frozen_report"])
+    unlinked_pair_ids = {
+        str(source["saved_pair_id"]) for source in pair_sources if source.get("saved_pair_id")
+    } - seen_pair_ids
+    if unlinked_pair_ids:
+        with store.tx() as db:
+            dedup_pairs.extend(
+                primer_library.get_saved_pair(db, project_id, pair_id) for pair_id in sorted(unlinked_pair_ids)
+            )
     linked_primer_pairs = dedup_pairs
 
     steps = []
@@ -1708,46 +1692,34 @@ def save_pipeline_result_as_plan(
         warnings=warnings,
     )
 
-    # F13 / F14: Auto-link archived verification/QC evidence runs onto the plan's verification to-do item(s)
-    dedup_ev: list[dict[str, Any]] = []
+    # Record each archive separately. An archived result does not complete a generic bench check.
     seen_ev_ids: set[str] = set()
     for ev_item in archived_ev_runs:
         eid = str(ev_item.get("id") or "").strip()
-        if eid and eid not in seen_ev_ids:
-            seen_ev_ids.add(eid)
-            dedup_ev.append(ev_item)
-    if dedup_ev:
-        ver_todos = [t for t in saved_plan.get("todo_list") or [] if t.get("phase") == "verification"]
-        for idx_ev, ev_item in enumerate(dedup_ev):
-            eid = str(ev_item["id"])
-            target_todo_id: str | None = None
-            if idx_ev < len(ver_todos):
-                # Prefer the last verification todo (sequencing/QC verification) for the first evidence run
-                pick = ver_todos[-1 - idx_ev] if idx_ev == 0 else ver_todos[idx_ev - 1]
-                target_todo_id = str(pick["id"])
-            else:
-                ev_kind = str(ev_item.get("kind") or "evidence")
-                ev_label = str(ev_item.get("label") or ev_item.get("filename") or eid[:10])
-                added = add_plan_todo(
-                    store,
-                    project_id,
-                    saved_plan["plan_id"],
-                    TodoAddInput(
-                        title=f"Verification evidence archived ({_EVIDENCE_KIND_LABELS.get(ev_kind, ev_kind)}: {ev_label})"[:240],
-                        detail="Automatically attached from pipeline verification evidence archive.",
-                        phase="verification",
-                        badge=ev_kind,
-                    ),
-                )
-                target_todo_id = str(added["todo_list"][-1]["id"])
-            if target_todo_id:
-                saved_plan = toggle_plan_todo(
-                    store,
-                    project_id,
-                    saved_plan["plan_id"],
-                    target_todo_id,
-                    linked_evidence_run_id=eid,
-                )
+        if not eid or eid in seen_ev_ids:
+            continue
+        seen_ev_ids.add(eid)
+        ev_kind = str(ev_item.get("kind") or "evidence")
+        ev_label = str(ev_item.get("label") or ev_item.get("filename") or eid[:10])
+        kind_label = _EVIDENCE_KIND_LABELS.get(ev_kind, ev_kind)
+        added = add_plan_todo(
+            store,
+            project_id,
+            saved_plan["plan_id"],
+            TodoAddInput(
+                title=f"Verification evidence archived ({kind_label}: {ev_label})"[:240],
+                detail="Automatically attached from pipeline verification evidence archive.",
+                phase="verification",
+                badge=ev_kind,
+            ),
+        )
+        saved_plan = toggle_plan_todo(
+            store,
+            project_id,
+            saved_plan["plan_id"],
+            added["todo_list"][-1]["id"],
+            linked_evidence_run_id=eid,
+        )
     return saved_plan
 
 

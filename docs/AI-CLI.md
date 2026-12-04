@@ -211,6 +211,7 @@ uv run --project "$PWD/services/api" python "$PWD/tools/openmollab-ai" analyze-b
 - **端到端分子生物学自动流水线（Pipelines）**：
   - HTTP API：`GET /api/v1/pipelines`、`POST /api/v1/pipelines/gene-to-plasmid`、`POST /api/v1/pipelines/mutagenesis-to-verify`、`POST /api/v1/pipelines/qpcr-assay-to-qc`
   - CLI：`tools/openmollab-local pipeline list` 与 `tools/openmollab-local pipeline {gene-to-plasmid|mutagenesis-to-verify|qpcr-assay-to-qc} --spec SPEC.json [--project-name "项目名" --save-plan] [--out-dir DIR]`（同步导出 `pipeline-report.json`、`pipeline-report.html`、`primers.csv` 与 `construct.fasta`）
+  - 自动化脚本可加 `--fail-on-blocked`。当 `overall_status=failed` 或 `execution_readiness=blocked_requires_action` 时，CLI 输出完整 JSON 后以退出码 4 结束。显式请求的草案和报告按常规流程保存。MCP 调用方可读取相同的两个业务字段。
   - MCP 工具：`run_pipeline`（支持 `pipeline` + `params` + `save_as_plan` 及本地文件快捷路径参数）
 
 ## 全模块 CLI 控制与持久化实验方案（Experiment Plans，0.13.0+）
@@ -268,7 +269,9 @@ tools/openmollab-local environment
 tools/openmollab-local environment --set-blast-dir "$HOME/.local/share/openmollab-tools/blast-2.17.0/bin"
 ```
 
-### 3. MCP 新增工具、资源与 SOP 模板（总计 89 工具 + 1 静态资源 + 9 模板 + 5 Prompts）
+### 3. MCP 新增工具、资源与 SOP 模板（总计 104 工具 + 1 静态资源 + 9 模板 + 5 Prompts）
+
+LinRegPCR、LIMS 预览及打包、ELISA、dPCR、凝胶原图、FASTQ 质控与比对、RNA-seq 基因计数与 BAM、转录本定量、样本计数合并、bulk RNA-seq 差异表达与批次模型、单细胞 UMI 与自动液滴分析、质控和表达统计及归档工具的调用参数见[终端工作流](AGENT-WORKFLOW.md)。序列导出与比对入口分别是 `export_sequence` 和 `align_sequences`。
 
 - **MCP 工具**：`list_experiment_plans`、`get_experiment_plan`、`compose_experiment_plan`、`save_pipeline_as_plan`、`export_experiment_plan`、`update_plan_todo`、`optimize_manual_primer`
 - **MCP Resources**：`openmollab://projects/{project_id}/plans`、`openmollab://projects/{project_id}/plans/{plan_id}`

@@ -273,8 +273,8 @@ def test_whole_plasmid_evidence_archive_v7_to_v8_migration_and_frozen_report(tmp
     store = Store(mig_dir)
     store.initialize()
     with store.tx(write=True) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 9
-        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 17
+        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == list(range(1, 18))
         preserved = db.execute("SELECT id, kind FROM evidence_runs WHERE id='ev_v7'").fetchone()
         assert preserved is not None and preserved["kind"] == "sanger_assembly"
         with pytest.raises(sqlite3.IntegrityError):

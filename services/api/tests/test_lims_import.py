@@ -146,3 +146,34 @@ def test_real_loopback_fixture_to_workspace(tmp_path):
                            content=batch), 201)
         archived = result["runs"][0]
         assert c.get(archived["artifacts"]["input"]).json() == retrieved["measurements"][0]
+
+
+def test_mcp_packages_old_large_preview_and_refuses_changed_digest(tmp_path, monkeypatch):
+    from openmollab.mcp_server import MCPServer
+
+    originals = source()
+    plate = originals["measurements"][0]
+    plate["wells"] = [
+        {"well_id": f"pos{i}", "sample_id": "baseline", "assay": "reference", "cq": 18} for i in range(1200)
+    ]
+    originals["measurements"] = [plate] * 12
+    body = json.dumps(originals).encode()
+    assert len(body) < lims.MAX_RESPONSE
+    monkeypatch.setattr(lims, "_fetch", lambda port, batch: body)
+    srv = MCPServer(tmp_path / "workspace")
+    preview = tmp_path / "preview.json"
+    receipt = srv.call_tool("fetch_lims_preview", {"port": 18080, "batch": "run_001", "preview_path": str(preview)})
+    assert receipt["count"] == 12 and not srv.root.exists()
+    parsed = json.loads(preview.read_bytes())
+    preview.write_text(json.dumps(parsed, indent=2))
+    assert preview.stat().st_size > lims.MAX_RESPONSE
+    path = tmp_path / "batch.zip"
+    args = {"preview_path": str(preview), "archive_path": str(path), "confirmation_sha256": receipt["sha256"]}
+    with pytest.raises(ApiError, match="digest"):
+        srv.call_tool("package_lims_preview", {**args, "confirmation_sha256": "0" * 64})
+    assert not path.exists()
+    packaged = srv.call_tool("package_lims_preview", args)
+    assert packaged["sha256"] == lims.sha256(path.read_bytes())
+    with pytest.raises(FileExistsError):
+        srv.call_tool("package_lims_preview", args)
+    assert not srv.root.exists()

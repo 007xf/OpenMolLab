@@ -3,17 +3,42 @@ import Foundation
 import SwiftUI
 
 enum Measurement: String, CaseIterable, Identifiable {
-    case sanger, qpcr, melt
+    case sanger, qpcr, melt, elisa, dpcr, gel
+    case fastqQC = "fastq_qc"
+    case singleCellQC = "single_cell_qc"
+    case fastqAlignment = "fastq_alignment"
+    case singleCellDownstream = "single_cell_downstream"
+    case rnaSeq = "rna_seq"
+    case rnaTranscriptQuant = "rna_transcript_quant"
+    case rnaCountMerge = "rna_count_merge"
+    case bulkRNADE = "bulk_rna_de"
+    case singleCellExpression = "single_cell_expression"
+    case singleCellUMI = "single_cell_umi"
     var id: String { rawValue }
     func title(_ lang: AppLang) -> String {
         switch self {
         case .sanger: return lang == .en ? "Sanger Trace" : "Sanger 峰图"
         case .qpcr: return lang == .en ? "qPCR Experiment" : "qPCR 实验"
         case .melt: return lang == .en ? "qPCR Melt Curve" : "qPCR 熔解曲线"
+        case .elisa: return lang == .en ? "ELISA Calibration" : "ELISA 标曲"
+        case .dpcr: return lang == .en ? "Digital PCR" : "数字 PCR"
+        case .gel: return lang == .en ? "Gel Image Evidence" : "凝胶原图归档"
+        case .fastqQC: return lang == .en ? "FASTQ QC" : "FASTQ 质控"
+        case .singleCellQC: return lang == .en ? "Single-cell QC" : "单细胞质控"
+        case .fastqAlignment: return lang == .en ? "FASTQ Alignment and Counts" : "FASTQ 比对与计数"
+        case .singleCellDownstream: return lang == .en ? "Single-cell Analysis" : "单细胞分析"
+        case .rnaSeq: return lang == .en ? "RNA-seq Spliced Alignment" : "RNA-seq 剪接比对"
+        case .rnaTranscriptQuant: return lang == .en ? "RNA Transcript Quantification" : "RNA 转录本定量"
+        case .rnaCountMerge: return lang == .en ? "RNA Count Merge" : "RNA 多样本计数合并"
+        case .bulkRNADE: return lang == .en ? "Bulk RNA Differential Expression" : "Bulk RNA 差异表达"
+        case .singleCellExpression: return lang == .en ? "Single-cell Expression" : "单细胞表达分析"
+        case .singleCellUMI: return lang == .en ? "Single-cell UMI Counts" : "单细胞 UMI 计数"
         }
     }
-    var ext: String { self == .sanger ? "ab1" : "json" }
-    var media: String { self == .sanger ? "application/octet-stream" : "application/json" }
+    var storesSourceManifest: Bool { [.fastqQC, .fastqAlignment, .rnaSeq, .rnaTranscriptQuant, .rnaCountMerge, .bulkRNADE, .singleCellUMI].contains(self) }
+    var acceptsFilePicker: Bool { self == .sanger || self == .qpcr || self == .melt }
+    var ext: String { self == .sanger ? "ab1" : self == .elisa ? "csv" : "json" }
+    var media: String { self == .sanger ? "application/octet-stream" : self == .elisa ? "text/csv" : "application/json" }
     var bound: Int { self == .sanger ? 2 * 1024 * 1024 : 1024 * 1024 }
 }
 
@@ -68,6 +93,9 @@ enum Measurement: String, CaseIterable, Identifiable {
             case .qpcr:
                 meas.selectedQpcrWellID = ""
                 result = try await api("/quality/qpcr/experiment","POST",measurementJSON(data))
+            case .elisa, .dpcr, .gel, .fastqQC, .singleCellQC, .fastqAlignment, .singleCellDownstream, .rnaSeq,
+                 .rnaTranscriptQuant, .rnaCountMerge, .bulkRNADE, .singleCellExpression, .singleCellUMI:
+                throw AppError(text: t("请通过 CLI 或 MCP 分析该文件。", "Analyze this file with CLI or MCP."))
             case .melt:
                 meas.lastMeltRawData = data
                 var req = try measurementJSON(data)
@@ -181,9 +209,21 @@ enum Measurement: String, CaseIterable, Identifiable {
     func exportEvidence(_ artifact: String) async throws {
         let id = str(meas.activeEvidence, "id")
         guard !id.isEmpty else { throw AppError(text: t("请先打开一条归档。", "Open an archived record first.")) }
-        let ext = artifact == "result" ? "json" : meas.measurementKind.ext
-        try await save("/projects/" + pid + "/evidence-runs/" + id + "/artifacts/" + artifact,
-                       suggested: "openmollab-" + artifact + "." + ext)
+        let media = str(meas.activeEvidence, "input_media_type")
+        let matrix = [.singleCellQC, .singleCellDownstream, .singleCellExpression].contains(meas.measurementKind)
+        let measuredExtension = ["application/xml": "xml", "application/zip": matrix ? "zip" : "rdml",
+                                 "text/plain": "mtx", "application/gzip": "mtx.gz", "image/png": "png",
+                                 "image/jpeg": "jpg", "image/tiff": "tiff"][media]
+        let ext = artifact == "result" ? "json" : measuredExtension ?? meas.measurementKind.ext
+        let alignmentNames = ["bam": "alignments.bam", "bam_index": "alignments.bam.csi", "matrix": "matrix.zip",
+                              "droplet_analysis": "droplet-analysis.zip"]
+        let suggested = alignmentNames[artifact] ?? "openmollab-" + artifact + "." + ext
+        let uri = "/projects/" + pid + "/evidence-runs/" + id + "/artifacts/" + artifact
+        if ["bam", "matrix", "droplet_analysis"].contains(artifact) {
+            try await saveArchivedFile(uri, suggested: suggested)
+        } else {
+            try await save(uri, suggested: suggested)
+        }
     }
 
     func runSangerAssembly(evidenceIDs: [String], localFiles: [URL], enableTrim: Bool, errorCutoff: Double) async throws {
@@ -268,7 +308,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Spacer(minLength: 0)
             }
             HStack {
-                Picker(c.t("类型", "Type"),selection:$m.measurementChoice) { ForEach(Measurement.allCases) { Text($0.title(c.lang)).tag($0) } }
+                Picker(c.t("类型", "Type"),selection:$m.measurementChoice) { ForEach(Measurement.allCases.filter(\.acceptsFilePicker)) { Text($0.title(c.lang)).tag($0) } }
                 Button(c.t("选择 .\(m.measurementChoice.ext) 文件…", "Choose .\(m.measurementChoice.ext) File…")) {
                     let k = m.measurementChoice, save = m.archiveChoice && m.measurementChoice != .melt && !nav.pid.isEmpty, pair = m.pairChoice && !d.selection.isEmpty
                     c.work(c.t("读取测量文件", "Read measurement")) {
@@ -304,9 +344,29 @@ enum Measurement: String, CaseIterable, Identifiable {
                         }
                     }
                     HStack {
-                        Button(c.t("导出原件", "Export Raw")) { c.work(c.t("导出原件", "Export raw")) { try await c.exportEvidence("input") } }
+                        Button(m.measurementKind.storesSourceManifest ? c.t("导出来源清单", "Export Source Manifest") : c.t("导出原件", "Export Raw")) { c.work(c.t("导出原件", "Export raw")) { try await c.exportEvidence("input") } }
                         Button(c.t("导出分析", "Export Analysis")) { c.work(c.t("导出分析", "Export analysis")) { try await c.exportEvidence("result") } }
                     }.disabled(m.activeEvidence.isEmpty || c.busy)
+                    if m.measurementKind == .rnaSeq && !m.activeEvidence.isEmpty {
+                        Button(c.t("导出 BAM", "Export BAM")) {
+                            c.work(c.t("导出 BAM", "Export BAM")) { try await c.exportEvidence("bam") }
+                        }.disabled(c.busy)
+                        if let artifacts = m.activeEvidence["artifacts"] as? Object, artifacts["bam_index"] != nil {
+                            Button(c.t("导出 BAM 索引", "Export BAM Index")) {
+                                c.work(c.t("导出 BAM 索引", "Export BAM Index")) { try await c.exportEvidence("bam_index") }
+                            }.disabled(c.busy)
+                        }
+                    }
+                    if m.measurementKind == .singleCellUMI && !m.activeEvidence.isEmpty {
+                        Button(c.t("导出计数矩阵", "Export Count Matrix")) {
+                            c.work(c.t("导出计数矩阵", "Export count matrix")) { try await c.exportEvidence("matrix") }
+                        }.disabled(c.busy)
+                        if let artifacts = m.activeEvidence["artifacts"] as? Object, artifacts["droplet_analysis"] != nil {
+                            Button(c.t("导出细胞识别与校正", "Export Droplet Analysis")) {
+                                c.work(c.t("导出细胞识别与校正", "Export Droplet Analysis")) { try await c.exportEvidence("droplet_analysis") }
+                            }.disabled(c.busy)
+                        }
+                    }
                 }.padding(.trailing, 8).frame(minWidth: 190, idealWidth: 220, maxWidth: 280, maxHeight: .infinity, alignment: .topLeading).clipped()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -324,6 +384,29 @@ enum Measurement: String, CaseIterable, Identifiable {
                             case .sanger: trace
                             case .qpcr: qpcr
                             case .melt: melt
+                            case .elisa: elisaSummary
+                            case .dpcr: partitionSummary
+                            case .gel: gelArchiveSummary
+                            case .fastqQC: omicsSummary(m.measurementResult["combined"] as? Object ?? [:],
+                                                        fields: [("read_count", c.t("读段数", "Reads")), ("base_count", c.t("碱基数", "Bases"))])
+                            case .singleCellQC: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                             fields: [("cell_count", c.t("细胞索引数", "Barcode slots")), ("feature_count", c.t("特征数", "Features")), ("total_counts", c.t("总计数", "Total counts"))])
+                            case .fastqAlignment: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                               fields: [("fragment_count", c.t("输入片段", "Input fragments")), ("counted_fragments", c.t("计数片段", "Counted fragments"))])
+                            case .singleCellDownstream: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                                     fields: [("retained_cells", c.t("保留细胞", "Retained cells")), ("retained_features", c.t("保留特征", "Retained features"))])
+                            case .rnaSeq: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                       fields: [("assigned_fragments", c.t("基因计数片段", "Assigned fragments")), ("spliced_reads", c.t("剪接比对读段", "Spliced reads"))])
+                            case .rnaTranscriptQuant: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                       fields: [("assigned_fragments", c.t("已分配片段", "Assigned fragments")), ("ambiguous_fragments", c.t("多匹配片段", "Ambiguous fragments"))])
+                            case .rnaCountMerge: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                       fields: [("sample_count", c.t("样本数", "Samples")), ("gene_count", c.t("基因数", "Genes")), ("transcript_count", c.t("转录本数", "Transcripts"))])
+                            case .bulkRNADE: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                       fields: [("sample_count", c.t("样本数", "Samples")), ("tested_genes", c.t("检验基因数", "Genes tested")), ("significant_genes_fdr_0_05", c.t("FDR ≤ 0.05", "FDR ≤ 0.05"))])
+                            case .singleCellExpression: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                                     fields: [("included_cells", c.t("纳入细胞", "Included cells")), ("tested_rows", c.t("完成检验", "Tested comparisons"))])
+                            case .singleCellUMI: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
+                                                              fields: [("barcode_count", c.t("条码数", "Barcodes")), ("distinct_umis", c.t("分子数", "UMIs"))])
                             }
                         }
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(8)
@@ -335,6 +418,68 @@ enum Measurement: String, CaseIterable, Identifiable {
             .sheet(isPresented:$m.showCrisprEdit) { CrisprEditView(c:c, m:m, s:c.crisprEditState) }
             .sheet(isPresented:$m.showMeasurementsWholePlasmid) { WholePlasmidVerifySheet(c:c, nav:nav, d:d, m:m, wp:c.wholePlasmidState) }
             .onChange(of:str(m.measurementResult,"source_sha256") + str(m.measurementResult,"input_sha256")) { _,_ in m.traceOffset=0; m.meltWell=0; m.traceHighlightSample=nil; m.selectedQpcrWellID="" }
+    }
+
+    func omicsSummary(_ values: Object, fields: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(fields.indices, id: \.self) { i in
+                let (key, label) = fields[i]
+                Text("\(label) · \(num(values, key))")
+            }
+            measurementWarnings(m.measurementResult)
+        }.textSelection(.enabled)
+    }
+
+    var partitionSummary: some View {
+        let result = m.measurementResult
+        let wells = result["wells"] as? [Object] ?? []
+        return VStack(alignment: .leading, spacing: 7) {
+            Text(str(result, "experiment") + " · " + str(result, "run") + " · " + str(result, "assay"))
+            ForEach(wells.indices, id: \.self) { index in
+                let row = wells[index]
+                let concentration = decimal(row["copies_per_ul_reaction"], c.lang)
+                Text(str(row, "sample_id") + " · #" + str(row, "reaction_id") + " · " + concentration + " copies/µL")
+            }
+            measurementWarnings(result)
+        }.textSelection(.enabled)
+    }
+
+    var gelArchiveSummary: some View {
+        let result = m.measurementResult
+        let lanes = result["lanes"] as? [Object] ?? []
+        return VStack(alignment: .leading, spacing: 7) {
+            Text(c.t("识别到 \(lanes.count) 条泳道", "\(lanes.count) lanes recognized"))
+            ForEach(lanes.indices, id: \.self) { index in
+                let bands = lanes[index]["bands"] as? [Object] ?? []
+                Text(str(lanes[index], "label") + " · " + c.t("\(bands.count) 条条带", "\(bands.count) bands"))
+            }
+            measurementWarnings(result)
+        }.textSelection(.enabled)
+    }
+
+    func measurementWarnings(_ result: Object) -> some View {
+        let warnings = result["warnings"] as? [String] ?? []
+        return ForEach(warnings.indices, id: \.self) { index in
+            Text(warnings[index]).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    var elisaSummary: some View {
+        let result = m.measurementResult
+        let fit = result["fit"] as? Object ?? [:]
+        let samples = result["samples"] as? [Object] ?? []
+        let unit = str(result, "concentration_unit")
+        return VStack(alignment: .leading, spacing: 7) {
+            Text("4PL · R² \(decimal(fit["r_squared"], c.lang))")
+                .font(.callout)
+            ForEach(samples.indices, id: \.self) { index in
+                let sample = samples[index]
+                let concentration = sample["concentration"] as? Double
+                let value = concentration.map { decimal($0, c.lang) + " " + unit }
+                    ?? c.t("超出标定范围", "Outside calibration range")
+                Text("\(str(sample, "sample")) · \(value)")
+            }
+        }.textSelection(.enabled)
     }
 
     var trace: some View {

@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import SwiftUI
 
@@ -538,6 +539,38 @@ import SwiftUI
         let data = try await raw("/api/v1" + uri)
         let panel = NSSavePanel(); panel.nameFieldStringValue = suggested
         if panel.runModal() == .OK, let url = panel.url { try data.write(to:url,options:.atomic) }
+    }
+
+    func saveArchivedFile(_ uri: String, suggested: String) async throws {
+        guard let origin, let url = URL(string: "/api/v1" + uri, relativeTo: origin),
+              url.host == "127.0.0.1", url.port == origin.port else {
+            throw AppError(text: t("本地服务尚未就绪。", "Local service is not ready yet."))
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = suggested
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (download, response) = try await session.download(for: request)
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: download) }
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let checksum = http.value(forHTTPHeaderField: "X-Content-SHA256") else {
+            throw AppError(text: t("归档文件下载失败。", "The archived file could not be downloaded."))
+        }
+        let staging = target.deletingLastPathComponent().appendingPathComponent(".openmollab-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: staging) }
+        try fm.copyItem(at: download, to: staging)
+        let stream = try FileHandle(forReadingFrom: staging)
+        defer { try? stream.close() }
+        var digest = SHA256()
+        while let block = try stream.read(upToCount: 1024 * 1024), !block.isEmpty { digest.update(data: block) }
+        let actual = digest.finalize().map { String(format: "%02x", $0) }.joined()
+        guard actual == checksum else {
+            throw AppError(text: t("归档文件校验失败。", "The archived file failed its checksum."))
+        }
+        if fm.fileExists(atPath: target.path) { _ = try fm.replaceItemAt(target, withItemAt: staging) }
+        else { try fm.moveItem(at: staging, to: target) }
     }
 
     func saveTextToDisk(_ text: String, suggested: String) throws {

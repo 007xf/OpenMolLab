@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 from typing import Literal
 
@@ -56,7 +57,7 @@ def contract() -> dict:
             {"command": "create-project", "purpose": "Create a new project in the shared local workspace."},
             {"command": "import-sequence", "purpose": "Import raw DNA, FASTA, GenBank, EMBL, SnapGene (.dna), or GFF3 sequence(s) into a shared project."},
             {"command": "sequences", "purpose": "List active sequences in a project."},
-            {"command": "export-sequence", "purpose": "Export a project sequence (FASTA, GenBank, EMBL, or GFF3 with features) to stdout or file."},
+            {"command": "export-sequence", "purpose": "Export a project sequence as FASTA, GenBank, EMBL, GFF3 or a new SnapGene .dna to stdout or file."},
             {"command": "auto-annotate", "purpose": "Match offline curated plasmid features (Ori, resistance, promoters, terminators, tags, reporters) and optionally commit as a new revision."},
             {"command": "add-feature", "purpose": "Add a sequence feature annotation as an immutable new revision."},
             {"command": "update-feature", "purpose": "Update an existing sequence feature annotation as an immutable new revision."},
@@ -136,8 +137,13 @@ def contract() -> dict:
 
 def _write_new(path: Path, data: bytes) -> None:
     fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+    except BaseException:
+        with suppress(OSError):
+            path.unlink()
+        raise
 
 
 def _parse_span(text: str) -> engines.Segment:
@@ -188,11 +194,14 @@ def _load_template(root: Path, args) -> dict:
     return records[0]
 
 
-def _resolve_target_project(root: Path, save_project: str | None, project_name: str | None) -> tuple[Store | None, str | None]:
+def _resolve_target_project(
+    root: Path, save_project: str | None, project_name: str | None, *, store: Store | None = None,
+) -> tuple[Store | None, str | None]:
     if not save_project and not project_name:
         return None, None
-    store = Store(root)
-    store.initialize()
+    if store is None:
+        store = Store(root)
+        store.initialize()
     if save_project:
         with store.tx() as db:
             ensure_project(db, save_project)
@@ -231,7 +240,50 @@ def _preflight_new_out_file(out_file: Path | None, *, overwrite: bool = False) -
         raise ApiError(409, "OUTPUT_EXISTS", f"Output file already exists: {out_file}")
 
 
-def _parse_parts_arg(items: list[str] | None, spec_path: Path | None, project_id: str | None = None) -> list[dict]:
+@contextmanager
+def _pipeline_output_dir(out_dir: Path | None):
+    written: list[Path] = []
+    if out_dir is None:
+        yield written
+        return
+    try:
+        out_dir.mkdir(mode=0o700)
+    except FileExistsError as exc:
+        raise ApiError(409, "OUTPUT_EXISTS", f"Output directory already exists: {out_dir}") from exc
+    try:
+        yield written
+    except BaseException:
+        for path in written:
+            with suppress(OSError):
+                path.unlink()
+        with suppress(OSError):
+            out_dir.rmdir()
+        raise
+
+
+def _export_pipeline_result(result: dict, workflow: str, out_dir: Path, written: list[Path]) -> None:
+    clean_json = {key: value for key, value in result.items() if key != "report_html"}
+    files = {
+        "pipeline-report.json": (json.dumps(clean_json, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode(),
+        "pipeline-report.html": result["report_html"].encode(),
+    }
+    if result.get("primers_csv"):
+        files["primers.csv"] = result["primers_csv"].encode()
+    construct = (
+        (result.get("cloning_assembly") or {}).get("construct_sequence")
+        or ((result.get("design") or {}).get("mutagenesis") or {}).get("mutant_sequence")
+    )
+    if construct:
+        title = (result.get("overview") or {}).get("construct_name") or workflow
+        files["construct.fasta"] = f">{title}\n{construct}\n".encode()
+    for name, payload in files.items():
+        path = out_dir / name
+        _write_new(path, payload)
+        written.append(path)
+    result["exported"] = {"out_dir": str(out_dir), "files": list(files)}
+
+
+def _parse_parts_arg(items: list[str] | None, spec_path: Path | None, project_id: str | None = None, *, protein: bool = False) -> list[dict]:
     if spec_path is not None:
         doc = json.loads(read_bounded(spec_path, MAX_TEXT_FILE))
         parts = doc.get("parts") if isinstance(doc, dict) else doc
@@ -271,6 +323,12 @@ def _parse_parts_arg(items: list[str] | None, spec_path: Path | None, project_id
                 is_file = False
         if is_file:
             text = read_bounded(Path(value), MAX_TEXT_FILE).decode("utf-8-sig")
+            if protein:
+                from Bio import SeqIO
+
+                sequence = str(SeqIO.read(io.StringIO(text), "fasta").seq) if text.lstrip().startswith(">") else text.strip()
+                parts.append({"name": name.strip(), "sequence": sequence, **slice_kwargs})
+                continue
             fmt: Literal["raw", "fasta", "genbank"] = (
                 "genbank" if text.lstrip().startswith("LOCUS ") else "fasta" if text.lstrip().startswith(">") else "raw"
             )
@@ -669,8 +727,10 @@ def launch(root: Path, args) -> dict:
             _write_new(args.out, export_bytes)
             return {"sequence_id": rec["id"], "revision": rec["revision"], "format": args.format,
                     "extension": ext, "sha256": sha256(export_bytes), "out_file": str(args.out)}
+        content = ({"base64_data": base64.b64encode(export_bytes).decode("ascii")}
+                   if args.format == "snapgene" else {"text": export_bytes.decode("utf-8")})
         return {"sequence_id": rec["id"], "revision": rec["revision"], "format": args.format,
-                "extension": ext, "sha256": sha256(export_bytes), "text": export_bytes.decode("utf-8")}
+                "extension": ext, "sha256": sha256(export_bytes), **content}
 
     if cmd == "thermo":
         thermo_params = thermo.ThermoParams(
@@ -1153,9 +1213,13 @@ def launch(root: Path, args) -> dict:
             spec = {
                 "sequences": [
                     {k: v for k, v in item.items() if k in allowed}
-                    for item in _parse_parts_arg(args.seq, None, project_id=args.project)
+                    for item in _parse_parts_arg(args.seq, None, project_id=args.project, protein=args.molecule_type == "protein")
                 ]
             }
+        if args.molecule_type:
+            spec["molecule_type"] = args.molecule_type
+        if args.alignment_format:
+            spec["alignment_format"] = args.alignment_format
         spec.setdefault("engine", getattr(args, "engine", "auto"))
         opt_store = Store(root) if (root / "workspace.sqlite3").exists() else None
         if args.design_primers:
@@ -1164,12 +1228,16 @@ def launch(root: Path, args) -> dict:
             result = msa.align_multiple_sequences(msa.MSAInput.model_validate(spec), store=opt_store)
         if args.out_dir:
             msa_core = result.get("msa", result)
+            exports = [msa.alignment_export(msa_core, fmt) for fmt in ("fasta", "clustal")]
+            msa_core["alignment_sequence_names"] = exports[0]["sequence_names"]
+            files = {"alignment.fasta": exports[0]["text"].encode(), "alignment.aln": exports[1]["text"].encode()}
+            unit = msa_core.get("alignment_unit", "bp")
             md = [
                 "# OpenMolLab MSA Report\n",
-                f"- Engine: `{msa_core.get('engine_used', 'builtin')}` · Sequences aligned: **{msa_core['sequence_count']}** · Alignment length: **{msa_core['alignment_length']} bp** · Variant sites: **{msa_core['variant_site_count']}**",
+                f"- Engine: `{msa_core.get('engine_used', 'builtin')}` · Sequences aligned: **{msa_core['sequence_count']}** · Alignment length: **{msa_core['alignment_length']} {unit}** · Variant sites: **{msa_core['variant_site_count']}**",
                 f"- Conserved blocks: **{len(msa_core['conserved_blocks'])}**\n",
             ]
-            result["exported"] = _export_protocol_dir(args.out_dir, "msa", result, md)
+            result["exported"] = _export_protocol_dir(args.out_dir, "msa", result, md, files)
         return result
 
     if cmd == "template-structure":
@@ -2141,7 +2209,7 @@ def launch(root: Path, args) -> dict:
         return references.check_specificity_sync(store, spec_payload, run_engine)
 
     if cmd == "pipeline":
-        from . import pipelines
+        from . import experiment_plans, pipelines
 
         if args.workflow == "list":
             return pipelines.list_pipelines()
@@ -2188,60 +2256,38 @@ def launch(root: Path, args) -> dict:
                 "--save-plan requires a target project (--save-project, --project-name, or save_to_project_id / expected_project_id in --spec).",
             )
 
-        created_new_project = bool(args.project_name and not args.save_project)
-        target_store, target_pid = _resolve_target_project(root, args.save_project, args.project_name)
-        if target_pid is not None:
-            pipe_spec["save_to_project_id"] = target_pid
-
-        opt_store = target_store or (Store(root) if (root / "workspace.sqlite3").exists() else None)
-        if opt_store is not None:
-            opt_store.initialize()
-        try:
-            result = pipelines.run_pipeline_by_name(args.workflow, pipe_spec, store=opt_store)
-            if want_save_plan:
-                from . import experiment_plans
+        with _pipeline_output_dir(args.out_dir) as written:
+            writes_project = bool(args.save_project or args.project_name or inferred_spec_pid)
+            pipeline_store = Store(root) if writes_project or (root / "workspace.sqlite3").exists() else None
+            if pipeline_store is not None:
+                pipeline_store.initialize()
+            transaction = pipeline_store.atomic_write() if pipeline_store is not None and writes_project else nullcontext()
+            with transaction:
+                _, target_pid = _resolve_target_project(root, args.save_project, args.project_name, store=pipeline_store)
+                if target_pid is not None:
+                    experiment_plans.require_pipeline_save_project(pipe_spec, target_pid)
+                    pipe_spec["save_to_project_id"] = target_pid
 
                 plan_pid = str(target_pid or inferred_spec_pid)
-                plan_store = target_store or opt_store or Store(root)
-                plan_store.initialize()
-                saved_plan = experiment_plans.save_pipeline_result_as_plan(
-                    plan_store,
-                    plan_pid,
-                    result,
-                    title=args.save_plan_title,
-                    created_by="ai_cli",
-                )
-                result["saved_plan"] = {
-                    "plan_id": saved_plan["plan_id"],
-                    "project_id": saved_plan["project_id"],
-                    "title": saved_plan["title"],
-                    "plan_sha256": saved_plan["plan_sha256"],
-                }
-        except Exception:
-            if created_new_project:
-                _delete_orphan_project(target_store, target_pid)
-            raise
-        if args.out_dir is not None:
-            args.out_dir.mkdir(mode=0o700)
-            written = ["pipeline-report.json", "pipeline-report.html"]
-            clean_json = {k: v for k, v in result.items() if k != "report_html"}
-            _write_new(
-                args.out_dir / "pipeline-report.json",
-                (json.dumps(clean_json, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
-            )
-            _write_new(args.out_dir / "pipeline-report.html", result["report_html"].encode("utf-8"))
-            if result.get("primers_csv"):
-                _write_new(args.out_dir / "primers.csv", result["primers_csv"].encode("utf-8"))
-                written.append("primers.csv")
-            construct_seq = (
-                (result.get("cloning_assembly") or {}).get("construct_sequence")
-                or ((result.get("design") or {}).get("mutagenesis") or {}).get("mutant_sequence")
-            )
-            if construct_seq:
-                title = (result.get("overview") or {}).get("construct_name") or args.workflow
-                _write_new(args.out_dir / "construct.fasta", f">{title}\n{construct_seq}\n".encode())
-                written.append("construct.fasta")
-            result["exported"] = {"out_dir": str(args.out_dir), "files": written}
+                if want_save_plan:
+                    assert pipeline_store is not None
+                    experiment_plans.require_pipeline_save_project(pipe_spec, plan_pid)
+                    with pipeline_store.tx() as db:
+                        ensure_active_project(db, plan_pid)
+                result = pipelines.run_pipeline_by_name(args.workflow, pipe_spec, store=pipeline_store)
+                if want_save_plan:
+                    assert pipeline_store is not None
+                    saved_plan = experiment_plans.save_pipeline_result_as_plan(
+                        pipeline_store, plan_pid, result, title=args.save_plan_title, created_by="ai_cli",
+                    )
+                    result["saved_plan"] = {
+                        "plan_id": saved_plan["plan_id"],
+                        "project_id": saved_plan["project_id"],
+                        "title": saved_plan["title"],
+                        "plan_sha256": saved_plan["plan_sha256"],
+                    }
+                if args.out_dir is not None:
+                    _export_pipeline_result(result, args.workflow, args.out_dir, written)
         return result
 
     if cmd == "plan":

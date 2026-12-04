@@ -117,6 +117,7 @@ def parse_snapgene_dna(
     offset = 19
     packets_seen = 0
     dna_raw: str | None = None
+    flags = 0
     file_topology: str | None = None
     features_xml_blobs: list[bytes] = []
     notes_xml_blobs: list[bytes] = []
@@ -185,7 +186,9 @@ def parse_snapgene_dna(
             strand: m.Strand = -1 if dir_val == "2" else 1
 
             parts: list[m.Part] = []
-            for seg_el in f_el.findall("Segment"):
+            # The packet orders segments along the forward map; stored features use biological order.
+            segments = [seg for seg in f_el.findall("Segment") if seg.get("type") != "gap"]
+            for seg_el in (reversed(segments) if strand == -1 else segments):
                 rng = (seg_el.attrib.get("range") or "").strip()
                 if "-" not in rng:
                     raise _invalid("Malformed SnapGene feature segment range.", {"range": rng})
@@ -227,10 +230,8 @@ def parse_snapgene_dna(
                         raw_val = v_el.attrib.get("int")
                     if raw_val is not None:
                         cleaned = _clean_line(raw_val)
-                        if cleaned:
-                            vals.append(cleaned)
-                if vals:
-                    qualifiers.setdefault(qkey, []).extend(vals)
+                        vals.append(cleaned)
+                qualifiers.setdefault(qkey, []).extend(vals)
 
             if fname and "label" not in qualifiers:
                 qualifiers["label"] = [fname]
@@ -251,11 +252,59 @@ def parse_snapgene_dna(
     return {
         "name": name_override or notes_name or "snapgene_construct",
         "raw_dna": dna_raw,
+        "dna_flags": flags,
         "topology": file_topology,
         "description": description,
         "features": features,
         "warnings": sorted(set(warnings)),
     }
+
+
+def render_snapgene(row: dict, dna_flags: int = 2) -> bytes:
+    """Serialize the selected DNA revision with exact locations in a new SnapGene file."""
+    if row["source"].get("molecule_type") == "mRNA":
+        raise _invalid("SnapGene DNA export requires a DNA record.")
+    notes = ET.Element("Notes")
+    ET.SubElement(notes, "CustomMapLabel").text = row["name"]
+    description = row["source"].get("description", "")
+    ET.SubElement(notes, "Description").text = description
+    ET.SubElement(notes, "Comments").text = row["name"]
+    if accession := row["source"].get("accession_version"):
+        ET.SubElement(notes, "AccessionNumber").text = accession
+
+    features = ET.Element("Features", nextValidID=str(len(row["features"])))
+    for idx, feature in enumerate(row["features"]):
+        parts = feature["segments"]
+        strands = {part.get("strand") for part in parts}
+        if (not parts or feature.get("operator") == "order" or strands not in ({1}, {-1})
+                or any(part["start"] >= part["end"] or part.get("ref")
+                       or part.get("start_bound", "exact") != "exact"
+                       or part.get("end_bound", "exact") != "exact" for part in parts)):
+            raise _invalid("SnapGene export requires exact local intervals on one strand, joined in biological order.",
+                           {"feature_index": idx})
+        quals = feature.get("qualifiers", {})
+        label = (quals.get("label") or [""])[0]
+        reverse = strands == {-1}
+        feat = ET.SubElement(features, "Feature", id=str(idx), name=label, type=feature["type"],
+                             directionality="2" if reverse else "1")
+        for part in (reversed(parts) if reverse else parts):
+            ET.SubElement(feat, "Segment", type="standard", color="#6699cc",
+                          range=f"{part['start'] + 1}-{part['end']}")
+        for key, values in quals.items():
+            qualifier = ET.SubElement(feat, "Q", name=key)
+            for value in values:
+                if _clean_line(value) != value:
+                    raise _invalid("SnapGene qualifier would change on import.", {"feature_index": idx, "qualifier": key})
+                ET.SubElement(qualifier, "V", text=value)
+    flags = (dna_flags & ~1) | int(row["topology"] == "circular")
+    packets = [(SNAPGENE_COOKIE_TYPE, struct.pack(">8sHHH", b"SnapGene", 1, 14, 15)),
+               (SNAPGENE_DNA_TYPE, bytes([flags]) + row["sequence"].encode("ascii")),
+               (SNAPGENE_NOTES_TYPE, ET.tostring(notes, encoding="utf-8")),
+               (SNAPGENE_FEATURES_TYPE, ET.tostring(features, encoding="utf-8"))]
+    data = b"".join(struct.pack(">BI", tag, len(payload)) + payload for tag, payload in packets)
+    if len(data) > MAX_IMPORT_BYTES:
+        raise ApiError(413, "SNAPGENE_EXPORT_TOO_LARGE", "Generated SnapGene document exceeds the 4 MB import limit.")
+    return data
 
 
 def _parse_gff3_attributes(raw_attrs: str, line_no: int) -> dict[str, list[str]]:
@@ -399,6 +448,7 @@ def parse_gff3(
                 "type": ftype,
                 "segments": [seg],
                 "qualifiers": qualifiers,
+                "phase": phase_s,
             }
         else:
             grouped_map[group_key]["segments"].append(seg)
@@ -430,10 +480,10 @@ def parse_gff3(
         for seg in segs:
             if seg.end > seq_len:
                 if is_circ and seg.start < seq_len and (seg.end - seg.start) <= seq_len and seg.end <= 2 * seq_len:
-                    expanded.append(m.Part(start=seg.start, end=seq_len, strand=seg.strand))
-                    wrap_end = seg.end - seq_len
-                    if wrap_end > 0:
-                        expanded.append(m.Part(start=0, end=wrap_end, strand=seg.strand))
+                    tail = m.Part(start=seg.start, end=seq_len, strand=seg.strand)
+                    head = m.Part(start=0, end=seg.end - seq_len, strand=seg.strand)
+                    # Joined intervals are stored in biological 5' to 3' order.
+                    expanded.extend((head, tail) if seg.strand == -1 else (tail, head))
                 else:
                     raise _invalid(
                         "GFF3 feature interval exceeds target sequence length.",
@@ -443,11 +493,29 @@ def parse_gff3(
                 expanded.append(seg)
         return expanded
 
+    tracks: list[str] = []
+    overlay_seqid = None
+    if not require_fasta:
+        tracks = list(dict.fromkeys(seqid for seqid, _ in grouped_order))
+        if target_seqid is not None and target_seqid not in tracks:
+            raise _invalid(
+                f"No GFF3 features found for seqid '{target_seqid}'.",
+                {"available_seqids": tracks},
+            )
+        if target_seqid is None and len(tracks) > 1:
+            raise _invalid(
+                "GFF3 file contains multiple seqids; specify seqid to select which track to import.",
+                {"available_seqids": tracks},
+            )
+        overlay_seqid = target_seqid or (tracks[0] if tracks else None)
+
     features_by_seqid: dict[str, list[dict]] = {}
     single_fasta_len = fasta_lengths[fasta_records[0]["id"]] if len(fasta_records) == 1 else None
     for key in grouped_order:
         item = grouped_map[key]
         sid = item["seqid"]
+        if overlay_seqid is not None and sid != overlay_seqid:
+            continue
         known_len = (
             seq_length
             if seq_length is not None
@@ -458,6 +526,8 @@ def parse_gff3(
         segs = _normalize_circular_segments(sid, item["segments"], known_len)
         # Deduplicate qualifier values while preserving order.
         dedup_q = {k: list(dict.fromkeys(v)) for k, v in item["qualifiers"].items() if v}
+        if item["type"] == "CDS" and item["phase"] != ".":
+            dedup_q["codon_start"] = [str(int(item["phase"]) + 1)]
         feat = m.Feature(
             type=item["type"],
             segments=segs,
@@ -505,21 +575,7 @@ def parse_gff3(
             "circular_seqids": sorted(circular_seqids),
         }
 
-    seqids = list(features_by_seqid)
-    if target_seqid is not None:
-        if target_seqid not in features_by_seqid:
-            raise _invalid(
-                f"No GFF3 features found for seqid '{target_seqid}'.",
-                {"available_seqids": seqids},
-            )
-        selected = features_by_seqid[target_seqid]
-    elif len(seqids) <= 1:
-        selected = features_by_seqid[seqids[0]] if seqids else []
-    else:
-        raise _invalid(
-            "GFF3 file contains multiple seqids; specify seqid to select which track to import.",
-            {"available_seqids": seqids},
-        )
+    selected = features_by_seqid.get(overlay_seqid, []) if overlay_seqid is not None else []
 
     if seq_length is not None:
         for idx, feat in enumerate(selected):
@@ -532,7 +588,7 @@ def parse_gff3(
 
     return {
         "features": selected,
-        "seqids": seqids,
+        "seqids": tracks,
         "region_lengths": region_lengths,
         "circular_seqids": sorted(circular_seqids),
     }
@@ -578,14 +634,17 @@ def render_gff3(row: dict, *, include_fasta: bool = True) -> bytes:
                 attr_pairs.append((g_key, encoded))
         attr_str = ";".join(f"{k}={v}" for k, v in attr_pairs)
 
+        codon_start = (quals.get("codon_start") or ["1"])[0]
+        phase = int(codon_start) - 1 if codon_start in {"1", "2", "3"} else 0
         for seg in segs:
             s_1 = int(seg["start"]) + 1
             e_1 = int(seg["end"])
             if e_1 < s_1:
                 continue
             strand_ch = "-" if seg.get("strand") == -1 else "+"
-            phase = "0" if ftype == "CDS" else "."
-            lines.append(f"{seqid}\tOpenMolLab\t{ftype}\t{s_1}\t{e_1}\t.\t{strand_ch}\t{phase}\t{attr_str}")
+            phase_field = str(phase) if ftype == "CDS" else "."
+            lines.append(f"{seqid}\tOpenMolLab\t{ftype}\t{s_1}\t{e_1}\t.\t{strand_ch}\t{phase_field}\t{attr_str}")
+            phase = (phase - (e_1 - s_1 + 1)) % 3
 
     if include_fasta:
         lines.append("##FASTA")

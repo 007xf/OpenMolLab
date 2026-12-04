@@ -29,8 +29,8 @@ def test_real_v1_workspace_migrates_after_restore(tmp_path):
         assert ok(c.get(f"{BASE}/projects/existing/evidence-runs"))["total"] == 0
         assert _add(c, "existing", "qpcr", _qpcr_file()).status_code == 201
     with Store(restored).tx() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 9
-        assert [row[0] for row in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 17
+        assert [row[0] for row in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == list(range(1, 18))
 
 
 @pytest.mark.contract

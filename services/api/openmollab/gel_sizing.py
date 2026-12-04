@@ -213,6 +213,71 @@ def _resolve_expected_bands(body: GelSizeInput, store) -> tuple[list[int], str |
     return [], None
 
 
+def _assign_expected_bands(
+    candidates: list[tuple[float, int, int, float]], observed_count: int, expected_count: int,
+) -> list[tuple[float, int, int, float]]:
+    """Maximize matched bands, then minimize total absolute percentage error."""
+    if not candidates:
+        return []
+    by_position = {(candidate[2], candidate[1]): candidate for candidate in candidates}
+    max_error = max(round(candidate[0] * 100) for candidate in candidates)
+    # A missing band costs more than the sum of errors in any complete assignment.
+    unmatched_cost = (min(observed_count, expected_count) + 1) * (max_error + 1)
+    forbidden_cost = unmatched_cost + 1
+    costs = [[forbidden_cost] * observed_count + [unmatched_cost] * expected_count
+             for _ in range(expected_count)]
+    for error, observed, expected, _ in candidates:
+        costs[expected][observed] = round(error * 100)
+
+    # Rectangular Hungarian algorithm. The extra columns represent unmatched expected bands.
+    column_count = observed_count + expected_count
+    row_potential = [0] * (expected_count + 1)
+    col_potential = [0] * (column_count + 1)
+    owner = [0] * (column_count + 1)
+    previous = [0] * (column_count + 1)
+    infinity = (expected_count + 1) * forbidden_cost
+    for row in range(1, expected_count + 1):
+        current = 0
+        owner[0] = row
+        slack = [infinity] * (column_count + 1)
+        visited = [False] * (column_count + 1)
+        while True:
+            visited[current] = True
+            active_row = owner[current]
+            active_costs = costs[active_row - 1]
+            shift = infinity
+            next_column = 0
+            for col in range(1, column_count + 1):
+                if visited[col]:
+                    continue
+                reduced = active_costs[col - 1] - row_potential[active_row] - col_potential[col]
+                if reduced < slack[col]:
+                    slack[col] = reduced
+                    previous[col] = current
+                if slack[col] < shift:
+                    shift = slack[col]
+                    next_column = col
+            for col in range(column_count + 1):
+                if visited[col]:
+                    row_potential[owner[col]] += shift
+                    col_potential[col] -= shift
+                else:
+                    slack[col] -= shift
+            current = next_column
+            if owner[current] == 0:
+                break
+        while current:
+            parent = previous[current]
+            owner[current] = owner[parent]
+            current = parent
+    assignment = []
+    for observed in range(observed_count):
+        candidate = by_position.get((owner[observed + 1] - 1, observed))
+        if candidate is not None:
+            assignment.append(candidate)
+    return sorted(assignment)
+
+
 def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
     """Calibrate a gel from marker (y, bp) points and calculate sample fragment lengths & expected deltas."""
     # Sort markers by increasing migration coordinate y (larger DNA migrates slower -> smaller y!).
@@ -418,14 +483,11 @@ def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
                     "candidate_expected_bp": [expected_bps[ei] for ei in exp_list],
                 })
 
-        # Greedy best-delta 1-to-1 assignment (each observed band & each expected band matched at most once)
-        candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+        assignment = _assign_expected_bands(candidates, len(lane_rows), len(expected_bps))
         used_obs: set[int] = set()
         used_exp: set[int] = set()
         matched_pairs: list[dict[str, Any]] = []
-        for _abs_pct, obs_i, exp_i, delta_pct in candidates:
-            if obs_i in used_obs or exp_i in used_exp:
-                continue
+        for _abs_pct, obs_i, exp_i, delta_pct in assignment:
             used_obs.add(obs_i)
             used_exp.add(exp_i)
             r = lane_rows[obs_i]
@@ -463,8 +525,8 @@ def calibrate_and_size_gel(body: GelSizeInput, store=None) -> dict[str, Any]:
 
         lane_status = (
             "mismatch"
-            if (missing_expected or extra_unexpected or ambiguous_matches)
-            else ("warn" if extrap_rows else "pass")
+            if (missing_expected or extra_unexpected)
+            else ("warn" if extrap_rows or ambiguous_matches else "pass")
         )
         lane_assessments.append({
             "lane": ln,

@@ -1,6 +1,7 @@
 """Consistent SQLite snapshot, verified offline workspace copy, and rotating local hot backup."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -19,6 +20,7 @@ from fastapi import APIRouter, Request
 from filelock import FileLock
 from pydantic import Field
 
+from . import evidence_runs
 from .bio import StrictModel
 from .storage import (
     DIGEST,
@@ -26,7 +28,6 @@ from .storage import (
     ApiError,
     Store,
     canonical,
-    sha256,
     store_for,
 )
 
@@ -61,6 +62,23 @@ def verify_db(path):
             blob_hashes.update(row[0] for row in db.execute(
                 "SELECT input_sha256 FROM evidence_runs UNION SELECT result_sha256 FROM evidence_runs"
             ))
+            for kind, entry in db.execute("SELECT kind,provenance_json FROM evidence_runs"):
+                provenance = json.loads(entry)
+                # A size indicates a retained auxiliary file, such as instrument data or BAM.
+                if isinstance(provenance, dict) and provenance.get("source_size"):
+                    digest = provenance.get("source_sha256")
+                    if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+                        raise ValueError("Invalid archived supplementary file digest")
+                    blob_hashes.add(digest)
+                if kind == "rna_seq" and isinstance(provenance, dict) and provenance.get("bam_index") is not None:
+                    descriptor = provenance["bam_index"]
+                    digest = descriptor.get("sha256") if isinstance(descriptor, dict) else None
+                    if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+                        raise ValueError("Invalid archived BAM index digest")
+                    blob_hashes.add(digest)
+                if kind == "single_cell_umi" and isinstance(provenance, dict) and provenance.get("droplet_analysis") is not None:
+                    descriptor = evidence_runs.DropletDescriptor.model_validate(provenance["droplet_analysis"])
+                    blob_hashes.add(descriptor.sha256)
         if version >= 3:
             blob_hashes.update(row[0] for row in db.execute("SELECT source_sha256 FROM imported_reports"))
         if version >= 4:
@@ -73,12 +91,49 @@ def verify_db(path):
     return expected
 
 
-def copy_verified(source, target, digest):
-    if source.is_symlink() or any(p.is_symlink() for p in (source.parent, source.parent.parent)):
+def _check_artifact_path(path: Path) -> None:
+    if any(item.is_symlink() for item in (path, path.parent, path.parent.parent)):
         raise ValueError("Symlinks are not accepted in backup artifacts")
+    if not path.is_file():
+        raise ValueError(f"Missing backup artifact {path.name}")
+
+
+def _file_sha256(path: Path) -> str:
+    _check_artifact_path(path)
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _read_manifest(source: Path) -> dict[str, str]:
+    path = source / MANIFEST
+    _check_artifact_path(path)
+    raw = json.loads(path.read_text("utf-8"))
+    files = raw.get("files") if isinstance(raw, dict) and raw.get("version") == 1 else None
+    if not isinstance(files, dict) or DB not in files or any(
+        not SAFE.fullmatch(name) or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
+        for name, digest in files.items()
+    ):
+        raise ValueError("Invalid backup manifest")
+    return files
+
+
+def _verify_snapshot(source: Path) -> dict[str, str]:
+    manifest = _read_manifest(source)
+    if _file_sha256(source / DB) != manifest[DB]:
+        raise ValueError(f"Checksum mismatch for {DB}")
+    if manifest != {DB: manifest[DB], **verify_db(source / DB)}:
+        raise ValueError("Backup manifest does not match its database references")
+    for name, digest in manifest.items():
+        if name != DB and _file_sha256(source / name) != digest:
+            raise ValueError(f"Checksum mismatch for {name}")
+    return manifest
+
+
+def copy_verified(source, target, digest):
+    _check_artifact_path(source)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     shutil.copyfile(source, target)
-    if sha256(target.read_bytes()) != digest:
+    if _file_sha256(target) != digest:
         raise ValueError(f"Checksum mismatch for {target.name}")
 
 
@@ -91,10 +146,8 @@ def transfer(source: Path, destination: Path, *, restoring=False):
         staging = Path(work) / "workspace"
         staging.mkdir(mode=0o700)
         if restoring:
-            raw = json.loads((source / MANIFEST).read_text("utf-8"))
-            if raw.get("version") != 1 or not DIGEST.fullmatch(raw["files"][DB]):
-                raise ValueError("Invalid backup manifest")
-            copy_verified(source / DB, staging / DB, raw["files"][DB])
+            source_manifest = _read_manifest(source)
+            copy_verified(source / DB, staging / DB, source_manifest[DB])
         else:
             if not (source / DB).is_file():
                 raise ValueError("Source workspace does not exist")
@@ -106,8 +159,8 @@ def transfer(source: Path, destination: Path, *, restoring=False):
                 target.close()
                 origin.close()
         files = verify_db(staging / DB)
-        manifest = {DB: sha256((staging / DB).read_bytes()), **files}
-        if restoring and raw["files"] != manifest:
+        manifest = {DB: _file_sha256(staging / DB), **files}
+        if restoring and source_manifest != manifest:
             raise ValueError("Backup manifest does not match its database references")
         for name, digest in files.items():
             copy_verified(source / name, staging / name, digest)
@@ -154,14 +207,8 @@ def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[st
             reverse=True,
         )
         for entry in candidates:
-            manifest_path = entry / MANIFEST
-            if not manifest_path.is_file() or manifest_path.is_symlink():
-                continue
             try:
-                raw = json.loads(manifest_path.read_text("utf-8"))
-                files_map = raw.get("files") if isinstance(raw, dict) else None
-                if not isinstance(files_map, dict) or DB not in files_map:
-                    continue
+                files_map = _verify_snapshot(entry)
                 mtime = datetime.fromtimestamp(entry.stat().st_mtime, tz=UTC).isoformat()
                 items.append({
                     "name": entry.name,
@@ -171,7 +218,7 @@ def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[st
                     "db_sha256": str(files_map[DB]),
                     "total_bytes": _dir_size_bytes(entry),
                 })
-            except (OSError, ValueError, TypeError):
+            except (OSError, ValueError, TypeError, sqlite3.Error):
                 continue
     return {
         "backup_dir": str(bdir),
@@ -209,11 +256,11 @@ def create_hot_backup(
         for p in bdir.iterdir():
             if not (p.is_dir() and not p.is_symlink() and p.name.startswith(BACKUP_PREFIX)):
                 continue
-            if not (p / MANIFEST).is_file():
-                continue
             try:
+                if p != dest:
+                    _verify_snapshot(p)
                 existing_pairs.append((p.stat().st_mtime_ns, p.name, p))
-            except FileNotFoundError:
+            except (OSError, ValueError, TypeError, sqlite3.Error):
                 continue
         existing_pairs.sort(key=lambda item: (item[0], item[1]), reverse=True)
         existing = [item[2] for item in existing_pairs]

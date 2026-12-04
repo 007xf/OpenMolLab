@@ -50,11 +50,11 @@ def add_commands(sub) -> None:
     p.add_argument("--project", required=True)
     p.add_argument("--include-archived", action="store_true")
 
-    p = sub.add_parser("export-sequence", help="Export a saved project sequence to FASTA, GenBank, EMBL, or GFF3.")
+    p = sub.add_parser("export-sequence", help="Export a saved project sequence to FASTA, GenBank, EMBL, GFF3 or a new SnapGene .dna.")
     p.add_argument("--project", required=True)
     p.add_argument("--sequence-id", required=True)
     p.add_argument("--revision", type=int)
-    p.add_argument("--format", choices=["fasta", "genbank", "embl", "gff3"], default="genbank")
+    p.add_argument("--format", choices=["fasta", "genbank", "embl", "gff3", "snapgene"], default="genbank")
     p.add_argument("--out", type=Path, help="Write exported sequence to a new file path.")
 
     p = sub.add_parser("auto-annotate", help="Match offline standard plasmid features (Ori, resistance, promoters, tags, reporters) and optionally apply to a saved sequence.")
@@ -342,7 +342,9 @@ def add_commands(sub) -> None:
 
     p = sub.add_parser("msa", help="Run local multiple sequence alignment (MAFFT/MUSCLE/UPGMA) and optional universal primer design.")
     p.add_argument("--spec", type=Path, help="JSON specification file.")
-    p.add_argument("--seq", action="append", help="Sequence as NAME=DNA_OR_FILE (repeatable, >=2).")
+    p.add_argument("--seq", action="append", help="Unaligned DNA or protein as NAME=SEQUENCE_OR_FILE (repeatable, >=2).")
+    p.add_argument("--molecule-type", choices=["dna", "protein"], help="Alignment alphabet (default: dna).")
+    p.add_argument("--alignment-format", choices=["fasta", "clustal"], help="Include the alignment text in the JSON response.")
     p.add_argument("--project", help="Project ID when referencing sequences via @SEQ_ID.")
     p.add_argument("--engine", choices=["auto", "mafft", "muscle", "progressive", "center_star"], default="auto")
     p.add_argument("--design-primers", action="store_true", help="Also design universal primers on conserved regions.")
@@ -727,6 +729,9 @@ def add_commands(sub) -> None:
     p.add_argument("--project", help="Optional project ID to persist the specificity analysis run.")
 
     p = sub.add_parser("pipeline", help="Run end-to-end automated molecular biology pipelines.")
+    p.add_argument("--fail-on-blocked", action="store_true",
+                   help="Exit 4 after emitting the result if the pipeline failed or requires action. "
+                        "Requested draft and report outputs are still written.")
     p.add_argument(
         "workflow",
         choices=["list", "gene-to-plasmid", "mutagenesis-to-verify", "qpcr-assay-to-qc"],

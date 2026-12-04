@@ -3143,7 +3143,7 @@
           "Isothermal amplification (LAMP / RPA)"
         ],
         "summary": "Api Rpa Design",
-        "description": "Design RPA 30\u201335 nt long primers (100\u2013500 bp amplicon) and optional internal exo probe.",
+        "description": "Design RPA 30–35 nt long primers (100–500 bp amplicon) and optional internal exo probe.",
         "operationId": "api_rpa_design_api_v1_tools_isothermal_rpa_post",
         "requestBody": {
           "content": {
@@ -3187,7 +3187,7 @@
           "RNA regulation (RBS/Kozak, IVT mRNA QC, siRNA/shRNA)"
         ],
         "summary": "Api Translation Initiation",
-        "description": "Estimate prokaryotic RBS strength (SD::16S \u0394G + spacing + TIR fold) and/or eukaryotic Kozak score.",
+        "description": "Estimate prokaryotic RBS strength (SD::16S ΔG + spacing + TIR fold) and/or eukaryotic Kozak score.",
         "operationId": "api_translation_initiation_api_v1_tools_rna_translation_initiation_post",
         "requestBody": {
           "content": {
@@ -4136,7 +4136,7 @@
           "Multiplex panel review"
         ],
         "summary": "Check Direct Panel",
-        "description": "Synchronous cross-dimer and 3'-end interaction screen for 2\u201364 arbitrary primer pairs.",
+        "description": "Synchronous cross-dimer and 3'-end interaction screen for 2–64 arbitrary primer pairs.",
         "operationId": "check_direct_panel_api_v1_primers_panel_check_post",
         "requestBody": {
           "content": {
@@ -6083,7 +6083,20 @@
                     "sanger",
                     "qpcr",
                     "sanger_assembly",
-                    "whole_plasmid"
+                    "whole_plasmid",
+                    "elisa",
+                    "dpcr",
+                    "gel",
+                    "fastq_qc",
+                    "single_cell_qc",
+                    "fastq_alignment",
+                    "single_cell_downstream",
+                    "rna_seq",
+                    "single_cell_expression",
+                    "single_cell_umi",
+                    "rna_transcript_quant",
+                    "rna_count_merge",
+                    "bulk_rna_de"
                   ],
                   "type": "string"
                 },
@@ -6349,7 +6362,11 @@
               "enum": [
                 "input",
                 "result",
-                "source"
+                "source",
+                "bam",
+                "bam_index",
+                "matrix",
+                "droplet_analysis"
               ],
               "type": "string",
               "title": "Artifact"
@@ -8346,7 +8363,20 @@
               "sanger",
               "qpcr",
               "sanger_assembly",
-              "whole_plasmid"
+              "whole_plasmid",
+              "elisa",
+              "dpcr",
+              "gel",
+              "fastq_qc",
+              "single_cell_qc",
+              "fastq_alignment",
+              "single_cell_downstream",
+              "rna_seq",
+              "single_cell_expression",
+              "single_cell_umi",
+              "rna_transcript_quant",
+              "rna_count_merge",
+              "bulk_rna_de"
             ],
             "title": "Kind"
           },
@@ -8397,7 +8427,11 @@
               "enum": [
                 "input",
                 "result",
-                "source"
+                "source",
+                "bam",
+                "bam_index",
+                "matrix",
+                "droplet_analysis"
               ]
             },
             "type": "object",
@@ -9539,7 +9573,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "RDML 1.2\u20131.4 XML or ZIP file."
+            "description": "RDML 1.2–1.4 XML or ZIP file."
           },
           "experiment": {
             "type": "string",
@@ -9574,7 +9608,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "RDML 1.2\u20131.4 XML or ZIP file."
+            "description": "RDML 1.2–1.4 XML or ZIP file."
           }
         },
         "type": "object",
@@ -9591,7 +9625,20 @@
               "sanger",
               "qpcr",
               "sanger_assembly",
-              "whole_plasmid"
+              "whole_plasmid",
+              "elisa",
+              "dpcr",
+              "gel",
+              "fastq_qc",
+              "single_cell_qc",
+              "fastq_alignment",
+              "single_cell_downstream",
+              "rna_seq",
+              "single_cell_expression",
+              "single_cell_umi",
+              "rna_transcript_quant",
+              "rna_count_merge",
+              "bulk_rna_de"
             ],
             "title": "Kind"
           },
@@ -9599,7 +9646,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "An acquired AB1 trace (2 MiB) or qPCR experiment JSON (1 MiB)."
+            "description": "Acquired AB1, qPCR JSON, ELISA OD450 CSV, partitioned dPCR RDML or gel image."
           },
           "label": {
             "type": "string",
@@ -9627,6 +9674,18 @@
             "pattern": "^[^\\x00-\\x1f\\x7f]*$",
             "title": "Instrument",
             "default": ""
+          },
+          "analysis_options": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 65536
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Options"
           }
         },
         "type": "object",
@@ -9642,7 +9701,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "An ABIF file with analyzed channels 9\u201312."
+            "description": "An ABIF file with analyzed channels 9–12."
           }
         },
         "type": "object",
@@ -10887,6 +10946,46 @@
           "guide_sequence"
         ],
         "title": "CrisprEditInput"
+      },
+      "CsiDescriptor": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "csi",
+            "title": "Format",
+            "default": "csi"
+          },
+          "filename": {
+            "type": "string",
+            "const": "alignments.bam.csi",
+            "title": "Filename",
+            "default": "alignments.bam.csi"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 67108864.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Size"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Sha256"
+          },
+          "bam_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Bam Sha256"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "size",
+          "sha256",
+          "bam_sha256"
+        ],
+        "title": "CsiDescriptor"
       },
       "CultureCalcInput": {
         "properties": {
@@ -12289,6 +12388,32 @@
           "reverse"
         ],
         "title": "DirectPrimerPair"
+      },
+      "DropletDescriptor": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "const": "droplet-analysis.zip",
+            "title": "Filename"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          },
+          "bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "sha256",
+          "bytes"
+        ],
+        "title": "DropletDescriptor"
       },
       "EditInput": {
         "properties": {
@@ -14910,6 +15035,30 @@
       },
       "MSAInput": {
         "properties": {
+          "molecule_type": {
+            "type": "string",
+            "enum": [
+              "dna",
+              "protein"
+            ],
+            "title": "Molecule Type",
+            "default": "dna"
+          },
+          "alignment_format": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fasta",
+                  "clustal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment Format"
+          },
           "sequences": {
             "items": {
               "$ref": "#/components/schemas/MSASequenceEntry"
@@ -14955,6 +15104,27 @@
       },
       "MSAPrimerInput": {
         "properties": {
+          "molecule_type": {
+            "type": "string",
+            "const": "dna",
+            "title": "Molecule Type",
+            "default": "dna"
+          },
+          "alignment_format": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fasta",
+                  "clustal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment Format"
+          },
           "sequences": {
             "items": {
               "$ref": "#/components/schemas/MSASequenceEntry"
@@ -15631,7 +15801,7 @@
             "maximum": 100000000000000.0,
             "minimum": 0.0,
             "title": "Minimum Peak Height",
-            "description": "Lower bound for positive local maxima, in fluorescence units per \u00b0C.",
+            "description": "Lower bound for positive local maxima, in fluorescence units per °C.",
             "default": 0
           },
           "enable_smoothing": {
@@ -18370,7 +18540,20 @@
               "sanger",
               "qpcr",
               "sanger_assembly",
-              "whole_plasmid"
+              "whole_plasmid",
+              "elisa",
+              "dpcr",
+              "gel",
+              "fastq_qc",
+              "single_cell_qc",
+              "fastq_alignment",
+              "single_cell_downstream",
+              "rna_seq",
+              "single_cell_expression",
+              "single_cell_umi",
+              "rna_transcript_quant",
+              "rna_count_merge",
+              "bulk_rna_de"
             ],
             "title": "Kind"
           },
@@ -19365,6 +19548,26 @@
               }
             ],
             "title": "Converter Provenance"
+          },
+          "bam_index": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CsiDescriptor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "droplet_analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DropletDescriptor"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -19859,7 +20062,7 @@
           "require_quantification": {
             "type": "boolean",
             "title": "Require Quantification",
-            "description": "If true, fail QC when non-calibrator relative quantification is blocked (e.g. unconfirmed reference stability or efficiency).",
+            "description": "If true, require complete non-calibrator relative quantification before archiving measurements.",
             "default": false
           },
           "sort_melt_by_temperature": {
@@ -21010,7 +21213,20 @@
               "sanger",
               "qpcr",
               "sanger_assembly",
-              "whole_plasmid"
+              "whole_plasmid",
+              "elisa",
+              "dpcr",
+              "gel",
+              "fastq_qc",
+              "single_cell_qc",
+              "fastq_alignment",
+              "single_cell_downstream",
+              "rna_seq",
+              "single_cell_expression",
+              "single_cell_umi",
+              "rna_transcript_quant",
+              "rna_count_merge",
+              "bulk_rna_de"
             ],
             "title": "Kind"
           },
@@ -21061,7 +21277,11 @@
               "enum": [
                 "input",
                 "result",
-                "source"
+                "source",
+                "bam",
+                "bam_index",
+                "matrix",
+                "droplet_analysis"
               ]
             },
             "type": "object",
@@ -21071,7 +21291,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Result",
-            "description": "Archived instrument trace or measured qPCR experiment summary."
+            "description": "Immutable acquired measurement and analysis summary."
           }
         },
         "type": "object",

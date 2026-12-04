@@ -365,8 +365,8 @@ def test_v6_to_v7_migration_and_job_progress_lifecycle(tmp_path: Path) -> None:
     store = Store(tmp_path)
     store.initialize()
     with store.tx() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 9
-        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 17
+        assert [r[0] for r in db.execute("SELECT version FROM schema_migrations ORDER BY version")] == list(range(1, 18))
         legacy = jobs.envelope(jobs.require_job(db, "job_v6"))
         assert legacy["progress_percent"] == 100 and legacy["stage"] == "completed"
 

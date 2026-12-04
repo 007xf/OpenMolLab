@@ -48,6 +48,32 @@ enum AIPacket {
             data["comparisons"] = (result["comparisons"] as? [Object] ?? []).map {
                 projectFields($0,["sample_id","target_assay","calibrator_sample_id","delta_cq","delta_delta_cq","fold_change","method","blocking_reasons","warnings"])
             }
+        case .elisa:
+            data = projectFields(result,["analysis_version","model","concentration_unit","well_count","blank_count","warnings","fit","standards","samples"])
+        case .dpcr:
+            data = projectFields(result,["analysis_version","experiment","run","assay","status","wells","warnings","limitations"])
+        case .fastqQC:
+            data = projectFields(result,["analysis_version","layout","combined","reads","warnings","limitations"])
+        case .singleCellQC:
+            data = projectFields(result,["analysis_version","summary","warnings","limitations"])
+        case .fastqAlignment:
+            data = projectFields(result,["analysis_version","engine","layout","summary","contig_counts","feature_counts","warnings","limitations"])
+        case .singleCellDownstream:
+            data = projectFields(result,["analysis_version","summary","analysis_options","normalization","clustering","warnings","limitations"])
+        case .rnaSeq:
+            data = projectFields(result,["analysis_version","engine","layout","summary","warnings","limitations"])
+        case .rnaTranscriptQuant:
+            data = projectFields(result,["analysis_version","status","engine","layout","summary","warnings","limitations"])
+        case .rnaCountMerge:
+            data = projectFields(result,["analysis_version","status","count_unit","summary"])
+        case .bulkRNADE:
+            data = projectFields(result,["analysis_version","status","count_unit","summary","method","warnings","limitations"])
+        case .singleCellExpression:
+            data = projectFields(result,["analysis_version","mode","summary","method","warnings","limitations"])
+        case .singleCellUMI:
+            data = projectFields(result,["analysis_version","summary","analysis_options","barcode_correction","cell_calling","ambient_correction","doublet_detection","warnings","limitations"])
+        case .gel:
+            data = projectFields(result,["analysis_version","status","lanes","warnings","sizing"])
         case .melt:
             data = projectFields(result,["method","min_height","limitations","curves"])
         }
