@@ -130,11 +130,13 @@ tools/openmollab-local rna-count-merge samples.json \
 ```sh
 tools/openmollab-local bulk-rna-de ./rna-count-tables/report.json \
   --metadata samples.tsv --test-condition treated --reference-condition control \
-  --adjust-batch --project-id "$PROJECT_ID" --out-dir ./bulk-de --summary-only
+  --method negative-binomial --adjust-batch \
+  --project-id "$PROJECT_ID" --out-dir ./bulk-de --summary-only
 ```
 
 - MCP 使用 `analyze_bulk_rna_de`。输入为 `rna-count-merge` 的报告，支持基因组比对整数计数与转录本估计片段数。CSV 或 TSV 元数据用 `sample_id`、`condition`、可选 `batch`，样本标识与报告对应。启用批次模型后，条件和批次完全混杂会被拦截。独立样本默认每组至少三个，重复或残差自由度不足时保留可计算的结果。
-- 对指定条件的样本按共有基因的中位比值做归一化。共有基因不足时按文库总深度缩放并记录原因。转录本计数保留小数，默认从样本及转录本的有效长度估计基因长度因子。条件效应在 `log2(归一化计数+0.5)` 上以普通最小二乘估计，给出 t 检验、区间和 BH 校正。当前模型未拟合 RNA-seq 均值与方差之间的趋势，也未传播转录本估计的不确定性。 [中位比值归一化](https://pmc.ncbi.nlm.nih.gov/articles/PMC3218662/) · [转录本有效长度校正](https://pmc.ncbi.nlm.nih.gov/articles/PMC4712774/)
+- `--method negative-binomial` 用基因整数计数拟合带文库大小偏置项的负二项模型。设置 `--adjust-batch` 时在同一设计矩阵上估计批次与条件效应。输出收缩后的离散度、Wald 检验、区间和 BH 校正。转录本估计计数需显式设置 `--round-estimated-counts`，分析记录取整和有效长度偏置。 [负二项计数与离散度建模](https://doi.org/10.1186/S13059-014-0550-8) · [转录本有效长度校正](https://pmc.ncbi.nlm.nih.gov/articles/PMC4712774/)
+- `--method ols` 是兼容既有分析的默认入口。在 `log2(归一化计数+0.5)` 上做最小二乘和 t 检验，保留转录本小数计数。两种模型都优先使用中位比值归一化，共有基因不足时按文库总深度缩放并记录原因。 [中位比值归一化](https://pmc.ncbi.nlm.nih.gov/articles/PMC3218662/)
 - 导出差异表达、样本、设计及归一化 log 表达 CSV。批次可估计时另导出扣除中心化批次效应后的 log 表达矩阵，用于探索和可视化。归档保存输入摘要、样本设计和冻结结果，可使用 `measurement-evidence --export-report` 或 MCP `get_measurement_evidence` 重取。
 
 ### 单细胞 FASTQ 到 UMI 计数矩阵
@@ -154,7 +156,9 @@ tools/openmollab-local single-cell-qc ./umi-report/matrix.zip --out-dir ./umi-qc
 - `matrix.zip` 保存细胞识别和环境扣减前的观测矩阵，含已启用的条码纠错。伴随的 `droplet-analysis.zip` 含细胞识别表、识别后 MEX，背景证据足够时也含环境 RNA 谱和校正 MEX。两份 ZIP 可从归档取回，识别后和校正后的 MEX 可交给已有单细胞质控。
 - `--auto-cell-calling` 从条码总 UMI 的秩序列寻找有支持的深度分界。分界不明确时给出部分结果并保留观测矩阵。低 RNA 细胞和背景深度重叠时可能漏检。 [EmptyDrops 对深度分界的讨论](https://pmc.ncbi.nlm.nih.gov/articles/PMC6431044/)
 - `--auto-ambient --ambient-marker-gene GENE_ID` 通过低深度背景和细胞群中的阴性标记占比估计污染率。可重复提供确定在细胞中应无内源表达的标记基因，用 `--background-max-umis` 指定背景上限。结果报告比例和采样区间。缺少阴性标记、背景证据不足或估计超出支持范围时保留已完成结果。 [空液滴与阴性标记模型](https://pmc.ncbi.nlm.nih.gov/articles/PMC7763177/)
+- `--marker-free-ambient` 使用低深度背景和样本内表达群自动推断环境 RNA 比例。表达分群和比例估计使用分开的证据，结果保留留出校验与区间。分群、背景或估计一致性不足时保留观测和识别矩阵，报告部分完成。该入口可与显式细胞阈值或自动细胞识别联合使用。 [基于表达群的环境 RNA 建模](https://pmc.ncbi.nlm.nih.gov/articles/PMC7763177/)
 - `--detect-doublets` 在识别矩阵上用模拟混合及近邻比较报告候选细胞，`--expected-doublet-rate` 可传入预期比例作为评分先验。候选保留在矩阵中，`doublet-scores.csv` 随派生 ZIP 归档。表达相近的同型混合仍可能漏检。MCP 使用同名下划线参数，阴性标记由 `ambient_marker_genes` 列表传入。 [Scrublet 模拟混合方法](https://pmc.ncbi.nlm.nih.gov/articles/PMC6625319/)
+- `--detect-homotypic-doublets` 结合相近表达状态内的 RNA 深度、基因复杂度和双细胞叠加证据，导出 `homotypic-doublet-scores.csv`。评分是候选标记，高 RNA 单细胞和同型混合在表达数据上仍可能重叠。MCP 使用 `detect_homotypic_doublets` 和 `marker_free_ambient`。 [同型双细胞的可分辨性](https://pmc.ncbi.nlm.nih.gov/articles/PMC6853612/)
 
 ### 单细胞标记基因与条件差异表达
 

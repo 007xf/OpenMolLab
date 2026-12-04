@@ -108,12 +108,14 @@ def subtract_ambient(db: sqlite3.Connection, fraction: Fraction, background_umis
 def ambient_analysis(db: sqlite3.Connection, folder: Path, mex_folder: Path, genes: list[tuple[str, str]],
                      called_count: int, called_umis: int, fraction: Fraction | None, max_umis: int | None,
                      min_barcodes: int, min_umis: int, *, cell_min_umis: int | None,
-                     marker_ids: tuple[str, ...] | None) -> tuple[dict, list[str], list[str]]:
+                     marker_ids: tuple[str, ...] | None, marker_free: bool = False) -> tuple[dict, list[str], list[str]]:
     background_barcodes, background_umis = db.execute(
         "SELECT count(*),coalesce(sum(depth),0) FROM droplet_depths WHERE depth<=?", (max_umis,),
     ).fetchone()
-    report: dict = {"method": ("fixed_fraction_pooled_low_umi_droplets" if marker_ids is None
-                               else "negative_control_marker_mass_ratio"),
+    method = ("negative_control_marker_mass_ratio" if marker_ids is not None else "fixed_fraction_pooled_low_umi_droplets")
+    if marker_free:
+        method = "crossfit_expression_group_ambient_enrichment"
+    report: dict = {"method": method,
               "fraction": float(fraction) if fraction is not None else None,
               "background_max_umis": max_umis, "min_background_barcodes": min_barcodes,
               "min_background_umis": min_umis, "background_barcodes": background_barcodes,
@@ -127,8 +129,14 @@ def ambient_analysis(db: sqlite3.Connection, folder: Path, mex_folder: Path, gen
     db.execute("CREATE TABLE ambient_counts(gene INTEGER PRIMARY KEY,n INTEGER NOT NULL)")
     db.execute("""INSERT INTO ambient_counts SELECT c.gene,sum(c.n) FROM droplet_counts c
                   JOIN droplet_depths d USING (barcode) WHERE d.depth<=? GROUP BY c.gene""", (max_umis,))
-    if marker_ids is not None:
-        fraction, estimate = single_cell_auto.estimate_ambient(db, genes, marker_ids, called_umis, background_umis)
+    if marker_free or marker_ids is not None:
+        if marker_free:
+            from .single_cell_ambient_model import estimate_ambient_without_markers
+
+            fraction, estimate = estimate_ambient_without_markers(db, genes, background_umis)
+        else:
+            assert marker_ids is not None
+            fraction, estimate = single_cell_auto.estimate_ambient(db, genes, marker_ids, called_umis, background_umis)
         report["fraction_estimation"] = estimate
         if fraction is None:
             return {**report, "status": estimate["status"]}, [], ["AMBIENT_FRACTION_UNRESOLVED"]
@@ -154,7 +162,8 @@ def analyze(db: sqlite3.Connection, genes: list[tuple[str, str]], staging: Path,
             ambient_fraction: Fraction | None, background_max_umis: int | None, min_background_barcodes: int,
             min_background_umis: int, auto_cell_calling: bool = False, auto_ambient: bool = False,
             ambient_marker_genes: tuple[str, ...] = (), detect_doublets: bool = False,
-            expected_doublet_rate: float | None = None, doublet_seed: int = 0) -> tuple[dict, list[str]]:
+            expected_doublet_rate: float | None = None, doublet_seed: int = 0,
+            marker_free_ambient: bool = False, detect_homotypic_doublets: bool = False) -> tuple[dict, list[str]]:
     folder = staging / "droplets"
     folder.mkdir()
     mex_folder = folder / "mex"
@@ -181,7 +190,7 @@ def analyze(db: sqlite3.Connection, genes: list[tuple[str, str]], staging: Path,
     warnings = [] if called_count else ["AUTO_CELL_CALLING_UNRESOLVED" if auto_cell_calling else "NO_CALLED_CELLS"]
     members = [CELL_CALLS, CALLED_MEX]
     export_called_mex(db, mex_folder, folder / CALLED_MEX, genes, called_count)
-    if ambient_fraction is not None or auto_ambient:
+    if ambient_fraction is not None or auto_ambient or marker_free_ambient:
         background_method = "explicit_cutoff"
         if background_max_umis is None and cell_min_umis is not None:
             if auto_cell_calling:
@@ -195,9 +204,10 @@ def analyze(db: sqlite3.Connection, genes: list[tuple[str, str]], staging: Path,
         ambient, files, ambient_warnings = ambient_analysis(
             db, folder, mex_folder, genes, called_count, called_umis, ambient_fraction, background_max_umis,
             min_background_barcodes, min_background_umis, cell_min_umis=cell_min_umis,
-            marker_ids=ambient_marker_genes if auto_ambient else None,
+            marker_ids=ambient_marker_genes if auto_ambient and not marker_free_ambient else None,
+            marker_free=marker_free_ambient,
         )
-        if auto_cell_calling or auto_ambient:
+        if auto_cell_calling or auto_ambient or marker_free_ambient:
             ambient["background_selection"] = background_method
         report["ambient_correction"] = ambient
         members.extend(files)
@@ -211,6 +221,13 @@ def analyze(db: sqlite3.Connection, genes: list[tuple[str, str]], staging: Path,
         report["doublet_detection"] = doublet
         members.append(single_cell_doublets.DOUBLET_SCORES)
         warnings.extend(doublet_warnings)
+    if detect_homotypic_doublets:
+        from . import single_cell_homotypic
+
+        homotypic, homotypic_warnings = single_cell_homotypic.analyze(db, folder, seed=doublet_seed)
+        report["homotypic_doublet_detection"] = homotypic
+        members.append("homotypic-doublet-scores.csv")
+        warnings.extend(homotypic_warnings)
     with (folder / CELL_CALLS).open("w", encoding="ascii", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(("barcode", "observed_umis", "classification", "ambient_removed_umis"))

@@ -1,7 +1,16 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `20`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `21`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
 
+
+## 2026-12-04 负二项差异表达、无标记环境 RNA 与同型双细胞
+
+- 根目录 OpenMolLab 0.13.1 Dev.app build 21，签名 `92b74a176337fb92c4264423ce4ac15f67510fee`。默认 CLI 和 stdio MCP 使用包内 Python 3.13.5，MCP 107 项，schema v17。备份核对后同卷替换，实包复验通过后清理旧包和备份。
+- `bulk-rna-de --method negative-binomial --adjust-batch` 接入多样本计数。归档保存批次设计、条件效应、原始和收缩离散度、拟合状态及可导出结果。估计计数需显式允许取整，支持有效长度偏置。
+- `single-cell-umi --marker-free-ambient` 用背景和分隔表达群估得 20%，校正后 16,128 UMI。`--detect-homotypic-doublets` 检出 6/8 个合成同型混合，128 个单细胞无误报。校正 MEX 和逐条码评分经便携包和整库备份逐字节恢复。
+- ACTB 10/10，第二轮 46 项与上版分类一致。560 项 Python 测试、Swift 类型检查、中英文冒烟和 4 组旧归档回读通过。生产 LIMS 和真实仪器暂缓。
+
+[验收报告](<acceptance/01 OpenMolLab 0.13.1 端到端验收/55 OpenMolLab 负二项与单细胞模型实包验收.md>) · [逐项矩阵](<acceptance/01 OpenMolLab 0.13.1 端到端验收/56 OpenMolLab 两轮复验矩阵.csv>) · [实包证据](<acceptance/01 OpenMolLab 0.13.1 端到端验收/57 OpenMolLab 负二项与单细胞模型实包证据.json>) · [复跑脚本与固定输入](<acceptance/01 OpenMolLab 0.13.1 端到端验收/58 OpenMolLab 两轮复跑脚本与固定输入.zip>)
 
 ## 2026-12-04 Bulk RNA-seq 差异表达与自动液滴
 

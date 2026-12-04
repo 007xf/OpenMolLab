@@ -170,7 +170,9 @@ def assessment_metadata(kind: str, analysis: dict) -> tuple[str, str, dict]:
                  "single_cell_qc": (), "single_cell_downstream": ("numpy", "scipy"),
                  "rna_seq": ("mappy", "pysam"), "single_cell_expression": ("numpy", "scipy"), "single_cell_umi": ("mappy",),
                  "rna_transcript_quant": ("mappy", "numpy"), "rna_count_merge": (), "bulk_rna_de": ("numpy", "scipy")}[kind]
-    if kind == "single_cell_umi" and analysis["analysis_version"] == "single_cell_umi_v3":
+    if kind == "bulk_rna_de" and analysis["method"]["test"] == "negative_binomial_glm_wald":
+        algorithm = "negative_binomial_bulk_condition_model"
+    if kind == "single_cell_umi" and analysis["analysis_version"] in {"single_cell_umi_v3", "single_cell_umi_v4"}:
         libraries += ("numpy", "scipy")
     deps = {"python": platform.python_version(), **{package: importlib.metadata.version(package) for package in libraries}}
     return algorithm, analysis["analysis_version"], deps
@@ -266,6 +268,8 @@ def validate_droplet_archive(analysis: dict, droplets: bytes | Path | None, desc
         names.update(("ambient-profile.csv", "corrected-matrix.zip"))
     if "doublet_detection" in analysis:
         names.add("doublet-scores.csv")
+    if "homotypic_doublet_detection" in analysis:
+        names.add("homotypic-doublet-scores.csv")
 
     def match_members(bundle: ZipFile, wanted: set[str]) -> None:
         members = bundle.infolist()

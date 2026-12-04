@@ -50,7 +50,7 @@ def depth_separation(db: sqlite3.Connection, observed_barcodes: int) -> tuple[in
     return cutoff, {**report, **details, "status": "complete", "cell_min_umis": cutoff}
 
 
-def _wilson(successes: int, trials: int) -> tuple[float, float]:
+def wilson_interval(successes: int, trials: int) -> tuple[float, float]:
     # 97.5% marginal intervals give an approximate conservative joint 95%
     # interval for the ratio by Bonferroni, under independent binomial sampling.
     z = 2.241402727604947
@@ -82,8 +82,8 @@ def estimate_ambient(db: sqlite3.Connection, genes: list[tuple[str, str]], marke
     if bg_markers < MIN_BACKGROUND_MARKER_UMIS:
         return None, {**report, "status": "insufficient_marker_background"}
     fraction = Fraction(cell_markers * background_umis, called_umis * bg_markers)
-    called_lower, called_upper = _wilson(cell_markers, called_umis)
-    bg_lower, bg_upper = _wilson(bg_markers, background_umis)
+    called_lower, called_upper = wilson_interval(cell_markers, called_umis)
+    bg_lower, bg_upper = wilson_interval(bg_markers, background_umis)
     # Report an untruncated point estimate even when the model is implausible.
     report.update(estimate=float(fraction), approx_sampling_interval_95=[called_lower / bg_upper, called_upper / bg_lower])
     if fraction > MAX_AMBIENT_FRACTION:

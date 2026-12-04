@@ -362,8 +362,8 @@ enum Measurement: String, CaseIterable, Identifiable {
                             c.work(c.t("导出计数矩阵", "Export count matrix")) { try await c.exportEvidence("matrix") }
                         }.disabled(c.busy)
                         if let artifacts = m.activeEvidence["artifacts"] as? Object, artifacts["droplet_analysis"] != nil {
-                            Button(c.t("导出细胞识别与校正", "Export Droplet Analysis")) {
-                                c.work(c.t("导出细胞识别与校正", "Export Droplet Analysis")) { try await c.exportEvidence("droplet_analysis") }
+                            Button(c.t("导出液滴分析", "Export Droplet Analysis")) {
+                                c.work(c.t("导出液滴分析", "Export Droplet Analysis")) { try await c.exportEvidence("droplet_analysis") }
                             }.disabled(c.busy)
                         }
                     }
@@ -405,8 +405,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                                                        fields: [("sample_count", c.t("样本数", "Samples")), ("tested_genes", c.t("检验基因数", "Genes tested")), ("significant_genes_fdr_0_05", c.t("FDR ≤ 0.05", "FDR ≤ 0.05"))])
                             case .singleCellExpression: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
                                                                      fields: [("included_cells", c.t("纳入细胞", "Included cells")), ("tested_rows", c.t("完成检验", "Tested comparisons"))])
-                            case .singleCellUMI: omicsSummary(m.measurementResult["summary"] as? Object ?? [:],
-                                                              fields: [("barcode_count", c.t("条码数", "Barcodes")), ("distinct_umis", c.t("分子数", "UMIs"))])
+                            case .singleCellUMI: singleCellDropletSummary
                             }
                         }
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(8)
@@ -427,6 +426,23 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Text("\(label) · \(num(values, key))")
             }
             measurementWarnings(m.measurementResult)
+        }.textSelection(.enabled)
+    }
+
+    var singleCellDropletSummary: some View {
+        let result = m.measurementResult
+        return VStack(alignment: .leading, spacing: 7) {
+            omicsSummary(result["summary"] as? Object ?? [:],
+                         fields: [("barcode_count", c.t("条码数", "Barcodes")), ("distinct_umis", c.t("分子数", "UMIs"))])
+            if let calls = result["cell_calling"] as? Object {
+                Text(c.t("识别细胞", "Called cells") + " · " + String(num(calls, "called_barcodes")))
+            }
+            if let ambient = result["ambient_correction"] as? Object, let fraction = ambient["fraction"] as? Double {
+                Text(c.t("环境 RNA 比例", "Ambient RNA fraction") + " · " + String(format: "%.1f%%", 100 * fraction))
+            }
+            if let candidates = result["homotypic_doublet_detection"] as? Object, candidates["candidate_doublets"] != nil {
+                Text(c.t("同型双细胞候选", "Homotypic doublet candidates") + " · " + String(num(candidates, "candidate_doublets")))
+            }
         }.textSelection(.enabled)
     }
 

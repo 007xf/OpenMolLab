@@ -104,6 +104,7 @@ MACOS_SWIFT = (
 )
 BACKEND = (
     "bulk_rna_de",
+    "bulk_negative_binomial",
     "__init__",
     "ai_proposals",
     "analysis",
@@ -179,6 +180,8 @@ BACKEND = (
     "single_cell_umi",
     "single_cell_droplets",
     "single_cell_auto",
+    "single_cell_ambient_model",
+    "single_cell_homotypic",
     "single_cell_doublets",
     "transcript_quant",
     "single_cell_qc",
@@ -255,6 +258,8 @@ TESTS = (
     "test_single_cell_de",
     "test_single_cell_umi",
     "test_single_cell_doublets",
+    "test_single_cell_ambient_model",
+    "test_single_cell_homotypic",
     "test_r6_baseline",
     "test_safe_plugins",
     "test_sanger",

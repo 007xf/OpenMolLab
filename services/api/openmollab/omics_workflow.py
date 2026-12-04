@@ -103,8 +103,10 @@ class CellUMIRequest(Request):
     min_background_umis: int = Field(default=10, strict=True, ge=1)
     auto_cell_calling: bool = Field(default=False, strict=True)
     auto_ambient: bool = Field(default=False, strict=True)
+    marker_free_ambient: bool = Field(default=False, strict=True)
     ambient_marker_genes: tuple[str, ...] = Field(default=(), max_length=256)
     detect_doublets: bool = Field(default=False, strict=True)
+    detect_homotypic_doublets: bool = Field(default=False, strict=True)
     expected_doublet_rate: float | None = Field(default=None, gt=0, lt=0.5, allow_inf_nan=False)
     doublet_seed: int = Field(default=0, strict=True, ge=0, le=2**32-1)
 
@@ -142,6 +144,8 @@ class BulkRNARequest(RNAReportRequest):
     adjust_gene_length: bool = Field(default=True, strict=True)
     min_replicates: int = Field(default=3, strict=True, ge=2, le=64)
     min_count: float = Field(default=10, ge=0, le=2**53-1, allow_inf_nan=False)
+    method: Literal["ols", "negative-binomial"] = "ols"
+    round_estimated_counts: bool = Field(default=False, strict=True)
 
 
 class CellExpressionRequest(MatrixInputRequest):
@@ -233,12 +237,18 @@ def export_report(working: Path, kind: str, analysis: dict, *, bam: Path | None 
                     exports["transcript-effective-lengths.csv"] = _csv_text(lengths, (feature, *samples))
         exports["samples.csv"] = _csv_text(analysis["samples"], ("sample_id", "filename", "sha256", "bytes"))
     elif kind == "bulk_rna_de":
-        exports["differential-expression.csv"] = _csv_text(analysis["rows"], (
+        bulk_columns: tuple[str, ...] = (
             "gene_id", "gene_name", "base_mean", "log2_fold_change", "standard_error", "statistic", "p_value", "q_value",
             "effect_ci95_lower", "effect_ci95_upper", "status",
-        ))
+        )
+        if analysis["method"]["test"] == "negative_binomial_glm_wald":
+            bulk_columns += ("dispersion", "dispersion_raw", "dispersion_trend", "fit_iterations")
+        exports["differential-expression.csv"] = _csv_text(analysis["rows"], bulk_columns)
         samples = [row["sample_id"] for row in analysis["samples"]]
-        exports["samples.csv"] = _csv_text(analysis["samples"], ("sample_id", "condition", "batch", "library_counts", "size_factor"))
+        sample_columns: tuple[str, ...] = ("sample_id", "condition", "batch", "library_counts", "size_factor")
+        if any("model_library_counts" in row for row in analysis["samples"]):
+            sample_columns += ("model_library_counts",)
+        exports["samples.csv"] = _csv_text(analysis["samples"], sample_columns)
         if design := analysis.get("design"):
             coefficients = design["columns"]
             design_rows = ({"sample_id": row["sample_id"], **dict(zip(coefficients, row["values"], strict=True))}
@@ -425,6 +435,7 @@ def _run(store: Store, request: AnalysisRequest, path: Path, folder: Path | None
             merged, metadata, test_condition=request.test_condition, reference_condition=request.reference_condition,
             adjust_batch=request.adjust_batch, adjust_gene_length=request.adjust_gene_length,
             min_replicates=request.min_replicates, min_count=request.min_count,
+            method=request.method, round_estimated_counts=request.round_estimated_counts,
         )
         kind = "bulk_rna_de"
         data = canonical(evidence_runs.bulk_rna_manifest(analysis)).encode("utf-8")
@@ -445,6 +456,7 @@ def _run(store: Store, request: AnalysisRequest, path: Path, folder: Path | None
             ambient_marker_genes=request.ambient_marker_genes,
             detect_doublets=request.detect_doublets, expected_doublet_rate=request.expected_doublet_rate,
             doublet_seed=request.doublet_seed,
+            marker_free_ambient=request.marker_free_ambient, detect_homotypic_doublets=request.detect_homotypic_doublets,
         )
         matrix_file = scratch / "matrix.zip"
         if evidence_runs.droplet_descriptor(analysis) is not None:
@@ -572,8 +584,11 @@ def add_commands(sub: argparse._SubParsersAction) -> None:
             parser.add_argument("--min-background-umis", type=int, default=10)
             parser.add_argument("--auto-cell-calling", action="store_true")
             parser.add_argument("--auto-ambient", action="store_true")
+            parser.add_argument("--marker-free-ambient", action="store_true",
+                                help="Estimate ambient RNA from background and distinct expression groups.")
             parser.add_argument("--ambient-marker-gene", dest="ambient_marker_genes", action="append", default=[])
             parser.add_argument("--detect-doublets", action="store_true")
+            parser.add_argument("--detect-homotypic-doublets", action="store_true")
             parser.add_argument("--expected-doublet-rate", type=float)
             parser.add_argument("--doublet-seed", type=int, default=0)
         elif name == "rna-transcript-quant":
@@ -595,6 +610,9 @@ def add_commands(sub: argparse._SubParsersAction) -> None:
             parser.add_argument("--no-gene-length-adjustment", dest="adjust_gene_length", action="store_false")
             parser.add_argument("--min-replicates", type=int, default=3)
             parser.add_argument("--min-count", type=float, default=10)
+            parser.add_argument("--method", choices=("ols", "negative-binomial"), default="ols")
+            parser.add_argument("--round-estimated-counts", action="store_true",
+                                help="Explicitly round transcript-estimated counts for a negative-binomial fit.")
         elif name.startswith("fastq-") or name == "rna-seq":
             parser.add_argument("--mate", dest="mate_file")
             parser.add_argument("--phred-offset", type=int, choices=(33, 64), default=33)

@@ -11,12 +11,12 @@
   3. `qpcr-assay-to-qc`：跨外显子/TaqMan/异构体 qPCR 引物设计 + 本地 BLAST+ 特异性 + 理论 Tm → `.xlsx`/`.rdml`（含期刊单 XML `.zip`、未压缩 RDML `.xml` 与原始扩增荧光 `adp` SDM 估算 Cq）/JSON 实测板分析（支持单/多内参几何平均 `reference_assays`、孔板图与 CSV 导出、非 qPCR 模态拦截、实测熔解峰与理论 Tm 比对、标准曲线效率与冻结报告生成）。
 - **原生实验工具、质控与数据安全**：支持 120 fps Metal 缓存缩放平移与缩放不变折线标注的交互式线性/环状质粒图谱、字节级缓存加速的平滑双链 6 框拖拽框选序列视图与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3（支持环状与跨原点特征往返）/GenBank（含 mRNA 与病毒 `ss-RNA` 按 cDNA 导入并显式告警）/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE，兼容 DNA/RNA `U` 记法 sgRNA）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算（含预期条带缺失检测）、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及 **设置 (`⌘,`)** 内置环境自检（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
 - **数字 PCR 与凝胶原图**：RDML 预分类分区的泊松定量与 95% 区间，PNG、JPEG、TIFF 凝胶图的泳道及条带识别和梯度内大小估算，支持本地 CLI/MCP 和项目原件归档。
-- **FASTQ 和单细胞分析**：从普通或 gzip FASTQ 流式计算读段与碱基质量，用内置 minimap2 将短读段比对到本地 FASTA，并按 contig 或 BED 注释计数。RNA-seq 支持复用全参考索引、流式比对、归档带 CSI 的 BAM、转录本定量、多样本计数合并与 bulk 差异表达批次模型。单细胞可从双端 FASTQ 生成 UMI 矩阵，进行条码纠错、自动细胞识别、环境 RNA 比例估计和候选双细胞检测，随后进行质控、聚类和表达统计。报告、计数表和矩阵可导出并从项目归档恢复。
-- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **107 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v17）。已通过 **542 项自动化测试**、**47 项独立黑盒验收**及 **10 篇已发表论文 41 项端到端真实数据复现验证**。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md) 与 [终端工作流](docs/AGENT-WORKFLOW.md)。
+- **FASTQ 和单细胞分析**：从普通或 gzip FASTQ 流式计算读段与碱基质量，用内置 minimap2 将短读段比对到本地 FASTA，并按 contig 或 BED 注释计数。RNA-seq 支持复用全参考索引、BAM／CSI、转录本定量、多样本合并以及带批次协变量的负二项模型。单细胞可从双端 FASTQ 生成 UMI 矩阵，进行条码纠错、自动细胞识别、无需手工标记的环境 RNA 估计及双细胞候选评分，随后进行质控、聚类和表达统计。报告、计数表和矩阵可导出并从项目归档恢复。
+- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **107 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v17）。已通过 **561 项自动化测试**、**47 项独立黑盒验收**及 **10 篇已发表论文 41 项端到端真实数据复现验证**。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md) 与 [终端工作流](docs/AGENT-WORKFLOW.md)。
 
 ## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
 
-当前项目目录中的现行开发版为 **`OpenMolLab 0.13.1 Dev.app`**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。
+当前项目目录中的现行开发版为 **`OpenMolLab 0.13.1 Dev.app`**（build `21`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。
 
 本应用采用**零成本开源本地 ad-hoc 签名**（不使用付费 Apple Developer ID 签名与 Apple 公证）。在新 Mac 上通过 `.dmg` 或 `.app` 首次打开时，如遇 macOS Gatekeeper 提示“无法验证开发者”或“已损坏”，请按以下任一方式放行：
 

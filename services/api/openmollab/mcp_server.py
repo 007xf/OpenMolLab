@@ -718,7 +718,7 @@ def _register_extended_tools() -> None:
     register_tool(
         {
             "name": "analyze_bulk_rna_de",
-            "description": "Test bulk RNA-seq differential expression from merged count reports and sample metadata. Optionally model batch and export an adjusted log-expression matrix.",
+            "description": "Test bulk RNA-seq differential expression from merged counts and metadata using log-expression regression or a negative-binomial count model with optional batch covariates.",
             "inputSchema": omics_workflow.BulkRNARequest.model_json_schema(),
         },
         lambda srv, a: omics_workflow.run(srv.store, omics_workflow.BulkRNARequest.model_validate(a)),
@@ -734,7 +734,7 @@ def _register_extended_tools() -> None:
     register_tool(
         {
             "name": "count_single_cell_umis",
-            "description": "Count gene UMIs in paired barcode/UMI and cDNA FASTQ. Export 10x MEX with optional barcode correction, automatic or threshold-based cell calling, ambient RNA correction and candidate doublet scores.",
+            "description": "Count gene UMIs in paired barcode/UMI and cDNA FASTQ. Export 10x MEX with optional cell calling, marker-free or controlled ambient RNA correction, and mixed-profile or homotypic doublet candidate scores.",
             "inputSchema": omics_workflow.CellUMIRequest.model_json_schema(),
         },
         lambda srv, a: omics_workflow.run(srv.store, omics_workflow.CellUMIRequest.model_validate(a)),

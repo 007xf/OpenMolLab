@@ -71,7 +71,7 @@ enum AIPacket {
         case .singleCellExpression:
             data = projectFields(result,["analysis_version","mode","summary","method","warnings","limitations"])
         case .singleCellUMI:
-            data = projectFields(result,["analysis_version","summary","analysis_options","barcode_correction","cell_calling","ambient_correction","doublet_detection","warnings","limitations"])
+            data = projectFields(result,["analysis_version","summary","analysis_options","barcode_correction","cell_calling","ambient_correction","doublet_detection","homotypic_doublet_detection","warnings","limitations"])
         case .gel:
             data = projectFields(result,["analysis_version","status","lanes","warnings","sizing"])
         case .melt:

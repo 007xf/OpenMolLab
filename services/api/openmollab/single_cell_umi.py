@@ -27,6 +27,7 @@ from .storage import ApiError
 VERSION = "single_cell_umi_v1"
 DROPLET_VERSION = "single_cell_umi_v2"
 AUTO_DROPLET_VERSION = "single_cell_umi_v3"
+MODELED_DROPLET_VERSION = "single_cell_umi_v4"
 MAX_TRANSCRIPTOME_BYTES = 512 * 1024**2
 MAX_TRANSCRIPTS = 1_000_000
 MAX_WHITELIST_BYTES = 256 * 1024**2
@@ -48,7 +49,8 @@ def validate_droplet_options(barcode_correction: str, max_correction_phred: int,
                              min_background_barcodes: int, min_background_umis: int, *,
                              auto_cell_calling: bool, auto_ambient: bool,
                              ambient_marker_genes: tuple[str, ...], detect_doublets: bool,
-                             expected_doublet_rate: float | None, doublet_seed: int) -> Fraction | None:
+                             expected_doublet_rate: float | None, doublet_seed: int,
+                             marker_free_ambient: bool = False, detect_homotypic_doublets: bool = False) -> Fraction | None:
     if barcode_correction not in {"exact", "hamming1"} or type(max_correction_phred) is not int or not 0 <= max_correction_phred <= 60:
         raise invalid("Select exact or hamming1 barcode matching and a mismatch Phred limit from 0 to 60.")
     if barcode_correction == "exact" and max_correction_phred != 20:
@@ -57,7 +59,7 @@ def validate_droplet_options(barcode_correction: str, max_correction_phred: int,
         raise invalid("Set a positive minimum UMI count for called cells.")
     if auto_cell_calling and cell_min_umis is not None:
         raise invalid("Select automatic cell calling or an explicit cell UMI cutoff.")
-    if auto_ambient and ambient_fraction is not None:
+    if (auto_ambient or marker_free_ambient) and ambient_fraction is not None:
         raise invalid("Select automatic ambient estimation or provide a fixed fraction.")
     if (not isinstance(ambient_marker_genes, (tuple, list)) or len(ambient_marker_genes) > 256
             or any(not isinstance(gene, str) or not _IDENTIFIER.fullmatch(gene) for gene in ambient_marker_genes)
@@ -65,26 +67,30 @@ def validate_droplet_options(barcode_correction: str, max_correction_phred: int,
         raise invalid("Provide at most 256 distinct gene IDs as ambient-only negative controls.")
     if ambient_marker_genes and not auto_ambient:
         raise invalid("Select automatic ambient estimation to provide ambient-only marker genes.")
+    if ambient_marker_genes and marker_free_ambient:
+        raise invalid("Select marker-free estimation or supply ambient-only marker genes.")
     if type(doublet_seed) is not int or not 0 <= doublet_seed <= 2**32 - 1:
         raise invalid("Use a doublet seed from 0 through 4294967295.")
     if expected_doublet_rate is not None and (type(expected_doublet_rate) not in (int, float)
                                              or not 0 < expected_doublet_rate < .5):
         raise invalid("Provide an expected doublet rate greater than zero and below 0.5.")
-    if not detect_doublets and (expected_doublet_rate is not None or doublet_seed):
-        raise invalid("Enable doublet detection to set its seed or expected rate.")
-    if ambient_fraction is None and not auto_ambient:
+    if expected_doublet_rate is not None and not detect_doublets:
+        raise invalid("Enable mixed-profile doublet detection to set its expected rate.")
+    if doublet_seed and not (detect_doublets or detect_homotypic_doublets):
+        raise invalid("Enable doublet detection to set its seed.")
+    if ambient_fraction is None and not (auto_ambient or marker_free_ambient):
         if background_max_umis is not None or min_background_barcodes != 3 or min_background_umis != 10:
             raise invalid("Set an ambient fraction to configure background droplets.")
         return None
     if ambient_fraction is not None and (type(ambient_fraction) not in (float, int) or not 0 < ambient_fraction <= .5):
         raise invalid("Set an ambient fraction greater than zero and at most 0.5.")
-    if cell_min_umis is None and not auto_cell_calling and not auto_ambient:
+    if cell_min_umis is None and not (auto_cell_calling or auto_ambient or marker_free_ambient):
         raise invalid("Ambient correction requires a positive background UMI maximum below the cell-calling minimum.")
     if background_max_umis is not None and (type(background_max_umis) is not int
             or not 0 < background_max_umis <= 2**31 - 1
             or (cell_min_umis is not None and background_max_umis >= cell_min_umis)):
         raise invalid("Set a positive background UMI maximum below the cell-calling minimum.")
-    if background_max_umis is None and not auto_ambient and not auto_cell_calling:
+    if background_max_umis is None and not (auto_ambient or marker_free_ambient or auto_cell_calling):
         raise invalid("Ambient correction requires a positive background UMI maximum below the cell-calling minimum.")
     if any(type(value) is not int or not 0 < value <= 2**31 - 1 for value in (min_background_barcodes, min_background_umis)):
         raise invalid("Set positive minimum background barcode and UMI counts.")
@@ -338,6 +344,7 @@ def analyze(
     min_background_umis: int = 10, auto_cell_calling: bool = False, auto_ambient: bool = False,
     ambient_marker_genes: tuple[str, ...] = (), detect_doublets: bool = False,
     expected_doublet_rate: float | None = None, doublet_seed: int = 0,
+    marker_free_ambient: bool = False, detect_homotypic_doublets: bool = False,
 ) -> dict:
     """Process paired barcode/UMI and cDNA FASTQ and publish a deterministic sparse MEX."""
     if (type(barcode_length) is not int or type(umi_length) is not int or not 4 <= barcode_length <= 32
@@ -345,17 +352,21 @@ def analyze(
             or type(min_tag_phred) is not int or not 0 <= min_tag_phred <= 60 or phred_offset not in (33, 64)
             or strand not in {"unstranded", "forward", "reverse"}):
         raise invalid("Select barcode and UMI lengths between 4 and 32, valid Phred/MAPQ thresholds and a strand rule.")
-    if any(type(value) is not bool for value in (auto_cell_calling, auto_ambient, detect_doublets)):
+    if any(type(value) is not bool for value in (
+        auto_cell_calling, auto_ambient, detect_doublets, marker_free_ambient, detect_homotypic_doublets,
+    )):
         raise invalid("Set automatic cell calling, ambient estimation and doublet detection with boolean switches.")
     fraction = validate_droplet_options(
         barcode_correction, max_correction_phred, cell_min_umis, ambient_fraction, background_max_umis,
         min_background_barcodes, min_background_umis, auto_cell_calling=auto_cell_calling, auto_ambient=auto_ambient,
         ambient_marker_genes=ambient_marker_genes, detect_doublets=detect_doublets,
         expected_doublet_rate=expected_doublet_rate, doublet_seed=doublet_seed,
+        marker_free_ambient=marker_free_ambient, detect_homotypic_doublets=detect_homotypic_doublets,
     )
-    auto_cell_calling = auto_cell_calling or (cell_min_umis is None and (auto_ambient or detect_doublets))
+    modeled = marker_free_ambient or detect_homotypic_doublets
+    auto_cell_calling = auto_cell_calling or (cell_min_umis is None and (auto_ambient or detect_doublets or modeled))
     extended = barcode_correction == "hamming1" or cell_min_umis is not None or auto_cell_calling
-    advanced = auto_cell_calling or auto_ambient or detect_doublets
+    advanced = auto_cell_calling or auto_ambient or detect_doublets or modeled
     marker_ids = tuple(sorted(ambient_marker_genes))
     if output.is_symlink() or not output.is_dir() or any(output.iterdir()):
         raise invalid("Use an existing empty output directory for UMI counting.")
@@ -409,6 +420,7 @@ def analyze(
                     min_background_umis=min_background_umis,
                     auto_cell_calling=auto_cell_calling, auto_ambient=auto_ambient, ambient_marker_genes=marker_ids,
                     detect_doublets=detect_doublets, expected_doublet_rate=expected_doublet_rate, doublet_seed=doublet_seed,
+                    marker_free_ambient=marker_free_ambient, detect_homotypic_doublets=detect_homotypic_doublets,
                 )
                 derived_outputs[DROPLET_BUNDLE] = fingerprint(staging / DROPLET_BUNDLE)
             written = []
@@ -435,7 +447,8 @@ def analyze(
     elif not qc_eligible:
         warnings.append("MEX_EXCEEDS_BUILT_IN_QC_IMPORT_LIMIT")
     result: dict = {
-        "analysis_version": AUTO_DROPLET_VERSION if advanced else DROPLET_VERSION if extended else VERSION,
+        "analysis_version": (MODELED_DROPLET_VERSION if modeled else AUTO_DROPLET_VERSION if advanced
+                             else DROPLET_VERSION if extended else VERSION),
         "status": "umi_count_complete" if distinct else "partial_analysis",
         "engine": {"name": "minimap2", "version": mappy.__version__, "preset": "sr"},
         "analysis_options": {"barcode_length": barcode_length, "umi_length": umi_length, "phred_offset": phred_offset,
@@ -487,7 +500,16 @@ def analyze(
                                               min_background_barcodes=min_background_barcodes,
                                               min_background_umis=min_background_umis)
             result["limitations"].append("Ambient correction pools counts from low-UMI background candidates and uses the supplied fraction. Check assumptions about background composition and the fraction for each library.")
-        if auto_ambient:
+        if marker_free_ambient:
+            result["analysis_options"].update(
+                marker_free_ambient=True, background_max_umis=background_max_umis,
+                min_background_barcodes=min_background_barcodes, min_background_umis=min_background_umis,
+            )
+            result["limitations"].append(
+                "Marker-free ambient estimation needs distinct expression groups, a representative low-depth background "
+                "and consistent held-out estimates. Similar cell states may provide no usable signal."
+            )
+        elif auto_ambient:
             result["analysis_options"].update(
                 auto_ambient=True, ambient_marker_genes=list(marker_ids), background_max_umis=background_max_umis,
                 min_background_barcodes=min_background_barcodes, min_background_umis=min_background_umis,
@@ -503,8 +525,14 @@ def analyze(
             result["limitations"].append(
                 "Doublet scores use the uncorrected called counts and may miss cells with similar expression programs."
             )
+        if detect_homotypic_doublets:
+            result["analysis_options"].update(detect_homotypic_doublets=True, doublet_seed=doublet_seed)
+            result["limitations"].append(
+                "Homotypic candidates depend on state-local RNA depth and feature complexity. High-RNA singlets can "
+                "overlap candidates and indistinguishable mixtures may be missed."
+            )
         result["warnings"].extend(droplet_warnings)
         if any(droplet_report.get(stage, {}).get("status", "complete") not in {"complete", "scores_only"}
-               for stage in ("cell_calling", "ambient_correction", "doublet_detection")):
+               for stage in ("cell_calling", "ambient_correction", "doublet_detection", "homotypic_doublet_detection")):
             result["status"] = "partial_analysis"
     return result
