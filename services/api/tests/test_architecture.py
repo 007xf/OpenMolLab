@@ -931,3 +931,27 @@ def test_ci_enforces_ruff_and_contract_guardrails_without_suppressions():
     assert f'"CFBundleShortVersionString":"{__version__}"' in build_sh, (
         "apps/macos/build.sh CFBundleShortVersionString drifted from openmollab.__version__"
     )
+
+
+@pytest.mark.contract
+def test_evidence_registry_ssot_and_facade_fanout_limits():
+    """Lock declarative evidence modality registry SSOT and low fan-out facades after modular decoupling."""
+    from typing import get_args
+
+    from openmollab import evidence_registry
+
+    kind_values = set(get_args(evidence_registry.Kind))
+    assert set(evidence_registry.EVIDENCE_MODALITIES.keys()) == kind_values
+
+    _, graph = _internal_import_graph()
+    assert len(graph["pipelines"]) <= 6, f"pipelines.py facade fan-out regressed: {sorted(graph['pipelines'])}"
+    assert len(graph["experiment_plans"]) <= 8, f"experiment_plans.py facade fan-out regressed: {sorted(graph['experiment_plans'])}"
+    assert len(graph["design_cli"]) <= 7, f"design_cli.py facade fan-out regressed: {sorted(graph['design_cli'])}"
+    assert len(graph["mcp_server"]) <= 14, f"mcp_server.py transport fan-out regressed: {sorted(graph['mcp_server'])}"
+
+    mcp_mods = {"mcp_registry", "mcp_core_tools", "mcp_omics_tools", "mcp_design_tools", "mcp_workspace_tools", "mcp_server"}
+    cli_mods = {"design_cli_common", "design_cli_workspace", "design_cli_molecular", "design_cli_evidence", "design_cli"}
+    for mod in mcp_mods:
+        assert not (graph[mod] & cli_mods), f"{mod} must stay isolated from design_cli modules: {graph[mod] & cli_mods}"
+    for mod in cli_mods:
+        assert not (graph[mod] & mcp_mods), f"{mod} must stay isolated from mcp modules: {graph[mod] & mcp_mods}"
