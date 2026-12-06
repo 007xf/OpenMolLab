@@ -332,15 +332,27 @@ enum Measurement: String, CaseIterable, Identifiable {
                     Text(c.t("归档历史", "Archive History")).font(.headline)
                     if m.evidence.isEmpty { Text(c.t("当前项目没有归档", "No archives in this project")).foregroundStyle(.secondary) }
                     ScrollView {
-                        ForEach(m.evidence,id:\.idKey) { row in
-                            Button {
-                                c.work(c.t("打开测量归档", "Open archive")) { try await c.openEvidence(row) }
-                            } label: {
-                                VStack(alignment:.leading) {
-                                    Text(str(row,"label")).lineLimit(2)
-                                    Text(str(row,"kind") + " · " + str(row,"created_at")).font(.callout).foregroundStyle(.secondary)
-                                }.frame(maxWidth:.infinity,alignment:.leading)
-                            }.buttonStyle(.borderless)
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            ForEach(m.evidence, id: \.idKey) { row in
+                                let active = str(m.activeEvidence, "id") == str(row, "id") && !str(row, "id").isEmpty
+                                Button {
+                                    c.work(c.t("打开测量归档", "Open archive")) { try await c.openEvidence(row) }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(str(row, "label"))
+                                            .font(.callout.weight(active ? .semibold : .regular))
+                                            .lineLimit(2)
+                                        Text(str(row, "kind") + " · " + str(row, "created_at"))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 6)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(active ? DesignTokens.brandTealSelection : DesignTokens.cardBackground, in: RoundedRectangle(cornerRadius: 6))
+                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(active ? DesignTokens.brandTealBorder : DesignTokens.borderHairline, lineWidth: 0.7))
+                                }.buttonStyle(.plain)
+                            }
                         }
                     }
                     HStack {
@@ -411,7 +423,10 @@ enum Measurement: String, CaseIterable, Identifiable {
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(8)
                 }.frame(minWidth: 400, idealWidth: 620, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).layoutPriority(1).clipped()
             }
-        }.padding(14).frame(minWidth: 760, idealWidth: 900, minHeight: 560, idealHeight: 620, alignment: .topLeading).clipped()
+        }.padding(14).frame(minWidth: 760, idealWidth: 900, minHeight: 560, idealHeight: 620, alignment: .topLeading)
+            .background(DesignTokens.windowBackground)
+            .tint(DesignTokens.brandTeal)
+            .clipped()
             .sheet(isPresented:$m.showAI) { AIExportView(c:c, m:m) }
             .sheet(isPresented:$m.showSangerAssembly) { SangerAssemblyView(c:c, nav:nav, d:d, m:m, s:c.sangerAssemblyState) }
             .sheet(isPresented:$m.showCrisprEdit) { CrisprEditView(c:c, m:m, s:c.crisprEditState) }
@@ -420,10 +435,14 @@ enum Measurement: String, CaseIterable, Identifiable {
     }
 
     func omicsSummary(_ values: Object, fields: [(String, String)]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            ForEach(fields.indices, id: \.self) { i in
-                let (key, label) = fields[i]
-                Text("\(label) · \(num(values, key))")
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(fields.indices, id: \.self) { i in
+                        let (key, label) = fields[i]
+                        StudioKpiCard(title: label, value: SequenceFormatting.formattedLength(num(values, key)), tint: DesignTokens.brandTeal)
+                    }
+                }
             }
             measurementWarnings(m.measurementResult)
         }.textSelection(.enabled)
@@ -431,30 +450,48 @@ enum Measurement: String, CaseIterable, Identifiable {
 
     var singleCellDropletSummary: some View {
         let result = m.measurementResult
-        return VStack(alignment: .leading, spacing: 7) {
-            omicsSummary(result["summary"] as? Object ?? [:],
-                         fields: [("barcode_count", c.t("条码数", "Barcodes")), ("distinct_umis", c.t("分子数", "UMIs"))])
-            if let calls = result["cell_calling"] as? Object {
-                Text(c.t("识别细胞", "Called cells") + " · " + String(num(calls, "called_barcodes")))
+        let summary = result["summary"] as? Object ?? [:]
+        return VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    StudioKpiCard(title: c.t("条码数", "Barcodes"), value: SequenceFormatting.formattedLength(num(summary, "barcode_count")), tint: DesignTokens.brandTeal)
+                    StudioKpiCard(title: c.t("分子数", "UMIs"), value: SequenceFormatting.formattedLength(num(summary, "distinct_umis")), tint: DesignTokens.statusInfo)
+                    if let calls = result["cell_calling"] as? Object {
+                        StudioKpiCard(title: c.t("识别细胞", "Called cells"), value: SequenceFormatting.formattedLength(num(calls, "called_barcodes")), tint: DesignTokens.statusPass)
+                    }
+                    if let ambient = result["ambient_correction"] as? Object, let fraction = ambient["fraction"] as? Double {
+                        StudioKpiCard(title: c.t("环境 RNA 比例", "Ambient RNA fraction"), value: String(format: "%.1f%%", 100 * fraction), tint: fraction > 0.25 ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                    }
+                    if let candidates = result["homotypic_doublet_detection"] as? Object, candidates["candidate_doublets"] != nil {
+                        StudioKpiCard(title: c.t("同型双细胞候选", "Homotypic doublet candidates"), value: String(num(candidates, "candidate_doublets")), tint: DesignTokens.statusWarn)
+                    }
+                }
             }
-            if let ambient = result["ambient_correction"] as? Object, let fraction = ambient["fraction"] as? Double {
-                Text(c.t("环境 RNA 比例", "Ambient RNA fraction") + " · " + String(format: "%.1f%%", 100 * fraction))
-            }
-            if let candidates = result["homotypic_doublet_detection"] as? Object, candidates["candidate_doublets"] != nil {
-                Text(c.t("同型双细胞候选", "Homotypic doublet candidates") + " · " + String(num(candidates, "candidate_doublets")))
-            }
+            measurementWarnings(result)
         }.textSelection(.enabled)
     }
 
     var partitionSummary: some View {
         let result = m.measurementResult
         let wells = result["wells"] as? [Object] ?? []
-        return VStack(alignment: .leading, spacing: 7) {
+        return VStack(alignment: .leading, spacing: 8) {
             Text(str(result, "experiment") + " · " + str(result, "run") + " · " + str(result, "assay"))
-            ForEach(wells.indices, id: \.self) { index in
-                let row = wells[index]
-                let concentration = decimal(row["copies_per_ul_reaction"], c.lang)
-                Text(str(row, "sample_id") + " · #" + str(row, "reaction_id") + " · " + concentration + " copies/µL")
+                .font(.callout.bold())
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(wells.indices, id: \.self) { index in
+                    let row = wells[index]
+                    let concentration = decimal(row["copies_per_ul_reaction"], c.lang)
+                    HStack {
+                        Text(str(row, "sample_id") + " · #" + str(row, "reaction_id")).font(.callout.weight(.medium))
+                        Spacer()
+                        Text(concentration + " copies/µL")
+                            .font(.system(.callout, design: .monospaced).bold())
+                            .foregroundStyle(DesignTokens.brandTeal)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .surfaceCard(cornerRadius: 6)
+                }
             }
             measurementWarnings(result)
         }.textSelection(.enabled)
@@ -463,11 +500,21 @@ enum Measurement: String, CaseIterable, Identifiable {
     var gelArchiveSummary: some View {
         let result = m.measurementResult
         let lanes = result["lanes"] as? [Object] ?? []
-        return VStack(alignment: .leading, spacing: 7) {
-            Text(c.t("识别到 \(lanes.count) 条泳道", "\(lanes.count) lanes recognized"))
-            ForEach(lanes.indices, id: \.self) { index in
-                let bands = lanes[index]["bands"] as? [Object] ?? []
-                Text(str(lanes[index], "label") + " · " + c.t("\(bands.count) 条条带", "\(bands.count) bands"))
+        return VStack(alignment: .leading, spacing: 8) {
+            StudioKpiCard(title: c.t("识别泳道", "Lanes Recognized"), value: "\(lanes.count)", tint: DesignTokens.brandTeal)
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(lanes.indices, id: \.self) { index in
+                    let bands = lanes[index]["bands"] as? [Object] ?? []
+                    HStack {
+                        Text(str(lanes[index], "label")).font(.callout.weight(.medium))
+                        Spacer()
+                        Text(c.t("\(bands.count) 条条带", "\(bands.count) bands"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .surfaceCard(cornerRadius: 6)
+                }
             }
             measurementWarnings(result)
         }.textSelection(.enabled)
@@ -476,7 +523,13 @@ enum Measurement: String, CaseIterable, Identifiable {
     func measurementWarnings(_ result: Object) -> some View {
         let warnings = result["warnings"] as? [String] ?? []
         return ForEach(warnings.indices, id: \.self) { index in
-            Text(warnings[index]).font(.callout).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(DesignTokens.statusWarn).font(.caption)
+                Text(warnings[index]).font(.callout).foregroundStyle(.secondary)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DesignTokens.statusWarn.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
         }
     }
 
@@ -485,16 +538,30 @@ enum Measurement: String, CaseIterable, Identifiable {
         let fit = result["fit"] as? Object ?? [:]
         let samples = result["samples"] as? [Object] ?? []
         let unit = str(result, "concentration_unit")
-        return VStack(alignment: .leading, spacing: 7) {
-            Text("4PL · R² \(decimal(fit["r_squared"], c.lang))")
-                .font(.callout)
-            ForEach(samples.indices, id: \.self) { index in
-                let sample = samples[index]
-                let concentration = sample["concentration"] as? Double
-                let value = concentration.map { decimal($0, c.lang) + " " + unit }
-                    ?? c.t("超出标定范围", "Outside calibration range")
-                Text("\(str(sample, "sample")) · \(value)")
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                StudioKpiCard(title: "4PL R²", value: decimal(fit["r_squared"], c.lang), tint: DesignTokens.brandTeal)
+                StudioKpiCard(title: c.t("样本数", "Samples"), value: "\(samples.count)", tint: DesignTokens.statusInfo)
+                Spacer()
             }
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(samples.indices, id: \.self) { index in
+                    let sample = samples[index]
+                    let concentration = sample["concentration"] as? Double
+                    let value = concentration.map { decimal($0, c.lang) + " " + unit }
+                        ?? c.t("超出标定范围", "Outside calibration range")
+                    HStack {
+                        Text(str(sample, "sample")).font(.callout.weight(.medium))
+                        Spacer()
+                        Text(value)
+                            .font(.system(.callout, design: .monospaced))
+                            .foregroundStyle(concentration != nil ? DesignTokens.brandTeal : DesignTokens.statusWarn)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .surfaceCard(cornerRadius: 6)
+                }
+            }
+            measurementWarnings(result)
         }.textSelection(.enabled)
     }
 

@@ -41,15 +41,15 @@ extension Dictionary where Key == String, Value == Any {
                         selection = item
                     } label: {
                         Text(title(item))
-                            .font(.system(size: 13, weight: active ? .semibold : .medium))
+                            .font(.system(size: 12.5, weight: active ? .semibold : .medium))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, 9)
+                            .padding(.horizontal, 10)
                             .padding(.vertical, 5.5)
-                            .foregroundStyle(active ? Color.white : Color.primary)
+                            .foregroundStyle(active ? Color.white : Color.primary.opacity(0.86))
                             .background(
-                                active ? Color.accentColor : Color.secondary.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 6)
+                                active ? DesignTokens.brandTeal : Color.clear,
+                                in: RoundedRectangle(cornerRadius: DesignTokens.Radius.sm)
                             )
                     }
                     .buttonStyle(.plain)
@@ -58,7 +58,8 @@ extension Dictionary where Key == String, Value == Any {
             .padding(3)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.cardSubtleBackground, in: RoundedRectangle(cornerRadius: DesignTokens.Radius.md))
+        .overlay(RoundedRectangle(cornerRadius: DesignTokens.Radius.md).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
     }
 }
 
@@ -81,19 +82,20 @@ extension Dictionary where Key == String, Value == Any {
                             .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .foregroundStyle(active ? Color.white : Color.primary)
+                            .foregroundStyle(active ? Color.white : Color.primary.opacity(0.86))
                             .background(
-                                active ? Color.accentColor : Color.secondary.opacity(0.12),
+                                active ? DesignTokens.brandTeal : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 5)
                             )
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(2)
+            .padding(3)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
+        .background(DesignTokens.cardSubtleBackground, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
     }
 }
 
@@ -159,7 +161,7 @@ extension Dictionary where Key == String, Value == Any {
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .frame(minWidth: 128, minHeight: 72, maxHeight: 76, alignment: .center)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .surfaceCard(cornerRadius: DesignTokens.Radius.md)
         .help(helpText.isEmpty ? (subtitle.isEmpty ? "\(title): \(value)" : "\(title): \(value) · \(subtitle)") : helpText)
     }
 }
@@ -304,7 +306,7 @@ extension View {
         if !c.lastError.isEmpty {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(DesignTokens.statusError)
                     .padding(.top, 1)
                 Text(c.lastError)
                     .font(.callout)
@@ -319,8 +321,8 @@ extension View {
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.red.opacity(0.35), lineWidth: 1))
+            .background(DesignTokens.statusError.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(DesignTokens.statusError.opacity(0.35), lineWidth: 1))
         }
     }
 }

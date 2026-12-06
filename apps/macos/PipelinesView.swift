@@ -64,6 +64,8 @@ import SwiftUI
     @Published var q2qRdmlSelectionJSON = ""
     @Published var q2qMeltCurvesJSON = ""
     @Published var q2qArchiveAndReport = true
+    @Published var q2qRequireQuantification = false
+    @Published var q2qSortMeltByTemp = false
 
     func reset() {
         errorText = ""
@@ -264,6 +266,8 @@ import SwiftUI
             "product_max": Int(st.q2qProductMax) ?? 180,
             "archive_evidence": st.q2qArchiveAndReport,
             "generate_frozen_report": st.q2qArchiveAndReport,
+            "require_quantification": st.q2qRequireQuantification,
+            "sort_melt_by_temperature": st.q2qSortMeltByTemp,
         ]
         if !pid.isEmpty && st.q2qSavePair {
             body["save_to_project_id"] = pid
@@ -374,10 +378,11 @@ import SwiftUI
                     Divider()
 
                     VStack(alignment: .leading, spacing: 6) {
+                        InlineErrorBanner(c: c)
                         if !st.errorText.isEmpty {
                             Text(st.errorText)
                                 .font(.callout)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(DesignTokens.statusError)
                                 .textSelection(.enabled)
                         }
                         Button {
@@ -396,14 +401,13 @@ import SwiftUI
                                     .fontWeight(.semibold)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 2)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(DeepTealProminentButtonStyle(fullWidth: true, verticalPadding: 8))
                         .disabled(st.running || !c.ready)
                     }
                     .padding(10)
-                    .background(.regularMaterial.opacity(0.35))
+                    .background(DesignTokens.chromeBackground.opacity(0.65))
                 }
                 .frame(minWidth: 360, idealWidth: 410, maxWidth: 470, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
@@ -435,6 +439,8 @@ import SwiftUI
         }
         .padding(14)
         .frame(minWidth: 880, idealWidth: 1020, minHeight: 620, idealHeight: 720, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 
@@ -444,7 +450,7 @@ import SwiftUI
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+        .surfaceCard(cornerRadius: DesignTokens.Radius.md, subtle: true)
     }
 
     private func fieldGroup<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -846,6 +852,10 @@ import SwiftUI
                         }
                         Spacer()
                     }
+                    Toggle(c.t("严格定量门禁（缺少参考/校准组时报错）", "Require strict quantification (fail if reference/calibrator missing)"), isOn: $st.q2qRequireQuantification)
+                        .font(.callout)
+                    Toggle(c.t("熔解曲线按温度自动排序", "Sort melt curve points by temperature"), isOn: $st.q2qSortMeltByTemp)
+                        .font(.callout)
                     Toggle(c.t("归档实测数据并生成冻结报告", "Archive measured run & create frozen report"), isOn: $st.q2qArchiveAndReport)
                         .font(.callout)
                         .disabled(nav.pid.isEmpty)

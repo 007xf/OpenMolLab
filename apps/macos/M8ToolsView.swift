@@ -1237,6 +1237,8 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
             }.frame(height: 260).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         }
         .padding(16).frame(width: 680, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .onAppear {
             c.work(c.t("读取热备列表", "List hot backups")) { try await refreshBackups() }
         }

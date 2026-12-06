@@ -547,7 +547,7 @@ private enum FastSeqCodec {
             }
             if fullySelected {
                 var chunk = AttributedString(String(decoding: strandBytes, as: UTF8.self))
-                chunk.backgroundColor = .yellow.opacity(0.35)
+                chunk.backgroundColor = DesignTokens.brandTealSelectionStrong
                 out.append(chunk)
                 return out
             }
@@ -566,8 +566,8 @@ private enum FastSeqCodec {
         func flush(_ endOffset: Int) {
             guard endOffset > runStart else { return }
             var chunk = AttributedString(String(decoding: strandBytes[runStart..<endOffset], as: UTF8.self))
-            if runState == 2 { chunk.backgroundColor = .pink.opacity(0.38) }
-            else if runState == 1 { chunk.backgroundColor = .yellow.opacity(0.35) }
+            if runState == 2 { chunk.backgroundColor = DesignTokens.featureTerminator.opacity(0.34) }
+            else if runState == 1 { chunk.backgroundColor = DesignTokens.brandTealSelectionStrong }
             out.append(chunk)
         }
         for offset in 0..<count {
@@ -749,7 +749,7 @@ private struct DoubleStrandRowView: View, Equatable {
                              "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
                         .font(.system(.callout, design: .monospaced).bold())
                         .monospacedDigit()
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(DesignTokens.brandTeal)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
@@ -758,7 +758,7 @@ private struct DoubleStrandRowView: View, Equatable {
                         c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
                                        "Set primer design target to [\(selStart), \(selEnd))")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 4))
                     .fixedSize(horizontal: true, vertical: false)
                     Button(c.t("复制序列", "Copy DNA")) {
                         let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
@@ -774,7 +774,8 @@ private struct DoubleStrandRowView: View, Equatable {
                     .fixedSize(horizontal: true, vertical: false)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
+                .background(DesignTokens.brandTealSelection, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.brandTealBorder, lineWidth: 0.75))
             }
 
             ScrollView([.vertical, .horizontal]) {
@@ -856,8 +857,8 @@ private struct DoubleStrandRowView: View, Equatable {
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08), lineWidth: 0.8))
+            .background(DesignTokens.canvasBackground, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
         }
         .onChange(of: nav.sid) { _, _ in v.pageStart = 0 }
     }

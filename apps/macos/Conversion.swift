@@ -376,6 +376,8 @@ import UniformTypeIdentifiers
         }
         .padding(14)
         .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 580, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 
@@ -460,5 +462,7 @@ import UniformTypeIdentifiers
         }
         .padding(16)
         .frame(width: 540, height: 340, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
     }
 }

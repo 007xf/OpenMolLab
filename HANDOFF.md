@@ -3,6 +3,20 @@
 **接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `21`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
 
 
+## 2026-12-06 前后端高内聚低耦合模块化架构重构与全局视觉统一
+
+- 根目录 `OpenMolLab 0.13.1 Dev.app`（build 21）已原子重建并替换，ad-hoc 签名 `CDHash=a4073c4f64b19ee9edc9716a8819e44e71839a59`，`codesign --verify --deep --strict` 通过。默认 CLI（`tools/openmollab-local`）与 stdio MCP（`tools/openmollab-mcp`，实测 107 工具）均使用包内 Python 3.13 运行时，schema v17，未触碰用户工作区 `~/.local/share/openmollab-dev-0.13`。
+- **后端高内聚低耦合拆解（107 个 Python 模块，0 循环依赖，0 跨模块私有访问）**：
+  - 新建声明式元数据注册表 `evidence_registry.py`（17 类 `Kind` 唯一真源），`evidence_runs.py` 收敛为持久化与路由层；
+  - `pipelines.py`（扇出 24 → 5）拆分为 `pipeline_gene_to_plasmid.py`、`pipeline_mutagenesis.py`、`pipeline_qpcr.py`；
+  - `experiment_plans.py`（扇出 27 → 6）抽出 41 动作声明式组合引擎 `experiment_plan_composer.py`；
+  - `mcp_server.py`（扇出 49 → 11，纯 JSON-RPC 2.0 传输层）拆分为 `mcp_registry.py`、`mcp_core_tools.py`、`mcp_omics_tools.py`、`mcp_design_tools.py`、`mcp_workspace_tools.py`；
+  - `design_cli.py`（扇出 39 → 6）拆分为 `design_cli_common.py`、`design_cli_workspace.py`、`design_cli_molecular.py`、`design_cli_evidence.py`。
+- **macOS 前端模块化拆解与全局视觉统一（33 个 Swift 文件，0 警告，96/96 端点零缺失）**：
+  - 新增 `DesignTokens.swift`（浅色/深色双模式一等公民表面、Deep Teal 品牌强调色与语义状态色分离、隔离科学画布色板、8 类质粒元件图例与通用组件）、`AppRouter.swift`（将主窗口 23 处零散 `.sheet(isPresented:)` 收敛为单一类型安全 `.sheet(item:)` 路由）、`APIServices.swift`（强类型 DTO 与 SnapGene `.dna` 导出服务）、`SmokeTestRunner.swift` 与 `DesignStudioDemo.swift`；
+  - 一步到位落地概念图 ①–⑩ 全局视觉升级（动态标题栏、无边框图标短标签工具栏、`⌘K` 检索胶囊、极简 Source List 侧栏、可拖动 `VSplitView` 分屏、环状质粒双语图例与右下角悬浮缩放胶囊、低饱和 Deep Teal 双链高亮、5 组收束底栏含 SnapGene `.dna` 导出、渐进披露右侧 Inspector 与状态指示灯），并顺手接入 build 20/21 的 MSA `DNA/蛋白` 切换、qPCR 阶段 B 严格定量/熔解排序开关与组学 KPI 摘要卡。
+- **全链路自动化验证**：`ruff check` 0 错误、`mypy openmollab`（107 模块）0 错误、源码归档校验 270 文件通过、`swiftc -swift-version 5 -typecheck -warnings-as-errors` 0 警告 0 错误、`verify_frontend_parity.py` PASS、**563 项 `pytest`** 全通过（含新增前后端模块化守卫测试）、隔离 `/tmp` 中英双语原生 `--smoke --lang zh/en` 全通过、以及 `kill -9` 侧车看门狗自动退出实测通过。
+
 ## 2026-12-04 负二项差异表达、无标记环境 RNA 与同型双细胞
 
 - 根目录 OpenMolLab 0.13.1 Dev.app build 21，签名 `92b74a176337fb92c4264423ce4ac15f67510fee`。默认 CLI 和 stdio MCP 使用包内 Python 3.13.5，MCP 107 项，schema v17。备份核对后同卷替换，实包复验通过后清理旧包和备份。

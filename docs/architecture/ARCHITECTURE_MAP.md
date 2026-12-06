@@ -126,3 +126,24 @@ Every architectural target in Sections 1–4 has been converged safely across si
 | Architecture contract tests (`test_architecture.py`) | 0 | **14 `@pytest.mark.contract` tests** (run automatically on every push/PR) |
 | OpenAPI 3.1 contract (`services/api/openapi.json`) | 87 paths | **87 paths (exact byte-for-byte match)** |
 
+---
+
+## 6. Full-Stack High-Cohesion Low-Coupling Modular Architecture (`0.13.1`, 2026-12-06)
+
+Following build 21 feature expansion (155 OpenAPI 3.1 paths, 107 MCP tools, schema `v17`, 16 measurement/omics modalities), both Python backend and macOS SwiftUI frontend underwent a comprehensive decoupling and visual unification pass locked by new machine-enforced architecture gates in `test_architecture.py`:
+
+### 6.1 Backend Modular Decoupling (107 Python Modules, 0 Cycles, 0 Private Leaks)
+- **Declarative Evidence Modality SSOT (`evidence_registry.py`)**: Centralizes all 17 `Kind` definitions, provenance models, size/media-type registries, and archive/manifest validators as frozen `EvidenceModalitySpec` metadata; `evidence_runs.py` stays focused strictly on persistence, content-addressed blob storage, and HTTP routes.
+- **Pipelines Facade (`pipelines.py` fan-out 24 → 5)**: Split into `pipeline_gene_to_plasmid.py`, `pipeline_mutagenesis.py`, and `pipeline_qpcr.py` (shared helpers in `pipeline_common.py`).
+- **Experiment Plans Facade (`experiment_plans.py` fan-out 27 → 6)**: Extracted 41-action `$ref` declarative recipe engine & preflight checks into `experiment_plan_composer.py` alongside `experiment_plan_exports.py`.
+- **MCP Pure JSON-RPC 2.0 Transport (`mcp_server.py` fan-out 49 → 11)**: Split 107 tools cleanly into `mcp_registry.py`, `mcp_core_tools.py`, `mcp_omics_tools.py`, `mcp_design_tools.py`, and `mcp_workspace_tools.py`, keeping `design_studio` imported strictly by `app` and `mcp_server`.
+- **Design CLI Thin Router (`design_cli.py` fan-out 39 → 6)**: Split into `design_cli_common.py`, `design_cli_workspace.py`, `design_cli_molecular.py`, and `design_cli_evidence.py`, with strict zero cross-import isolation between CLI and MCP modules.
+
+### 6.2 macOS SwiftUI Modular Architecture & Global Visual Unification (33 Swift Files, 0 Warnings)
+- **`DesignTokens.swift`**: First-class Light & Dark dynamic surfaces, Deep Teal brand accent (`#0F766E` / `#14B8A6`) cleanly separated from semantic status hues (Emerald / Amber / Coral / Indigo), isolated scientific canvas palettes (UV gel vs Coomassie SDS-PAGE), unified 8-category plasmid feature color palette + legend, and reusable `DeepTealProminentButtonStyle` / `ToolbarGhostButtonStyle` / `WorkspaceStatusDot` / `DesignSectionHeader` / `SheetHeaderBar` / `surfaceCard`.
+- **`AppRouter.swift`**: Single type-safe `WorkspaceSheet` enum + `WorkspaceSheetRouterView` consolidating 23 scattered `.sheet(isPresented:)` mounts in `WorkspaceView.swift` into ONE `.sheet(item: c.workspaceSheetBinding)` mount (while keeping nested sheets in `MeasurementsView` isolated).
+- **`APIServices.swift`**: Strongly typed `Codable` domain DTOs (`ProjectSummaryDTO`, `SequenceSummaryDTO`, `JobStatusDTO`, `EnvironmentRuntimeDTO`), `SequenceExportFormat` (including SnapGene `.dna`), and `SequenceFormatting` helpers.
+- **`SmokeTestRunner.swift` & `DesignStudioDemo.swift`**: Extracted all native `--smoke` test suites out of `main.swift` / `ProjectExchange.swift` / `Advanced.swift`, and extracted the 10-tab live demo populator out of `DesignStudioTabs.swift`.
+- **Global Concept Mockup ①–⑩ Shell & Build-21 Hooks**: Unified dynamic titlebar, borderless icon+label toolbar, `⌘K` search pill, minimalist Source List sidebar (`+` modal & `+ 导入 ▾` menu), resizable `VSplitView` (`分屏 | 图谱 | 双链 | 文本`), bilingual circular plasmid legend + bottom-right translucent zoom/pan/select/expand capsule, low-saturation Deep Teal dsDNA highlight, 5-group collapsed bottom action bar (with SnapGene `.dna` export), progressive-disclosure right Inspector, MSA `DNA / Protein` selector, qPCR Stage B `require_quantification` & `sort_melt_by_temperature` toggles, and `StudioKpiCard`-styled measurement/omics archive views.
+- **Machine-Enforced Guardrails**: `test_evidence_registry_ssot_and_facade_fanout_limits` + `test_macos_modular_architecture_and_design_system_guardrails` locked in `services/api/tests/test_architecture.py` (563/563 tests, 270 source archive files).
+

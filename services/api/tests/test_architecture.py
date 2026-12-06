@@ -955,3 +955,27 @@ def test_evidence_registry_ssot_and_facade_fanout_limits():
         assert not (graph[mod] & cli_mods), f"{mod} must stay isolated from design_cli modules: {graph[mod] & cli_mods}"
     for mod in cli_mods:
         assert not (graph[mod] & mcp_mods), f"{mod} must stay isolated from mcp modules: {graph[mod] & mcp_mods}"
+
+
+@pytest.mark.contract
+def test_macos_modular_architecture_and_design_system_guardrails():
+    """Lock macOS SwiftUI modular decoupling (DesignTokens, AppRouter, APIServices, SmokeTestRunner, DesignStudioDemo)."""
+    macos_dir = REPO_ROOT / "apps" / "macos"
+    for name in ("DesignTokens.swift", "AppRouter.swift", "APIServices.swift", "SmokeTestRunner.swift", "DesignStudioDemo.swift"):
+        assert (macos_dir / name).is_file(), f"Missing decoupled Swift module: {name}"
+
+    workspace_src = (macos_dir / "WorkspaceView.swift").read_text("utf-8")
+    assert ".sheet(item:" in workspace_src, "WorkspaceView must mount sheets via unified AppRouter .sheet(item:)"
+    assert workspace_src.count(".sheet(") == 1, "WorkspaceView regressed to multiple scattered .sheet() modifiers"
+
+    for prod_file in ("main.swift", "ProjectExchange.swift", "Advanced.swift"):
+        src = (macos_dir / prod_file).read_text("utf-8")
+        assert "func runFreeDesignSmoke" not in src
+        assert "func runProjectExchangeSmoke" not in src
+        assert "func runAdvancedSmoke" not in src
+
+    mini_hits = [
+        p.name for p in sorted(macos_dir.glob("*.swift"))
+        if ".controlSize(.mini)" in p.read_text("utf-8")
+    ]
+    assert not mini_hits, f"Forbidden .controlSize(.mini) found in: {mini_hits}"

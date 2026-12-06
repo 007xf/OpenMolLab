@@ -8,13 +8,13 @@ import SwiftUI
     @ObservedObject var ed: SequenceEditorState
     @ObservedObject var d: PrimerDesignState
     @ObservedObject var v: SequenceViewerState
+    var fillVerticalSpace: Bool = false
 
     private var seqLength: Int { max(1, num(nav.sequence, "length")) }
     private var isCircular: Bool { str(nav.sequence, "topology") == "circular" }
 
     private var parsedFeatures: [MapFeatureSpan] {
         let raw = nav.sequence["features"] as? [Object] ?? []
-        let palette: [Color] = [.teal, .blue, .indigo, .orange, .pink, .mint]
         var out: [MapFeatureSpan] = []
         for (i, f) in raw.prefix(160).enumerated() {
             for part in (f["segments"] as? [Object] ?? []) {
@@ -23,8 +23,9 @@ import SwiftUI
                 guard s >= 0, e <= seqLength, e > s else { continue }
                 let strand = (part["strand"] as? Int) ?? 1
                 let fType = str(f, "type")
-                let color: Color = fType == "CDS" ? .blue : (fType == "promoter" ? .orange : (fType == "exon" ? .teal : palette[i % palette.count]))
-                out.append(MapFeatureSpan(id: out.count, label: featureLabel(f), type: fType, start: s, end: e, strand: strand, color: color))
+                let lbl = featureLabel(f)
+                let color = DesignTokens.featureColor(type: fType, label: lbl, index: i)
+                out.append(MapFeatureSpan(id: out.count, label: lbl, type: fType, start: s, end: e, strand: strand, color: color))
             }
         }
         return out
@@ -223,18 +224,8 @@ import SwiftUI
     }
 
     @ViewBuilder
-    private var mapControlsGroup: some View {
-        mapZoomControls
-        Button {
-            v.showExpandedMap = true
-        } label: {
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
-        }
-        .fixedSize()
-        .disabled(c.sid.isEmpty)
-        .help(c.t("大图窗口查看细节", "Open Enlarged Map View"))
-
-        Toggle(c.t("单切限制酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
+    private var mapHeaderUtilityControls: some View {
+        Toggle(c.t("单切酶", "Unique Cutters"), isOn: $ed.showMapRestriction)
             .toggleStyle(.checkbox)
             .fixedSize()
             .onChange(of: ed.showMapRestriction) { _, enabled in
@@ -246,28 +237,93 @@ import SwiftUI
             d.useTarget = true
             c.status = c.t("已将选区 [\(ed.start), \(ed.end)) 设为引物设计目标区",
                            "Set target region to [\(ed.start), \(ed.end)) for primer design")
-        }.fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty)
-        Menu(c.t("导出图谱", "Export Map")) {
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .disabled(c.sid.isEmpty)
+
+        Menu {
             Button(c.t("导出高清矢量 SVG…", "Export Vector SVG…")) { exportMapSVG() }
             Button(c.t("导出论文级 PDF…", "Export Vector PDF…")) { exportMapPDF() }
-        }.fixedSize(horizontal: true, vertical: false).disabled(c.sid.isEmpty)
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(c.sid.isEmpty)
+        .help(c.t("导出矢量图谱 (SVG / PDF)", "Export Vector Map (SVG / PDF)"))
+    }
+
+    private var floatingZoomCapsule: some View {
+        HStack(spacing: 6) {
+            mapZoomControls
+            Divider().frame(height: 14)
+            Button {
+                v.showExpandedMap = true
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 11.5, weight: .medium))
+            }
+            .buttonStyle(.borderless)
+            .fixedSize()
+            .disabled(c.sid.isEmpty)
+            .help(c.t("大图窗口查看细节", "Open Enlarged Map View"))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(DesignTokens.floatingCapsuleBackground, in: Capsule())
+        .overlay(Capsule().stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
+        .shadow(color: Color.black.opacity(0.14), radius: 6, y: 2)
+    }
+
+    private var plasmidFeatureLegend: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(DesignTokens.plasmidLegend) { entry in
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(entry.color)
+                        .frame(width: 8, height: 8)
+                    Text(entry.title(c.lang))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(DesignTokens.cardSubtleBackground.opacity(0.65), in: RoundedRectangle(cornerRadius: DesignTokens.Radius.sm))
+        .overlay(RoundedRectangle(cornerRadius: DesignTokens.Radius.sm).stroke(DesignTokens.borderHairline, lineWidth: 0.6))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             mapHeaderBar
                 .zIndex(2)
-            if isCircular {
-                circularMap
-                    .frame(height: 278)
+            ZStack(alignment: .bottomTrailing) {
+                if isCircular {
+                    GeometryReader { geo in
+                        HStack(alignment: .center, spacing: 8) {
+                            circularMap
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            if geo.size.width >= 500 {
+                                plasmidFeatureLegend
+                                    .padding(.trailing, 4)
+                                    .padding(.bottom, 32)
+                            }
+                        }
+                    }
+                    .frame(minHeight: 240, idealHeight: fillVerticalSpace ? 440 : 284, maxHeight: fillVerticalSpace ? .infinity : 420)
                     .clipped()
-                    .zIndex(0)
-            } else {
-                linearMap
-                    .frame(height: 196)
-                    .clipped()
-                    .zIndex(0)
+                } else {
+                    linearMap
+                        .frame(minHeight: 180, idealHeight: fillVerticalSpace ? 320 : 204, maxHeight: fillVerticalSpace ? .infinity : 320)
+                        .clipped()
+                }
+                floatingZoomCapsule
+                    .padding(8)
+                    .zIndex(3)
             }
+            .zIndex(0)
             if !ed.templateStructureRegions.isEmpty {
                 hairpinBanner
                     .zIndex(2)
@@ -282,7 +338,7 @@ import SwiftUI
             }
         }
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .surfaceCard(cornerRadius: DesignTokens.Radius.md, subtle: true)
         .onAppear { installFeatureKeyMonitor() }
         .onDisappear { removeFeatureKeyMonitor() }
         .onChange(of: c.sid) { _, _ in
@@ -344,24 +400,17 @@ import SwiftUI
     }
 
     private var mapHeaderBar: some View {
-        // Fixed 2-row header so changing hovered/selected feature names or zoom level
-        // NEVER flips between 1-row and 2-row layout and shifts the map vertically.
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                mapTitleText
-                Spacer(minLength: 6)
-                Text(v.hoveredInfo.isEmpty ? " " : v.hoveredInfo)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(v.hoveredInfo)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    mapControlsGroup
-                }
-            }
+        // Fixed 1-row calm utility header so hovered feature changes never shift map vertically.
+        HStack(spacing: 8) {
+            mapTitleText
+            Text(v.hoveredInfo.isEmpty ? " " : "· \(v.hoveredInfo)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .help(v.hoveredInfo)
+            mapHeaderUtilityControls
         }
     }
 

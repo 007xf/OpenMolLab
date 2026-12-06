@@ -144,6 +144,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
 
     @Published var msaInputText = ""
     @Published var msaEngine = "auto"
+    @Published var msaMoleculeType = "dna"
     @Published var msaResult: Object = [:]
     @Published var msaOutput = ""
 
@@ -257,6 +258,8 @@ enum StudioTab: String, CaseIterable, Identifiable {
         }
         .padding(14)
         .frame(minWidth: 920, idealWidth: 1120, minHeight: 660, idealHeight: 760, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
         .onAppear {
             if !c.design.selection.isEmpty && s.oligoF.isEmpty {

@@ -57,9 +57,10 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var end = "0"
     @Published var reverse = false
     @Published var translate = false
-    @Published var sequenceViewMode = "dsdna"
+    @Published var sequenceViewMode = "split"
     @Published var translationFrames = 3
     @Published var showMapRestriction = false
+    @Published var showAnnotationsDrawer = false
     @Published var mapRestrictionSites: [Object] = []
     @Published var templateStructureRegions: [Object] = []
 
@@ -113,6 +114,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var showCurve = false
     @Published var curveJSON = ""
     @Published var showValidation = false
+    @Published var showReportHistory = false
     @Published var vBatch = ""
     @Published var vMethod = ""
     @Published var vDate = ""

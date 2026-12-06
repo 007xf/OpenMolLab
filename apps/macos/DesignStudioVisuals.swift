@@ -28,7 +28,8 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
                             .padding(6)
                     }
                     .frame(maxHeight: 180)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                    .background(DesignTokens.codeSurface, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderHairline, lineWidth: 0.7))
                 }
                 .padding(.top, 4)
             } label: {
@@ -71,7 +72,7 @@ private func fmtD(_ val: Any?, _ fmt: String = "%.2f") -> String {
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .frame(minWidth: 128, minHeight: 72, maxHeight: 76, alignment: .center)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .surfaceCard(cornerRadius: DesignTokens.Radius.md)
         .help(helpText.isEmpty ? (subtitle.isEmpty ? "\(title): \(value)" : "\(title): \(value) · \(subtitle)") : helpText)
     }
 }

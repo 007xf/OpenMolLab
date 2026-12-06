@@ -156,7 +156,7 @@ import SwiftUI
     }
 
     @objc func triggerToggleViewMode() {
-        client.ed.sequenceViewMode = client.ed.sequenceViewMode == "dsdna" ? "plain" : "dsdna"
+        client.ed.sequenceViewMode = client.ed.sequenceViewMode == "plain" ? "split" : "plain"
     }
 
     @objc func triggerZoomIn() {
@@ -473,115 +473,6 @@ import SwiftUI
                 }
             } catch { fail(error.localizedDescription) }
         }
-    }
-
-    func runFreeDesignSmoke() async throws {
-        // Verify language auto-detection rules (Chinese -> zh, all non-Chinese -> en).
-        guard AppLocale.detectSystemLanguage(preferredLanguages: ["zh-Hans-CN", "en-US"]) == .zh,
-              AppLocale.detectSystemLanguage(preferredLanguages: ["zh-Hant-TW"]) == .zh,
-              AppLocale.detectSystemLanguage(preferredLanguages: ["en-US", "zh-Hans-CN"]) == .en,
-              AppLocale.detectSystemLanguage(preferredLanguages: ["ja-JP"]) == .en,
-              AppLocale.detectSystemLanguage(preferredLanguages: ["de-DE"]) == .en else {
-            throw AppError(text: "System language auto-detection contract failed.")
-        }
-        // Verify unrestricted custom DNA design, circular plasmid PCR, ORFs, restriction digest, Gibson, and codon optimization.
-        let customDNA = "ATGGCTAGCAAAGGAGAAGAACTTTTCACTGGAGTTGTCCCAATTCTTGTTGAATTAGATGGTGATGTTAATGGGCACAAATTTTCTGTCAGTGGAGAGGGTGAAGGTGATGCAACATACGGAAAACTTACCCTTAAATTTATTTGCACTACTGGAAAACTACCTGTTCCATGGCCAACACTTGTCACTACTTTCTCTTATGGTGTTCAATGCTTTTCAAGATACCCAGATCATATGAAACGGCATGACTTTTTCAAGAGTGCCATGCCCGAAGGTTATGTACAGGAAAGAACTATATTTTTCAAAGATGACGGGAACTACAAGACACGTGCTGAAGTCAAGTTTGAAGGTGATACCCTTGTTAATAGAATCGAGTTAAAAGGTATTGATTTTAAAGAAGATGGAAACATTCTTGGACACAAATTGGAATACAACTATAACTCACACAATGTATACATCATGGCAGACAAACAAAAGAATGGAATCAAAGTTAACTTCAAAATTAGACACAACATTGAAGATGGAAGCGTTCAACTAGCAGACCATTATCAACAAAATACTCCAATTGGCGATGGCCCTGTCCTTTTACCAGACAACCATTACCTGTCCACACAATCTGCCCTTTCGAAAGATCCCAACGAAAAGAGAGACCACATGGTCCTTCTTGAGTTTGTAACAGCTGCTGGGATTACACATGGCATGGATGAACTATACAAATAA"
-        try await client.newProject("Native Free Design Smoke")
-        let imported = try await client.api("/projects/" + client.pid + "/sequences/import", "POST", [
-            "format": "raw", "text": customDNA, "name": "Synthetic GFP Plasmid", "topology": "circular",
-        ])
-        guard let seq = (imported["records"] as? [Object])?.first else { throw AppError(text: "Free design import failed.") }
-        try await client.selectSequence(seq)
-        try await client.designPrimers()
-        guard !client.design.candidates.isEmpty else { throw AppError(text: "Free design produced no candidates on custom sequence.") }
-        try await client.indexProjectReference()
-        try await client.review("specificity", "/primers/specificity")
-        let orfs = try await client.api("/tools/orfs", "POST", ["project_id": client.pid, "sequence_id": client.sid, "min_aa": 100])
-        guard num(orfs, "total_orfs") >= 1 else { throw AppError(text: "ORF scan failed in native smoke.") }
-        let rest = try await client.api("/tools/restriction", "POST", ["project_id": client.pid, "sequence_id": client.sid, "digest_enzymes": ["NheI", "NcoI"]])
-        guard let digest = rest["digest"] as? Object, num(digest, "fragment_count") >= 2 else { throw AppError(text: "Restriction digest failed.") }
-        let opt = try await client.api("/tools/codon-optimize", "POST", [
-            "protein_sequence": "MASKGEELFTGVVPILVELDGDVNGHKFSVSGEGEGDATYGKLTLKFICTTGKLPVPWPTLVTTFSYGVQCFSRYPDHMKRHDFFKSAMPEGYVQERTIFFKDDGNYKTRAEVKFEGDTLVNRIELKGIDFKEDGNILGHKLEYNYNSHNVYIMADKQKNGIKVNFKIRHNIEDGSVQLADHYQQNTPIGDGPVLLPDNHYLSTQSALSKDPNEKRDHMVLLEFVTAAGITHGMDELYK",
-            "host": "ecoli", "avoid_enzymes": ["BsaI", "EcoRI"], "include_stop": true, "save_to_project_id": client.pid, "construct_name": "GFP_ecoli_opt",
-        ])
-        guard opt["translation_verified"] as? Bool == true, opt["saved_sequence"] != nil else { throw AppError(text: "Codon optimization failed.") }
-        let synth = try await client.api("/tools/synthesis-check", "POST", ["sequence": str(opt, "dna_sequence")])
-        guard str(synth, "synthesizability") == "standard" else { throw AppError(text: "Synthesis check failed.") }
-        let crispr = try await client.api("/tools/crispr", "POST", ["project_id": client.pid, "sequence_id": client.sid, "nuclease": "SpCas9"])
-        guard num(crispr, "returned_guides") >= 1 else { throw AppError(text: "CRISPR gRNA design failed.") }
-        let pcrMix = try await client.api("/tools/wetlab/pcr-mix", "POST", ["polymerase": "Q5", "forward_tm_c": 60.0, "reverse_tm_c": 61.0, "amplicon_length_bp": 1000])
-        guard (pcrMix["recommended_anneal_tm_c"] as? Double) == 63.0 else { throw AppError(text: "Wetlab PCR mix failed.") }
-        let sangerAsm = try await client.api("/quality/sanger/assemble", "POST", [
-            "project_id": client.pid, "sequence_id": client.sid,
-            "reads": [["name": "SmokeRead1", "read": String(customDNA.prefix(120)), "phred": Array(repeating: 35, count: 120)]],
-        ])
-        guard num(sangerAsm, "aligned_read_count") == 1 else { throw AppError(text: "Sanger multi-read assembly failed.") }
-        // M3 smoke: Sequence Diff + Cross-Project Global Search
-        let mutBase = Array(customDNA)[13] == "G" ? "T" : "G"
-        let diffRes = try await client.api("/tools/sequence-diff", "POST", [
-            "left": ["project_id": client.pid, "sequence_id": client.sid],
-            "right": ["sequence": String(customDNA.prefix(13)) + mutBase + String(customDNA.dropFirst(14)), "name": "Mutated"],
-        ])
-        guard num(diffRes, "difference_count") >= 1 else { throw AppError(text: "Sequence diff failed in native smoke.") }
-        let searchRes = try await client.api("/search?q=GFP")
-        guard num(searchRes, "total") >= 1 else { throw AppError(text: "Cross-project global search failed in native smoke.") }
-        print("Native Mac · M3 full workflow (Primer3, BLAST, ORFs, digest, codon opt, CRISPR, wetlab, Sanger, Diff & Global Search): PASS")
-    }
-
-    func runMRNAArchiveSmoke(_ fixtureDir: String) async throws {
-        try await client.newProject("Native Mac mRNA archive smoke")
-        let root = URL(fileURLWithPath: fixtureDir, isDirectory: true)
-        for (accession, length) in [("NM_001179927.1", 1128), ("NM_001101.5", 1812)] {
-            let input = try Data(contentsOf: root.appendingPathComponent(accession + ".gb"))
-            try await client.importText(String(decoding: input, as: UTF8.self), "genbank")
-            guard client.isMRNA, client.ed.display.count == length, client.baseUnit == "nt",
-                  let features = client.nav.sequence["features"] as? [Object], !features.isEmpty else {
-                throw AppError(text: "Native mRNA archival smoke: type, coordinates, or features missing.")
-            }
-            let path = "/api/v1/sequences/" + client.sid + "/export?format="
-            let original = try await client.raw(path + "original")
-            let exported = try await client.raw(path + "genbank")
-            guard original == input, let locus = String(decoding: exported, as: UTF8.self).components(separatedBy: "\n").first,
-                  locus.contains("mRNA") else {
-                throw AppError(text: "Native mRNA archival smoke: original or molecule type changed.")
-            }
-            print("Native mRNA archive: \(accession), \(length) nt, \(features.count) features, original byte-match: PASS")
-        }
-    }
-
-    func runMeasurementSmoke(_ fixtureDir: String) async throws {
-        let folder = URL(fileURLWithPath: fixtureDir, isDirectory: true)
-        func fixture(_ name: String) throws -> Data { try Data(contentsOf: folder.appendingPathComponent(name)) }
-        func check(_ passed: Bool, _ label: String) throws { if !passed { throw AppError(text: "Smoke failed: " + label) } }
-        try await client.measure(fixture("qpcr.json"), .qpcr, label: "Synthetic measured wells", persist: true, linkPair: true)
-        let qpcr = client.meas.measurementResult
-        let archiveID = str(client.meas.activeEvidence, "id")
-        try check(!archiveID.isEmpty && !(qpcr["groups"] as? [Object] ?? []).isEmpty, "qPCR result and archive")
-        try await client.report(includeEvidence: true)
-        let report = try await client.api("/reports/" + client.design.activeReport)
-        try check(items(["items": report["measured_evidence"] ?? []]).contains { str($0, "id") == archiveID } && str(report, "experimental_status") == "untested", "evidence report")
-        let source = try fixture("trace.ab1")
-        try await client.measure(source, .sanger, label: "Synthetic AB1", persist: true)
-        let trace = client.meas.measurementResult
-        let id = str(client.meas.activeEvidence, "id")
-        let exact = try await client.raw("/api/v1/projects/" + client.pid + "/evidence-runs/" + id + "/artifacts/input")
-        try check(exact == source && str(trace, "base_calls") == "ACGTA", "archived AB1 original")
-        try await client.importText("TTGACGTTACGTACCCTAA", "raw")
-        try await client.compareRead()
-        try check(str(client.meas.alignmentResult, "status") == "aligned", "trace comparison")
-        try await client.measure(fixture("melt.json"), .melt)
-        let melt = client.meas.measurementResult
-        try check(!(melt["curves"] as? [Object] ?? []).isEmpty, "melt preview")
-        let packet = root.appendingPathComponent("ai-smoke-packet")
-        try AIPacket.write([AIPacket.record(.qpcr, qpcr, "M1"), AIPacket.record(.qpcr, qpcr, "M2"),
-                            AIPacket.record(.sanger, trace, "M3"), AIPacket.record(.melt, melt, "M4")], to: packet)
-        let exported = try String(contentsOf: packet.appendingPathComponent("measurements.json"), encoding: .utf8)
-        try check(!exported.contains("base_calls") && !exported.contains("ACGTA") && !exported.contains("Synthetic measured wells"), "AI export omits raw sequences and archive labels")
-        let draft: Object = ["schema": "openmollab.project-change/v1", "project_id": client.pid,
-                             "expected_revision": num(client.nav.project, "revision"), "updates": ["name": "Native AI smoke metadata"]]
-        try await client.applyProjectDraft(draft, confirm: false)
-        try check(str(client.nav.project, "name") == "Native AI smoke metadata" && (try? client.validateProjectDraft(draft)) == nil, "metadata change and stale revision rejection")
-        print("Native Mac · archive, Sanger comparison, qPCR, melt, AI handoff and project draft: PASS")
     }
 
     func fail(_ message: String) {

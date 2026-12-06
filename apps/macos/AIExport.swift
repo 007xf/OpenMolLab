@@ -219,6 +219,8 @@ enum AIPacket {
                 }.disabled(c.busy || m.exportIDs.count + (m.exportCurrent ? 1 : 0) == 0 || m.exportIDs.count + (m.exportCurrent ? 1 : 0) > 20)
             }
         }.padding(18).frame(width: 600, alignment: .topLeading)
+            .background(DesignTokens.windowBackground)
+            .tint(DesignTokens.brandTeal)
     }
 }
 
@@ -541,6 +543,8 @@ enum AIPacket {
         }
         .padding(14)
         .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 610, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 }

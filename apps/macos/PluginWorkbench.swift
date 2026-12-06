@@ -155,7 +155,10 @@ import UniformTypeIdentifiers
                 RawJSONDisclosure(c: c, rawText: pretty(state.result.isEmpty ? state.capabilities : state.result))
             }
             Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-        }.padding(14).frame(minWidth: 660, idealWidth: 740, minHeight: 420, idealHeight: 460, alignment: .topLeading).clipped()
+        }.padding(14).frame(minWidth: 660, idealWidth: 740, minHeight: 420, idealHeight: 460, alignment: .topLeading)
+            .background(DesignTokens.windowBackground)
+            .tint(DesignTokens.brandTeal)
+            .clipped()
         .onAppear { c.work(c.t("读取插件能力", "Load plugin capabilities")) { state.capabilities = try await c.api("/safe-plugins/capabilities") } }
     }
 }

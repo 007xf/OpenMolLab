@@ -170,6 +170,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                 Spacer()
                 Button(c.t("关闭", "Close")) { c.showReferenceLibrary = false }.keyboardShortcut(.cancelAction)
             }
+            InlineErrorBanner(c: c)
             Text(c.t("按项目归档 FASTA / GenBank，版本不可原地覆盖。支持一键构建本地 BLAST+ 参考索引。",
                      "Archives FASTA/GenBank per project with immutable versions and one-click local BLAST+ indexing.")).foregroundStyle(.secondary)
             HStack {
@@ -282,65 +283,10 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
                 Button(c.t("从文件归档新版本…", "Archive New Version…")) { c.work(c.t("归档参考库", "Archive library")) { try await saveNewVersion() } }
             }
             Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-        }.padding(14).frame(minWidth: 700, idealWidth: 800, minHeight: 480, idealHeight: 540, alignment: .topLeading).clipped()
+        }.padding(14).frame(minWidth: 700, idealWidth: 800, minHeight: 480, idealHeight: 540, alignment: .topLeading)
+            .background(DesignTokens.windowBackground)
+            .tint(DesignTokens.brandTeal)
+            .clipped()
         .onAppear { c.work(c.t("读取参考库", "Load reference library")) { try await refresh() } }
-    }
-}
-
-@MainActor extension Desktop {
-    func runAdvancedSmoke(_ fixtureDir: String) async throws {
-        let folder = URL(fileURLWithPath:fixtureDir,isDirectory:true)
-        func fixture(_ name: String) throws -> Data {
-            try advancedInput(folder.appendingPathComponent(name),limit:2_000_000)
-        }
-        let archived = try fixture("M77789.2.gb")
-        let publicGenBank = try String(data:archived,encoding:.utf8).unwrapForAdvancedSmoke()
-        try await client.newProject("Native isolated advanced smoke")
-        let v1 = try await client.libraryCall("","POST",["key":"public-records","title":"Public records","format":"genbank",
-                                                        "text":publicGenBank,"expected_version":0])
-        let v2 = try await client.libraryCall("","POST",["key":"public-records","title":"Public records","format":"fasta",
-                                                        "text":">synthetic_safe_record\nACGTACGT\n","expected_version":1])
-        let old = try await client.libraryCall("/public-records/versions/1/records/1")
-        let list = try await client.libraryCall("/public-records/versions")
-        guard num(v1,"version") == 1, num(v2,"version") == 2, num(list,"total") == 2,
-              num(old,"length") == 2686, num(old,"annotation_count") == 8, old["sequence"] == nil else {
-            throw AppError(text:"Native reference library version or annotation mismatch.")
-        }
-        let labZIP = try fixture("measurements.zip")
-        let labPre = try await client.labRequest(labZIP)
-        let lab = try await client.labRequest(labZIP,confirm:str(labPre,"sha256"))
-        guard num(lab,"count") == 2, let runs = lab["runs"] as? [Object], runs.count == 2 else {
-            throw AppError(text:"Native laboratory batch did not archive both measured files.")
-        }
-        for run in runs {
-            let ext = str(run,"kind") == "sanger" ? "trace.ab1" : "qpcr.json"
-            let inputURL = str(run["artifacts"] as? Object ?? [:],"input")
-            let actual = try await client.raw(inputURL)
-            guard actual == (try fixture(ext)) else { throw AppError(text:"Native batch input byte mismatch.") }
-        }
-        let manifest: Object = ["schema":"openmollab.table-plugin/v1","name":"Native QC example",
-                                "steps":[["op":"summarize","column":"cq","group_by":"sample"]]]
-        let table: Object = ["columns":["sample","cq"],"rows":[["A",19],["A",21],["B",25]]]
-        let preview = try await client.api("/safe-plugins/preview","POST",["manifest":manifest,"table":table])
-        let result = try await client.api("/safe-plugins/run","POST",["manifest":manifest,"table":table,
-                                                                     "confirmation_sha256":str(preview,"confirmation_sha256")])
-        guard num(result,"output_rows") == 2, let rows = result["rows"] as? [[Any]],
-              let first = rows.first, first.count > 3, first[3] as? Double == 20 else {
-            throw AppError(text:"Native isolated plugin result mismatch.")
-        }
-        let shared = try await client.runConversionCLI(["call","GET","/projects/" + client.pid])
-        guard str(shared,"id") == client.pid else { throw AppError(text:"Native and CLI workspace did not match.") }
-        let brief = try await client.runConversionCLI(["conversion-brief",folder.appendingPathComponent("qpcr.json").path])
-        guard str(brief,"prompt").contains("SHA-256"), str(brief,"prompt").contains("workflow") else {
-            throw AppError(text:"Native conversion prompt handoff missing.")
-        }
-        print("Native Mac · reference versions and annotations, mixed lab ZIP exact source bytes, isolated QC worker, same CLI workspace: PASS")
-    }
-}
-
-private extension Optional where Wrapped == String {
-    func unwrapForAdvancedSmoke() throws -> String {
-        guard let self else { throw AppError(text:"Missing UTF-8 smoke fixture.") }
-        return self
     }
 }

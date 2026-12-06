@@ -303,7 +303,10 @@ import SwiftUI
             if !wp.result.isEmpty {
                 RawJSONDisclosure(c: c, rawText: pretty(wp.result))
             }
-        }.padding(14).frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 640, alignment: .topLeading).clipped()
+        }.padding(14).frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 640, alignment: .topLeading)
+            .background(DesignTokens.windowBackground)
+            .tint(DesignTokens.brandTeal)
+            .clipped()
     }
 }
 
@@ -433,7 +436,10 @@ import SwiftUI
                     }
                 }
             }
-        }.padding(14).frame(minWidth: 740, idealWidth: 840, minHeight: 500, idealHeight: 560, alignment: .topLeading).clipped()
+        }.padding(14).frame(minWidth: 740, idealWidth: 840, minHeight: 500, idealHeight: 560, alignment: .topLeading)
+            .background(DesignTokens.windowBackground)
+            .tint(DesignTokens.brandTeal)
+            .clipped()
     }
 }
 

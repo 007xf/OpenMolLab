@@ -265,6 +265,7 @@ extension Client {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             headerBar
+            InlineErrorBanner(c: c)
             Divider()
             if nav.pid.isEmpty {
                 emptyProjectState
@@ -283,6 +284,8 @@ extension Client {
         }
         .padding()
         .frame(minWidth: 860, idealWidth: 1120, minHeight: 620, idealHeight: 760, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .onAppear {
             guard !nav.pid.isEmpty else { return }
             Task {

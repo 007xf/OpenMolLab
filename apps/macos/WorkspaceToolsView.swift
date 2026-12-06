@@ -102,6 +102,7 @@ import SwiftUI
                 Spacer()
                 Button(c.t("关闭", "Close")) { nav.showDiff = false }.keyboardShortcut(.cancelAction)
             }
+            InlineErrorBanner(c: c)
             Text(c.t(
                 "对比任意两条 DNA 序列或同一序列的不同历史修订，精确展示碱基替换、插入/缺失及参考序列 CDS 翻译后的氨基酸影响。",
                 "Compare any two DNA sequences or two revisions of the same sequence to inspect substitutions, indels, and spliced-CDS amino-acid consequences."
@@ -143,6 +144,8 @@ import SwiftUI
         }
         .padding(14)
         .frame(minWidth: 740, idealWidth: 880, minHeight: 540, idealHeight: 620, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
         .onAppear { bootstrapIfNeeded() }
     }
@@ -424,6 +427,7 @@ import SwiftUI
                 Spacer()
                 Button(c.t("关闭", "Close")) { nav.showGlobalSearch = false }.keyboardShortcut(.cancelAction)
             }
+            InlineErrorBanner(c: c)
             Text(c.t(
                 "统一检索本地所有项目、DNA/mRNA 序列与特征注释、已保存引物对与寡核苷酸序列、冻结报告及 Sanger/qPCR 实验归档。",
                 "Search across all local projects, DNA/mRNA sequences & feature annotations, saved primer pairs & oligo sequences, frozen reports, and Sanger/qPCR evidence archives."
@@ -459,7 +463,8 @@ import SwiftUI
                             Label("\(c.t(cat.zh, cat.en)) (\(cnt))", systemImage: cat.icon)
                                 .font(.callout)
                                 .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(active ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.10), in: Capsule())
+                                .background(active ? DesignTokens.brandTealSelection : DesignTokens.toolbarPillBackground, in: Capsule())
+                                .overlay(Capsule().stroke(active ? DesignTokens.brandTealBorder : Color.clear, lineWidth: 0.7))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -512,6 +517,8 @@ import SwiftUI
         }
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: 560, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 }

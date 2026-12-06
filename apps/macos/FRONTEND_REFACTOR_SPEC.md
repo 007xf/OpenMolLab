@@ -1,5 +1,7 @@
 # OpenMolLab 0.13.1 macOS 原生前端全量功能、按钮与重构契约清单
 
+> **状态更新（2026-12-06 已完成落地并验收）**：本清单规划的模块化拆解（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，共 33 个 Swift 文件）与概念图 ①–⑩ 全局视觉统一已全量实施完毕，已通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）、96/96 端点零缺失对账、563 项自动化测试、中英双语 `--smoke` 及 `OpenMolLab 0.13.1 Dev.app`（`CDHash=a4073c4f64b19ee9edc9716a8819e44e71839a59`）实包签名验收。下文保留作为完整功能基线与回归契约参考。
+>
 > **文档用途**：本文件专为 **仅操作 `apps/macos/` 的前端重构** 编写（已同步至 **2026-12-04 build 21 / schema v17 / 560 项测试基线**），完整收录全部 28 个 Swift 文件（约 21.5k 行，398 个 `Button`、24 个 `Menu`、30 处 `.sheet`/浮层/右键菜单、36+1 个原生菜单项、全部 16 类实测/组学归档视图及近百条本地 HTTP 接口调用）的**每一项功能、每一个按钮/菜单项/开关/选择器/快捷键/手势、每一条隐藏自动化测试守卫与性能/视觉契约**。
 >
 > **重构协作边界（请严格遵守）**：

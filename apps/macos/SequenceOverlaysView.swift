@@ -198,6 +198,8 @@ struct EditableFeature: Identifiable {
         }
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 460, idealHeight: 520, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 }
@@ -329,6 +331,8 @@ struct EditableFeature: Identifiable {
         }
         .padding(14)
         .frame(minWidth: 700, idealWidth: 780, minHeight: 480, idealHeight: 540, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 }
