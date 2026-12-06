@@ -335,20 +335,27 @@ extension DesignStudioView {
                         .buttonStyle(.borderedProminent).disabled(s.wlFwd.isEmpty || s.wlRev.isEmpty || c.busy)
                 }
             } else if s.wetlabMode == "assembly" {
-                HStack {
-                    Picker(c.t("方法", "Method"), selection: $s.wlAsmMethod) {
-                        Text("Gibson / HiFi").tag("gibson")
-                        Text("Golden Gate").tag("golden_gate")
-                    }.frame(width: 170)
-                    Text(c.t("载体 bp", "Vector bp")); TextField("3000", text: $s.wlVecLen).frame(width: 60)
-                    Text(c.t("载体 ng/µL", "Conc ng/µL")); TextField("50", text: $s.wlVecConc).frame(width: 55)
-                    Text(c.t("载体用量 ng", "Mass ng")); TextField("50", text: $s.wlVecMass).frame(width: 50)
-                    Text(c.t("总体系 µL", "Total µL")); TextField("20", text: $s.wlAsmVol).frame(width: 45)
-                    Spacer()
-                    Button(c.t("计算摩尔比加样", "Compute Assembly Mix")) { c.work(c.t("组装摩尔比计算", "Assembly mix")) { try await runWetlabAssembly() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Picker(c.t("方法", "Method"), selection: $s.wlAsmMethod) {
+                            Text("Gibson / HiFi").tag("gibson")
+                            Text("Golden Gate").tag("golden_gate")
+                        }.frame(width: 170)
+                        Text(c.t("载体 bp", "Vector bp")).font(.callout).fixedSize(); TextField("3000", text: $s.wlVecLen).frame(width: 58)
+                        Text(c.t("载体 ng/µL", "Conc ng/µL")).font(.callout).fixedSize(); TextField("50", text: $s.wlVecConc).frame(width: 52)
+                        Text(c.t("载体用量 ng", "Mass ng")).font(.callout).fixedSize(); TextField("50", text: $s.wlVecMass).frame(width: 48)
+                        Text(c.t("总体系 µL", "Total µL")).font(.callout).fixedSize(); TextField("20", text: $s.wlAsmVol).frame(width: 44)
+                        Spacer(minLength: 4)
+                    }
+                    HStack {
+                        Text(c.t("插入片段列表（每行：名称,长度bp,实测浓度ng/µL,摩尔比）：", "Inserts (one per line: name,length_bp,conc_ng_ul,molar_ratio):")).font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(c.t("计算摩尔比加样", "Compute Assembly Mix")) { c.work(c.t("组装摩尔比计算", "Assembly mix")) { try await runWetlabAssembly() } }
+                            .buttonStyle(.borderedProminent)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .disabled(c.busy)
+                    }
                 }
-                Text(c.t("插入片段列表（每行：名称,长度bp,实测浓度ng/µL,摩尔比）：", "Inserts (one per line: name,length_bp,conc_ng_ul,molar_ratio):")).font(.callout).foregroundStyle(.secondary)
                 TextEditor(text: $s.wlInsLines).font(.system(.callout, design: .monospaced)).frame(height: 92).border(.secondary.opacity(0.3))
             } else if s.wetlabMode == "oligos" {
                 HStack {
@@ -448,26 +455,30 @@ extension DesignStudioView {
             HStack(spacing: 8) {
                 Button(c.t("载入当前项目全部序列", "Load Project Sequences")) {
                     c.work(c.t("载入项目序列到 MSA", "Load sequences for MSA")) { try await loadProjectSeqsForMSA() }
-                }.disabled(c.pid.isEmpty || c.nav.sequences.count < 2 || c.busy)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(c.pid.isEmpty || c.nav.sequences.count < 2 || c.busy)
                 Picker(c.t("分子类型", "Molecule"), selection: $s.msaMoleculeType) {
                     Text("DNA").tag("dna")
                     Text(c.t("蛋白 (AA)", "Protein")).tag("protein")
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 128)
+                .frame(width: 124)
                 Picker(c.t("比对引擎", "Engine"), selection: $s.msaEngine) {
                     Text(c.t("自动 (MAFFT/MUSCLE/UPGMA)", "Auto (MAFFT/MUSCLE/UPGMA)")).tag("auto")
                     Text("MAFFT").tag("mafft")
                     Text("MUSCLE v5").tag("muscle")
                     Text(c.t("内置 UPGMA 渐进迭代", "Built-in UPGMA Progressive")).tag("progressive")
                     Text("Center-Star").tag("center_star")
-                }.frame(width: 248)
-                Spacer()
+                }.frame(minWidth: 180, maxWidth: 244)
+                Spacer(minLength: 4)
                 Button(c.t("执行多序列比对", "Run MSA")) { c.work(c.t("多序列比对", "Run MSA")) { try await runMSA(designPrimers: false) } }
+                    .fixedSize(horizontal: true, vertical: false)
                     .disabled(s.msaInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
                 Button(c.t("在保守区设计通用引物", "Design Conserved Primers")) { c.work(c.t("保守区通用引物设计", "Conserved primers")) { try await runMSA(designPrimers: true) } }
                     .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 5))
+                    .fixedSize(horizontal: true, vertical: false)
                     .disabled(s.msaMoleculeType == "protein" || s.msaInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
             TextEditor(text: $s.msaInputText)
@@ -538,9 +549,9 @@ extension DesignStudioView {
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                         }
                     }
-                }.frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
+                }.frame(minWidth: 280, idealWidth: 360, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
                 MultiplexStructuredView(c: c, res: s.multiplexResult, rawText: s.multiplexOutput)
-                    .frame(minWidth: 280, idealWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
+                    .frame(minWidth: 320, idealWidth: 440, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
             }
         }
     }

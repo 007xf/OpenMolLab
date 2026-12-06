@@ -571,7 +571,7 @@ enum Measurement: String, CaseIterable, Identifiable {
         let peaks = r["peak_locations"] as? [Int] ?? []
         let calls = Array(str(r,"base_calls"))
         let hetPeaks = r["heterozygous_peaks"] as? [Object] ?? []
-        let colors: [String:Color] = ["A":.green,"C":.blue,"G":.secondary,"T":.red]
+        let colors: [String:Color] = ["A": DesignTokens.statusPass, "C": .blue, "G": .secondary, "T": DesignTokens.statusError]
         let a = min(m.traceOffset,max(0,total-1)), b = min(total,a+500)
         let lines: [SignalLine] = ["A","C","G","T"].compactMap { base in
             guard let samples = channels[base], a < b, b <= samples.count else { return nil }
@@ -581,50 +581,69 @@ enum Measurement: String, CaseIterable, Identifiable {
         let mixedClone = r["mixed_clone_detected"] as? Bool == true
         let traceLabel = str(m.activeEvidence, "label").isEmpty ? "Sanger Chromatogram" : str(m.activeEvidence, "label")
         return VStack(alignment:.leading,spacing:8) {
-            HStack {
-                Text(c.t(
-                    "\(calls.count) 个碱基 · \(total) 个信号样点 · Q20 \(percentage(r["q20_fraction"], c.lang)) · 杂合双峰 \(hetPeaks.count) 处",
-                    "\(calls.count) bases · \(total) trace samples · Q20 \(percentage(r["q20_fraction"], c.lang)) · Het double peaks: \(hetPeaks.count)"
-                )).font(.callout)
-                Spacer()
-                Text(c.t("次峰阈值", "Het ratio")).font(.callout)
-                TextField("0.20", text: $m.sangerHetThreshold).frame(width: 44).font(.callout)
-                Button(c.t("重算", "Re-scan")) {
-                    c.work(c.t("重算次峰杂合位点", "Re-scan secondary peaks")) { try await c.reparseLastSanger() }
-                }.disabled(m.lastSangerRawData == nil || c.busy)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text(c.t(
+                        "\(calls.count) 个碱基 · \(total) 个信号样点 · Q20 \(percentage(r["q20_fraction"], c.lang)) · 杂合双峰 \(hetPeaks.count) 处",
+                        "\(calls.count) bases · \(total) trace samples · Q20 \(percentage(r["q20_fraction"], c.lang)) · Het double peaks: \(hetPeaks.count)"
+                    )).font(.callout).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(c.t("次峰阈值", "Het ratio")).font(.callout).fixedSize()
+                    TextField("0.20", text: $m.sangerHetThreshold).frame(width: 44).font(.callout)
+                    Button(c.t("重算", "Re-scan")) {
+                        c.work(c.t("重算次峰杂合位点", "Re-scan secondary peaks")) { try await c.reparseLastSanger() }
+                    }.fixedSize().disabled(m.lastSangerRawData == nil || c.busy)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(c.t(
+                        "\(calls.count) 个碱基 · \(total) 个信号样点 · Q20 \(percentage(r["q20_fraction"], c.lang)) · 杂合双峰 \(hetPeaks.count) 处",
+                        "\(calls.count) bases · \(total) trace samples · Q20 \(percentage(r["q20_fraction"], c.lang)) · Het double peaks: \(hetPeaks.count)"
+                    )).font(.callout)
+                    HStack(spacing: 8) {
+                        Text(c.t("次峰阈值", "Het ratio")).font(.callout).fixedSize()
+                        TextField("0.20", text: $m.sangerHetThreshold).frame(width: 44).font(.callout)
+                        Button(c.t("重算", "Re-scan")) {
+                            c.work(c.t("重算次峰杂合位点", "Re-scan secondary peaks")) { try await c.reparseLastSanger() }
+                        }.fixedSize().disabled(m.lastSangerRawData == nil || c.busy)
+                        Spacer(minLength: 0)
+                    }
+                }
             }
             if mixedClone {
                 Text(c.t(
                     "⚠ 检测到连续密集次峰杂合区（疑似混菌或 CRISPR Indel），建议点击右上角“CRISPR 编辑分析 (ICE/TIDE)”做反卷积解析。",
                     "⚠ Dense overlapping secondary peaks detected (mixed clone or CRISPR indel). Use CRISPR Edit (ICE/TIDE) above for deconvolution."
-                )).font(.callout).foregroundStyle(.orange).padding(6).background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                )).font(.callout).foregroundStyle(DesignTokens.statusWarn).padding(6).background(DesignTokens.statusWarn.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
             }
-            HStack {
-                ForEach(["A","C","G","T"],id:\.self) { base in Text(base).bold().foregroundStyle(colors[base] ?? .primary) }
-                Spacer(); Text(c.t("样点 \(a)–\(max(a,b-1))", "Samples \(a)–\(max(a,b-1))")).font(.callout)
-                Button(c.t("上一段", "Prev")) { m.traceOffset = max(0,a-500) }.disabled(a == 0)
-                Button(c.t("下一段", "Next")) { m.traceOffset = b }.disabled(b >= total)
-                Button(c.t("峰图 SVG…", "SVG…")) {
-                    let svg = VectorExporter.sangerTraceSVG(channels: channels, peaks: peaks, calls: calls, startSample: a, endSample: b, highlightSample: m.traceHighlightSample, title: traceLabel)
-                    do { try c.saveTextToDisk(svg, suggested: "sanger-trace-\(a)-\(b).svg") }
-                    catch { c.status = error.localizedDescription }
-                }.disabled(lines.isEmpty)
-                Button(c.t("峰图 PDF…", "PDF…")) {
-                    let pdfView = VStack(alignment: .leading, spacing: 6) {
-                        Text("\(traceLabel) · Samples \(a)–\(max(a, b - 1))").font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
-                        SignalPlot(lines: lines, labels: labels, highlightSample: m.traceHighlightSample).frame(width: 820, height: 220)
-                    }.padding(16).background(Color.white).environment(\.colorScheme, .light)
-                    if let pdf = VectorExporter.renderVectorPDF(pdfView, width: 860, height: 280) {
-                        do { try c.saveDataToDisk(pdf, suggested: "sanger-trace-\(a)-\(b).pdf") }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(["A","C","G","T"],id:\.self) { base in Text(base).bold().foregroundStyle(colors[base] ?? .primary) }
+                    Text("·").foregroundStyle(.tertiary)
+                    Text(c.t("样点 \(a)–\(max(a,b-1))", "Samples \(a)–\(max(a,b-1))")).font(.callout).monospacedDigit().fixedSize()
+                    Button(c.t("上一段", "Prev")) { m.traceOffset = max(0,a-500) }.fixedSize().disabled(a == 0)
+                    Button(c.t("下一段", "Next")) { m.traceOffset = b }.fixedSize().disabled(b >= total)
+                    Button(c.t("峰图 SVG…", "SVG…")) {
+                        let svg = VectorExporter.sangerTraceSVG(channels: channels, peaks: peaks, calls: calls, startSample: a, endSample: b, highlightSample: m.traceHighlightSample, title: traceLabel)
+                        do { try c.saveTextToDisk(svg, suggested: "sanger-trace-\(a)-\(b).svg") }
                         catch { c.status = error.localizedDescription }
-                    }
-                }.disabled(lines.isEmpty)
+                    }.fixedSize().disabled(lines.isEmpty)
+                    Button(c.t("峰图 PDF…", "PDF…")) {
+                        let pdfView = VStack(alignment: .leading, spacing: 6) {
+                            Text("\(traceLabel) · Samples \(a)–\(max(a, b - 1))").font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
+                            SignalPlot(lines: lines, labels: labels, highlightSample: m.traceHighlightSample).frame(width: 820, height: 220)
+                        }.padding(16).background(Color.white).environment(\.colorScheme, .light)
+                        if let pdf = VectorExporter.renderVectorPDF(pdfView, width: 860, height: 280) {
+                            do { try c.saveDataToDisk(pdf, suggested: "sanger-trace-\(a)-\(b).pdf") }
+                            catch { c.status = error.localizedDescription }
+                        }
+                    }.fixedSize().disabled(lines.isEmpty)
+                }
             }
-            SignalPlot(lines:lines,labels:labels,highlightSample:m.traceHighlightSample).drawingGroup().frame(height:190).accessibilityLabel(c.t("Sanger 四通道峰图", "Sanger 4-channel trace plot"))
+            SignalPlot(lines:lines,labels:labels,highlightSample:m.traceHighlightSample).frame(height:190).accessibilityLabel(c.t("Sanger 四通道峰图", "Sanger 4-channel trace plot"))
             if !hetPeaks.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
-                        Text(c.t("双峰杂合位点：", "Het double peaks:")).font(.subheadline).foregroundStyle(.orange)
+                        Text(c.t("双峰杂合位点：", "Het double peaks:")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn)
                         ForEach(Array(hetPeaks.prefix(30).enumerated()), id: \.offset) { _, hp in
                             let pkLoc = num(hp, "peak_location")
                             let baseIdx = num(hp, "base_index")
@@ -632,7 +651,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                             Button("#\(baseIdx) \(str(hp, "iupac_code")) (\(str(hp, "primary_base"))/\(str(hp, "secondary_base")) \(ratioStr))") {
                                 m.traceOffset = max(0, min(max(0, total - 500), pkLoc - 220))
                                 m.traceHighlightSample = pkLoc
-                            }.buttonStyle(.bordered).controlSize(.small).tint(.orange)
+                            }.buttonStyle(.bordered).controlSize(.small).tint(DesignTokens.statusWarn)
                         }
                     }
                 }
@@ -648,7 +667,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                          "Orientation \(str(m.alignmentResult,"orientation")) · Identity \(percentage(x["identity_fraction_alignment_columns"], c.lang)) · Read coverage \(percentage(x["read_coverage_fraction"], c.lang))"
                      ))
                 if m.alignmentResult["multiple_optimal_alignments"] as? Bool == true {
-                    Text(c.t("存在多个同分最优比对，请复核。", "Multiple equal-score optimal alignments found; review carefully.")).foregroundStyle(.orange)
+                    Text(c.t("存在多个同分最优比对，请复核。", "Multiple equal-score optimal alignments found; review carefully.")).foregroundStyle(DesignTokens.statusWarn)
                 }
                 if !x.isEmpty {
                     alignmentBlocks(str(x,"aligned_reference"),str(x,"aligned_read_in_reference_direction"))
@@ -672,8 +691,8 @@ enum Measurement: String, CaseIterable, Identifiable {
                             ))
                             .font(.callout.monospaced())
                             .padding(.horizontal, 4).padding(.vertical, 1)
-                            .background(isHighlighted ? Color.orange.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
-                        }.buttonStyle(.plain).foregroundStyle(isHighlighted ? .orange : .blue)
+                            .background(isHighlighted ? DesignTokens.statusWarn.opacity(0.20) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+                        }.buttonStyle(.plain).foregroundStyle(isHighlighted ? DesignTokens.statusWarn : .blue)
                     }
                     if differences.count > 50 { Text(c.t("这里只展示前 50 处差异。", "Showing first 50 differences only.")).font(.callout) }
                 }
@@ -702,7 +721,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Text(c.t(
                     "多内参几何平均归一化：\(refsUsed.joined(separator: " + "))",
                     "Multi-Reference Geometric Mean Normalization: \(refsUsed.joined(separator: " + "))"
-                )).font(.callout.bold()).foregroundStyle(.teal)
+                )).font(.callout.bold()).foregroundStyle(DesignTokens.brandTeal)
             }
             if let plate = plateLayout, num(plate, "mapped_well_count") > 0 {
                 QpcrPlateHeatmapView(c: c, m: m, plate: plate)
@@ -764,7 +783,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     ForEach(Array(data.enumerated()),id:\.offset) { _,row in
                         let flags = ["flags","warnings","blocking_flags","blocking_reasons"].flatMap { row[$0] as? [String] ?? [] }
                         Text(describe(row)).textSelection(.enabled)
-                        if !flags.isEmpty { Text(flags.joined(separator:" · ")).font(.callout).foregroundStyle(.orange) }
+                        if !flags.isEmpty { Text(flags.joined(separator:" · ")).font(.callout).foregroundStyle(DesignTokens.statusWarn) }
                     }
                 }
             }
@@ -786,7 +805,7 @@ enum Measurement: String, CaseIterable, Identifiable {
         }
         var plotLines: [SignalLine] = []
         if !samples.isEmpty { plotLines.append(SignalLine(color: .blue.opacity(smoothedSamples.isEmpty ? 1.0 : 0.45), points: samples)) }
-        if !smoothedSamples.isEmpty { plotLines.append(SignalLine(color: .orange, points: smoothedSamples)) }
+        if !smoothedSamples.isEmpty { plotLines.append(SignalLine(color: DesignTokens.statusWarn, points: smoothedSamples)) }
         let theoComp = current["theoretical_comparison"] as? Object
         return VStack(alignment:.leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -808,7 +827,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                         "Temp \(decimal(Double(first.x), c.lang))–\(decimal(Double(last.x), c.lang)) °C · Blue=Raw −dF/dT" + (smoothedSamples.isEmpty ? "" : " · Orange=SG Smoothed")
                     )).font(.callout)
                 }
-                SignalPlot(lines:plotLines,labels:[]).frame(height:180).accessibilityLabel(c.t("熔解曲线负斜率", "Melt curve negative derivative"))
+                SignalPlot(lines:plotLines,labels:[],xAxisUnit:"°C").frame(height:186).accessibilityLabel(c.t("熔解曲线负斜率", "Melt curve negative derivative"))
             }
             if let tc = theoComp {
                 let ok = tc["within_3c"] as? Bool == true
@@ -817,8 +836,8 @@ enum Measurement: String, CaseIterable, Identifiable {
                     "Theoretical Amplicon Tm: Observed \(decimal(tc["observed_primary_tm_c"], c.lang)) °C vs Predicted \(decimal(tc["predicted_amplicon_tm_c"], c.lang)) °C · ΔTm = \(decimal(tc["delta_tm_c"], c.lang)) °C (\(ok ? "within ±3 °C" : ">3 °C deviation"))"
                 ))
                 .font(.callout.bold())
-                .foregroundStyle(ok ? .green : .orange)
-                .padding(6).background((ok ? Color.green : Color.orange).opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                .foregroundStyle(ok ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                .padding(6).background((ok ? DesignTokens.statusPass : DesignTokens.statusWarn).opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
             }
             if let smPeaks = current["smoothed_peaks"] as? [Object], !smPeaks.isEmpty {
                 Text(c.t("Savitzky-Golay 平滑观测峰", "Savitzky-Golay Smoothed Peaks")).font(.headline)
@@ -845,39 +864,65 @@ private struct SignalPlot: View {
     let lines: [SignalLine]
     let labels: [(Int,String)]
     var highlightSample: Int? = nil
+    var xAxisUnit: String = ""
     var body: some View {
         Canvas { ctx,size in
             let all = lines.flatMap(\.points)
             guard let xmin = all.map(\.x).min(), let xmax = all.map(\.x).max(),
                   let ymin = all.map(\.y).min(), let ymax = all.map(\.y).max() else { return }
-            let w = max(1,size.width-24), h = max(1,size.height-35)
+            let padTop: CGFloat = labels.isEmpty ? 12 : 23
+            let padBot: CGFloat = xAxisUnit.isEmpty ? 12 : 22
+            let w = max(1,size.width-24), h = max(1,size.height - padTop - padBot)
+            let flatY = abs(ymax - ymin) < 1e-6
             func x(_ v:CGFloat)->CGFloat { 12 + w*(v-xmin)/max(0.000001,xmax-xmin) }
-            func y(_ v:CGFloat)->CGFloat { 23 + h*(ymax-v)/max(0.000001,ymax-ymin) }
+            func y(_ v:CGFloat)->CGFloat {
+                flatY ? (padTop + h * 0.5) : (padTop + h*(ymax-v)/(ymax-ymin))
+            }
             for i in 0...4 {
-                let k = 23 + h * CGFloat(i)/4
+                let k = padTop + h * CGFloat(i)/4
                 var grid = Path(); grid.move(to:CGPoint(x:12,y:k)); grid.addLine(to:CGPoint(x:w+12,y:k))
-                ctx.stroke(grid,with:.color(.secondary.opacity(0.3)))
+                ctx.stroke(grid,with:.color(.secondary.opacity(0.28)))
+            }
+            if !xAxisUnit.isEmpty && xmax > xmin {
+                let tickCount = 4
+                for i in 0...tickCount {
+                    let frac = CGFloat(i) / CGFloat(tickCount)
+                    let val = xmin + (xmax - xmin) * frac
+                    let tx = 12 + w * frac
+                    let anchor: UnitPoint = i == 0 ? .leading : (i == tickCount ? .trailing : .center)
+                    ctx.draw(
+                        Text(String(format: "%.1f%@", Double(val), xAxisUnit))
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.secondary),
+                        at: CGPoint(x: tx, y: size.height - 9),
+                        anchor: anchor
+                    )
+                }
             }
             if let hl = highlightSample, CGFloat(hl) >= xmin, CGFloat(hl) <= xmax {
                 let xh = x(CGFloat(hl))
-                ctx.fill(Path(CGRect(x: xh - 5, y: 18, width: 10, height: size.height - 24)), with: .color(.orange.opacity(0.20)))
-                var marker = Path(); marker.move(to: CGPoint(x: xh, y: 18)); marker.addLine(to: CGPoint(x: xh, y: size.height - 6))
-                ctx.stroke(marker, with: .color(.orange.opacity(0.95)), style: StrokeStyle(lineWidth: 2, dash: [4, 2]))
+                ctx.fill(Path(CGRect(x: xh - 5, y: padTop - 4, width: 10, height: h + 8)), with: .color(DesignTokens.statusWarn.opacity(0.20)))
+                var marker = Path(); marker.move(to: CGPoint(x: xh, y: padTop - 4)); marker.addLine(to: CGPoint(x: xh, y: padTop + h + 4))
+                ctx.stroke(marker, with: .color(DesignTokens.statusWarn.opacity(0.95)), style: StrokeStyle(lineWidth: 2, dash: [4, 2]))
             }
             for line in lines {
                 guard let pt = line.points.first else { continue }
                 var path = Path(); path.move(to:CGPoint(x:x(pt.x),y:y(pt.y)))
                 for pt in line.points.dropFirst() { path.addLine(to:CGPoint(x:x(pt.x),y:y(pt.y))) }
-                ctx.stroke(path,with:.color(line.color),lineWidth:1.2)
+                ctx.stroke(path,with:.color(line.color),lineWidth:1.4)
             }
             var last = -CGFloat.infinity
+            let minLabelStep: CGFloat = labels.count > 45 && w < 520 ? 9.5 : 11.5
+            let baseFontSize: CGFloat = minLabelStep < 10.5 ? 9.5 : 11.0
             for (offset,label) in labels {
                 let xp = x(CGFloat(offset))
-                guard xp-last >= 12 else { continue }
-                ctx.draw(Text(label).font(.system(size:11,design:.monospaced)),at:CGPoint(x:xp,y:10))
+                guard xp-last >= minLabelStep else { continue }
+                ctx.draw(Text(label).font(.system(size:baseFontSize,design:.monospaced)).foregroundColor(.primary),at:CGPoint(x:xp,y:10))
                 last = xp
             }
-        }.background(.regularMaterial,in:RoundedRectangle(cornerRadius:6))
+        }
+        .background(DesignTokens.cardBackground, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
     }
 }
 
@@ -1009,6 +1054,8 @@ private struct SignalPlot: View {
         }
         .padding(14)
         .frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 620, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 }
@@ -1032,22 +1079,30 @@ private struct SignalPlot: View {
             )).font(.headline)
 
             HStack(spacing: 12) {
-                Label(c.t("双向 ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)", "Bidirectional ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.green).font(.callout)
-                Label(c.t("单向覆盖 (\(num(cov, "single_strand_bp")) bp)", "Single-strand (\(num(cov, "single_strand_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.orange).font(.callout)
-                Label(c.t("未覆盖 0× (\(num(cov, "uncovered_bp")) bp)", "Uncovered 0× (\(num(cov, "uncovered_bp")) bp)"), systemImage: "square.fill").foregroundStyle(.red).font(.callout)
+                Label(c.t("双向 ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)", "Bidirectional ≥2× (\(num(cov, "bidirectional_2x_plus_bp")) bp)"), systemImage: "square.fill").foregroundStyle(DesignTokens.statusPass).font(.callout)
+                Label(c.t("单向覆盖 (\(num(cov, "single_strand_bp")) bp)", "Single-strand (\(num(cov, "single_strand_bp")) bp)"), systemImage: "square.fill").foregroundStyle(DesignTokens.statusWarn).font(.callout)
+                Label(c.t("未覆盖 0× (\(num(cov, "uncovered_bp")) bp)", "Uncovered 0× (\(num(cov, "uncovered_bp")) bp)"), systemImage: "square.fill").foregroundStyle(DesignTokens.statusError).font(.callout)
             }
-            Canvas { ctx, size in
-                let offset = (refObj["interval"] as? [Int])?.first ?? 0
-                for iv in intervals {
-                    let s = num(iv, "start") - offset
-                    let e = num(iv, "end") - offset
-                    let x1 = CGFloat(Double(s) / Double(totalLen)) * size.width
-                    let x2 = CGFloat(Double(e) / Double(totalLen)) * size.width
-                    let cls = str(iv, "coverage_class")
-                    let color: Color = cls == "bidirectional_2x_plus" ? .green : (cls == "single_strand" ? .orange : .red.opacity(0.75))
-                    ctx.fill(Path(CGRect(x: x1, y: 2, width: max(1, x2 - x1), height: size.height - 4)), with: .color(color))
+            VStack(spacing: 3) {
+                Canvas { ctx, size in
+                    ctx.fill(Path(CGRect(x: 0, y: 2, width: size.width, height: size.height - 4)), with: .color(Color.secondary.opacity(0.14)))
+                    let offset = (refObj["interval"] as? [Int])?.first ?? 0
+                    for iv in intervals {
+                        let s = num(iv, "start") - offset
+                        let e = num(iv, "end") - offset
+                        let x1 = CGFloat(Double(s) / Double(totalLen)) * size.width
+                        let x2 = CGFloat(Double(e) / Double(totalLen)) * size.width
+                        let cls = str(iv, "coverage_class")
+                        let color: Color = cls == "bidirectional_2x_plus" ? DesignTokens.statusPass : (cls == "single_strand" ? DesignTokens.statusWarn : DesignTokens.statusError.opacity(0.82))
+                        ctx.fill(Path(CGRect(x: x1, y: 2, width: max(1, x2 - x1), height: size.height - 4)), with: .color(color))
+                    }
+                }.frame(height: 22).clipShape(RoundedRectangle(cornerRadius: 4))
+                HStack {
+                    Text("0 bp").font(.caption2.monospaced()).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(totalLen) bp").font(.caption2.monospaced()).foregroundStyle(.secondary)
                 }
-            }.frame(height: 22).clipShape(RoundedRectangle(cornerRadius: 4))
+            }
 
             Text(c.t("读段比对详情", "Read Alignments")).font(.headline)
             ForEach(Array(reads.enumerated()), id: \.offset) { _, r in
@@ -1064,7 +1119,7 @@ private struct SignalPlot: View {
                 "Consensus Variants (\(variants.count) total, \(num(res, "protein_altering_variant_count")) protein-altering)"
             )).font(.headline)
             if variants.isEmpty {
-                Text(c.t("已覆盖区间内未检出与参考构建体不一致的变异。", "No mismatches or indels detected across covered regions.")).foregroundStyle(.green).font(.callout)
+                Text(c.t("已覆盖区间内未检出与参考构建体不一致的变异。", "No mismatches or indels detected across covered regions.")).foregroundStyle(DesignTokens.statusPass).font(.callout)
             } else {
                 ForEach(Array(variants.prefix(100).enumerated()), id: \.offset) { _, v in
                     let effects = (v["cds_effects"] as? [Object] ?? []).map { eff in
@@ -1093,16 +1148,21 @@ private struct SignalPlot: View {
     let plate: Object
 
     private func cqColor(_ cq: Double?, status: String, minCq: Double, maxCq: Double) -> Color {
-        if status == "control" { return Color.indigo.opacity(0.65) }
-        if status == "undetermined" || cq == nil { return Color.secondary.opacity(0.28) }
+        if status == "control" { return Color(red: 0.30, green: 0.24, blue: 0.72) }
+        if status == "undetermined" || cq == nil { return Color.secondary.opacity(0.22) }
         let span = max(1.0, maxCq - minCq)
         let norm = min(1.0, max(0.0, ((cq ?? minCq) - minCq) / span))
-        return Color(red: 0.10 + 0.72 * norm, green: 0.38 + 0.16 * (1.0 - abs(norm - 0.5)), blue: 0.76 * (1.0 - norm))
+        // Deep high-contrast gradient (>= 5.5:1 against white text across [0, 1])
+        let r = 0.09 + 0.62 * norm
+        let g = 0.36 + 0.02 * (1.0 - abs(norm - 0.5) * 2.0) - 0.10 * norm
+        let b = 0.64 * (1.0 - norm) + 0.06 * norm
+        return Color(red: r, green: g, blue: b)
     }
 
     var body: some View {
         let fmt = str(plate, "plate_format")
-        let rowCount = max(8, num(plate, "rows"))
+        let rowLetters = Array("ABCDEFGHIJKLMNOP")
+        let rowCount = min(rowLetters.count, max(8, num(plate, "rows")))
         let colCount = max(12, num(plate, "cols"))
         let wells = plate["wells"] as? [Object] ?? []
         var byCoord: [String: Object] = [:]
@@ -1114,8 +1174,7 @@ private struct SignalPlot: View {
         }
         let minCq = cqVals.min() ?? 15.0
         let maxCq = cqVals.max() ?? 35.0
-        let cellSize: CGFloat = fmt == "384" ? 15 : 26
-        let rowLetters = Array("ABCDEFGHIJKLMNOP")
+        let cellSize: CGFloat = fmt == "384" ? 18 : 26
         let selectedWell = wells.first { str($0, "well_id") == m.selectedQpcrWellID }
 
         return VStack(alignment: .leading, spacing: 6) {
@@ -1159,7 +1218,9 @@ private struct SignalPlot: View {
                                                 )
                                             )
                                         if fmt == "96", let v = cqVal {
-                                            Text(String(format: "%.0f", v)).font(.system(size: 9.5, weight: .bold, design: .monospaced)).foregroundStyle(.white)
+                                            Text(String(format: "%.0f", v))
+                                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(status == "undetermined" ? Color.primary : Color.white)
                                         }
                                     }
                                     .frame(width: cellSize, height: cellSize)
@@ -1265,7 +1326,7 @@ private struct SignalPlot: View {
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading) {
                         Text(c.t("野生型 (WT%)", "Wild-Type (0 bp)")).font(.callout).foregroundStyle(.secondary)
-                        Text(wt).font(.title2.bold()).foregroundStyle(.green)
+                        Text(wt).font(.title2.bold()).foregroundStyle(DesignTokens.statusPass)
                     }.padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading) {
                         Text(c.t("模型拟合 R²", "Model Fit R²")).font(.callout).foregroundStyle(.secondary)
@@ -1285,14 +1346,21 @@ private struct SignalPlot: View {
                             let bp = num(row, "indel_bp")
                             let pct = (row["percent"] as? Double) ?? 0.0
                             let isFS = row["is_frameshift"] as? Bool == true
-                            let barColor: Color = bp == 0 ? .green : (isFS ? .red : .blue)
+                            let barColor: Color = bp == 0 ? DesignTokens.statusPass : (isFS ? DesignTokens.statusError : .blue)
                             HStack(spacing: 8) {
                                 Text(bp == 0 ? "WT (0)" : String(format: "%+d bp", bp))
                                     .font(.system(.callout, design: .monospaced).bold()).frame(width: 74, alignment: .trailing)
                                 GeometryReader { geo in
-                                    RoundedRectangle(cornerRadius: 3)
-                                        .fill(barColor.opacity(0.8))
-                                        .frame(width: max(3, geo.size.width * CGFloat(min(1.0, pct / 100.0))), height: 15)
+                                    ZStack(alignment: .leading) {
+                                        RoundedRectangle(cornerRadius: 3)
+                                            .fill(Color.secondary.opacity(0.12))
+                                            .frame(height: 15)
+                                        if pct > 0.05 {
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .fill(barColor.opacity(0.85))
+                                                .frame(width: max(3, geo.size.width * CGFloat(min(1.0, pct / 100.0))), height: 15)
+                                        }
+                                    }
                                 }.frame(height: 15)
                                 Text(String(format: "%.1f%%", pct))
                                     .font(.system(.callout, design: .monospaced)).frame(width: 58, alignment: .trailing)
@@ -1319,6 +1387,8 @@ private struct SignalPlot: View {
         }
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 520, idealHeight: 560, alignment: .topLeading)
+        .background(DesignTokens.windowBackground)
+        .tint(DesignTokens.brandTeal)
         .clipped()
     }
 }

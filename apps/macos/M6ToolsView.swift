@@ -516,58 +516,138 @@ struct IsoformDraftItem: Identifiable {
             }
             Canvas { ctx, size in
                 let bg = CGRect(origin: .zero, size: size)
-                ctx.fill(Path(bg), with: .color(Color(red: 0.08, green: 0.10, blue: 0.14)))
-                let padTop: CGFloat = 28
+                ctx.fill(Path(bg), with: .color(Color(red: 0.06, green: 0.09, blue: 0.14)))
+                let padTop: CGFloat = 30
                 let padBot: CGFloat = 14
-                let padLeft: CGFloat = 42
-                let gelH = max(40, size.height - padTop - padBot)
+                let padLeft: CGFloat = 46
+                let gelH = max(44, size.height - padTop - padBot)
                 let colCount = max(2, lanes.count + 1)
-                let colW = max(62, (size.width - padLeft - 12) / CGFloat(colCount))
+                let colW = max(72, (size.width - padLeft - 12) / CGFloat(colCount))
 
-                // Ladder lane (column 0) — labels strictly on left margin so they never hit Lane 1
+                // Ladder lane (column 0) — balanced PAV labels strictly on left margin
                 let lx = padLeft + colW * 0.5
-                ctx.draw(Text("Ladder").font(.subheadline.bold()).foregroundStyle(.white), at: CGPoint(x: lx, y: 12))
-                var lastLadderY: CGFloat = -100
-                for rung in ladder.sorted(by: { (num($0, "size_bp")) > (num($1, "size_bp")) }) {
-                    let rf = CGFloat(rung["rf"] as? Double ?? 0.5)
+                let ladderBW = min(40, colW * 0.50)
+                ctx.draw(Text("Ladder").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white), at: CGPoint(x: lx, y: 11))
+                ctx.stroke(Path(roundedRect: CGRect(x: lx - min(15, ladderBW * 0.42), y: 20, width: min(30, ladderBW * 0.84), height: 4.5), cornerRadius: 1),
+                           with: .color(.white.opacity(0.32)), lineWidth: 0.9)
+
+                let sortedLadder = ladder.sorted { num($0, "size_bp") > num($1, "size_bp") }
+                let ladderYs = sortedLadder.map { padTop + CGFloat(min(1.0, max(0.0, ($0["rf"] as? Double ?? 0.5)))) * gelH }
+                let preferredRungs: Set<Int> = [100, 200, 300, 500, 750, 1000, 1500, 2000, 3000]
+                var labelIndices: [Int] = []
+                for (idx, rung) in sortedLadder.enumerated() {
                     let bp = num(rung, "size_bp")
-                    let y = padTop + rf * gelH
-                    let bw = min(38, colW * 0.58)
-                    let rect = CGRect(x: lx - bw / 2, y: y - 1.5, width: bw, height: 3)
-                    ctx.fill(Path(rect), with: .color(Color.cyan.opacity(bp == 500 || bp == 1000 ? 0.95 : 0.6)))
-                    if (bp == 100 || bp == 200 || bp == 500 || bp == 1000 || bp == 2000) && (y - lastLadderY >= 13) {
-                        ctx.draw(Text("\(bp)").font(.system(size: 10, design: .monospaced)).foregroundStyle(.cyan),
-                                 at: CGPoint(x: padLeft - 4, y: y), anchor: .trailing)
-                        lastLadderY = y
+                    let y = ladderYs[idx]
+                    let isRef = (bp == 500 || bp == 1000)
+                    let rect = CGRect(x: lx - ladderBW / 2, y: y - (isRef ? 1.5 : 1.0), width: ladderBW, height: isRef ? 3.0 : 2.0)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(Color.cyan.opacity(isRef ? 0.95 : 0.58)))
+                    if sortedLadder.count <= 8 || preferredRungs.contains(bp) {
+                        labelIndices.append(idx)
+                    }
+                }
+                if !labelIndices.isEmpty {
+                    let rawLadYs = labelIndices.map { ladderYs[$0] }
+                    let relaxedLadYs = GelLabelLayout.relaxVerticalCG(rawLadYs, minY: padTop + 2, maxY: size.height - 10, minGap: 13.0)
+                    for (pos, idx) in labelIndices.enumerated() {
+                        let bp = num(sortedLadder[idx], "size_bp")
+                        let y = ladderYs[idx]
+                        let ly = relaxedLadYs[pos]
+                        let isRef = (bp == 500 || bp == 1000)
+                        if abs(ly - y) > 1.5 {
+                            var lp = Path()
+                            lp.move(to: CGPoint(x: padLeft - 2, y: ly))
+                            lp.addLine(to: CGPoint(x: lx - ladderBW / 2 - 2, y: y))
+                            ctx.stroke(lp, with: .color(.cyan.opacity(0.45)), lineWidth: 0.85)
+                        }
+                        ctx.draw(Text("\(bp)").font(.system(size: 9.8, weight: isRef ? .bold : .regular, design: .monospaced)).foregroundStyle(isRef ? Color(red: 0.55, green: 0.95, blue: 1.0) : Color.cyan.opacity(0.85)),
+                                 at: CGPoint(x: padLeft - 5, y: ly), anchor: .trailing)
                     }
                 }
 
-                // Isoform sample lanes with vertical label de-overlapping
+                // Isoform sample lanes with balanced PAV collision resolution & leader lines
+                let useSideLabels = colW >= 104
+                let maxHeaderChars = max(8, Int(colW / 7.2))
                 for (idx, lane) in lanes.enumerated() {
-                    let cx = padLeft + colW * (CGFloat(idx + 1) + 0.5)
-                    let title = String(str(lane, "isoform").prefix(14))
-                    ctx.draw(Text(title).font(.subheadline.bold()).foregroundStyle(.white), at: CGPoint(x: cx, y: 12))
-                    let well = CGRect(x: cx - 14, y: 21, width: 28, height: 5)
-                    ctx.stroke(Path(well), with: .color(.white.opacity(0.35)), lineWidth: 1)
+                    let colLeft = padLeft + colW * CGFloat(idx + 1)
+                    let headerX = colLeft + colW * 0.5
+                    let rawTitle = str(lane, "isoform")
+                    let title = rawTitle.count > maxHeaderChars ? String(rawTitle.prefix(max(4, maxHeaderChars - 1))) + "…" : rawTitle
+                    ctx.draw(Text(title).font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white), at: CGPoint(x: headerX, y: 11))
+
+                    let bw: CGFloat = useSideLabels ? min(44, colW * 0.36) : min(40, colW * 0.54)
+                    let bandCX: CGFloat = useSideLabels ? (colLeft + colW * 0.30) : headerX
+                    let bandX1 = bandCX - bw / 2
+                    let bandX2 = bandCX + bw / 2
+                    let well = CGRect(x: bandCX - min(14, bw * 0.42), y: 20, width: min(28, bw * 0.84), height: 4.5)
+                    ctx.stroke(Path(roundedRect: well, cornerRadius: 1), with: .color(.white.opacity(0.35)), lineWidth: 0.9)
+
                     let bands = (lane["bands"] as? [Object] ?? []).sorted {
-                        ($0["rf"] as? Double ?? 0.5) < ($1["rf"] as? Double ?? 0.5)
+                        let r0 = $0["rf"] as? Double ?? 0.5
+                        let r1 = $1["rf"] as? Double ?? 0.5
+                        if r0 != r1 { return r0 < r1 }
+                        return num($0, "size_bp") > num($1, "size_bp")
                     }
-                    var lastLblY: CGFloat = padTop - 4
-                    for band in bands {
-                        let rf = CGFloat(band["rf"] as? Double ?? 0.5)
+                    if bands.isEmpty {
+                        ctx.draw(Text("—").font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.30)),
+                                 at: CGPoint(x: bandCX, y: padTop + gelH * 0.5))
+                        continue
+                    }
+
+                    let bandYs = bands.map { padTop + CGFloat(min(1.0, max(0.0, ($0["rf"] as? Double ?? 0.5)))) * gelH }
+                    let minDists = GelLabelLayout.minNeighborDistances(bandYs.map { Double($0) })
+                    let idealLblYs = useSideLabels ? bandYs : bandYs.map { max(padTop + 8, $0 - 11) }
+                    let labelYs = GelLabelLayout.relaxVerticalCG(idealLblYs, minY: padTop + 6, maxY: size.height - 10, minGap: 13.5)
+
+                    for (bIdx, band) in bands.enumerated() {
                         let bp = num(band, "size_bp")
-                        let y = padTop + rf * gelH
-                        let bw = min(46, colW * 0.65)
-                        let rect = CGRect(x: cx - bw / 2, y: y - 2.2, width: bw, height: 4.4)
-                        ctx.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Color(red: 0.35, green: 0.95, blue: 0.55)))
-                        let lblY = min(size.height - 9, max(lastLblY + 13, max(padTop + 10, y - 10)))
-                        ctx.draw(Text("\(bp) bp").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundStyle(.white),
-                                 at: CGPoint(x: cx, y: lblY))
-                        lastLblY = lblY
+                        let y = bandYs[bIdx]
+                        let ly = labelYs[bIdx]
+                        let isClose = minDists[bIdx] < 4.5
+                        let isLow = bp > 0 && bp < 100
+                        let bandColor = isLow ? Color(red: 0.99, green: 0.80, blue: 0.30) : Color(red: 0.35, green: 0.95, blue: 0.55)
+                        let glowH: CGFloat = isClose ? 3.2 : 5.0
+                        let coreH: CGFloat = isClose ? 1.8 : 2.8
+                        ctx.fill(Path(roundedRect: CGRect(x: bandX1, y: y - glowH / 2, width: bw, height: glowH), cornerRadius: 1.5),
+                                 with: .color(bandColor.opacity(isClose ? 0.20 : 0.25)))
+                        ctx.fill(Path(roundedRect: CGRect(x: bandX1, y: y - coreH / 2, width: bw, height: coreH), cornerRadius: 1.0),
+                                 with: .color(bandColor))
+
+                        let lblText = isLow ? "\(bp) (<100)" : "\(bp) bp"
+                        if useSideLabels {
+                            let gutter: CGFloat = min(16, max(10, colW * 0.11))
+                            let lStart = bandX2 + 2
+                            let lMid1 = bandX2 + gutter * 0.32
+                            let lMid2 = bandX2 + gutter * 0.78
+                            let lEnd = bandX2 + gutter
+                            let labelX = lEnd + 3
+                            if abs(ly - y) > 1.5 {
+                                var lp = Path()
+                                lp.move(to: CGPoint(x: lStart, y: y))
+                                lp.addLine(to: CGPoint(x: lMid1, y: y))
+                                lp.addLine(to: CGPoint(x: lMid2, y: ly))
+                                lp.addLine(to: CGPoint(x: lEnd, y: ly))
+                                ctx.stroke(lp, with: .color(bandColor.opacity(0.68)), lineWidth: 0.95)
+                            }
+                            ctx.draw(Text(lblText).font(.system(size: 10.0, weight: .bold, design: .monospaced)).foregroundStyle(isLow ? bandColor : .white),
+                                     at: CGPoint(x: labelX, y: ly), anchor: .leading)
+                        } else {
+                            if abs(ly - y) > 1.5 {
+                                var lp = Path()
+                                lp.move(to: CGPoint(x: bandCX, y: y))
+                                lp.addLine(to: CGPoint(x: bandCX, y: ly + (ly < y ? 6 : -6)))
+                                ctx.stroke(lp, with: .color(bandColor.opacity(0.65)), lineWidth: 0.95)
+                            }
+                            let pillW = min(colW - 6, CGFloat(lblText.count) * 6.0 + 8)
+                            ctx.fill(Path(roundedRect: CGRect(x: bandCX - pillW / 2, y: ly - 6.5, width: pillW, height: 13), cornerRadius: 3),
+                                     with: .color(Color.black.opacity(0.72)))
+                            ctx.draw(Text(lblText).font(.system(size: 9.8, weight: .bold, design: .monospaced)).foregroundStyle(isLow ? bandColor : .white),
+                                     at: CGPoint(x: bandCX, y: ly))
+                        }
                     }
                 }
             }
-            .frame(height: 210)
+            .frame(height: 256)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.14), lineWidth: 0.8))
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }

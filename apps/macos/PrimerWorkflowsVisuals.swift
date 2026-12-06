@@ -24,29 +24,89 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
     let totalLength: Int
     let spans: [(start: Int, end: Int, color: Color, label: String)]
     let emptyLabel: String
+    var staggerOverlaps: Bool = false
+
+    private struct PlacedSegment {
+        let start: Int
+        let end: Int
+        let color: Color
+        let label: String
+        let lane: Int
+    }
+
+    private func layoutSegments() -> (segments: [PlacedSegment], laneCount: Int) {
+        let n = max(1, totalLength)
+        var raw: [(start: Int, end: Int, color: Color, label: String)] = []
+        for sp in spans {
+            let s = min(n, max(0, sp.start))
+            let e = min(n, max(0, sp.end))
+            if e < s && staggerOverlaps {
+                // Circular wrap-around read: split into [s, n) and [0, e)
+                if s < n { raw.append((s, n, sp.color, sp.label)) }
+                if e > 0 { raw.append((0, e, sp.color, sp.label)) }
+            } else {
+                let endClamped = min(n, max(s + 1, e > s ? e : n))
+                raw.append((s, endClamped, sp.color, sp.label))
+            }
+        }
+        if !staggerOverlaps {
+            return (raw.map { PlacedSegment(start: $0.start, end: $0.end, color: $0.color, label: $0.label, lane: 0) }, 1)
+        }
+        let sorted = raw.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+        let maxLanes = 4
+        var laneEnds = Array(repeating: Int.min / 4, count: maxLanes)
+        var usedLanes = 1
+        var out: [PlacedSegment] = []
+        out.reserveCapacity(sorted.count)
+        for seg in sorted {
+            var chosen = -1
+            for l in 0..<maxLanes {
+                if seg.start >= laneEnds[l] {
+                    chosen = l
+                    break
+                }
+            }
+            if chosen == -1 {
+                chosen = (0..<maxLanes).min(by: { laneEnds[$0] < laneEnds[$1] }) ?? 0
+            }
+            laneEnds[chosen] = max(laneEnds[chosen], seg.end)
+            usedLanes = max(usedLanes, chosen + 1)
+            out.append(PlacedSegment(start: seg.start, end: seg.end, color: seg.color, label: seg.label, lane: chosen))
+        }
+        return (out, usedLanes)
+    }
 
     var body: some View {
+        let plan = layoutSegments()
+        let barH: CGFloat = 12
+        let pitch: CGFloat = 15
+        let trackH: CGFloat = staggerOverlaps ? (CGFloat(plan.laneCount) * pitch + 3) : 16
+
         VStack(alignment: .leading, spacing: 4) {
             GeometryReader { geo in
                 let w = max(1, geo.size.width)
                 let n = max(1, totalLength)
-                ZStack(alignment: .leading) {
+                ZStack(alignment: .topLeading) {
                     RoundedRectangle(cornerRadius: 5)
                         .fill(Color.secondary.opacity(0.14))
-                    ForEach(Array(spans.enumerated()), id: \.offset) { _, sp in
-                        let s = min(n, max(0, sp.start))
-                        let e = min(n, max(s + 1, sp.end))
-                        let x = w * CGFloat(s) / CGFloat(n)
-                        let bw = max(4, w * CGFloat(e - s) / CGFloat(n))
+                        .frame(height: trackH)
+                    ForEach(Array(plan.segments.enumerated()), id: \.offset) { _, seg in
+                        let x = w * CGFloat(seg.start) / CGFloat(n)
+                        let bw = max(4, w * CGFloat(seg.end - seg.start) / CGFloat(n))
+                        let y = staggerOverlaps ? (2 + CGFloat(seg.lane) * pitch) : 1
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(sp.color.opacity(0.82))
-                            .frame(width: min(bw, w - x), height: 14)
-                            .offset(x: x)
-                            .help(sp.label)
+                            .fill(seg.color.opacity(0.82))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 3)
+                                    .stroke(Color.primary.opacity(staggerOverlaps ? 0.16 : 0.0), lineWidth: 0.6)
+                            )
+                            .frame(width: max(0, min(bw, w - x)), height: staggerOverlaps ? barH : 14)
+                            .offset(x: x, y: y)
+                            .help(seg.label)
                     }
                 }
             }
-            .frame(height: 16)
+            .frame(height: trackH)
 
             HStack {
                 Text("0 bp").font(.subheadline).foregroundStyle(.secondary)
@@ -128,12 +188,13 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
     }
 
     private func headerKpis(regionCount: Int, foldedBp: Int, foldedPct: Double) -> some View {
-        HStack(spacing: 8) {
-            StudioKpiCard(title: c.t("高稳定发夹区", "Hairpin Spans"), value: "\(regionCount)", tint: regionCount > 0 ? .orange : .green)
-            StudioKpiCard(title: c.t("避让总长度", "Masked Length"), value: "\(foldedBp) bp", subtitle: String(format: "%.1f%%", foldedPct), tint: .red)
-            StudioKpiCard(title: c.t("滑窗 / 步长", "Window / Step"), value: "\(num(res, "window_bp")) / \(num(res, "step_bp")) bp", tint: .indigo)
-            StudioKpiCard(title: c.t("ΔG 阈值", "ΔG Cutoff"), value: "\(pwFmt(res["dg_threshold_kcal_mol"], "%.1f")) kcal", tint: .blue)
-            Spacer()
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                StudioKpiCard(title: c.t("高稳定发夹区", "Hairpin Spans"), value: "\(regionCount)", tint: regionCount > 0 ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                StudioKpiCard(title: c.t("避让总长度", "Masked Length"), value: "\(foldedBp) bp", subtitle: String(format: "%.1f%%", foldedPct), tint: DesignTokens.statusError)
+                StudioKpiCard(title: c.t("滑窗 / 步长", "Window / Step"), value: "\(num(res, "window_bp")) / \(num(res, "step_bp")) bp", tint: DesignTokens.statusInfo)
+                StudioKpiCard(title: c.t("ΔG 阈值", "ΔG Cutoff"), value: "\(pwFmt(res["dg_threshold_kcal_mol"], "%.1f")) kcal", tint: .blue)
+            }
         }
     }
 
@@ -146,12 +207,12 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let severe = dg <= -7.0
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Text("#\(idx)").font(.callout.bold()).foregroundStyle(severe ? .red : .orange)
+                Text("#\(idx)").font(.callout.bold()).foregroundStyle(severe ? DesignTokens.statusError : DesignTokens.statusWarn)
                 Text("[\(s)–\(e))").font(.system(.callout, design: .monospaced).bold())
                 Text("\(num(r, "length_bp")) bp").font(.callout).foregroundStyle(.secondary)
                 Text(String(format: "最差 ΔG %.2f kcal/mol", dg))
                     .font(.system(.callout, design: .monospaced).bold())
-                    .foregroundStyle(severe ? .red : .orange)
+                    .foregroundStyle(severe ? DesignTokens.statusError : DesignTokens.statusWarn)
                 Text("Tm \(tm)°C").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(c.t("定位图谱", "Locate")) {
@@ -209,12 +270,13 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                          "Enter a protein sequence, IUPAC DNA, or multiple homologous sequences above and click Design Degenerate.")
                         )
                     } else {
-                        HStack(spacing: 8) {
-                            StudioKpiCard(title: c.t("候选引物对", "Primer Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
-                            StudioKpiCard(title: c.t("共识模板长", "Consensus"), value: "\(num(res, "iupac_template_length_bp")) bp", subtitle: sourceLabel(str(res, "source_mode")), tint: .indigo)
-                            StudioKpiCard(title: c.t("最大简并度", "Max Deg."), value: "×\(num(constraints, "max_degeneracy"))", tint: .blue)
-                            StudioKpiCard(title: c.t("3′ 锚定区", "3′ Anchor"), value: "\(num(constraints, "three_prime_exact_bp")) bp", subtitle: "≤×\(num(constraints, "max_three_prime_degeneracy"))", tint: .teal)
-                            Spacer()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                StudioKpiCard(title: c.t("候选引物对", "Primer Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                                StudioKpiCard(title: c.t("共识模板长", "Consensus"), value: "\(num(res, "iupac_template_length_bp")) bp", subtitle: sourceLabel(str(res, "source_mode")), tint: DesignTokens.statusInfo)
+                                StudioKpiCard(title: c.t("最大简并度", "Max Deg."), value: "×\(num(constraints, "max_degeneracy"))", tint: .blue)
+                                StudioKpiCard(title: c.t("3′ 锚定区", "3′ Anchor"), value: "\(num(constraints, "three_prime_exact_bp")) bp", subtitle: "≤×\(num(constraints, "max_three_prime_degeneracy"))", tint: DesignTokens.brandTeal)
+                            }
                         }
 
                         if !iupac.isEmpty {
@@ -308,7 +370,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 }.controlSize(.small)
             }
             degenerateOligoRow(tag: "F", tint: .blue, oligo: f)
-            degenerateOligoRow(tag: "R", tint: .teal, oligo: r)
+            degenerateOligoRow(tag: "R", tint: DesignTokens.brandTeal, oligo: r)
         }
         .padding(8)
         .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 7))
@@ -359,12 +421,13 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                          "Open a DNA or plasmid sequence and click Design Walking Set to tile full-coverage Sanger primers.")
                         )
                     } else {
-                        HStack(spacing: 8) {
-                            StudioKpiCard(title: c.t("引物总数", "Total Primers"), value: "\(primers.count)", subtitle: "F \(fwdPrimers.count) / R \(revPrimers.count)", tint: .blue)
-                            StudioKpiCard(title: c.t("1× 覆盖率", "1× Coverage"), value: String(format: "%.1f%%", cov1x), subtitle: "\(num(cov, "covered_1x_bp")) bp", tint: cov1x >= 99.0 ? .green : .orange)
-                            StudioKpiCard(title: c.t("双链双向覆盖", "Bidirectional"), value: String(format: "%.1f%%", covBi), subtitle: "\(num(cov, "bidirectional_bp")) bp", tint: covBi >= 95.0 ? .green : .teal)
-                            StudioKpiCard(title: c.t("读长 / 重叠", "Read / Overlap"), value: "\(num(res, "read_length_bp")) / \(num(res, "overlap_bp")) bp", tint: .indigo)
-                            Spacer()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                StudioKpiCard(title: c.t("引物总数", "Total Primers"), value: "\(primers.count)", subtitle: "F \(fwdPrimers.count) / R \(revPrimers.count)", tint: .blue)
+                                StudioKpiCard(title: c.t("1× 覆盖率", "1× Coverage"), value: String(format: "%.1f%%", cov1x), subtitle: "\(num(cov, "covered_1x_bp")) bp", tint: cov1x >= 99.0 ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                                StudioKpiCard(title: c.t("双链双向覆盖", "Bidirectional"), value: String(format: "%.1f%%", covBi), subtitle: "\(num(cov, "bidirectional_bp")) bp", tint: covBi >= 95.0 ? DesignTokens.statusPass : DesignTokens.brandTeal)
+                                StudioKpiCard(title: c.t("读长 / 重叠", "Read / Overlap"), value: "\(num(res, "read_length_bp")) / \(num(res, "overlap_bp")) bp", tint: DesignTokens.statusInfo)
+                            }
                         }
 
                         walkingCoverageMap(totalLen: totalLen, fwd: fwdPrimers, rev: revPrimers)
@@ -392,8 +455,8 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
     private func walkingCoverageMap(totalLen: Int, fwd: [Object], rev: [Object]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(c.t("测序读段覆盖示意（蓝色 = 正向读段 → · 青色 = 反向读段 ←）",
-                     "Sequencing Read Coverage Map (Blue = Forward → · Teal = Reverse ←)"))
+            Text(c.t("测序读段覆盖示意（蓝色 = 正向读段 → · 青色 = 反向读段 ← · 重叠读段错行展示）",
+                     "Sequencing Read Coverage Map (Blue = Forward → · Teal = Reverse ← · Overlaps staggered)"))
                 .font(.callout.bold())
             if !fwd.isEmpty {
                 LinearSpanTrackBar(
@@ -401,9 +464,10 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     spans: fwd.map { p in
                         let s = num(p, "usable_read_start")
                         let e = num(p, "usable_read_end")
-                        return (s, e > s ? e : totalLen, Color.blue, "\(str(p, "name")): [\(s)–\(e))")
+                        return (s, e, Color.blue, "\(str(p, "name")): [\(s)–\(e))")
                     },
-                    emptyLabel: ""
+                    emptyLabel: "",
+                    staggerOverlaps: true
                 )
             }
             if !rev.isEmpty {
@@ -412,9 +476,10 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     spans: rev.map { p in
                         let s = num(p, "usable_read_start")
                         let e = num(p, "usable_read_end")
-                        return (s, e > s ? e : totalLen, Color.teal, "\(str(p, "name")): [\(s)–\(e))")
+                        return (s, e, DesignTokens.brandTeal, "\(str(p, "name")): [\(s)–\(e))")
                     },
-                    emptyLabel: ""
+                    emptyLabel: "",
+                    staggerOverlaps: true
                 )
             }
         }
@@ -431,8 +496,8 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
             Text(isFwd ? c.t("正向 F", "Fwd") : c.t("反向 R", "Rev"))
                 .font(.callout.bold())
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background((isFwd ? Color.blue : Color.teal).opacity(0.16), in: Capsule())
-                .foregroundStyle(isFwd ? .blue : .teal)
+                .background((isFwd ? Color.blue : DesignTokens.brandTeal).opacity(0.16), in: Capsule())
+                .foregroundStyle(isFwd ? Color.blue : DesignTokens.brandTeal)
             Text(seq)
                 .font(.system(.callout, design: .monospaced))
                 .textSelection(.enabled)
@@ -441,7 +506,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             if uniq {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help(c.t("模板唯一结合位点", "Unique on template"))
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(DesignTokens.statusPass).help(c.t("模板唯一结合位点", "Unique on template"))
             }
             Button(c.t("复制", "Copy")) {
                 pwCopy(c, seq, "已复制 \(str(p, "name"))", "Copied \(str(p, "name"))")
@@ -483,14 +548,15 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                          "Set outer/inner amplicon ranges and click Design Nested PCR to co-design nested primer sets.")
                         )
                     } else {
-                        HStack(spacing: 8) {
-                            StudioKpiCard(title: c.t("设计模式", "Mode"), value: modeLabel(str(res, "mode")), tint: .indigo)
-                            StudioKpiCard(title: c.t("候选组合", "Nested Sets"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
-                            if let bc = bestCross {
-                                StudioKpiCard(title: c.t("最优跨对 ΔG", "Best Cross ΔG"), value: String(format: "%.2f kcal", bc), tint: bc <= -6.0 ? .orange : .green)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                StudioKpiCard(title: c.t("设计模式", "Mode"), value: modeLabel(str(res, "mode")), tint: DesignTokens.statusInfo)
+                                StudioKpiCard(title: c.t("候选组合", "Nested Sets"), value: "\(cands.count)", tint: cands.isEmpty ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                                if let bc = bestCross {
+                                    StudioKpiCard(title: c.t("最优跨对 ΔG", "Best Cross ΔG"), value: String(format: "%.2f kcal", bc), tint: bc <= -6.0 ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                                }
+                                StudioKpiCard(title: c.t("模板长度", "Template"), value: "\(num(res, "template_length_bp")) bp", tint: .blue)
                             }
-                            StudioKpiCard(title: c.t("模板长度", "Template"), value: "\(num(res, "template_length_bp")) bp", tint: .blue)
-                            Spacer()
                         }
 
                         if cands.isEmpty {
@@ -531,17 +597,20 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let iLen = num(inner, "product_length_bp")
         let crossDg = cand["outer_inner_worst_dimer_dg_kcal_mol"] as? Double ?? 0
 
+        let oStart = min(num(oF, "start"), num(oR, "start"))
+        let iStart = min(num(iF, "start"), num(iR, "start"))
+
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(c.t("巢式组合 #\(num(cand, "rank"))", "Nested Set #\(num(cand, "rank"))"))
-                    .font(.headline).foregroundStyle(.indigo)
+                    .font(.headline).foregroundStyle(DesignTokens.statusInfo)
                 Text(c.t("外扩增 \(oLen) bp ⊃ 内扩增 \(iLen) bp", "Outer \(oLen) bp ⊃ Inner \(iLen) bp"))
                     .font(.callout.bold())
                 Text(String(format: "跨对最差 ΔG %.2f kcal/mol", crossDg))
                     .font(.callout)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background((crossDg <= -6.0 ? Color.orange : Color.green).opacity(0.15), in: Capsule())
-                    .foregroundStyle(crossDg <= -6.0 ? .orange : .green)
+                    .background((crossDg <= -6.0 ? DesignTokens.statusWarn : DesignTokens.statusPass).opacity(0.14), in: Capsule())
+                    .foregroundStyle(crossDg <= -6.0 ? DesignTokens.statusWarn : DesignTokens.statusPass)
                 Spacer()
                 Button(c.t("复制全部 4 条引物", "Copy All 4 Primers")) {
                     let txt = "Outer_F: \(str(oF, "sequence"))\nOuter_R: \(str(oR, "sequence"))\nInner_F: \(str(iF, "sequence"))\nInner_R: \(str(iR, "sequence"))"
@@ -549,30 +618,56 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 }.controlSize(.small)
             }
 
-            // Visual schematic of outer enclosing inner
+            // Visual schematic of outer enclosing inner positioned by true coordinate offset
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(c.t("第一轮外扩增 (Outer)", "Round 1 Outer")).font(.subheadline.bold()).foregroundStyle(.indigo).frame(width: 138, alignment: .leading)
-                    RoundedRectangle(cornerRadius: 4).fill(Color.indigo.opacity(0.28)).frame(height: 15)
-                        .overlay(Text("\(oLen) bp").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.indigo))
+                    Text(c.t("第一轮外扩增 (Outer)", "Round 1 Outer")).font(.subheadline.bold()).foregroundStyle(DesignTokens.statusInfo).frame(width: 138, alignment: .leading)
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(DesignTokens.statusInfo.opacity(0.18))
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(DesignTokens.statusInfo.opacity(0.45), lineWidth: 0.75))
+                        .frame(height: 16)
+                        .overlay(Text("\(oLen) bp").font(.system(size: 10.5, weight: .bold)).foregroundStyle(DesignTokens.statusInfo))
                 }
                 HStack {
-                    Text(c.t("第二轮内扩增 (Inner)", "Round 2 Inner")).font(.subheadline.bold()).foregroundStyle(.green).frame(width: 138, alignment: .leading)
+                    Text(c.t("第二轮内扩增 (Inner)", "Round 2 Inner")).font(.subheadline.bold()).foregroundStyle(DesignTokens.statusPass).frame(width: 138, alignment: .leading)
                     GeometryReader { geo in
-                        let ratio = max(0.18, min(0.92, CGFloat(iLen) / CGFloat(max(1, oLen))))
-                        RoundedRectangle(cornerRadius: 4).fill(Color.green.opacity(0.32))
-                            .frame(width: geo.size.width * ratio, height: 15)
-                            .overlay(Text("\(iLen) bp").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.green))
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }.frame(height: 15)
+                        let ratio = max(0.12, min(1.0, CGFloat(iLen) / CGFloat(max(1, oLen))))
+                        let barW = max(14.0, geo.size.width * ratio)
+                        let rawOffsetFrac: CGFloat = (oLen > 0 && iStart >= oStart && iStart <= oStart + oLen)
+                            ? CGFloat(iStart - oStart) / CGFloat(oLen)
+                            : max(0.0, (1.0 - ratio) * 0.5)
+                        let xOff = min(max(0.0, geo.size.width * rawOffsetFrac), max(0.0, geo.size.width - barW))
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.09)).frame(height: 16)
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(DesignTokens.statusPass.opacity(0.18))
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(DesignTokens.statusPass.opacity(0.48), lineWidth: 0.75))
+                                .frame(width: barW, height: 16)
+                                .overlay(
+                                    Group {
+                                        if barW >= 54 {
+                                            Text("\(iLen) bp").font(.system(size: 10.5, weight: .bold)).foregroundStyle(DesignTokens.statusPass)
+                                        }
+                                    }
+                                )
+                                .offset(x: xOff)
+                            if barW < 54 {
+                                let placeRight = (xOff + barW + 52) <= geo.size.width
+                                Text("\(iLen) bp")
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(DesignTokens.statusPass)
+                                    .offset(x: placeRight ? (xOff + barW + 5) : max(2, xOff - 48))
+                            }
+                        }
+                    }.frame(height: 16)
                 }
             }
             .padding(6).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
 
-            nestedOligoRow(label: c.t("外正向 Outer F", "Outer F"), tint: .indigo, p: oF)
-            nestedOligoRow(label: c.t("外反向 Outer R", "Outer R"), tint: .indigo, p: oR)
-            nestedOligoRow(label: c.t("内正向 Inner F", "Inner F"), tint: .green, p: iF)
-            nestedOligoRow(label: c.t("内反向 Inner R", "Inner R"), tint: .green, p: iR)
+            nestedOligoRow(label: c.t("外正向 Outer F", "Outer F"), tint: DesignTokens.statusInfo, p: oF)
+            nestedOligoRow(label: c.t("外反向 Outer R", "Outer R"), tint: DesignTokens.statusInfo, p: oR)
+            nestedOligoRow(label: c.t("内正向 Inner F", "Inner F"), tint: DesignTokens.statusPass, p: iF)
+            nestedOligoRow(label: c.t("内反向 Inner R", "Inner R"), tint: DesignTokens.statusPass, p: iR)
         }
         .padding(9)
         .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 7))
@@ -618,18 +713,19 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                          "Enter SNP positions (pos0:Ref:Alt[:label]) above and click Design SNP Primers.")
                         )
                     } else {
-                        HStack(spacing: 8) {
-                            StudioKpiCard(title: c.t("主目标 SNP", "Primary SNP"), value: snpDesc, tint: .indigo)
-                            StudioKpiCard(title: c.t("避让已知 SNP", "Avoided SNPs"), value: "\(num(res, "avoided_snp_count"))", tint: .blue)
-                            StudioKpiCard(title: c.t("ARMS 特异方案", "ARMS Designs"), value: "\(arms.count)", tint: arms.isEmpty ? .secondary : .green)
-                            StudioKpiCard(title: c.t("侧翼扩增方案", "Flanking Pairs"), value: "\(flanking.count)", tint: flanking.isEmpty ? .secondary : .teal)
-                            Spacer()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                StudioKpiCard(title: c.t("主目标 SNP", "Primary SNP"), value: snpDesc, tint: DesignTokens.statusInfo)
+                                StudioKpiCard(title: c.t("避让已知 SNP", "Avoided SNPs"), value: "\(num(res, "avoided_snp_count"))", tint: .blue)
+                                StudioKpiCard(title: c.t("ARMS 特异方案", "ARMS Designs"), value: "\(arms.count)", tint: arms.isEmpty ? .secondary : DesignTokens.statusPass)
+                                StudioKpiCard(title: c.t("侧翼扩增方案", "Flanking Pairs"), value: "\(flanking.count)", tint: flanking.isEmpty ? .secondary : DesignTokens.brandTeal)
+                            }
                         }
 
                         if !arms.isEmpty {
                             Text(c.t("ARMS-PCR 等位基因特异性分型引物（3′ 端精准锚定变异位点）",
                                      "ARMS-PCR Allele-Specific Assays (3′-Terminal SNP Anchor)"))
-                                .font(.headline).foregroundStyle(.indigo)
+                                .font(.headline).foregroundStyle(DesignTokens.statusInfo)
                             ForEach(Array(arms.enumerated()), id: \.offset) { idx, d in
                                 armsDesignCard(idx: idx + 1, d: d, refBase: str(primary, "ref_base"), altBase: str(primary, "alt_base"))
                             }
@@ -638,7 +734,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                         if !flanking.isEmpty {
                             Text(c.t("侧翼扩增分型引物（自动避开全部已知 SNP，适用于 Sanger / 熔解曲线）",
                                      "SNP Flanking Assays (Avoiding All Known SNPs)"))
-                                .font(.headline).foregroundStyle(.teal)
+                                .font(.headline).foregroundStyle(DesignTokens.brandTeal)
                             ForEach(Array(flanking.enumerated()), id: \.offset) { idx, cand in
                                 flankingCard(idx: idx + 1, cand: cand)
                             }
@@ -670,30 +766,37 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
             HStack(spacing: 8) {
                 Text(c.t("ARMS 方案 #\(idx) · \(orient)", "ARMS Assay #\(idx) · \(orient)"))
                     .font(.callout.bold())
-                Text(c.t("产物 \(num(comP, "product_length_bp")) bp", "Product \(num(comP, "product_length_bp")) bp"))
-                    .font(.callout.bold())
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.blue.opacity(0.14), in: Capsule())
-                Text(String(format: "热力学区分 ΔΔG %+.2f kcal/mol", ddg))
-                    .font(.callout.bold())
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background((ddg >= 1.5 ? Color.green : Color.orange).opacity(0.15), in: Capsule())
-                    .foregroundStyle(ddg >= 1.5 ? .green : .orange)
-                if let off = mmOff {
-                    Text(c.t("人工错配 -3′第\(off)位", "Destab. MM -\(off) from 3′"))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
+                    .lineLimit(1)
                 Spacer()
                 Button(c.t("复制全部 3 条引物", "Copy 3 Primers")) {
                     let txt = "WT(\(refBase)): \(str(refP, "sequence"))\nMUT(\(altBase)): \(str(altP, "sequence"))\nCommon: \(str(comP, "sequence"))"
                     pwCopy(c, txt, "已复制 ARMS-PCR 分型引物组", "Copied ARMS-PCR primer trio")
-                }.controlSize(.small)
+                }.controlSize(.small).fixedSize()
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Text(c.t("产物 \(num(comP, "product_length_bp")) bp", "Product \(num(comP, "product_length_bp")) bp"))
+                        .font(.callout.bold())
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.blue.opacity(0.14), in: Capsule())
+                        .fixedSize()
+                    Text(String(format: "热力学区分 ΔΔG %+.2f kcal/mol", ddg))
+                        .font(.callout.bold())
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background((ddg >= 1.5 ? DesignTokens.statusPass : DesignTokens.statusWarn).opacity(0.14), in: Capsule())
+                        .foregroundStyle(ddg >= 1.5 ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                        .fixedSize()
+                    if let off = mmOff {
+                        Text(c.t("人工错配 -3′第\(off)位", "Destab. MM -\(off) from 3′"))
+                            .font(.callout).foregroundStyle(.secondary).fixedSize()
+                    }
+                }
             }
             armsPrimerLine(badge: c.t("野生型 (\(refBase))", "WT (\(refBase))"), tint: .blue, seq: str(refP, "sequence"),
                            meta: "Tm \(pwFmt(refP["tm_c"], "%.1f"))°C · 匹配3′ΔG \(pwFmt(refP["matched_3p_dg_kcal_mol"], "%.2f")) / 错配 \(pwFmt(refP["mismatched_3p_dg_kcal_mol"], "%.2f"))")
-            armsPrimerLine(badge: c.t("突变型 (\(altBase))", "MUT (\(altBase))"), tint: .orange, seq: str(altP, "sequence"),
+            armsPrimerLine(badge: c.t("突变型 (\(altBase))", "MUT (\(altBase))"), tint: DesignTokens.statusWarn, seq: str(altP, "sequence"),
                            meta: "Tm \(pwFmt(altP["tm_c"], "%.1f"))°C · 匹配3′ΔG \(pwFmt(altP["matched_3p_dg_kcal_mol"], "%.2f")) / 错配 \(pwFmt(altP["mismatched_3p_dg_kcal_mol"], "%.2f"))")
-            armsPrimerLine(badge: c.t("通用配对", "Common"), tint: .teal, seq: str(comP, "sequence"),
+            armsPrimerLine(badge: c.t("通用配对", "Common"), tint: DesignTokens.brandTeal, seq: str(comP, "sequence"),
                            meta: "Tm \(pwFmt(comP["tm_c"], "%.1f"))°C · GC \(pwFmt(comP["gc_percent"], "%.0f"))% · [\(num(comP, "start"))–\(num(comP, "end")))")
         }
         .padding(8)
@@ -720,7 +823,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let rSeq = str(r, "sequence")
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Text("#\(idx)").font(.callout.bold()).foregroundStyle(.teal)
+                Text("#\(idx)").font(.callout.bold()).foregroundStyle(DesignTokens.brandTeal)
                 Text(c.t("扩增子 \(num(cand, "product_length")) bp · SNP 距 F 3′ 端 \(num(cand, "distance_from_forward_3p")) bp · 距 R 3′ 端 \(num(cand, "distance_from_reverse_3p")) bp",
                          "Amplicon \(num(cand, "product_length")) bp · SNP \(num(cand, "distance_from_forward_3p")) bp from F 3′ · \(num(cand, "distance_from_reverse_3p")) bp from R 3′"))
                     .font(.callout)
@@ -761,34 +864,35 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                                          "Select a BLAST reference above and click Mask & Design to exclude homologous cross-hybridization regions before Primer3 design.")
                         )
                     } else {
-                        HStack(spacing: 8) {
-                            StudioKpiCard(title: c.t("BLAST 参考库", "Reference"), value: str(res, "dataset_id"), subtitle: str(res, "blast_version"), tint: .indigo)
-                            StudioKpiCard(title: c.t("屏蔽同源区", "Masked Spans"), value: "\(regions.count)", subtitle: c.t("跳过自身 \(num(res, "skipped_self_hits")) 处", "Skipped \(num(res, "skipped_self_hits")) self"), tint: regions.isEmpty ? .green : .orange)
-                            StudioKpiCard(title: c.t("屏蔽总长度", "Masked bp"), value: "\(num(res, "masked_total_bp")) bp", subtitle: String(format: "%.1f%%", maskedPct), tint: .red)
-                            StudioKpiCard(title: c.t("特异性引物对", "Specific Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? .orange : .green)
-                            Spacer()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                StudioKpiCard(title: c.t("BLAST 参考库", "Reference"), value: str(res, "dataset_id"), subtitle: str(res, "blast_version"), tint: DesignTokens.statusInfo)
+                                StudioKpiCard(title: c.t("屏蔽同源区", "Masked Spans"), value: "\(regions.count)", subtitle: c.t("跳过自身 \(num(res, "skipped_self_hits")) 处", "Skipped \(num(res, "skipped_self_hits")) self"), tint: regions.isEmpty ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                                StudioKpiCard(title: c.t("屏蔽总长度", "Masked bp"), value: "\(num(res, "masked_total_bp")) bp", subtitle: String(format: "%.1f%%", maskedPct), tint: DesignTokens.statusError)
+                                StudioKpiCard(title: c.t("特异性引物对", "Specific Pairs"), value: "\(cands.count)", tint: cands.isEmpty ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                            }
                         }
 
                         LinearSpanTrackBar(
                             totalLength: totalLen,
                             spans: regions.map { r in
                                 let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
-                                return (num(r, "start"), num(r, "end"), Color.orange, "[\(num(r, "start"))–\(num(r, "end"))) · \(pwFmt(r["max_identity_percent"], "%.1f"))% · \(subjs)")
+                                return (num(r, "start"), num(r, "end"), DesignTokens.statusWarn, "[\(num(r, "start"))–\(num(r, "end"))) · \(pwFmt(r["max_identity_percent"], "%.1f"))% · \(subjs)")
                             },
                             emptyLabel: c.t("未检出同源交叉区（整条模板均具备良好特异性）", "No cross-homologous regions detected")
                         )
 
                         if !regions.isEmpty {
                             Text(c.t("已屏蔽的高同源交叉区段（\(regions.count) 处）", "Masked Homologous Regions (\(regions.count))"))
-                                .font(.headline).foregroundStyle(.orange)
+                                .font(.headline).foregroundStyle(DesignTokens.statusWarn)
                             ForEach(Array(regions.enumerated()), id: \.offset) { idx, r in
                                 let subjs = (r["matched_subjects"] as? [String] ?? []).joined(separator: ", ")
                                 HStack(spacing: 8) {
-                                    Text("#\(idx + 1)").font(.callout.bold()).foregroundStyle(.orange)
+                                    Text("#\(idx + 1)").font(.callout.bold()).foregroundStyle(DesignTokens.statusWarn)
                                     Text("[\(num(r, "start"))–\(num(r, "end"))) (\(num(r, "length_bp")) bp)")
                                         .font(.system(.callout, design: .monospaced).bold())
                                     Text(c.t("最高相似度 \(pwFmt(r["max_identity_percent"], "%.1f"))%", "Max ID \(pwFmt(r["max_identity_percent"], "%.1f"))%"))
-                                        .font(.callout).foregroundStyle(.red)
+                                        .font(.callout).foregroundStyle(DesignTokens.statusError)
                                     Text(subjs).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                                     Spacer()
                                     Button(c.t("定位", "Locate")) {
@@ -801,7 +905,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
 
                         if !cands.isEmpty {
                             Text(c.t("避开同源区后的特异性引物对（共 \(cands.count) 对）", "Specific Primer Pairs Avoiding Homology (\(cands.count))"))
-                                .font(.headline).foregroundStyle(.green)
+                                .font(.headline).foregroundStyle(DesignTokens.statusPass)
                             ForEach(Array(cands.enumerated()), id: \.offset) { idx, pair in
                                 homologyPairCard(idx: idx + 1, pair: pair)
                             }
@@ -828,7 +932,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
         let rSeq = str(r, "sequence")
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Text("#\(idx)").font(.callout.bold()).foregroundStyle(.green)
+                Text("#\(idx)").font(.callout.bold()).foregroundStyle(DesignTokens.statusPass)
                 Text(c.t("扩增子 \(num(pair, "product_length")) bp", "Amplicon \(num(pair, "product_length")) bp")).font(.callout.bold())
                 Text("F Tm \(pwFmt(f["tm_c"], "%.1f"))°C · R Tm \(pwFmt(r["tm_c"], "%.1f"))°C").font(.callout).foregroundStyle(.secondary)
                 Spacer()

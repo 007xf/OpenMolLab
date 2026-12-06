@@ -125,38 +125,39 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     let endStab = thermo["three_prime_stability"] as? Object
                     let warnings = ((thermo["evidence"] as? Object)?["warnings"] as? [String]) ?? []
 
-                    HStack(spacing: 8) {
-                        let rawModel = str(eng, "tm_model")
-                        let tmInfo = friendlyTmModel(rawModel, c.lang)
-                        KpiCard(title: c.t("Tm 模型", "Tm Model"), value: tmInfo.short, subtitle: tmInfo.detail, tint: .indigo, helpText: rawModel.isEmpty ? tmInfo.detail : rawModel)
-                        if let dtm = thermo["delta_tm_c"] as? Double {
-                            KpiCard(
-                                title: "Pair ΔTm",
-                                value: String(format: "%.2f °C", dtm),
-                                subtitle: dtm <= 3.0 ? c.t("匹配良好 (≤3°C)", "Matched (≤3°C)") : c.t("偏大 (>3°C)", "Wide (>3°C)"),
-                                tint: dtm <= 3.0 ? .green : .orange
-                            )
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            let rawModel = str(eng, "tm_model")
+                            let tmInfo = friendlyTmModel(rawModel, c.lang)
+                            KpiCard(title: c.t("Tm 模型", "Tm Model"), value: tmInfo.short, subtitle: tmInfo.detail, tint: DesignTokens.statusInfo, helpText: rawModel.isEmpty ? tmInfo.detail : rawModel)
+                            if let dtm = thermo["delta_tm_c"] as? Double {
+                                KpiCard(
+                                    title: "Pair ΔTm",
+                                    value: String(format: "%.2f °C", dtm),
+                                    subtitle: dtm <= 3.0 ? c.t("匹配良好 (≤3°C)", "Matched (≤3°C)") : c.t("偏大 (>3°C)", "Wide (>3°C)"),
+                                    tint: dtm <= 3.0 ? DesignTokens.statusPass : DesignTokens.statusWarn
+                                )
+                            }
+                            if let h = hetero {
+                                let hDg = h["delta_g_kcal_mol"] as? Double ?? 0
+                                let found = h["structure_found"] as? Bool == true
+                                KpiCard(
+                                    title: c.t("异二聚体 ΔG", "Heterodimer ΔG"),
+                                    value: found ? String(format: "%.2f kcal", hDg) : c.t("无配对", "None"),
+                                    subtitle: found ? "Tm \(fmtDimerTm(h["tm_c"], c.lang))" : c.t("无显著异二聚体", "Clean"),
+                                    tint: hDg <= -6.0 ? DesignTokens.statusError : DesignTokens.statusPass
+                                )
+                            }
+                            if let es = endStab, let fr = es["forward_on_reverse"] as? Object, let rf = es["reverse_on_forward"] as? Object {
+                                let worst = min(fr["delta_g_kcal_mol"] as? Double ?? 0, rf["delta_g_kcal_mol"] as? Double ?? 0)
+                                KpiCard(
+                                    title: c.t("3′ 端最差 ΔG", "Worst 3′ ΔG"),
+                                    value: String(format: "%.2f kcal", worst),
+                                    subtitle: worst <= -5.0 ? c.t("注意引物二聚体", "Check 3′ dimer") : c.t("3′ 端风险低", "Low 3′ risk"),
+                                    tint: worst <= -5.0 ? DesignTokens.statusWarn : DesignTokens.statusPass
+                                )
+                            }
                         }
-                        if let h = hetero {
-                            let hDg = h["delta_g_kcal_mol"] as? Double ?? 0
-                            let found = h["structure_found"] as? Bool == true
-                            KpiCard(
-                                title: c.t("异二聚体 ΔG", "Heterodimer ΔG"),
-                                value: found ? String(format: "%.2f kcal", hDg) : c.t("无配对", "None"),
-                                subtitle: found ? "Tm \(fmtDimerTm(h["tm_c"], c.lang))" : c.t("无显著异二聚体", "Clean"),
-                                tint: hDg <= -6.0 ? .red : .green
-                            )
-                        }
-                        if let es = endStab, let fr = es["forward_on_reverse"] as? Object, let rf = es["reverse_on_forward"] as? Object {
-                            let worst = min(fr["delta_g_kcal_mol"] as? Double ?? 0, rf["delta_g_kcal_mol"] as? Double ?? 0)
-                            KpiCard(
-                                title: c.t("3′ 端最差 ΔG", "Worst 3′ ΔG"),
-                                value: String(format: "%.2f kcal", worst),
-                                subtitle: worst <= -5.0 ? c.t("注意引物二聚体", "Check 3′ dimer") : c.t("3′ 端风险低", "Low 3′ risk"),
-                                tint: worst <= -5.0 ? .orange : .green
-                            )
-                        }
-                        Spacer()
                     }
 
                     ForEach(["forward", "reverse", "probe"], id: \.self) { side in
@@ -218,7 +219,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                         )
                     }
                     if !warnings.isEmpty {
-                        Text(warnings.joined(separator: " · ")).font(.callout).foregroundStyle(.orange)
+                        Text(warnings.joined(separator: " · ")).font(.callout).foregroundStyle(DesignTokens.statusWarn)
                     }
                 }
 
@@ -275,7 +276,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
     private func asciiStructBox(title: String, ascii: String, warn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline.bold()).foregroundStyle(warn ? .orange : .secondary).lineLimit(1).truncationMode(.tail)
+            Text(title).font(.subheadline.bold()).foregroundStyle(warn ? DesignTokens.statusWarn : .secondary).lineLimit(1).truncationMode(.tail)
             VStack(alignment: .leading, spacing: 0) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     Text(ascii.isEmpty ? c.t("无显著二级结构", "No significant structure") : ascii)
@@ -334,27 +335,28 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     let dna = str(codon, "dna_sequence")
                     let windows = gcWindows(seq: dna)
 
-                    HStack(spacing: 8) {
-                        KpiCard(title: "CAI", value: "\(fmtD(caiBA["before"], "%.3f")) → \(fmtD(codon["cai"], "%.3f"))", subtitle: str(codon, "host"), tint: .blue)
-                        KpiCard(
-                            title: c.t("5′ 发夹 ΔG", "5′ Hairpin ΔG"),
-                            value: "\(fmtD(hp["before_dg_kcal_mol"], "%.1f")) → \(fmtD(hp["after_dg_kcal_mol"], "%.1f"))",
-                            subtitle: "kcal/mol (\(num(hp, "window_nt")) nt)",
-                            tint: (hp["after_dg_kcal_mol"] as? Double ?? 0) >= -3.0 ? .green : .orange
-                        )
-                        KpiCard(
-                            title: c.t("整体 / 滑窗 GC%", "GC% (Win Min–Max)"),
-                            value: "\(fmtD(codon["gc_percent"], "%.1f"))%",
-                            subtitle: "\(fmtD(codon["window_gc_min_percent"], "%.0f"))–\(fmtD(codon["window_gc_max_percent"], "%.0f"))%",
-                            tint: .teal
-                        )
-                        KpiCard(
-                            title: c.t("可合成性", "Synthesizability"),
-                            value: str(synthSum, "synthesizability").uppercased(),
-                            subtitle: c.t("复杂度 \(fmtD(synthSum["complexity_score"], "%.1f"))", "Score \(fmtD(synthSum["complexity_score"], "%.1f"))"),
-                            tint: str(synthSum, "synthesizability") == "standard" ? .green : .orange
-                        )
-                        Spacer()
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            KpiCard(title: "CAI", value: "\(fmtD(caiBA["before"], "%.3f")) → \(fmtD(codon["cai"], "%.3f"))", subtitle: str(codon, "host"), tint: .blue)
+                            KpiCard(
+                                title: c.t("5′ 发夹 ΔG", "5′ Hairpin ΔG"),
+                                value: "\(fmtD(hp["before_dg_kcal_mol"], "%.1f")) → \(fmtD(hp["after_dg_kcal_mol"], "%.1f"))",
+                                subtitle: "kcal/mol (\(num(hp, "window_nt")) nt)",
+                                tint: (hp["after_dg_kcal_mol"] as? Double ?? 0) >= -3.0 ? DesignTokens.statusPass : DesignTokens.statusWarn
+                            )
+                            KpiCard(
+                                title: c.t("整体 / 滑窗 GC%", "GC% (Win Min–Max)"),
+                                value: "\(fmtD(codon["gc_percent"], "%.1f"))%",
+                                subtitle: "\(fmtD(codon["window_gc_min_percent"], "%.0f"))–\(fmtD(codon["window_gc_max_percent"], "%.0f"))%",
+                                tint: DesignTokens.brandTeal
+                            )
+                            KpiCard(
+                                title: c.t("可合成性", "Synthesizability"),
+                                value: str(synthSum, "synthesizability").uppercased(),
+                                subtitle: c.t("复杂度 \(fmtD(synthSum["complexity_score"], "%.1f"))", "Score \(fmtD(synthSum["complexity_score"], "%.1f"))"),
+                                tint: str(synthSum, "synthesizability") == "standard" ? DesignTokens.statusPass : DesignTokens.statusWarn
+                            )
+                        }
                     }
 
                     if !windows.isEmpty {
@@ -425,17 +427,18 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 if !synth.isEmpty {
                     let counts = synth["summary_counts"] as? Object ?? [:]
                     let issues = synth["issues"] as? [Object] ?? []
-                    HStack(spacing: 8) {
-                        KpiCard(title: c.t("合成复杂度等级", "Synthesizability"), value: str(synth, "synthesizability").uppercased(), tint: str(synth, "synthesizability") == "standard" ? .green : .orange)
-                        KpiCard(title: c.t("复杂度评分", "Complexity Score"), value: fmtD(synth["complexity_score"], "%.1f"))
-                        KpiCard(title: c.t("整体 GC%", "Global GC%"), value: "\(fmtD(synth["gc_percent"], "%.1f"))%")
-                        KpiCard(title: c.t("问题数", "Issues"), value: "\(issues.count)", subtitle: "HP \(num(counts, "hairpin")) · Rep \(num(counts, "direct_repeat") + num(counts, "inverted_repeat"))")
-                        Spacer()
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            KpiCard(title: c.t("合成复杂度等级", "Synthesizability"), value: str(synth, "synthesizability").uppercased(), tint: str(synth, "synthesizability") == "standard" ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                            KpiCard(title: c.t("复杂度评分", "Complexity Score"), value: fmtD(synth["complexity_score"], "%.1f"))
+                            KpiCard(title: c.t("整体 GC%", "Global GC%"), value: "\(fmtD(synth["gc_percent"], "%.1f"))%")
+                            KpiCard(title: c.t("问题数", "Issues"), value: "\(issues.count)", subtitle: "HP \(num(counts, "hairpin")) · Rep \(num(counts, "direct_repeat") + num(counts, "inverted_repeat"))")
+                        }
                     }
                     ForEach(Array(issues.prefix(40).enumerated()), id: \.offset) { _, iss in
                         HStack {
                             Text(str(iss, "severity").uppercased()).font(.subheadline.bold())
-                                .foregroundStyle(str(iss, "severity") == "high" ? .red : .orange).frame(width: 62, alignment: .leading)
+                                .foregroundStyle(str(iss, "severity") == "high" ? DesignTokens.statusError : DesignTokens.statusWarn).frame(width: 62, alignment: .leading)
                             Text(str(iss, "kind")).font(.callout.bold()).frame(width: 142, alignment: .leading)
                             Text("[\(num(iss, "start")), \(num(iss, "end")))").font(.system(.callout, design: .monospaced)).frame(width: 112, alignment: .leading)
                             Text(str(iss, "detail")).font(.callout).foregroundStyle(.secondary).lineLimit(2)
@@ -546,12 +549,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
         return HStack(spacing: 8) {
             Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(ok ? .green : .orange)
+                .foregroundStyle(ok ? DesignTokens.statusPass : DesignTokens.statusWarn)
             Text(kind == "hard" ? c.t("硬约束", "HARD") : c.t("软目标", "SOFT"))
                 .font(.subheadline.bold())
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background((kind == "hard" ? Color.red : Color.indigo).opacity(0.13), in: Capsule())
-                .foregroundStyle(kind == "hard" ? .red : .indigo)
+                .background((kind == "hard" ? DesignTokens.statusError : DesignTokens.statusInfo).opacity(0.13), in: Capsule())
+                .foregroundStyle(kind == "hard" ? DesignTokens.statusError : DesignTokens.statusInfo)
                 .frame(width: 58, alignment: .center)
             Text(friendlyRuleTitle(name))
                 .font(.callout.bold())
@@ -559,13 +562,13 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 .lineLimit(1)
             Text("\(beforeStr) → \(afterStr)")
                 .font(.system(.callout, design: .monospaced))
-                .foregroundStyle(ok ? Color.secondary : Color.orange)
+                .foregroundStyle(ok ? Color.secondary : DesignTokens.statusWarn)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
-        .background((ok ? Color.secondary.opacity(0.08) : Color.orange.opacity(0.08)), in: RoundedRectangle(cornerRadius: 5))
+        .background((ok ? Color.secondary.opacity(0.08) : DesignTokens.statusWarn.opacity(0.09)), in: RoundedRectangle(cornerRadius: 5))
         .instantTooltip(tip, owner: "codon-constraint-\(name)")
     }
 }
@@ -579,10 +582,10 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
     private func baseColor(_ ch: Character) -> Color {
         switch ch {
-        case "A": return .green
+        case "A": return DesignTokens.statusPass
         case "C": return .blue
-        case "G": return .orange
-        case "T": return .red
+        case "G": return DesignTokens.statusWarn
+        case "T": return DesignTokens.statusError
         default: return .secondary
         }
     }
@@ -592,7 +595,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         for (ch, isCons) in zip(chars, conservedFlags) {
             var piece = AttributedString(String(ch))
             piece.foregroundColor = baseColor(ch)
-            if isCons { piece.backgroundColor = Color.teal.opacity(0.14) }
+            if isCons { piece.backgroundColor = DesignTokens.brandTealSelection }
             out.append(piece)
         }
         return out
@@ -629,23 +632,24 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 VStack(alignment: .leading, spacing: 10) {
                     if hasData {
                         let idPct = (msaObj["overall_identity_fraction"] as? Double).map { String(format: "%.1f%%", $0 * 100) } ?? "—"
-                        HStack(spacing: 8) {
-                            KpiCard(title: c.t("比对引擎", "Engine"), value: str(msaObj, "engine_used").uppercased(), tint: .indigo)
-                            KpiCard(title: c.t("序列数 / 长度", "Seqs / Len"), value: "\(num(msaObj, "sequence_count")) · \(alnLen) bp")
-                            KpiCard(title: c.t("整体一致率", "Identity"), value: idPct, tint: .green)
-                            KpiCard(title: c.t("保守区 / 变异位点", "Conserved / Vars"), value: "\(blocks.count) / \(num(msaObj, "variant_site_count"))", tint: .teal)
-                            Spacer()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                KpiCard(title: c.t("比对引擎", "Engine"), value: str(msaObj, "engine_used").uppercased(), tint: DesignTokens.statusInfo)
+                                KpiCard(title: c.t("序列数 / 长度", "Seqs / Len"), value: "\(num(msaObj, "sequence_count")) · \(alnLen) bp")
+                                KpiCard(title: c.t("整体一致率", "Identity"), value: idPct, tint: DesignTokens.statusPass)
+                                KpiCard(title: c.t("保守区 / 变异位点", "Conserved / Vars"), value: "\(blocks.count) / \(num(msaObj, "variant_site_count"))", tint: DesignTokens.brandTeal)
+                            }
                         }
 
                         if !blocks.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 6) {
-                                    Text(c.t("保守区段：", "Conserved blocks:")).font(.callout.bold()).foregroundStyle(.teal)
+                                    Text(c.t("保守区段：", "Conserved blocks:")).font(.callout.bold()).foregroundStyle(DesignTokens.brandTeal)
                                     ForEach(Array(blocks.prefix(20).enumerated()), id: \.offset) { idx, b in
                                         Text("#\(idx + 1) [\(num(b, "start"))–\(num(b, "end"))] \(num(b, "length_bp")) bp")
                                             .font(.system(.subheadline, design: .monospaced))
                                             .padding(.horizontal, 7).padding(.vertical, 2.5)
-                                            .background(Color.teal.opacity(0.16), in: Capsule())
+                                            .background(DesignTokens.brandTealSelection, in: Capsule())
                                     }
                                 }
                             }
@@ -677,7 +681,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                                 Text("Consensus     " + String(consChars[offset..<end]))
                                                     .font(.system(size: 12.5, weight: .bold, design: .monospaced)).foregroundStyle(.primary)
                                                 Text("Conserved     " + stars)
-                                                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(.teal)
+                                                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(DesignTokens.brandTeal)
                                             }
                                         }
                                     }
@@ -797,28 +801,40 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func compactKey(_ key: String, maxChars: Int) -> String {
+        guard key.count > maxChars, maxChars >= 5 else { return key }
+        if key.hasSuffix("_F") || key.hasSuffix("_R") {
+            let suffix = String(key.suffix(2))
+            return String(key.prefix(maxChars - 3)) + "…" + suffix
+        }
+        return String(key.prefix(maxChars - 1)) + "…"
+    }
+
     @ViewBuilder private func dimerHeatmapSection(cappedKeys: [String], matrix: [String: Double], flagged: [Object]) -> some View {
-        HStack(spacing: 8) {
-            KpiCard(title: c.t("检查引物对", "Pairs"), value: "\(num(res, "pair_count"))")
-            KpiCard(title: c.t("跨对交互数", "Cross Pairs"), value: "\(num(res, "interaction_count"))")
-            KpiCard(title: c.t("风险二聚体", "Flagged"), value: "\(num(res, "flagged_interaction_count"))", tint: num(res, "flagged_interaction_count") > 0 ? .red : .green)
-            Spacer()
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                KpiCard(title: c.t("检查引物对", "Pairs"), value: "\(num(res, "pair_count"))")
+                KpiCard(title: c.t("跨对交互数", "Cross Pairs"), value: "\(num(res, "interaction_count"))")
+                KpiCard(title: c.t("风险二聚体", "Flagged"), value: "\(num(res, "flagged_interaction_count"))", tint: num(res, "flagged_interaction_count") > 0 ? DesignTokens.statusError : DesignTokens.statusPass)
+            }
         }
         Text(c.t("跨对交叉二聚体 ΔG 热力矩阵（kcal/mol · 绿>-4 黄-4~-6 橙-6~-8 红≤-8）",
                  "Cross-Pair Heterodimer ΔG Heatmap (kcal/mol · Green>-4, Yellow -4..-6, Orange -6..-8, Red ≤-8)")).font(.callout.bold())
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 2) {
-                    Text("").frame(width: 92)
+                    Text("").frame(width: 96)
                     ForEach(cappedKeys, id: \.self) { colKey in
-                        Text(String(colKey.prefix(8))).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .frame(width: 52).lineLimit(1)
+                        Text(compactKey(colKey, maxChars: 8)).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .frame(width: 54).lineLimit(1)
+                            .help(colKey)
                     }
                 }
                 ForEach(cappedKeys, id: \.self) { rowKey in
                     HStack(spacing: 2) {
-                        Text(String(rowKey.prefix(12))).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .frame(width: 92, alignment: .trailing).lineLimit(1)
+                        Text(compactKey(rowKey, maxChars: 13)).font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .frame(width: 96, alignment: .trailing).lineLimit(1)
+                            .help(rowKey)
                         ForEach(cappedKeys, id: \.self) { colKey in
                             let val = matrix["\(rowKey)|\(colKey)"]
                             ZStack {
@@ -826,7 +842,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                 Text(rowKey == colKey ? "—" : (val.map { String(format: "%.1f", $0) } ?? "·"))
                                     .font(.system(size: 10.5, design: .monospaced))
                             }
-                            .frame(width: 52, height: 26)
+                            .frame(width: 54, height: 26)
                         }
                     }
                 }
@@ -836,7 +852,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
 
         if !flagged.isEmpty {
-            Text(c.t("高风险跨对交互（\(flagged.count) 处）", "Flagged Risky Cross-Dimers (\(flagged.count))")).font(.headline).foregroundStyle(.red)
+            Text(c.t("高风险跨对交互（\(flagged.count) 处）", "Flagged Risky Cross-Dimers (\(flagged.count))")).font(.headline).foregroundStyle(DesignTokens.statusError)
             ForEach(Array(flagged.prefix(15).enumerated()), id: \.offset) { _, item in
                 let f = item["first"] as? Object ?? [:], s = item["second"] as? Object ?? [:]
                 let dm = item["dimer"] as? Object ?? [:]
@@ -846,27 +862,34 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                     if !str(dm, "structure").isEmpty {
                         Text(str(dm, "structure")).font(.system(size: 11.5, design: .monospaced)).textSelection(.enabled)
                     }
-                }.padding(7).background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+                }.padding(7).background(DesignTokens.statusError.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
             }
         }
     }
 
     @ViewBuilder private func poolsSection(_ pools: [Object]) -> some View {
-        HStack(spacing: 8) {
-            KpiCard(title: c.t("分池数", "Pools"), value: "\(pools.count)", tint: .indigo)
-            if let cov = res["coverage_fraction"] as? Double {
-                KpiCard(title: c.t("平铺覆盖率", "Coverage"), value: String(format: "%.1f%%", cov * 100), tint: .green)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                KpiCard(title: c.t("分池数", "Pools"), value: "\(pools.count)", tint: DesignTokens.statusInfo)
+                if let cov = res["coverage_fraction"] as? Double {
+                    KpiCard(title: c.t("平铺覆盖率", "Coverage"), value: String(format: "%.1f%%", cov * 100), tint: DesignTokens.statusPass)
+                }
+                if let red = res["overall_loss_reduction_percent"] as? Double {
+                    KpiCard(title: c.t("SADDLE 损失降幅", "Loss Reduction"), value: String(format: "%.1f%%", red), tint: .blue)
+                }
             }
-            if let red = res["overall_loss_reduction_percent"] as? Double {
-                KpiCard(title: c.t("SADDLE 损失降幅", "Loss Reduction"), value: String(format: "%.1f%%", red), tint: .blue)
-            }
-            Spacer()
-            if !str(res, "order_csv").isEmpty {
+        }
+        if !str(res, "order_csv").isEmpty {
+            HStack {
+                Text(c.t("多重 PCR 分池方案（\(pools.count) 池）", "Multiplex Pool Assignments (\(pools.count) pools)"))
+                    .font(.callout.bold())
+                Spacer()
                 Button(c.t("复制订购 CSV", "Copy Order CSV")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(str(res, "order_csv"), forType: .string)
                     c.status = c.t("已复制平铺多重 PCR 订购 CSV", "Copied tiled multiplex order CSV")
                 }
+                .fixedSize()
             }
         }
         ForEach(Array(pools.enumerated()), id: \.offset) { idx, pool in
@@ -936,42 +959,46 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if hasData {
-                    HStack(spacing: 8) {
-                        let rawMethod = str(res, "method")
-                        KpiCard(title: c.t("方法", "Method"), value: friendlyCloningMethod(rawMethod, c.lang), tint: .indigo, helpText: rawMethod.isEmpty ? "Cloning" : rawMethod)
-                        let cLen = max(num(res, "construct_length_bp"), num(res, "mutant_length_bp"))
-                        if cLen > 0 {
-                            KpiCard(title: c.t("产物长度", "Construct"), value: "\(cLen) bp", subtitle: (res["circular"] as? Bool == true) ? "circular" : "linear", tint: .blue)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            let rawMethod = str(res, "method")
+                            KpiCard(title: c.t("方法", "Method"), value: friendlyCloningMethod(rawMethod, c.lang), tint: DesignTokens.statusInfo, helpText: rawMethod.isEmpty ? "Cloning" : rawMethod)
+                            let cLen = max(num(res, "construct_length_bp"), num(res, "mutant_length_bp"))
+                            if cLen > 0 {
+                                KpiCard(title: c.t("产物长度", "Construct"), value: "\(cLen) bp", subtitle: (res["circular"] as? Bool == true) ? "circular" : "linear", tint: .blue)
+                            }
+                            if let lf = fidelity, let est = lf["estimated_assembly_fidelity"] as? Double {
+                                KpiCard(
+                                    title: c.t("T4 连接保真度", "T4 Fidelity"),
+                                    value: String(format: "%.1f%%", est * 100),
+                                    subtitle: "\(str(lf, "fidelity_tier")) · \(num(lf, "conflict_count")) conflicts",
+                                    tint: est >= 0.90 ? DesignTokens.statusPass : (est >= 0.70 ? DesignTokens.statusWarn : DesignTokens.statusError)
+                                )
+                            }
+                            if let fc = frameCheck {
+                                let ok = fc["in_frame"] as? Bool == true
+                                KpiCard(title: c.t("阅读框校验", "Frame Check"), value: ok ? c.t("同框", "IN-FRAME") : c.t("移码", "FRAMESHIFT"), tint: ok ? DesignTokens.statusPass : DesignTokens.statusError)
+                            }
+                            if !str(res, "self_ligation_risk").isEmpty {
+                                let risk = str(res, "self_ligation_risk")
+                                KpiCard(title: c.t("自连风险", "Self-Ligation"), value: risk.uppercased(), tint: risk == "low" ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                            }
+                            if let pe = protEff {
+                                KpiCard(title: c.t("蛋白效应", "Protein"), value: str(pe, "consequence"), subtitle: (pe["changes"] as? [String] ?? []).joined(separator: ","), tint: DesignTokens.brandTeal)
+                            }
                         }
-                        if let lf = fidelity, let est = lf["estimated_assembly_fidelity"] as? Double {
-                            KpiCard(
-                                title: c.t("T4 连接保真度", "T4 Fidelity"),
-                                value: String(format: "%.1f%%", est * 100),
-                                subtitle: "\(str(lf, "fidelity_tier")) · \(num(lf, "conflict_count")) conflicts",
-                                tint: est >= 0.90 ? .green : (est >= 0.70 ? .orange : .red)
-                            )
-                        }
-                        if let fc = frameCheck {
-                            let ok = fc["in_frame"] as? Bool == true
-                            KpiCard(title: c.t("阅读框校验", "Frame Check"), value: ok ? c.t("同框", "IN-FRAME") : c.t("移码", "FRAMESHIFT"), tint: ok ? .green : .red)
-                        }
-                        if !str(res, "self_ligation_risk").isEmpty {
-                            let risk = str(res, "self_ligation_risk")
-                            KpiCard(title: c.t("自连风险", "Self-Ligation"), value: risk.uppercased(), tint: risk == "low" ? .green : .orange)
-                        }
-                        if let pe = protEff {
-                            KpiCard(title: c.t("蛋白效应", "Protein"), value: str(pe, "consequence"), subtitle: (pe["changes"] as? [String] ?? []).joined(separator: ","), tint: .teal)
-                        }
-                        Spacer()
                     }
 
                     if !overhangs.isEmpty {
-                        HStack(spacing: 5) {
-                            Text(c.t("粘性末端：", "Overhangs:")).font(.callout.bold())
-                            ForEach(overhangs, id: \.self) { oh in
-                                Text(oh).font(.system(.callout, design: .monospaced).bold())
-                                    .padding(.horizontal, 7).padding(.vertical, 2)
-                                    .background(Color.indigo.opacity(0.15), in: Capsule())
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                Text(c.t("粘性末端：", "Overhangs:")).font(.callout.bold()).fixedSize()
+                                ForEach(overhangs, id: \.self) { oh in
+                                    Text(oh).font(.system(.callout, design: .monospaced).bold())
+                                        .padding(.horizontal, 7).padding(.vertical, 2)
+                                        .background(DesignTokens.statusInfo.opacity(0.15), in: Capsule())
+                                        .fixedSize()
+                                }
                             }
                         }
                     }
@@ -992,18 +1019,18 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                             HStack(spacing: 8) {
                                 Text(pr.name).font(.callout.bold()).frame(width: 124, alignment: .leading).lineLimit(1)
                                 Text(pr.seq).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                                Text("\(pr.seq.count) nt · Tm \(pr.coreTm)/\(pr.fullTm)°C").font(.subheadline).foregroundStyle(.secondary)
-                                if !pr.note.isEmpty { Text(pr.note).font(.subheadline).foregroundStyle(.teal) }
+                                Text("\(pr.seq.count) nt · Tm \(pr.coreTm)/\(pr.fullTm)°C").font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                                if !pr.note.isEmpty { Text(pr.note).font(.subheadline).foregroundStyle(DesignTokens.brandTeal).fixedSize() }
                                 Button(c.t("复制", "Copy")) {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString(pr.seq, forType: .string)
-                                }.controlSize(.small)
+                                }.controlSize(.small).fixedSize()
                             }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
                         }
                     }
 
                     if !domPlans.isEmpty {
-                        Text(c.t("内切位点同义驯化方案（\(domPlans.count) 处）", "Silent Domestication Plans (\(domPlans.count))")).font(.headline).foregroundStyle(.orange)
+                        Text(c.t("内切位点同义驯化方案（\(domPlans.count) 处）", "Silent Domestication Plans (\(domPlans.count))")).font(.headline).foregroundStyle(DesignTokens.statusWarn)
                         ForEach(Array(domPlans.enumerated()), id: \.offset) { _, dp in
                             Text("• \(str(dp, "part_name")) (\(str(dp, "enzyme"))): \(str(dp, "original_codon")) → \(str(dp, "suggested_codon")) (AA \(str(dp, "amino_acid")))")
                                 .font(.system(.callout, design: .monospaced))
@@ -1081,13 +1108,18 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
     @ViewBuilder private func pcrSection(_ mm: [Object]) -> some View {
         let proto = res["protocol"] as? [Object] ?? []
-        HStack(spacing: 8) {
-            let rawPcrModel = str(res, "tm_model")
-            let pcrTmInfo = friendlyTmModel(rawPcrModel, c.lang)
-            KpiCard(title: c.t("聚合酶", "Polymerase"), value: str(res, "polymerase"), subtitle: pcrTmInfo.detail, tint: .indigo, helpText: rawPcrModel.isEmpty ? pcrTmInfo.detail : rawPcrModel)
-            KpiCard(title: c.t("推荐退火 Ta", "Anneal Ta"), value: "\(fmtD(res["recommended_anneal_tm_c"], "%.1f")) °C", subtitle: "ΔTm \(fmtD(res["delta_tm_c"], "%.1f"))°C", tint: .blue)
-            KpiCard(title: c.t("延伸时间", "Extension"), value: "\(num(res, "extension_time_s")) s", subtitle: (res["two_step_pcr"] as? Bool == true) ? "2-step" : "3-step")
-            KpiCard(title: c.t("预混分装", "Aliquot"), value: "\(fmtD(res["aliquot_master_mix_per_tube_ul"], "%.1f")) µL", subtitle: "×\(fmtD(res["master_mix_multiplier"], "%.1f")) rxns", tint: .green)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                let rawPcrModel = str(res, "tm_model")
+                let pcrTmInfo = friendlyTmModel(rawPcrModel, c.lang)
+                KpiCard(title: c.t("聚合酶", "Polymerase"), value: str(res, "polymerase"), subtitle: pcrTmInfo.detail, tint: DesignTokens.statusInfo, helpText: rawPcrModel.isEmpty ? pcrTmInfo.detail : rawPcrModel)
+                KpiCard(title: c.t("推荐退火 Ta", "Anneal Ta"), value: "\(fmtD(res["recommended_anneal_tm_c"], "%.1f")) °C", subtitle: "ΔTm \(fmtD(res["delta_tm_c"], "%.1f"))°C", tint: .blue)
+                KpiCard(title: c.t("延伸时间", "Extension"), value: "\(num(res, "extension_time_s")) s", subtitle: (res["two_step_pcr"] as? Bool == true) ? "2-step" : "3-step")
+                KpiCard(title: c.t("预混分装", "Aliquot"), value: "\(fmtD(res["aliquot_master_mix_per_tube_ul"], "%.1f")) µL", subtitle: "×\(fmtD(res["master_mix_multiplier"], "%.1f")) rxns", tint: DesignTokens.statusPass)
+            }
+        }
+        HStack {
+            Text(c.t("PCR 预混液加样表", "PCR Master Mix Table")).font(.headline)
             Spacer()
             Button(c.t("复制加样表", "Copy Mix")) {
                 let txt = "Component\tPer_Rxn_uL\tMasterMix_uL\tFinal\n" +
@@ -1097,7 +1129,6 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 c.status = c.t("已复制 PCR 预混加样表", "Copied PCR master mix table")
             }
         }
-        Text(c.t("PCR 预混液加样表", "PCR Master Mix Table")).font(.headline)
         ForEach(Array(mm.enumerated()), id: \.offset) { _, row in
             HStack {
                 Text(str(row, "component")).font(.body).frame(maxWidth: .infinity, alignment: .leading)
@@ -1121,11 +1152,12 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
 
     @ViewBuilder private func assemblySection(_ dnaRows: [Object]) -> some View {
         let reagents = res["reagents"] as? [Object] ?? []
-        HStack(spacing: 8) {
-            KpiCard(title: c.t("总 DNA 摩尔量", "Total DNA"), value: "\(fmtD(res["total_dna_pmol"], "%.3f")) pmol", tint: .blue)
-            KpiCard(title: c.t("DNA 总加样", "DNA Vol"), value: "\(fmtD(res["total_dna_volume_ul"], "%.2f")) µL")
-            KpiCard(title: c.t("补水体积", "Water"), value: "\(fmtD(res["water_volume_ul"], "%.2f")) µL", tint: (res["volume_feasible"] as? Bool == true) ? .green : .red)
-            Spacer()
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                KpiCard(title: c.t("总 DNA 摩尔量", "Total DNA"), value: "\(fmtD(res["total_dna_pmol"], "%.3f")) pmol", tint: .blue)
+                KpiCard(title: c.t("DNA 总加样", "DNA Vol"), value: "\(fmtD(res["total_dna_volume_ul"], "%.2f")) µL")
+                KpiCard(title: c.t("补水体积", "Water"), value: "\(fmtD(res["water_volume_ul"], "%.2f")) µL", tint: (res["volume_feasible"] as? Bool == true) ? DesignTokens.statusPass : DesignTokens.statusError)
+            }
         }
         Text(c.t("载体 / 插入片段摩尔比加样表", "Vector & Insert Pipetting Table")).font(.headline)
         ForEach(Array(dnaRows.enumerated()), id: \.offset) { _, row in
@@ -1168,7 +1200,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                 Text("\(fmtD(o["yield_nmol"], "%.1f")) nmol").font(.callout).frame(width: 70, alignment: .trailing)
                 Text("+\(fmtD(o["resuspension_buffer_ul"], "%.1f")) µL TE").font(.system(.callout, design: .monospaced).bold()).foregroundStyle(.blue).frame(width: 98, alignment: .trailing)
                 Text(c.t("工作液 \(fmtD(wd["stock_ul"], "%.1f"))+\(fmtD(wd["water_ul"], "%.1f")) µL",
-                         "Work \(fmtD(wd["stock_ul"], "%.1f"))+\(fmtD(wd["water_ul"], "%.1f")) µL")).font(.subheadline).foregroundStyle(.secondary)
+                         "Work \(fmtD(wd["stock_ul"], "%.1f"))+\(fmtD(wd["water_ul"], "%.1f")) µL")).font(.subheadline).foregroundStyle(.secondary).fixedSize()
             }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
         }
     }

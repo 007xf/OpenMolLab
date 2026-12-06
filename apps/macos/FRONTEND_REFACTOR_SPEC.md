@@ -1,9 +1,13 @@
 # OpenMolLab 0.5.0 macOS 原生前端全量功能、按钮与交接契约清单
 
-> **状态更新（2026-12-06 已升版至 `OpenMolLab 0.5.0` / build 22，完成架构解耦、性能升级与质粒图谱布局修复）**：
-> - **已完成落地并锁定**：本清单规划的 5 个新模块化文件（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，总计 **33 个 Swift 文件**，约 22.9k 行）、概念图 ①–⑩ 全局视觉统一、build 20/21 新增前端对接（MSA `DNA/蛋白`、qPCR 严格定量与熔解排序开关、SnapGene `.dna` 导出、16 类实测/组学 `StudioKpiCard` 摘要）、以及 **`0.5.0` 新增质粒图谱最小高度防裁切修复**（将缩放/平移/框选/大图控制胶囊移至画布下方独立非遮挡控制条 `mapBottomControlsRow`，`VSplitView` 图谱区 `minHeight: 330`，彻底消除窄高状态下标柱裁切与遮挡）已全部落地并通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）、96/96 端点零缺失对账与 **573 项自动化测试**（含前后端模块化守卫、差分、模糊、并发与故障注入测试）。
-> - **当前版本与工作区**：版本号已从 `0.13.1` 正式统一切换为 **`0.5.0`**（`build 22`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`，数据库 `schema v17`；后端 CLI 冷启动优化至 `< 90 ms`，内置 MSA 提速 `9.3×` / 内存降 `10.6×`，Zuker 长链折叠提速 `2.1×–3.0×`）。
-> - **给 Claude 的下一步范围**：**无需重做已完成的前端模块化拆解与概念图 ①–⑩ 视觉改造**；若继续推进前端打磨，请直接参考文末 **第 11 节「0.5.0+ 前端后续精修路线图」**，同时严格遵守第 0 节全部红线。
+> **状态更新（2026-12-07 `OpenMolLab 0.5.0` / build 22 已完成架构解耦、外观模式切换、电泳/图谱/空工作区体验升级与全应用浅色模式巡检修复）**：
+> - **已完成落地并锁定**：本清单规划的 5 个新模块化文件（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，总计 **33 个 Swift 文件**）、概念图 ①–⑩ 全局视觉统一、build 20/21 新增前端对接（MSA `DNA/蛋白`、qPCR 严格定量与熔解排序开关、SnapGene `.dna` 导出、16 类实测/组学 `StudioKpiCard` 摘要）、以及 **`0.5.0` 最新一轮体验与视觉精修**已全部落地并通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）：
+>   1. **外观模式切换与真 sRGB WCAG-AA 令牌**：新增 `AppAppearancePreference` / `AppAppearance.shared`（`UserDefaults("openmollab.appearance")`，`跟随系统 / 浅色（白天）/ 深色（夜间）` 实时切换全应用 `NSApp.appearance`），全量 `DesignTokens` 切换真 sRGB（`NSColor(srgbRed:...)`）通过 WCAG AA（≥ 5.0:1 Light / ≥ 4.8:1 Dark），新增 `DesignTokens.featureInkColor` 与共享 `TealTintedButtonStyle` / `View.tealTintedPill(...)`。
+>   2. **空工作区无缝导入与可点药丸高亮**：左下角 `+ 导入 ▾`、`⌘O`、`⇧⌘V` 在空工作区始终可用（`Client.ensureProjectForImport` 自动创建默认/命名项目，取消操作零孤儿项目），中央空态新增一键起步按钮（`+ 新建项目` / `+ 导入序列 ▾` / `pET-28a(+)` / `pUC19`），全工作区可点按钮统一升级 Deep Teal 药丸高亮并与禁用灰态清晰区分。
+>   3. **电泳图谱与矢量导出重构**：`VectorExporter.swift` 新增共享 `GelLabelLayout`（L2 最优有界 PAV 双向防重叠 + 三段折线引线 + `<100 bp` / `<10 kDa` 染料前沿分离带 + 紧邻双带细核），全面升级 `VirtualGelView`（扩至 `248×272`）、`VirtualSDSPageView`（扩至 `204×236`）、`IsoformVirtualGelView`（`256 pt`）、`RealGelSizingView` 及 5 类 SVG 导出。
+>   4. **全应用 12 文件布局与浅色模式深度巡检修复**：修复双侧 F+R 手工引物微调压扁结果区（改 `VSplitView`）、`QpcrPlateHeatmapView` 浅色模式不可见白字、`PlasmidMapView` 浅色呼出文字与径向折线引线、`FeatureEditorView` 窄栏换行、`ExperimentPlansView` 浅色 PDF 导出与滚动条、`ExcelMappingWizardView` 弹性选择器、`PipelinesView` 可滚动预览、以及全应用残余低对比度硬编码色值。
+> - **当前版本与工作区**：版本号已统一切换为 **`0.5.0`**（`build 22`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`，数据库 `schema v17`；后端集成原生 C99 `libopenmollab_kernels.dylib` 加速 MSA / Zuker MFE / FASTQ QC）。
+> - **给 Claude 的下一步范围**：**无需重做已完成的前端模块化拆解、概念图 ①–⑩ 视觉改造、外观模式切换、凝胶排版或浅色模式主巡检**；若继续推进前端打磨，请直接参考文末 **第 11 节「0.5.0+ 前端后续精修路线图」**，同时严格遵守第 0 节全部红线。
 >
 > **重构协作边界（请严格遵守）**：
 > 1. **只读/只改 `apps/macos/`**：不要读取 `services/api/` 下的 Python 源码或测试文件，也不要运行 `pytest` 或任何后端 CLI 命令。本文件已将后端所有接口路径、参数约定和自动化测试对前端的静态检查规则完整摘出。
@@ -52,9 +56,10 @@
 
 ### 1.1 启动、窗口与本地服务 Watchdog（`main.swift`）
 - **窗口与偏好**：
-  - 启动先执行 `UserDefaults.standard.set(150, forKey: "NSInitialToolTipDelay")`。
+  - 启动先执行 `UserDefaults.standard.set(150, forKey: "NSInitialToolTipDelay")`，并在 `NSApplication.shared` 就绪后与主窗口展示前调用 `AppAppearance.shared.apply()`，通过 `AppearanceRootView` 观察 `AppAppearance.shared` 包装根视图 `Workspace`。
   - 主窗口：`NSWindow(1320×860)`，`minSize = 960×640`，`styleMask = [.titled, .closable, .miniaturizable, .resizable]`，`title = "OpenMolLab"`，`isReleasedWhenClosed = false`，居中打开。
   - `smoke` 模式用 `.accessory` 激活策略且不弹出窗口；正常桌面态用 `.regular` 并前置聚焦。
+  - `triggerImportSequence()` (`⌘O`) 与 `triggerPasteSequence()` (`⇧⌘V`) 在空工作区下不再阻断，直接由 `Client.ensureProjectForImport` 无缝创建默认项目后执行导入。
 - **工作区路径解析**：优先 `OPENMOLLAB_DATA_DIR`，否则 `~/<Info.plist["OpenMolLabWorkspace"] ?? ".local/share/openmollab">`。`smoke` 模式严格限制路径必须位于 `/private/tmp/`、`/tmp/`、`/private/var/folders/` 或 `/var/folders/`，普通 `--smoke` 要求目录尚不存在，`--smoke-archive-reopen` 要求目录内存在 `archived-project-smoke.json`。
 - **Python 侧车拉起与父进程死亡 Watchdog（严禁回退）**：
   - 入口解析 `appPython()`：优先 `Info.plist["OpenMolLabBundledPython"]`（限定 `"PythonRuntime/bin/python3.13"`），回退 `OpenMolLabPython`。
@@ -66,11 +71,16 @@
   - **`fail(_:)` 必须同步更新 `client.status` 与 `client.lastError`**，关闭 `serviceStdinPipe` 并终止子进程；桌面态弹 `NSAlert` 后退出，smoke 态写 stderr 并 `exit(1)`。
   - **有界退出（防卡死）**：`applicationShouldTerminateAfterLastWindowClosed` 返回 `true`；`applicationShouldTerminate` 与 `stopServiceSync(timeoutSeconds: 2.5)` 先关 `serviceStdinPipe` + `p.terminate()`，异步轮询最多 **2.5 秒**，仍未退出则 `Darwin.kill(pid, SIGKILL)` 再等最多 0.5 秒后回复 `.terminateLater` 完成，绝不调用无超时 `waitUntilExit()`。
 
-### 1.2 双语国际化系统（`Localization.swift`）
-- 枚举：`AppLang`（`.zh` / `.en`）、`AppLangPreference`（`.system` / `.zh` / `.en`）。
-- 优先级：`--lang <zh|en>` > 环境变量 `OPENMOLLAB_LANG` > `UserDefaults("openmollab.language")` > 系统首选语言检测（中文前缀→`.zh`，其余全部→`.en`）。
-- `AppLocale.shared` 维护 `preference` / `lang` / `onChange`，切换语言时 **实时更新全部 SwiftUI 视图与全部 7 组 macOS 原生菜单栏标题**。
-- 全局助手：`tr(_ zh:, _ en:)`（`@MainActor`）、`trAny(_ zh:, _ en:)`（非 MainActor 安全）、`Client.t(_ zh:, _ en:)`。
+### 1.2 双语国际化与外观模式系统（`Localization.swift` & `DesignTokens.swift`）
+- **语言系统（`Localization.swift`）**：
+  - 枚举：`AppLang`（`.zh` / `.en`）、`AppLangPreference`（`.system` / `.zh` / `.en`）。
+  - 优先级：`--lang <zh|en>` > 环境变量 `OPENMOLLAB_LANG` > `UserDefaults("openmollab.language")` > 系统首选语言检测（中文前缀→`.zh`，其余全部→`.en`）。
+  - `AppLocale.shared` 维护 `preference` / `lang` / `onChange`，切换语言时 **实时更新全部 SwiftUI 视图与全部 7 组 macOS 原生菜单栏标题**。
+  - 全局助手：`tr(_ zh:, _ en:)`（`@MainActor`）、`trAny(_ zh:, _ en:)`（非 MainActor 安全）、`Client.t(_ zh:, _ en:)`。
+- **外观模式系统（`DesignTokens.swift`，`0.5.0` 已落地）**：
+  - 枚举：`AppAppearancePreference`（`.system` / `.light` / `.dark`，中文：`跟随系统 / 浅色（白天）/ 深色（夜间）`；英文：`Follow System / Light / Dark`）。
+  - 优先级：`--appearance <system|light|dark>` > 环境变量 `OPENMOLLAB_APPEARANCE` > `UserDefaults("openmollab.appearance")` > 默认 `.system`。
+  - `@MainActor final class AppAppearance: ObservableObject`（单例 `AppAppearance.shared`）监听 `DistributedNotificationCenter` 的 `AppleInterfaceThemeChangedNotification` 实时同步 `systemIsDark`，并通过 `apply()` 直接同步 `NSApp.appearance`（`nil` / `.aqua` / `.darkAqua`）且保持各窗口与 `.sheet` 的 `win.appearance = nil` 继承全局外观（避免 SwiftUI `.preferredColorScheme(nil)` 返回跟随系统时遗留旧 `colorScheme` 的 macOS 已知缺陷），实现主窗口、弹窗、菜单、`NSOpenPanel` 与 `NSAlert` 全链路零闪烁即时切换。
 
 ### 1.3 macOS 原生菜单栏（全部 7 大菜单、36 主项 + 1 Alternate 项）
 全部支持中英实时刷新：
@@ -271,9 +281,9 @@
   - 拖拽跨碱基框选或点击行选中后显示局部选区条：`Button("设为设计目标")`、`Button("复制序列")`、`Button("全选重置")`。
 
 ### 4.3 特征编辑器、血缘谱系与矢量导出（`SequenceOverlaysView.swift` & `VectorExporter.swift`）
-- **`FeatureEditorView`**（`720×460` min / `820×520` ideal）：`关闭`、`一键自动注释质粒元件`、`导入 GFF3 注释…`（mRNA 禁用）；特征编辑行（10 类 `Picker`：`CDS, promoter, terminator, polyA_signal, rep_origin, regulatory, misc_feature, primer_bind, exon, protein_bind`、标签/备注/起/止 `TextField`、`+/-` 链 `Picker`、`新增`/`保存修改`、`取消选择`）；特征列表（单段带 `编辑`，多段显示 `复合注释`，全部带红色 `删除`）。
+- **`FeatureEditorView`**（`720×460` min / `820×520` ideal）：`关闭`、`一键自动注释质粒元件`、`导入 GFF3 注释…`（mRNA 禁用）；双行自适应特征编辑表单（10 类 `Picker`：`CDS, promoter, terminator, polyA_signal, rep_origin, regulatory, misc_feature, primer_bind, exon, protein_bind`、标签/备注/起/止 `TextField`、`+/-` 链 `Picker`、`新增`/`保存修改`、`取消选择`）；特征列表（单段带 `编辑`，多段显示 `复合注释`，全部带红色 `删除`）。
 - **`ConstructLineageView`**（`700×480` min / `780×540` ideal）：`关闭`；直接反应记录（含 `打开母本` 跳转与最多 16 条引物）、上游祖先（含 `跳转`）、下游衍生（含 `打开衍生体`）。
-- **`VectorExporter`**（6 静态方法）：`linearMapSVG`、`circularMapSVG`、`virtualGelSVG`、`virtualSDSPageSVG`、`sangerTraceSVG`、`renderVectorPDF`。
+- **`VectorExporter`**（6 静态方法 + 共享 `GelLabelLayout`）：`linearMapSVG`（限制酶三行错列与边界裁切保护、动态最多 12 行特征标签）、`circularMapSVG`（`880 px` 宽、平衡 PAV 呼出布局）、`virtualGelSVG`（`344 px` 宽、动态高、智能 DNA 梯尺、独立 `<100 bp` 虚线染料前沿带、紧邻双带细核、`×N` 合并、PAV 双向防重叠 + 三段折线引线）、`virtualSDSPageSVG`（`368 px` 宽、`>250 kDa` 扩展与 `<10 kDa` 染料前沿带、考马斯高对比、PAV + 折线引线）、`sangerTraceSVG`（底部样点刻度与 A/C/G/T 图例）、`renderVectorPDF`。
 
 ---
 
@@ -296,9 +306,9 @@
   6. **`.snp`**：3 项模式 `Picker`（`both`/`flanking`/`allele_specific`）、4 项人工错配 `Picker`（`auto`/`penultimate_2`/`antepenultimate_3`/`none`）、SNP 规格输入 + `设计 SNP 分型引物` → `SNPGenotypingVisualView`（ARMS `复制全部 3 条引物` + 侧翼 `复制引物对`）。
   7. **`.homology`**：BLAST 参考库 `Menu`（2 项：`内置参考面板`、`索引当前项目全部序列`）、`最小相似度 %`、`最小长度 bp` + `屏蔽同源区并设计引物` → `HomologyMaskedVisualView`（高同源区 `定位` + 引物对 `复制引物对`）。
   8. **`.isoform`（`IsoformPCRView` + `IsoformVirtualGelView`）**：2 项模式 `Picker`（`specific`/`discriminating`）、目标异构体 `Picker`、`载入 3 异构体示例`、产物/最小长度差/胶浓度/Tm 输入、`设计异构体引物`、项目序列添加或手工添加异构体 + 胶囊 `×` 删除；暗色荧光绿多泳道虚拟胶 `Canvas` + 候选列表 + 外置 `RawJSONDisclosure`。
-- **Tab 3 `ORF 与酶切`（左右 `HSplitView`）**：
-  - 左栏：`最短氨基酸` + `扫描 ORF`；自定义蛋白序列 + `pH` + `蛋白性质`；ORF 列表（点击联动主编辑器与蛋白性质）；`VirtualSDSPageView`（浅色考马斯胶 + 深色墨水）+ `SVG`/`PDF` 导出按钮 + ProtParam 摘要卡。
-  - 右栏：`单切酶` & `Type IIS` `Toggle`、`≥` 长度 + `扫描酶切`；酶名列表 + `运行酶切`；前 120 位点列表（每行 `+酶切`）；`VirtualGelView`（暗色 UV 胶 + 青色条带）+ `SVG`/`PDF` 导出按钮 + 片段列表。
+- **Tab 3 `ORF 与酶切`（左右 `HSplitView`，`orfLeftPane >= 360 pt`、`digestRightPane >= 420 pt`）**：
+  - 左栏：`最短氨基酸` + `扫描 ORF`；自定义蛋白序列 + `pH` + `蛋白性质`；ORF 列表（点击联动主编辑器与蛋白性质）；`VirtualSDSPageView`（浅色考马斯胶 + 深色墨水，容器扩至 `204×236`，共享 `GelLabelLayout` PAV 防重叠 + 三段折线引线 + `<10 kDa` 染料前沿带）+ `SVG`/`PDF` 导出按钮 + ProtParam 摘要卡。
+  - 右栏：`单切酶` & `Type IIS` `Toggle`、`≥` 长度 + `扫描酶切`；酶名列表 + `运行酶切`；前 120 位点列表（每行 `+酶切`）；`VirtualGelView`（暗色 UV 胶 + 青色条带，容器扩至 `248×272`，共享 `GelLabelLayout` PAV 防重叠 + 三段折线引线 + `<100 bp` 染料前沿带 + 紧邻双带细核）+ `SVG`/`PDF` 导出按钮 + 片段列表。
 - **Tab 4 `分子克隆`（4 子模式）**：
   - `Gibson / HiFi` & `Golden Gate`：添加项目序列 `Menu`、自定义部件名/DNA + `加入部件`、`清空`、顺序胶囊带 `×`；`环状` `Toggle`；Gibson 含 `自适应 Tm` Toggle + 目标 Tm/固定重叠输入；Golden Gate 含 6 酶 `Picker`（`BsaI/BsmBI/Esp3I/BbsI/PaqCI/SapI`）、2 模式 `Picker`（`scarred`/`seamless`）、数量 + `优选末端`（`SapI` 禁用）；公共 `退火 Tm`、`产物名称`、`保存到项目`、`设计组装`。
   - `双酶切连接`：载体/插入选择 `Menu` 或粘贴、5′/3′酶、载体 CDS 起止、`自动补框`/`环状`/`保存到项目` 3 个 `Toggle`、`设计双酶切克隆`。
@@ -337,7 +347,7 @@
 ## 6. 端到端自动流水线、实验方案中心与实测质控中心
 
 ### 6.1 自动流水线（`PipelinesView.swift`，`⌘2`，`880×620` min / `1020×720` ideal）
-- 顶部 3 条流水线 Tab + 左右 `HSplitView`（左表单 + 吸底红字报错与 `一键运行流水线` 主按钮；右空态蓝图预览或结构化结果 + 3 导出按钮 `导出 HTML 报告…` / `导出 JSON…` / 条件 `导出引物 CSV…` + 步骤清单带 `instantTooltip` + 引物订购表 + 警告 + 外置 `RawJSONDisclosure`）：
+- 顶部 3 条流水线 Tab + 左右 `HSplitView`（左表单 + 吸底红字报错与 `一键运行流水线` 主按钮；右可滚动空态蓝图预览或结构化结果 + 3 导出按钮 `导出 HTML 报告…` / `导出 JSON…` / 条件 `导出引物 CSV…` + 步骤清单带 `instantTooltip` + 引物订购表 + 警告 + 外置 `RawJSONDisclosure`）：
   1. **`gene-to-plasmid`**：基因名、蛋白/DNA CDS 切换、`TextEditor`（默认 eGFP 演示）、5 宿主、N 端 7 标签、C 端 6 标签；载体来源（4 内置演示骨架 `pet28a/puc19/pcdna3_1/pu6_ef1a_crispr` 或当前项目序列）、3 克隆方法（`gibson/golden_gate/restriction_ligation`，Golden Gate 显 4 酶 `BsaI/BsmBI/BbsI/Esp3I`）、4 聚合酶、构筑物名、`自动保存构筑物与血缘到当前项目` Toggle。
   2. **`mutagenesis-to-verify`**：3 阶段（`design`/`verify`/`full`）；模板来源（项目 / `pUC19` / 粘贴 DNA）；起/止/替换、3 引物策略、3 聚合酶、`保存预期突变体` Toggle；阶段 B 测序类型（Sanger `.ab1`/FASTA 多选按钮 vs 全质粒 `.fastq`/`.fasta` 单选按钮）+ `自动归档核验结果` Toggle。
   3. **`qpcr-assay-to-qc`**：3 阶段（`design`/`qc`/`full`）；项目名、模板来源（内置 `NM_001101.5` / 项目 / 自定义）、产物区间、`跨外显子接头` & `TaqMan 探针` Toggle、BLAST release ID、`保存首选引物对` Toggle；阶段 B 3 格式（`JSON` / `Excel .xlsx` 选文件+映射 JSON / `RDML .rdml` 选文件+选择 JSON）+ `加载熔解曲线 JSON（可选）…` + `归档实测数据并生成冻结报告` Toggle + **`require_quantification`（严格定量门禁）与 `sort_melt_by_temperature`（熔解按温度排序）开关**（`0.5.0` 已落地）。
@@ -346,7 +356,7 @@
 ### 6.2 实验方案中心（`ExperimentPlansView.swift`，`⌘5`，`860×620` min / `1120×760` ideal）
 - 顶栏：`刷新`、`关闭`；左栏项目方案列表（来源胶囊、统计、To-Do 完成率）；底栏反馈 + CLI 示例 + RUO 胶囊。
 - **右侧顶部导出工具栏（全部 11 种后端格式 + 零浏览器原生打印/PDF + 预览 + 复制）**：
-  - `一键导出完整分发包 (.zip)`、`导出 PDF`（零浏览器 `NSAttributedString(.html)` + `NSPrintOperation(.save)`）、`打印`（`NSPrintOperation` 36pt 边距）、`导出 HTML`、`导出 Markdown`、破坏性 `删除` (`trash`)；
+  - `一键导出完整分发包 (.zip)`、`导出 PDF`（零浏览器 `NSAttributedString(.html)` 强制 `.aqua` 浅色 `NSTextView` + `NSPrintOperation(.save)`）、`打印`（`NSPrintOperation` 36pt 边距）、`导出 HTML`、`导出 Markdown`、破坏性 `删除` (`trash`)；
   - `更多分发格式` 菜单（全部 11 项）：浏览器预览 HTML、`todo_html`、`todo_markdown`、`todo_csv`、`json`、`oligos_csv`、`reagents_csv`、`plate_csv`（无孔板禁用）、`opentrons_csv`（无孔板禁用）、复制 Markdown 到剪贴板、复制 Oligos CSV 到剪贴板。
 - **右侧 2 个 Tab**：
   - **`实验待办清单 (todo)`**：顶部进度卡；3 筛选胶囊（全部/待办/已完成）+ 待办零浏览器 `导出 PDF`/`打印` + `导出待办清单` 菜单（5 项：保存 HTML/浏览器预览/保存 MD/保存 CSV/复制 MD）；6 固定分组卡片（`prep/design/wetlab/reaction/verification/custom`）；每条支持点击勾选持久化、绿色已关联实测归档跳转按钮 + `解绑`、右侧回形针菜单关联最近 15 条实测归档（关联自动勾完成）或跳转实测中心、`×` 删除；底部新增待办栏（`TextField` + 5 阶段 `Picker` + `添加`）。
@@ -365,8 +375,8 @@
     - `m.measurementKind == .rnaSeq`：`导出 BAM`（`bam` → `alignments.bam`，走流式 `saveArchivedFile`）+ 当 `artifacts["bam_index"] != nil` 显示 `导出 BAM 索引`（`bam_index` → `alignments.bam.csi`）。
     - `m.measurementKind == .singleCellUMI`：`导出计数矩阵`（`matrix` → `matrix.zip`，走流式 `saveArchivedFile`）+ 当 `artifacts["droplet_analysis"] != nil` 显示 `导出液滴分析` / `Export Droplet Analysis`（`droplet_analysis` → `droplet-analysis.zip`，走流式 `saveArchivedFile`）。
 - 右栏全部详情视图：
-  - **Sanger 峰图**：`次峰阈值` + `重算`、混菌告警、`上一段`/`下一段`（500 样点翻页）、`峰图 SVG…`/`峰图 PDF…`、`SignalPlot` 4 色峰图 `Canvas`（`.drawingGroup()` + 橙色高亮带）、最多 30 处可点击杂合双峰按钮、`与当前序列区间比对` + 比对块 + 最多 50 处可点击差异点。
-  - **qPCR 实验**：多内参提示、**`QpcrPlateHeatmapView`**（96/384 孔交互热图，点击孔展示详情）、技术重复、对照、相对定量、生物重复组统计与组间检验、flags/limitations。
+  - **Sanger 峰图**：`次峰阈值` + `重算`、混菌告警、可滚动头栏 `上一段`/`下一段`（500 样点翻页）、`峰图 SVG…`/`峰图 PDF…`、`SignalPlot` 4 色峰图 `Canvas`（已移除 `.drawingGroup()` 失真，支持平线居中与熔解 `°C` 刻度 + 橙色高亮带）、最多 30 处可点击杂合双峰按钮、`与当前序列区间比对` + 比对块 + 最多 50 处可点击差异点。
+  - **qPCR 实验**：多内参提示、**`QpcrPlateHeatmapView`**（96/384 孔交互热图，不透明高对比孔色 ≥ 5.5:1 与 `.primary` 未检出文字 + `rowLetters` 越界守卫，点击孔展示详情）、技术重复、对照、相对定量、生物重复组统计与组间检验、flags/limitations。
   - **熔解曲线**：`SG 平滑导数` & `基线校正` Toggle、预期扩增子 `TextField`、`重算`、测量孔 `Picker`、双曲线 `SignalPlot`、理论 Tm 对照、平滑与原始峰列表。
   - **归档拼接 / 归档全质粒**：分别复用 `SangerAssemblySummaryView` 与 `WholePlasmidSummaryView`。
   - **build 20/21 新增 13 类归档摘要视图**（重构时请用 `DesignTokens` KPI 卡/结构化列表一并美化，但必须完整保留每个字段名与 `measurementWarnings`）：
@@ -379,7 +389,7 @@
 ## 7. 转换向导、AI 交接/提案、项目包、参考库、插件与设置
 
 - **`Conversion.swift`**：
-  - `ExcelMappingWizardView`（`740×540` min / `860×580` ideal）：工作表 `Picker`、表头行 `Stepper(1...50)`、`刷新预览`、15 行二维表预览、5 列映射 `Picker`（`well_id`/`sample_id`/`assay`/`Cq`/`kind`）、`reference_assay` & `calibrator_sample_id` 输入 + 各 10 个快捷提示按钮、`空白 Cq 视为未检出` Toggle、`转换并预览归档`。
+  - `ExcelMappingWizardView`（`740×540` min / `860×580` ideal）：工作表 `Picker`、表头行 `Stepper(1...50)`、`刷新预览`、15 行二维表预览、5 列弹性映射 `Picker`（`well_id`/`sample_id`/`assay`/`Cq`/`kind`，`minWidth: 112` 自适应不裁切）、`reference_assay` & `calibrator_sample_id` 输入 + 各 10 个快捷提示按钮、`空白 Cq 视为未检出` Toggle、`转换并预览归档`。
   - `RDMLMappingWizardView`（`540×340`）：4 级联 `Picker`（实验 → 运行 → 参考基因 → 校准样本）+ `转换并预览归档`。
   - 转换二次确认 `NSAlert`（含 `confirmation_sha256` + 本地 CLI `conversion-preview`/`conversion-import --confirm`）；不支持格式降级弹 `conversion-brief` + `复制转换提示词`；`reviewAgentWorkflow()` 审阅终端工作流 JSON 并支持一键打开项目。
 - **`AIExport.swift`**：
@@ -395,8 +405,8 @@
 - **`PluginWorkbench.swift`**：
   - `PluginWorkbenchView`（`660×420` min / `740×460` ideal）：`关闭`、`选插件 JSON…`（64 KB）、`选输入表 JSON…`（1 MB）、`使用合成示例`、`预览并运行…`（带摘要二次确认弹窗）、`导出结果…`；展示能力胶囊或结果表 + 外置 `RawJSONDisclosure`。
 - **`EnvironmentSettingsView.swift`**：
-  - `EnvironmentSettingsSheetView`（`⌘,`，`680×600` min / `720×660` ideal）：顶栏 `快捷键` (`⌘/`)、`重新检测`、`关闭`；分段 `Picker` 实时切换语言（跟随系统 / 中文 / English）；应用/Python/SQLite/Primer3/长链折叠诊断；NCBI BLAST+ 状态（带 `instantTooltip`）、路径文本框 + `选择目录…` + `应用并即时校验` + `恢复自动探测`；MSA 与 CRISPR ONNX 诊断。
-  - `KeyboardShortcutsSheetView`（`⌘/`，`660×460` min / `700×500` ideal）：双栏 4 组完整快捷键速查表 + `关闭`。
+  - `EnvironmentSettingsSheetView`（`⌘,`，`680×600` min / `720×660` ideal）：顶栏 `快捷键` (`⌘/`)、`重新检测`、`关闭`；分段 `Picker` 实时切换语言（`跟随系统 / 中文 / English`）与**外观模式（`跟随系统 / 浅色（白天）/ 深色（夜间）` | `Follow System / Light / Dark`，实时显示当前 macOS 系统外观并持久化至 `openmollab.appearance`）**；应用/Python/SQLite/Primer3/长链折叠诊断（全部状态色统一使用 `DesignTokens.statusPass/Warn/Error`）；NCBI BLAST+ 状态（带 `instantTooltip`）、路径文本框 + `选择目录…` + `应用并即时校验` + `恢复自动探测`；MSA 与 CRISPR ONNX 诊断。
+  - `KeyboardShortcutsSheetView`（`⌘/`，`660×460` min / `700×500` ideal）：双栏 4 组完整快捷键速查表（`⌘,` 文案同步为“语言、外观与环境”）+ `关闭`。
 
 ---
 
@@ -405,20 +415,18 @@
 本次前端重构采取**一步到位的全应用全局视觉统一**（主窗口 + 全部工作台/弹窗共享同一套 Design System），按概念图的美学方向整体升级，同时严守以下工程与体验标准：
 
 ### 8.1 统一设计令牌文件：`apps/macos/DesignTokens.swift`（新建并登记至 `apps/macos/build.sh`）
-- **品牌色与状态色严格分离**：
-  - 主品牌强调色采用偏冷的**深蓝青（Deep Teal）**（浅色模式参考 `#0F766E`，深色模式参考 `#14B8A6`，低饱和选中态使用带透明度的青绿底色），应用于主 CTA（如通栏 `自由设计`）、选中项目/序列、当前页签、双链/图谱主选区高亮。
-  - 语义状态色必须与品牌青绿拉开区分：**成功态用纯翠绿（PASS/稳定）**、**警告态用琥珀橙**、**错误/高危用珊瑚红**、**信息/参考用靛蓝**。
-- **浅色 / 深色双模式一等公民设计**：
-  - 概念图展示了深色模式，但实验室用户在明亮环境下大量使用**浅色模式**，必须在 `DesignTokens.swift` 中为 Light / Dark 双模式同等精细调校表面色阶：
-    - 浅色模式：浅灰侧栏（如 `#F5F6F8` / 语义材质）+ 纯白或极浅主画布 + `0.5pt` 克制描边，确保高通透度与清晰层级。
-    - 深色模式：沉稳碳灰三层表面（窗口底 / 侧栏与面板 / 卡片浮层）+ 低饱和描边与青绿强调。
-  - 代码块 / ASCII 二级结构框 / 微调条底色统一采用自适应 `Color.primary.opacity(0.055)`（禁止写死仅深色可见的 `Color.black.opacity(...)`，亦禁止在浅色底使用浅黄 `.yellow` 低对比度字/选区）。
+- **真 sRGB 与 WCAG-AA 双模式精度（`0.5.0` 已升级）**：
+  - 全量动态色已由旧 `calibratedRed`/`calibratedWhite` 迁移至**真 sRGB `NSColor(srgbRed:green:blue:alpha:)`**，确保色值与十六进制标注 100% 一致并通过 WCAG AA 实测校验：
+    - 主品牌深蓝青（Deep Teal）：`brandTeal`（Light `#0F766E` 5.47:1 / Dark `#14B8A6` 7.00:1）、高对比青绿文字墨水 `brandTealInk`（Light `#0D6962` 6.53:1 / Dark `#2DD4BF` 9.34:1）、白字按钮专用填充 `brandTealButtonFill`（Light 5.47:1 / Dark 4.81:1）。
+    - 语义状态色：`statusPass`（5.02:1 / 9.04:1）、`statusWarn`（5.03:1 / 10.42:1）、`statusError`（5.74:1 / 6.29:1）、`statusInfo`（7.90:1 / 5.83:1）。
+    - **元件文字高对比墨水**：新增 `DesignTokens.featureInkColor(type:label:index:)` / `featureInkColor(for:label:index:)` 与 `FeatureLegendEntry.inkColor`（8 类元件 Light 均 ≥ 5.02–7.59:1，Dark 均 ≥ 6.29–11.71:1），专用于浅色画布/PDF 呼出标签、徽章与抽屉文案，而 `featureColor` 保留明亮图元弧带填充。
+    - **浅色 / 深色分层表面与语义别名**：浅色模式按顶栏 `#EDF1F5` → 侧栏 `#F1F4F8` → 窗口/右栏 `#F4F6F9` → 纯白主画布/卡片 `#FFFFFF`（配冷灰蓝描边与微投影 `cardShadow`）与代码块 `#EEF2F6` 分层；深色模式保持三层碳灰阶；同步提供语义别名（`panelBackground`、`elevatedCardBackground`、`hairlineBorder`、`subtleBorder`、`accent`、`accentSoft`、`selectionHighlight`、`codeBackground`）。
+    - **共享交互药丸样式**：新增 `TealTintedButtonStyle` 与 `View.tealTintedPill(enabled:active:horizontalPadding:verticalPadding:cornerRadius:)`，在浅色与深色模式下均赋予可点按钮/菜单清晰青绿高亮与鲜明禁用灰态区分（匹配右栏 `实测质控 ▾` 视觉反馈）。
 - **专用科学画布色彩隔离（不受普通 Light/Dark 表面色覆盖）**：
-  - **暗色 UV 凝胶**（`VirtualGelView`、`IsoformVirtualGelView`、`RealGelSizingView`）：固定暗底配高亮青/白/绿。
+  - **暗色 UV 凝胶**（`VirtualGelView`、`IsoformVirtualGelView`、`RealGelSizingView`）：固定暗底配高亮青/白/绿（`RealGelSizingView` 空态文案已修正为高对比浅白文字）。
   - **浅色考马斯 SDS-PAGE 凝胶**（`VirtualSDSPageView`）：固定淡蓝底 `RGB(0.90, 0.94, 0.99)` 配深蓝灰墨水 `RGB(0.22, 0.28, 0.42)`（深色模式下绝不可退回浅灰 `.secondary`）。
-  - qPCR 96/384 孔热图与多重 PCR 交叉二聚体热图单元格须在 Light / Dark 双模式下均保持数字清晰可读。
+  - **qPCR 96/384 孔热图与多重 PCR 交叉二聚体热图**：`QpcrPlateHeatmapView` 已升级不透明高对比孔底色（白字 ≥ 5.5:1），`undetermined` 孔改用 `.primary` 文字并加 `rowLetters` 越界守卫。
 - **字号、间距、圆角与按钮尺寸阶梯**：
-  - 用 `DesignTokens` 取代全应用 300+ 处散落写死字号与 100+ 处硬编码颜色名。
   - 全应用 **零 `.controlSize(.mini)`**；有充裕空间的按钮一律使用常规尺寸（`.regular`），仅在紧凑单行卡片内辅助动作保留 `.small`。
   - 语义正文最低 `.subheadline`（主力 `.callout` / `.body`），严禁出现 `< 9.5 pt` 不可读微字（Canvas 微标下限 `9.5–10.5 pt`）。
   - 统一 KPI 卡片等高定宽居中（`72–76 pt` 或 `62 pt` 家族），并排二级结构框保持 1:1 等宽等高。
@@ -427,17 +435,19 @@
 1. **① 统一原生标题栏**：左侧栏切换按钮 + **动态显示当前序列名为主标题**（如 `pUC19 Demo Backbone`）与副标题（`项目名 · 长度 bp`，无序列时回退 `OpenMolLab`）；右上角务必保留一个低调的**齿轮图标（`设置 ⌘,`）**方便进入语言与 BLAST+ 设置，后台有异步作业时动态展示 `取消作业`。
 2. **② 去边框原生工具栏**：改为极简无框图标 + 短标签按钮：**`工作台` (`⌘1`)、`流水线` (`⌘2`)、`方案` (`⌘5`)、`对比` (`⌘3`)、`质控` (`⌘4`)、`数据 ▾`（完整保留原 14 项）**，窄屏优雅折入 `工具 ▾`，零折行抖动。
 3. **③ 顶栏全局检索框 + 右栏开关**：原生风格的 `🔍 检索  ⌘K` 伪搜索框（点击打开 `GlobalSearchView`）+ 右侧 Inspector 栏切换按钮。
-4. **④⑤ 极简 Source List 左侧栏**：
-   - `项目` 区段头右侧放 `+` 按钮（打开新建项目弹窗 `⌘N`），移除原占高行的常驻新建输入框。
+4. **④⑤ 极简 Source List 左侧栏与空工作区无缝起步（`0.5.0` 已升级）**：
+   - `项目` 区段头右侧放 Deep Teal 药丸 `+ 新建` 按钮（打开新建项目弹窗 `⌘N`），移除原占高行的常驻新建输入框。
    - `序列` 区段头带数量徽标；列表项左侧显示**环状 (`○`) / 线性 (`├─┤`) 拓扑微图标**，右侧等宽千分位长度（如 `2,749`），选中态用低饱和品牌青绿。
-   - 底部固定条收敛为 **`+ 导入 ▾` 下拉菜单**，完整承接：从文件导入…（含 FASTA/GenBank/EMBL/SnapGene `.dna`/GFF3 格式选择或按扩展名智能识别）、粘贴序列… (`⇧⌘V`)、内置参考转录本（子菜单动态列 `nav.catalog`）、经典基础载体（子菜单动态列 `nav.presetVectors`）。**不要渲染无后端接口的假 `−` 删除按钮**。
+   - 底部固定条收敛为 **`+ 导入 ▾` Deep Teal 药丸下拉菜单**（`c.ready` 即始终可点，空工作区点击任何导入项均由 `Client.ensureProjectForImport(defaultName:)` 自动建项，取消文件/粘贴弹窗零孤儿项目），完整承接：从文件导入…（FASTA/GenBank/EMBL/SnapGene `.dna`/GFF3）、粘贴序列… (`⇧⌘V`)、内置参考转录本（`nav.catalog`）、经典基础载体（`nav.presetVectors`）。**不要渲染无后端接口的假 `−` 删除按钮**。
+   - **中央空工作区起步卡 `emptyWorkspaceStarterView`**：无选中序列时提供一键起步 CTA（`+ 新建项目`、`+ 导入序列 ▾`、`载入 pET-28a(+)`、`载入 pUC19`）。
+   - **全工作区可点按钮药丸高亮**：顶栏工具按钮、检索框、设置、侧栏按钮、编辑操作栏与右栏动作统一应用 `TealTintedButtonStyle` / `.tealTintedPill(...)`，与禁用灰态一眼可辨。
 5. **⑥ 中栏标题区、可拖动 `VSplitView` 与坐标基准**：
    - 标题行：当前序列名 + 精炼一行元数据（修订、拓扑、长度、GC%）；右侧放 **`⌘F` 查找图标按钮**（开关 `SequenceFindBar`）+ 分段视图切换 **`分屏 | 仅图谱 | 仅双链 | 文本`**（保留「图谱 + 双链同屏联动」体验）。
-   - **默认分屏模式中间使用可上下拖拽调节比例的原生 `VSplitView`**（上半图谱、下半双链六框序列）。
+   - **默认分屏模式中间使用可上下拖拽调节比例的原生 `VSplitView`**（上半图谱 `minHeight: isCirc ? 290 : 250`、`idealHeight: isCirc ? 396 : 330`；下半双链六框 `minHeight: 140`、`idealHeight: 230`），注释抽屉徽章使用 `DesignTokens.featureInkColor`。
    - **严格保持 `0-based half-open [start, end)` 坐标体系**：区段输入框与前后端全链路保持 0-based（不要改成 1-based，避免与 Diff、Sanger 比对、AI 协议产生 1 bp 偏移）。
-6. **⑦ 环状 / 线性图谱视觉升级与最小高度防遮挡契约（`0.5.0` 已落地，不动底层高性能引擎）**：
-   - 环状图谱右侧展示**元件类型色彩图例**（启动子 / CDS / 复制起点 / 抗性标记 / 多克隆位点 / 引物 / 调控元件 / 终止子，支持双语），圆心副标题支持双语（`bp · 环状` / `bp · circular`）。
-   - **非遮挡底栏控制条 `mapBottomControlsRow`（`0.5.0` 新增修复，严禁改回画布右下角浮动遮挡）**：缩放滑块/倍率、拖拽平移 vs 框选模式切换与大图窗按钮 `⤢` 独立置于画布下方、特征丝带正上方；同时 `WorkspaceView.swift` 的 `VSplitView` 图谱区设置 `minHeight: 330`，环状画布保留安全上下呼出留白 `safeMarginY`，保证在最小高度状态下顶部/底部元件标签（如 `T7 promoter`、`KanR (nptII)`）也完全可见、零裁切、零遮挡。
+6. **⑦ 环状 / 线性图谱视觉升级与防裁切/浅色可读契约（`0.5.0` 已落地，不动底层高性能引擎）**：
+   - 环状图谱右侧展示**元件类型色彩图例**（启动子 / CDS / 复制起点 / 抗性标记 / 多克隆位点 / 引物 / 调控元件 / 终止子，支持双语），圆心副标题支持双语并自动适配小半径空间；呼出标签、限制酶标签与药丸统一使用 `DesignTokens.featureInkColor` / `featureResistanceInk`，具备 CJK 宽度估算、径向折线引线（`kneePt`）与按行区间占用的优先选中排布；`expandedMapSheet` 统一 `windowBackground` 与图例。
+   - **非遮挡底栏控制条 `mapBottomControlsRow`（严禁改回画布右下角浮动遮挡）**：缩放滑块/倍率、拖拽平移 vs 框选模式切换与大图窗按钮 `⤢` 独立置于画布下方、特征丝带正上方；环状画布保留安全上下呼出留白 `safeMarginY`，保证窄高状态下顶部/底部元件标签零裁切、零遮挡。
    - **严禁重写或回退**：120 fps Metal 缓存 (`SettledCircularCanvasHost` + `PannableCircularViewport`)、AppKit `CircularMapInteractionNSView` 拖拽/双指平移/捏合/角度选区/双击复位、线性图谱缩放不变 4 轨算法、`←`/`→`/`Esc` 键盘导航、以及特征 6 项 & 单切酶 3 项右键 `.contextMenu`。
 7. **⑧⑨ 双链六框视图与底部收束栏（不动底层 O(1) 缓存）**：
    - 选区高亮切换为低饱和品牌青绿（替代刺眼亮黄）；**完整保留** `DoubleStrandSeqCache` + `FastSeqCodec` + `DoubleStrandRowView: Equatable` + `2400 bp` 分页 + `翻译框 (0/1/3/6)` / `每行 (60/90 bp)` / `跳转到选区` + 拖拽框选浮条（`设为设计目标` / `复制序列` / `全选重置`）。
@@ -495,8 +505,9 @@
 1. **拆解 `DesignStudioState` 巨型状态对象（高收益、低风险）**：
    - 当前 `ClientStates.swift` 中的 `DesignStudioState` 仍集中持有约 `125` 个 `@Published` 属性，任何 Tab 内输入变化都会触发 `DesignStudioView` 较大范围重绘。
    - 建议拆分为 5 个领域子 Store（如 `ThermoPCRStore`、`CloningStore`、`CodonCrisprStore`、`WetlabBenchStore`、`MSAMultiplexStore`），在 `Client` 中按需注入，保持零 `@State` 宏和现有 API 字段完全不变。
-2. **浅色模式（Light Mode）深度视觉巡检**：
-   - 逐一检查 `MeasurementsView`（特别是 qPCR 96/384 孔热图与 Sanger 峰图）、`PrimerWorkflowsView`（微调条）、`PipelinesView` 与 `ExperimentPlansView` 在 macOS 浅色模式下的卡片层级、描边对比度与次级文字可读性，复用 `DesignTokens.swift` 语义色阶消除任何残余低对比度硬编码色值。
+2. **浅色模式（Light Mode）深度视觉巡检（✅ 主体已于 `0.5.0` 完成，剩余仅增量回归）**：
+   - 已完成全应用真 sRGB WCAG-AA 令牌升级、外观切换器（`跟随系统 / 浅色 / 深色`）、`PlasmidMapView` 浅色呼出文字与径向折线、`QpcrPlateHeatmapView` 高对比孔底色、`SignalPlot` 去 `.drawingGroup()` 失真与 `°C` 刻度、`PrimerWorkflowsView` 双侧 `VSplitView` 与动态 `baseTint`、`PrimerWorkflowsVisuals` 多泳道重叠错列与巢式真实偏移、`DesignStudioVisuals`/`Tabs` 可滚动 KPI 与 2 行工具栏、`FeatureEditorView` 2 行表单、`ExperimentPlansView` 强制 `.aqua` PDF 打印、`PipelinesView` 可滚动预览、`ExcelMappingWizardView` 弹性选择器，以及 12 文件残余硬编码色值清零。
+   - 后续仅需在新增任何视图或实测摘要卡片时延续 `DesignTokens` 语义色阶与浅色实机截屏抽检即可。
 3. **原生拖拽文件导入增强**：
    - 为主窗口 `WorkspaceView` 增加 `.onDrop(of: [.fileURL])` 快捷导入支持，按扩展名自动识别 `.fa/.fasta`、`.gb/.gbk`、`.embl`、`.dna`（SnapGene）、`.gff/.gff3` 并直接调用现有导入流程（复用既有文件大小上限校验，绝不自动导入未知二进制）。
 4. **macOS 无障碍与键盘导航增强**：

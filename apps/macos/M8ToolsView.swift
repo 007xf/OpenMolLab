@@ -362,47 +362,85 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                                             .foregroundStyle(.yellow)
                                             .position(x: 42, y: max(11, CGFloat(m8.gelWellYNorm) * geo.size.height - 9))
 
-                                        // Marker pins (cyan) with vertical label de-overlapping
-                                        let markerYs = relaxPinLabelYs(m8.gelMarkers.map { CGFloat($0.yNorm) * geo.size.height }, minY: 13, maxY: max(22, geo.size.height - 13), minGap: 16)
+                                        // Marker pins (cyan) with balanced PAV relaxation & elbow leader lines
+                                        let markerYs = relaxPinLabelYs(m8.gelMarkers.map { CGFloat($0.yNorm) * geo.size.height }, minY: 13, maxY: max(22, geo.size.height - 13), minGap: 17)
                                         ForEach(Array(m8.gelMarkers.enumerated()), id: \.element.id) { idx, pin in
                                             let px = CGFloat(pin.xNorm) * geo.size.width
                                             let py = CGFloat(pin.yNorm) * geo.size.height
                                             let ly = idx < markerYs.count ? markerYs[idx] : py
+                                            let tickL = max(0, px - 18)
+                                            let tickR = min(geo.size.width, px + 18)
+                                            let placeRight = (px + 68 <= geo.size.width)
+                                            let labelX = placeRight ? min(geo.size.width - 26, px + 44) : max(26, px - 44)
+                                            let edgeStart = placeRight ? tickR + 1 : tickL - 1
+                                            let edgeEnd = placeRight ? (labelX - 20) : (labelX + 20)
                                             Path { p in
-                                                p.move(to: CGPoint(x: max(0, px - 18), y: py))
-                                                p.addLine(to: CGPoint(x: min(geo.size.width, px + 18), y: py))
+                                                p.move(to: CGPoint(x: tickL, y: py))
+                                                p.addLine(to: CGPoint(x: tickR, y: py))
                                             }
                                             .stroke(Color.cyan, lineWidth: 2.0)
+                                            if abs(ly - py) > 1.5 {
+                                                let midX = (edgeStart + edgeEnd) * 0.5
+                                                Path { p in
+                                                    p.move(to: CGPoint(x: edgeStart, y: py))
+                                                    p.addLine(to: CGPoint(x: midX, y: py))
+                                                    p.addLine(to: CGPoint(x: midX, y: ly))
+                                                    p.addLine(to: CGPoint(x: edgeEnd, y: ly))
+                                                }
+                                                .stroke(Color.cyan.opacity(0.75), lineWidth: 1.0)
+                                            }
                                             Text("\(pin.sizeBp)")
                                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                                 .padding(.horizontal, 4).padding(.vertical, 1)
-                                                .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
+                                                .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
                                                 .foregroundStyle(.cyan)
-                                                .position(x: min(geo.size.width - 30, px + 40), y: ly)
+                                                .position(x: labelX, y: ly)
                                         }
 
-                                        // Sample pins (bright green) + live estimated bp with vertical de-overlapping
-                                        let sampleYs = relaxPinLabelYs(m8.gelSamples.map { max(13, CGFloat($0.yNorm) * geo.size.height - 12) }, minY: 13, maxY: max(22, geo.size.height - 13), minGap: 16)
-                                        ForEach(Array(m8.gelSamples.enumerated()), id: \.element.id) { idx, pin in
+                                        // Sample pins (bright green) + live estimated bp with horizontal-clustered balanced PAV & leader lines
+                                        let sampleLabels: [String] = m8.gelSamples.enumerated().map { idx, pin in
+                                            if idx < sizedList.count, let bp = sizedList[idx]["estimated_bp_int"] as? Int {
+                                                return "\(pin.label): \(bp) bp"
+                                            }
+                                            return pin.label
+                                        }
+                                        let sampleMeta: [(px: CGFloat, py: CGFloat, lx: CGFloat, halfW: CGFloat)] = m8.gelSamples.enumerated().map { idx, pin in
                                             let px = CGFloat(pin.xNorm) * geo.size.width
                                             let py = CGFloat(pin.yNorm) * geo.size.height
-                                            let ly = idx < sampleYs.count ? sampleYs[idx] : max(13, py - 12)
-                                            let estLabel: String = {
-                                                if idx < sizedList.count, let bp = sizedList[idx]["estimated_bp_int"] as? Int {
-                                                    return "\(pin.label): \(bp) bp"
+                                            let estW = min(max(36, geo.size.width - 12), CGFloat(sampleLabels[idx].count) * 6.4 + 14)
+                                            let halfW = estW * 0.5
+                                            let lx = min(max(halfW + 4, px), max(halfW + 4, geo.size.width - halfW - 4))
+                                            return (px, py, lx, halfW)
+                                        }
+                                        let sampleYs = relaxClusteredSampleYs(
+                                            idealYs: sampleMeta.map { max(13, $0.py - 14) },
+                                            xSpans: sampleMeta.map { ($0.lx - $0.halfW - 4, $0.lx + $0.halfW + 4) },
+                                            minY: 13,
+                                            maxY: max(22, geo.size.height - 13),
+                                            minGap: 18
+                                        )
+                                        ForEach(Array(m8.gelSamples.enumerated()), id: \.element.id) { idx, _ in
+                                            let meta = sampleMeta[idx]
+                                            let ly = idx < sampleYs.count ? sampleYs[idx] : max(13, meta.py - 14)
+                                            let displaced = abs(ly - (meta.py - 14)) > 1.5 || abs(meta.lx - meta.px) > 4.0
+                                            if abs(ly - meta.py) > 1.5 {
+                                                let targetY = ly < meta.py ? (ly + 8) : (ly - 8)
+                                                Path { p in
+                                                    p.move(to: CGPoint(x: meta.px, y: meta.py))
+                                                    p.addLine(to: CGPoint(x: meta.lx, y: targetY))
                                                 }
-                                                return pin.label
-                                            }()
+                                                .stroke(Color.green.opacity(displaced ? 0.85 : 0.55), lineWidth: displaced ? 1.15 : 0.95)
+                                            }
                                             Circle()
                                                 .fill(Color.green)
                                                 .frame(width: 8, height: 8)
-                                                .position(x: px, y: py)
-                                            Text(estLabel)
+                                                .position(x: meta.px, y: meta.py)
+                                            Text(sampleLabels[idx])
                                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                                 .padding(.horizontal, 5).padding(.vertical, 1.5)
-                                                .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
+                                                .background(Color.black.opacity(0.80), in: RoundedRectangle(cornerRadius: 3))
                                                 .foregroundStyle(.green)
-                                                .position(x: min(geo.size.width - 52, max(52, px)), y: ly)
+                                                .position(x: meta.lx, y: ly)
                                         }
                                     }
                                     .allowsHitTesting(false)
@@ -418,11 +456,11 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                         }
                 } else {
                     VStack(spacing: 8) {
-                        Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(.secondary)
+                        Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(Color.white.opacity(0.78))
                         Text(c.t(
                             "拖拽本地 PNG / JPEG 电泳凝胶照片到此处\n或点击上方“打开凝胶照片” / “载入示例凝胶”",
                             "Drag a local PNG / JPEG agarose gel photo here\nor click Open Gel Photo / Demo Gel above"
-                        )).font(.callout).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                        )).font(.callout).multilineTextAlignment(.center).foregroundStyle(Color.white.opacity(0.80))
                     }.padding()
                 }
             }
@@ -569,23 +607,36 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     }
 
     private func relaxPinLabelYs(_ rawYs: [CGFloat], minY: CGFloat, maxY: CGFloat, minGap: CGFloat) -> [CGFloat] {
-        guard rawYs.count > 1 else { return rawYs.map { min(max($0, minY), maxY) } }
-        let order = rawYs.indices.sorted { rawYs[$0] < rawYs[$1] }
-        var placed = Array(repeating: CGFloat(0), count: rawYs.count)
-        var ys = order.map { min(max(rawYs[$0], minY), maxY) }
-        for i in 1..<ys.count where ys[i] < ys[i - 1] + minGap {
-            ys[i] = ys[i - 1] + minGap
-        }
-        if let last = ys.last, last > maxY {
-            ys[ys.count - 1] = maxY
-            for i in stride(from: ys.count - 2, through: 0, by: -1) where ys[i] > ys[i + 1] - minGap {
-                ys[i] = ys[i + 1] - minGap
+        GelLabelLayout.relaxVerticalCG(rawYs, minY: minY, maxY: maxY, minGap: minGap)
+    }
+
+    /// Relax sample pin labels only within horizontally overlapping lane/pill clusters so unrelated lanes keep exact Y.
+    private func relaxClusteredSampleYs(idealYs: [CGFloat], xSpans: [(CGFloat, CGFloat)], minY: CGFloat, maxY: CGFloat, minGap: CGFloat) -> [CGFloat] {
+        let n = idealYs.count
+        guard n > 1 else { return idealYs.map { min(max($0, minY), maxY) } }
+        var visited = Array(repeating: false, count: n)
+        var result = idealYs.map { min(max($0, minY), maxY) }
+        for i in 0..<n where !visited[i] {
+            var component: [Int] = []
+            var stack = [i]
+            visited[i] = true
+            while let cur = stack.popLast() {
+                component.append(cur)
+                let (l1, r1) = xSpans[cur]
+                for j in 0..<n where !visited[j] {
+                    let (l2, r2) = xSpans[j]
+                    if l1 <= r2 && l2 <= r1 {
+                        visited[j] = true
+                        stack.append(j)
+                    }
+                }
+            }
+            let localYs = GelLabelLayout.relaxVerticalCG(component.map { idealYs[$0] }, minY: minY, maxY: maxY, minGap: minGap)
+            for (pos, idx) in component.enumerated() {
+                result[idx] = localYs[pos]
             }
         }
-        for (pos, origIdx) in order.enumerated() {
-            placed[origIdx] = min(max(ys[pos], minY), maxY)
-        }
-        return placed
+        return result
     }
 
     private func gelMetricBox(_ title: String, _ val: String, accent: Color) -> some View {

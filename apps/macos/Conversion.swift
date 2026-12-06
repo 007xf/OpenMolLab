@@ -324,7 +324,7 @@ import UniformTypeIdentifiers
 
             Divider()
             Text(c.t("列语义映射（来自第 \(w.headerRow) 行文本表头）", "Column Mapping (from header row \(w.headerRow))")).font(.headline)
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 colPicker(c.t("孔位 well_id", "Well (well_id)"), selection: $w.wellCol, optional: false)
                 colPicker(c.t("样本 sample_id", "Sample (sample_id)"), selection: $w.sampleCol, optional: false)
                 colPicker(c.t("测定项 assay", "Assay"), selection: $w.assayCol, optional: false)
@@ -383,13 +383,14 @@ import UniformTypeIdentifiers
 
     private func colPicker(_ title: String, selection: Binding<String>, optional: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.callout)
+            Text(title).font(.callout).lineLimit(1).truncationMode(.tail)
             Picker("", selection: selection) {
                 if optional { Text(c.t("（未映射）", "(Unmapped)")).tag("") }
                 else { Text(c.t("请选择…", "Select…")).tag("") }
                 ForEach(w.headers, id: \.self) { Text($0).tag($0) }
-            }.labelsHidden().frame(width: 155)
+            }.labelsHidden().frame(minWidth: 112, maxWidth: .infinity)
         }
+        .frame(minWidth: 112, maxWidth: .infinity, alignment: .leading)
     }
 }
 

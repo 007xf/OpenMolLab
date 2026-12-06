@@ -3,6 +3,18 @@ import Darwin
 import Foundation
 import SwiftUI
 
+@MainActor private struct AppearanceRootView<Content: View>: View {
+    @ObservedObject var appearance: AppAppearance
+    let content: Content
+
+    var body: some View {
+        content
+            .onChange(of: appearance.preference) { _, _ in
+                appearance.apply()
+            }
+    }
+}
+
 @MainActor final class Desktop: NSObject, NSApplicationDelegate {
     let reopenArchiveSmoke = CommandLine.arguments.contains("--smoke-archive-reopen")
     var smoke: Bool { reopenArchiveSmoke || CommandLine.arguments.contains("--smoke") }
@@ -87,19 +99,11 @@ import SwiftUI
 
     @objc func triggerImportSequence() {
         guard client.ready && !client.busy else { return }
-        guard !client.pid.isEmpty else {
-            client.status = client.t("请先选择或新建项目 (⌘N)。", "Select or create a project first (⌘N).")
-            return
-        }
         client.work(client.t("导入序列", "Import sequence")) { try await self.client.importFile(self.client.nav.format) }
     }
 
     @objc func triggerPasteSequence() {
         guard client.ready && !client.busy else { return }
-        guard !client.pid.isEmpty else {
-            client.status = client.t("请先选择或新建项目 (⌘N)。", "Select or create a project first (⌘N).")
-            return
-        }
         if client.nav.format == "snapgene" { client.nav.format = "fasta" }
         client.presentSheet { self.client.nav.showPaste = true }
     }
@@ -339,7 +343,11 @@ import SwiftUI
         window.minSize = NSSize(width: 960, height: 640)
         window.isReleasedWhenClosed = false
         window.center()
-        window.contentView = NSHostingView(rootView: Workspace(c: client, nav: client.nav, ed: client.ed, d: client.design, m: client.meas))
+        AppAppearance.shared.apply()
+        window.contentView = NSHostingView(rootView: AppearanceRootView(
+            appearance: AppAppearance.shared,
+            content: Workspace(c: client, nav: client.nav, ed: client.ed, d: client.design, m: client.meas)
+        ))
         if !smoke { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
         start()
         DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in
@@ -522,6 +530,7 @@ import SwiftUI
 MainActor.assumeIsolated {
 UserDefaults.standard.set(150, forKey: "NSInitialToolTipDelay")
 let app = NSApplication.shared
+AppAppearance.shared.apply()
 let desktop = Desktop()
 app.delegate = desktop
 let menu = NSMenu()

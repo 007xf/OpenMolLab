@@ -86,10 +86,9 @@ import SwiftUI
                 nav.showLeftSidebar.toggle()
             } label: {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(nav.showLeftSidebar ? DesignTokens.brandTeal : Color.secondary)
+                    .font(.system(size: 13, weight: .semibold))
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(TealTintedButtonStyle(active: nav.showLeftSidebar, horizontalPadding: 7, verticalPadding: 5))
             .help(c.t("显示 / 隐藏左侧项目栏 (⌥⌘S)", "Toggle Left Sidebar (⌥⌘S)"))
             .fixedSize()
 
@@ -110,7 +109,7 @@ import SwiftUI
 
             Spacer(minLength: 8)
 
-            // ② Borderless icon + short-label primary workbench toolbar
+            // ② Tinted pill icon + short-label primary workbench toolbar
             if foldToolsMenu {
                 Menu {
                     Button(c.t("设计工作台… (⌘1)", "Design Studio… (⌘1)")) { c.openSheet(.designStudio) }
@@ -119,13 +118,19 @@ import SwiftUI
                     Button(c.t("序列对比… (⌘3)", "Sequence Diff… (⌘3)")) { c.openSheet(.diff) }.disabled(nav.pid.isEmpty)
                     Button(c.t("实验记录与质控… (⌘4)", "Measurements & QC… (⌘4)")) { c.openSheet(.measurements) }.disabled(nav.pid.isEmpty)
                 } label: {
-                    Label(c.t("工具", "Tools"), systemImage: "wrench.and.screwdriver")
+                    HStack(spacing: 4) {
+                        Image(systemName: "wrench.and.screwdriver").font(.system(size: 11.5, weight: .semibold))
+                        Text(c.t("工具", "Tools")).font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
+                    }
+                    .tealTintedPill(enabled: c.ready, horizontalPadding: 8, verticalPadding: 5)
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .disabled(!c.ready)
                 .fixedSize(horizontal: true, vertical: false)
             } else {
-                HStack(spacing: 2) {
+                HStack(spacing: 5) {
                     toolbarButton(c.t("工作台", "Studio"), icon: "wrench.and.screwdriver", active: c.showDesignStudio) {
                         c.openSheet(.designStudio)
                     }
@@ -170,38 +175,36 @@ import SwiftUI
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5, weight: .semibold))
                     if showSearchPillText {
                         Text(c.t("检索", "Search"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                        Spacer(minLength: 18)
+                            .font(.system(size: 12, weight: .semibold))
+                        Spacer(minLength: 14)
                         Text("⌘K")
-                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(.tertiary)
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(
+                                c.ready ? DesignTokens.brandTealSelectionStrong : DesignTokens.toolbarPillBackground,
+                                in: RoundedRectangle(cornerRadius: 4)
+                            )
                     }
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4.5)
-                .frame(minWidth: showSearchPillText ? 128 : 32)
-                .background(DesignTokens.toolbarPillBackground, in: RoundedRectangle(cornerRadius: DesignTokens.Radius.sm))
-                .overlay(RoundedRectangle(cornerRadius: DesignTokens.Radius.sm).stroke(DesignTokens.borderSubtle, lineWidth: 0.7))
+                .frame(minWidth: showSearchPillText ? 112 : 16)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TealTintedButtonStyle(active: nav.showGlobalSearch, horizontalPadding: 9, verticalPadding: 4.5))
             .disabled(!c.ready)
             .fixedSize(horizontal: true, vertical: false)
             .help(c.t("跨项目全局检索 (⌘K)", "Cross-Project Global Search (⌘K)"))
 
-            // Subtle settings gear icon (⌘,)
+            // Settings gear pill (⌘,)
             Button {
                 c.openSheet(.environmentSettings)
             } label: {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(nav.showEnvironmentSettings ? DesignTokens.brandTeal : Color.secondary)
+                    .font(.system(size: 13, weight: .semibold))
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(TealTintedButtonStyle(active: nav.showEnvironmentSettings, horizontalPadding: 7, verticalPadding: 5))
             .disabled(!c.ready)
             .fixedSize()
             .help(c.t("界面语言、快捷键与本地环境自检 (⌘,)", "Language, Shortcuts & Local Environment Settings (⌘,)"))
@@ -221,10 +224,9 @@ import SwiftUI
                 nav.showRightInspector.toggle()
             } label: {
                 Image(systemName: "sidebar.right")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(nav.showRightInspector ? DesignTokens.brandTeal : Color.secondary)
+                    .font(.system(size: 13, weight: .semibold))
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(TealTintedButtonStyle(active: nav.showRightInspector, horizontalPadding: 7, verticalPadding: 5))
             .help(c.t("显示 / 隐藏右侧分析栏 (⌥⌘I)", "Toggle Right Inspector (⌥⌘I)"))
             .fixedSize()
         }
@@ -233,11 +235,11 @@ import SwiftUI
     private func toolbarButton(_ title: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 12))
+                Image(systemName: icon).font(.system(size: 11.5, weight: .semibold))
                 Text(title).lineLimit(1)
             }
         }
-        .buttonStyle(ToolbarGhostButtonStyle(active: active))
+        .buttonStyle(TealTintedButtonStyle(active: active, horizontalPadding: 8, verticalPadding: 5))
         .fixedSize(horizontal: true, vertical: false)
     }
 
@@ -262,14 +264,14 @@ import SwiftUI
             Button(c.t("审阅并批准 AI 实验设计提案…", "Review & Approve AI Design Proposal…")) { c.openSheet(.proposalReview) }.disabled(nav.pid.isEmpty)
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "cylinder.split.1x2").font(.system(size: 12))
-                Text(c.t("数据", "Data")).font(.system(size: 12.5, weight: .medium))
+                Image(systemName: "cylinder.split.1x2").font(.system(size: 11.5, weight: .semibold))
+                Text(c.t("数据", "Data")).font(.system(size: 12.5, weight: .semibold))
+                Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
             }
-            .foregroundStyle(Color.primary.opacity(0.86))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
+            .tealTintedPill(enabled: c.ready, horizontalPadding: 8, verticalPadding: 5)
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
     }
 }
 
@@ -290,17 +292,22 @@ import SwiftUI
                                 nav.newProjectModalName = ""
                                 c.openSheet(.newProject)
                             } label: {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 3) {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 10.5, weight: .bold))
+                                    Text(c.t("新建", "New"))
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                }
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(TealTintedButtonStyle(horizontalPadding: 7, verticalPadding: 3))
+                            .disabled(!c.ready)
+                            .fixedSize()
                             .help(c.t("新建项目 (⌘N)", "New Project (⌘N)"))
                         }
                         .padding(.horizontal, 6)
 
                         if nav.projects.isEmpty {
-                            Text(c.t("点击右上角 + 新建项目", "Click + above to create a project"))
+                            Text(c.t("点击右上角「+ 新建」，或直接点左下角「+ 导入」", "Click + New above, or use + Import below"))
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 8)
@@ -348,9 +355,11 @@ import SwiftUI
                             .padding(.horizontal, 6)
 
                         if nav.sequences.isEmpty {
-                            Text(nav.pid.isEmpty
-                                 ? c.t("先选择左侧项目", "Select a project above")
-                                 : c.t("点击左下角「+ 导入」添加序列", "Use + Import below to add sequences"))
+                            Text(nav.projects.isEmpty
+                                 ? c.t("可直接点击左下角「+ 导入」自动建项目并载入序列", "Use + Import below to auto-create a project & load sequences")
+                                 : (nav.pid.isEmpty
+                                    ? c.t("选择上方项目，或点击左下角「+ 导入」直接载入", "Select a project above, or use + Import below")
+                                    : c.t("点击左下角「+ 导入」添加序列", "Use + Import below to add sequences")))
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 8)
@@ -403,7 +412,7 @@ import SwiftUI
 
             Divider().overlay(DesignTokens.borderHairline)
 
-            // ⑤ Bottom collapsed "+ 导入 ▾" bar (NO fake delete button!)
+            // ⑤ Bottom collapsed "+ 导入 ▾" bar (always enabled when c.ready; auto-creates project if needed)
             HStack(spacing: 8) {
                 Menu {
                     Menu(c.t("从文件导入… (⌘O)", "Import from File… (⌘O)")) {
@@ -428,22 +437,24 @@ import SwiftUI
                     }.disabled(nav.catalog.isEmpty)
                     Menu(c.t("经典基础载体", "Classic Vectors")) {
                         ForEach(Array(nav.presetVectors.enumerated()), id: \.offset) { _, row in
-                            Button(str(row, "name") + " (\(SequenceFormatting.formattedLength(num(row, "length_bp"))) bp)") {
+                            Button(c.shortVectorLabel(row) + " (\(SequenceFormatting.formattedLength(num(row, "length_bp"))) bp)") {
                                 c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(row) }
                             }
                         }
                     }.disabled(nav.presetVectors.isEmpty)
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "plus").font(.system(size: 11.5, weight: .semibold))
-                        Text(c.t("导入", "Import")).font(.system(size: 12.5, weight: .medium))
+                        Image(systemName: "plus").font(.system(size: 11.5, weight: .bold))
+                        Text(c.t("导入", "Import")).font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
                     }
-                    .foregroundStyle(nav.pid.isEmpty ? Color.secondary.opacity(0.5) : Color.primary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
+                    .tealTintedPill(enabled: c.ready, horizontalPadding: 9, verticalPadding: 4.5)
                 }
                 .menuStyle(.borderlessButton)
-                .disabled(nav.pid.isEmpty)
+                .menuIndicator(.hidden)
+                .disabled(!c.ready)
+                .fixedSize(horizontal: true, vertical: false)
+                .help(c.t("导入序列文件、粘贴文本或载入内置载体（无项目时自动创建默认项目）", "Import sequence files, pasted text, or preset vectors (auto-creates a project if needed)"))
                 Spacer()
             }
             .padding(.horizontal, 10)
@@ -517,10 +528,9 @@ import SwiftUI
                             ed.findVisible.toggle()
                         } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(ed.findVisible ? DesignTokens.brandTeal : Color.secondary)
+                                .font(.system(size: 12.5, weight: .semibold))
                         }
-                        .buttonStyle(ToolbarGhostButtonStyle(active: ed.findVisible))
+                        .buttonStyle(TealTintedButtonStyle(active: ed.findVisible, horizontalPadding: 7, verticalPadding: 4.5))
                         .fixedSize()
                         .help(c.t("序列内查找 (⌘F)", "Find in Sequence (⌘F)"))
 
@@ -544,7 +554,9 @@ import SwiftUI
                             Toggle(c.t("翻译", "Translate"), isOn: $ed.translate).toggleStyle(.checkbox).fixedSize()
                             Button(c.t("查看区间", "Inspect")) {
                                 c.work(c.t("读取区间", "Inspect range")) { try await c.inspect() }
-                            }.fixedSize(horizontal: true, vertical: false)
+                            }
+                            .buttonStyle(TealTintedButtonStyle(horizontalPadding: 9, verticalPadding: 4))
+                            .fixedSize(horizontal: true, vertical: false)
                             Spacer(minLength: 4)
                             if !ed.metrics.isEmpty {
                                 Text(ed.metrics)
@@ -563,7 +575,9 @@ import SwiftUI
                                 TextField("0", text: $ed.end).textFieldStyle(.roundedBorder).frame(width: 68)
                                 Button(c.t("查看区间", "Inspect")) {
                                     c.work(c.t("读取区间", "Inspect range")) { try await c.inspect() }
-                                }.fixedSize(horizontal: true, vertical: false)
+                                }
+                                .buttonStyle(TealTintedButtonStyle(horizontalPadding: 9, verticalPadding: 4))
+                                .fixedSize(horizontal: true, vertical: false)
                                 Spacer(minLength: 0)
                             }
                             HStack(spacing: 10) {
@@ -582,16 +596,8 @@ import SwiftUI
             // Main center content area
             Group {
                 if nav.sid.isEmpty {
-                    ReadableEmptyState(
-                        icon: "circle.hexagongrid",
-                        title: c.t("工作区准备就绪", "Workspace Ready"),
-                        message: c.t(
-                            "在左侧选择序列，或点击左下角「+ 导入」载入质粒、转录本或内置经典载体（pUC19 / pET-28a / pcDNA3.1 / pU6-CRISPR）。",
-                            "Pick a sequence on the left, or use + Import to load a plasmid, transcript, or bundled classic vector."
-                        ),
-                        minHeight: 260
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    emptyWorkspaceStarterView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if ed.sequenceViewMode == "map" {
                     InteractiveSequenceMap(c: c, nav: nav, ed: ed, d: d, v: c.viewerState, fillVerticalSpace: true)
                         .padding(.horizontal, 14)
@@ -606,13 +612,14 @@ import SwiftUI
                         .padding(.bottom, 8)
                 } else {
                     // Default Concept Mockup "split" mode: draggable VSplitView!
+                    let isCirc = str(nav.sequence, "topology") == "circular"
                     VSplitView {
                         InteractiveSequenceMap(c: c, nav: nav, ed: ed, d: d, v: c.viewerState)
-                            .frame(minHeight: 330, idealHeight: 380, maxHeight: .infinity)
+                            .frame(minHeight: isCirc ? 290 : 250, idealHeight: isCirc ? 396 : 330, maxHeight: .infinity)
                             .padding(.horizontal, 14)
                             .padding(.bottom, 6)
                         DoubleStrandSequenceView(c: c, nav: nav, ed: ed, v: c.viewerState)
-                            .frame(minHeight: 160, idealHeight: 240, maxHeight: .infinity)
+                            .frame(minHeight: 140, idealHeight: 230, maxHeight: .infinity)
                             .padding(.horizontal, 14)
                             .padding(.top, 6)
                             .padding(.bottom, 8)
@@ -634,12 +641,133 @@ import SwiftUI
 
             // ⑨ 5-Group Collapsed Bottom Sequence Action Bar
             sequenceActionBar
-                .disabled(nav.sid.isEmpty)
+                .disabled(!c.ready || nav.sid.isEmpty)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(DesignTokens.chromeBackground.opacity(0.7))
         }
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var quickStartVectors: [Object] {
+        let preferredIDs = ["pet28a", "puc19"]
+        var picked: [Object] = []
+        for id in preferredIDs {
+            if let match = nav.presetVectors.first(where: { str($0, "id") == id }) {
+                picked.append(match)
+            }
+        }
+        if picked.isEmpty {
+            picked = Array(nav.presetVectors.prefix(2))
+        }
+        return picked
+    }
+
+    private func emptyStateImportFormatButton(_ label: String, tag: String) -> some View {
+        Button(label) {
+            nav.format = tag
+            c.work(c.t("导入序列", "Import sequence")) { try await c.importFile(tag) }
+        }
+    }
+
+    private var emptyWorkspaceStarterView: some View {
+        VStack(spacing: 14) {
+            Spacer(minLength: 12)
+            ReadableEmptyState(
+                icon: "circle.hexagongrid",
+                title: c.t("工作区准备就绪", "Workspace Ready"),
+                message: c.t(
+                    "在左侧选择序列，或点击左下角「+ 导入」载入质粒、转录本或内置经典载体（pUC19 / pET-28a / pcDNA3.1 / pU6-CRISPR）。",
+                    "Pick a sequence on the left, or use + Import to load a plasmid, transcript, or bundled classic vector."
+                ),
+                minHeight: 130
+            )
+
+            // Primary one-click workspace entry actions
+            HStack(spacing: 10) {
+                Button {
+                    nav.newProjectModalName = ""
+                    c.openSheet(.newProject)
+                } label: {
+                    Label(c.t("新建项目", "New Project"), systemImage: "folder.badge.plus")
+                }
+                .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 6.5))
+                .disabled(!c.ready)
+                .fixedSize(horizontal: true, vertical: false)
+                .help(c.t("新建项目 (⌘N)", "New Project (⌘N)"))
+
+                Menu {
+                    Menu(c.t("从文件导入… (⌘O)", "Import from File… (⌘O)")) {
+                        emptyStateImportFormatButton("FASTA (.fa / .fasta)", tag: "fasta")
+                        emptyStateImportFormatButton("GenBank (.gb / .gbk)", tag: "genbank")
+                        emptyStateImportFormatButton("EMBL (.embl)", tag: "embl")
+                        emptyStateImportFormatButton("SnapGene (.dna)", tag: "snapgene")
+                        emptyStateImportFormatButton("GFF3 (.gff3)", tag: "gff3")
+                        emptyStateImportFormatButton(c.t("DNA 纯文本 (.txt)", "Raw DNA (.txt)"), tag: "raw")
+                    }
+                    Button(c.t("粘贴序列文本… (⇧⌘V)", "Paste Sequence Text… (⇧⌘V)")) {
+                        if nav.format == "snapgene" { nav.format = "fasta" }
+                        c.openSheet(.paste)
+                    }
+                    Divider()
+                    Menu(c.t("内置参考转录本", "Built-in Transcripts")) {
+                        ForEach(Array(nav.catalog.enumerated()), id: \.offset) { _, row in
+                            Button(str(row, "name") + " · " + str(row, "accession")) {
+                                c.work(c.t("导入内置参考", "Import reference")) { try await c.importCatalog(row) }
+                            }
+                        }
+                    }.disabled(nav.catalog.isEmpty)
+                    Menu(c.t("经典基础载体", "Classic Vectors")) {
+                        ForEach(Array(nav.presetVectors.enumerated()), id: \.offset) { _, row in
+                            Button(c.shortVectorLabel(row) + " (\(SequenceFormatting.formattedLength(num(row, "length_bp"))) bp)") {
+                                c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(row) }
+                            }
+                        }
+                    }.disabled(nav.presetVectors.isEmpty)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus").font(.system(size: 11.5, weight: .bold))
+                        Text(c.t("导入序列", "Import Sequence")).font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
+                    }
+                    .tealTintedPill(enabled: c.ready, horizontalPadding: 11, verticalPadding: 6.5)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .disabled(!c.ready)
+                .fixedSize(horizontal: true, vertical: false)
+                .help(c.t("导入序列文件或粘贴序列（无项目时自动创建默认项目）", "Import a sequence file or paste sequence text (auto-creates a project if needed)"))
+            }
+
+            // One-click bundled classic vectors quick-start pills
+            if !quickStartVectors.isEmpty {
+                VStack(spacing: 8) {
+                    Text(c.t("或一键载入内置经典载体", "Or quick-load a bundled classic vector"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ForEach(Array(quickStartVectors.enumerated()), id: \.offset) { _, vec in
+                            let label = c.shortVectorLabel(vec)
+                            Button {
+                                c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(vec) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "circle.dashed").font(.system(size: 11.5, weight: .semibold))
+                                    Text(c.t("载入 \(label)", "Load \(label)")).lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(TealTintedButtonStyle(horizontalPadding: 10, verticalPadding: 5))
+                            .disabled(!c.ready)
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                }
+                .padding(.top, 2)
+            }
+
+            Spacer(minLength: 16)
+        }
+        .padding(.horizontal, 16)
     }
 
     private var plainSequenceView: some View {
@@ -668,8 +796,19 @@ import SwiftUI
     }
 
     private var sequenceActionBar: some View {
+        let barEnabled = c.ready && !nav.sid.isEmpty
+        return ViewThatFits(in: .horizontal) {
+            sequenceActionBarRow(compact: false, enabled: barEnabled)
+            sequenceActionBarRow(compact: true, enabled: barEnabled)
+        }
+    }
+
+    private func sequenceActionBarRow(compact: Bool, enabled: Bool) -> some View {
         let featCount = (nav.sequence["features"] as? [Object] ?? []).count
-        return HStack(spacing: 8) {
+        let hPad: CGFloat = compact ? 6.5 : 8.5
+        let vPad: CGFloat = 4.5
+        let textSize: CGFloat = compact ? 11.5 : 12.0
+        return HStack(spacing: compact ? 5 : 7) {
             // 1. Revisions ▾
             Menu {
                 ForEach(Array(nav.revisions.enumerated()), id: \.offset) { _, row in
@@ -678,16 +817,26 @@ import SwiftUI
                     }
                 }
             } label: {
-                Label(c.t("历史版本", "Revisions"), systemImage: "clock.arrow.circlepath")
+                HStack(spacing: 4) {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: compact ? 10.5 : 11.5, weight: .semibold))
+                    Text(compact ? c.t("历史", "Rev") : c.t("历史版本", "Revisions")).font(.system(size: textSize, weight: .semibold))
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                .tealTintedPill(enabled: enabled, horizontalPadding: hPad, verticalPadding: vPad)
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize(horizontal: true, vertical: false)
 
             // 2. Edit
-            Button(c.t("编辑", "Edit")) {
+            Button {
                 nav.editName = str(nav.sequence, "name")
                 nav.editDNA = str(nav.sequence, "sequence")
                 c.openSheet(.edit)
+            } label: {
+                Text(c.t("编辑", "Edit")).font(.system(size: textSize, weight: .semibold))
             }
+            .buttonStyle(TealTintedButtonStyle(horizontalPadding: hPad, verticalPadding: vPad))
             .fixedSize(horizontal: true, vertical: false)
 
             // 3. Annotations ▾
@@ -715,8 +864,16 @@ import SwiftUI
                     ed.showAnnotationsDrawer.toggle()
                 }
             } label: {
-                Label(c.t("注释 (\(featCount))", "Annotate (\(featCount))"), systemImage: "tag")
+                HStack(spacing: 4) {
+                    Image(systemName: "tag").font(.system(size: compact ? 10.5 : 11.5, weight: .semibold))
+                    Text(compact ? c.t("注释(\(featCount))", "Tags(\(featCount))") : c.t("注释 (\(featCount))", "Annotate (\(featCount))"))
+                        .font(.system(size: textSize, weight: .semibold))
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                .tealTintedPill(enabled: enabled, active: enabled && ed.showAnnotationsDrawer, horizontalPadding: hPad, verticalPadding: vPad)
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize(horizontal: true, vertical: false)
 
             // 4. More ···
@@ -739,7 +896,11 @@ import SwiftUI
                 }
             } label: {
                 Image(systemName: "ellipsis")
+                    .font(.system(size: 12, weight: .bold))
+                    .tealTintedPill(enabled: enabled, horizontalPadding: compact ? 6.5 : 8, verticalPadding: vPad)
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize(horizontal: true, vertical: false)
             .help(c.t("血缘谱系、通用引物与修订恢复", "Lineage, Universal Primers & Restore"))
 
@@ -755,8 +916,15 @@ import SwiftUI
                     }
                 }
             } label: {
-                Label(c.t("导出", "Export"), systemImage: "square.and.arrow.up")
+                HStack(spacing: 4) {
+                    Image(systemName: "square.and.arrow.up").font(.system(size: compact ? 10.5 : 11.5, weight: .semibold))
+                    Text(c.t("导出", "Export")).font(.system(size: textSize, weight: .semibold))
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                .tealTintedPill(enabled: enabled, horizontalPadding: hPad, verticalPadding: vPad)
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize(horizontal: true, vertical: false)
         }
     }
@@ -794,10 +962,12 @@ import SwiftUI
                             }.disabled(!d.isArchivedReport)
                         } label: {
                             Image(systemName: "ellipsis")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 11.5, weight: .bold))
+                                .tealTintedPill(enabled: c.ready, horizontalPadding: 7, verticalPadding: 3.5)
                         }
                         .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .disabled(!c.ready)
                         .fixedSize()
                     }
 
@@ -853,7 +1023,9 @@ import SwiftUI
                                 Spacer()
                                 Button(c.t("扫描发夹", "Scan")) {
                                     c.work(c.t("模板发夹扫描", "Scan template hairpins")) { try await c.scanTemplateHairpinsForMap() }
-                                }.controlSize(.small).disabled(nav.sid.isEmpty || c.busy)
+                                }
+                                .buttonStyle(TealTintedButtonStyle(horizontalPadding: 8, verticalPadding: 3.5))
+                                .disabled(nav.sid.isEmpty || c.busy)
                             }
                             HStack(spacing: 6) {
                                 TextField(c.t("F 5′ 接头（可选）", "F 5′ Tail (optional)"), text: $d.tailForward)
@@ -1006,6 +1178,7 @@ import SwiftUI
                                         Button(c.t("打开导入报告", "Open Imported")) {
                                             c.work(c.t("读取导入报告", "Open imported report")) { try await c.openImportedReport() }
                                         }
+                                        .buttonStyle(TealTintedButtonStyle(horizontalPadding: 8, verticalPadding: 4))
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -1033,7 +1206,7 @@ import SwiftUI
                         Button(c.t("保存报告", "Save Report")) {
                             c.work(c.t("保存报告", "Save report")) { try await c.report(includeEvidence: d.includeMeasurements) }
                         }
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(TealTintedButtonStyle(fullWidth: true, horizontalPadding: 9, verticalPadding: 5))
                         .disabled(d.selection.isEmpty)
                         .help(c.t("冻结并保存当前引物分析报告 (⌘S)", "Freeze and save primer report (⌘S)"))
 
@@ -1065,7 +1238,7 @@ import SwiftUI
                     NSPasteboard.general.setString("F: \(fs)\nR: \(rs)", forType: .string)
                     c.status = c.t("已复制所选引物对（5'→3'）", "Copied selected primer pair (5'→3')")
                 }
-                .controlSize(.small)
+                .buttonStyle(TealTintedButtonStyle(horizontalPadding: 8, verticalPadding: 3.5))
                 .fixedSize(horizontal: true, vertical: false)
             }
             .padding(8)
@@ -1073,25 +1246,41 @@ import SwiftUI
 
             HStack(spacing: 6) {
                 Button(c.t("热力学", "Thermo")) { c.work(c.t("热力学", "Thermodynamics")) { try await c.review("thermo", "/primers/analyze") } }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(TealTintedButtonStyle(fullWidth: true, horizontalPadding: 6, verticalPadding: 4.5))
                 Button(c.t("模板模拟", "PCR Sim")) { c.work(c.t("模板模拟", "In-silico PCR")) { try await c.review("pcr", "/pcr/simulate") } }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(TealTintedButtonStyle(fullWidth: true, horizontalPadding: 6, verticalPadding: 4.5))
                 Button(c.t("BLAST", "BLAST")) { c.work(c.t("BLAST 特异性", "BLAST specificity")) { try await c.review("specificity", "/primers/specificity") } }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(TealTintedButtonStyle(fullWidth: true, horizontalPadding: 6, verticalPadding: 4.5))
             }
 
             HStack(spacing: 6) {
-                Menu(d.refRelease.isEmpty
-                     ? c.t("选择 BLAST 参考库", "Select BLAST Ref")
-                     : c.t("参考：", "Ref: ") + (d.refLabel.isEmpty ? c.t("已载入", "Loaded") : d.refLabel)) {
+                Menu {
                     Button(c.t("内置参考面板（3 条转录本）", "Built-in Panel (3 Transcripts)")) {
                         c.work(c.t("准备内置面板", "Prepare built-in panel")) { try await c.prepareReference() }
                     }
                     Button(c.t("索引当前项目全部序列（BLAST）", "Index All Project Sequences (BLAST)")) {
                         c.work(c.t("索引项目序列", "Index project sequences")) { try await c.indexProjectReference() }
                     }.disabled(nav.pid.isEmpty || nav.sequences.isEmpty)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(d.refRelease.isEmpty
+                             ? c.t("选择 BLAST 参考库", "Select BLAST Ref")
+                             : c.t("参考：", "Ref: ") + (d.refLabel.isEmpty ? c.t("已载入", "Loaded") : d.refLabel))
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .tealTintedPill(enabled: c.ready, horizontalPadding: 8, verticalPadding: 4.5)
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .disabled(!c.ready)
+
                 Button(c.t("实验记录", "Validation")) { c.openSheet(.validation) }
+                    .buttonStyle(TealTintedButtonStyle(horizontalPadding: 9, verticalPadding: 4.5))
                     .fixedSize(horizontal: true, vertical: false)
             }
 
@@ -1101,7 +1290,7 @@ import SwiftUI
     }
 
     private var downloadReportMenu: some View {
-        Menu(c.t("下载报告", "Download")) {
+        Menu {
             ForEach(d.isArchivedReport ? ["json", "html", "original"] : ["json", "html", "csv", "fasta"], id: \.self) { f in
                 Button(f.uppercased()) {
                     c.work(c.t("保存报告文件", "Save report")) {
@@ -1109,12 +1298,20 @@ import SwiftUI
                     }
                 }
             }
+        } label: {
+            HStack(spacing: 4) {
+                Text(c.t("下载报告", "Download")).font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .tealTintedPill(enabled: !d.activeReport.isEmpty, horizontalPadding: 8, verticalPadding: 4)
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .disabled(d.activeReport.isEmpty)
     }
 
     private var measuredQCMenu: some View {
-        Menu(c.t("实测质控", "Measured QC")) {
+        Menu {
             Button(c.t("qPCR 标准曲线", "qPCR Standard Curve")) {
                 if d.curveJSON.isEmpty {
                     d.curveJSON = "{\"levels\":[{\"quantity\":1,\"cq\":[30,30]},{\"quantity\":10,\"cq\":[26.7]},{\"quantity\":100,\"cq\":[23.4]}]}"
@@ -1127,7 +1324,21 @@ import SwiftUI
             Button(c.t("全质粒长读长核验 (Nanopore)…", "Whole-Plasmid Verify (Nanopore)…")) {
                 c.openSheet(.wholePlasmid)
             }.disabled(nav.sid.isEmpty || nav.isMRNA)
+        } label: {
+            HStack(spacing: 5) {
+                Spacer(minLength: 0)
+                Text(c.t("实测质控", "Measured QC"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .bold))
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            .tealTintedPill(enabled: c.ready, horizontalPadding: 9, verticalPadding: 5)
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .disabled(!c.ready)
     }
 }
 
@@ -1241,6 +1452,7 @@ import SwiftUI
         let strandSign = num(f, "strand") < 0 ? "-" : "+"
         let spanTxt = "[\(fStart)–\(fEnd)) (\(strandSign))"
         let featColor = DesignTokens.featureColor(type: fType, label: fLabel, index: idx)
+        let featInk = DesignTokens.featureInkColor(type: fType, label: fLabel, index: idx)
         return Button {
             ed.start = String(fStart)
             ed.end = String(fEnd)
@@ -1251,7 +1463,7 @@ import SwiftUI
                 Text(fType).font(.caption2.bold())
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(featColor.opacity(0.14), in: Capsule())
-                    .foregroundStyle(featColor)
+                    .foregroundStyle(featInk)
                 Text(fLabel).font(.callout).lineLimit(1)
                 Spacer()
                 Text(spanTxt).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)

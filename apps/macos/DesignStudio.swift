@@ -328,11 +328,11 @@ enum StudioTab: String, CaseIterable, Identifiable {
         HSplitView {
             orfLeftPane
                 .padding(.trailing, 8)
-                .frame(minWidth: 300, idealWidth: 420, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(minWidth: 360, idealWidth: 440, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
             digestRightPane
                 .padding(.leading, 8)
-                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -368,18 +368,18 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         orfRowButton(idx: idx, row: row)
                     }
                 }
-            }.frame(minHeight: 140, maxHeight: .infinity)
+            }.frame(minHeight: 110, maxHeight: .infinity)
             if !s.proteinProps.isEmpty || !s.sdsBands.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(spacing: 4) {
-                        VirtualSDSPageView(bands: s.sdsBands, lang: c.lang).frame(width: 134, height: 168)
+                        VirtualSDSPageView(bands: s.sdsBands, lang: c.lang).frame(width: 204, height: 236)
                         HStack(spacing: 4) {
                             Button("SVG") {
                                 let svg = VectorExporter.virtualSDSPageSVG(bands: s.sdsBands, title: str(c.nav.sequence, "name").isEmpty ? "SDS-PAGE" : str(c.nav.sequence, "name"))
                                 do { try c.saveTextToDisk(svg, suggested: "openmollab-sds-page.svg") } catch { c.status = error.localizedDescription }
                             }.controlSize(.small)
                             Button("PDF") {
-                                if let pdf = VectorExporter.renderVectorPDF(VirtualSDSPageView(bands: s.sdsBands, lang: c.lang), width: 240, height: 340) {
+                                if let pdf = VectorExporter.renderVectorPDF(VirtualSDSPageView(bands: s.sdsBands, lang: c.lang), width: 340, height: 420) {
                                     do { try c.saveDataToDisk(pdf, suggested: "openmollab-sds-page.pdf") } catch { c.status = error.localizedDescription }
                                 }
                             }.controlSize(.small)
@@ -458,25 +458,25 @@ enum StudioTab: String, CaseIterable, Identifiable {
                         .padding(.horizontal, 6).padding(.vertical, 2)
                     }
                 }
-            }.frame(minHeight: 140, maxHeight: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            }.frame(minHeight: 110, maxHeight: .infinity).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
 
             if !s.digestFragments.isEmpty {
                 let gelSizes = s.digestFragments.map { num($0, "length_bp") }
                 HStack {
-                    Text(s.digestSummary).font(.callout.bold())
+                    Text(s.digestSummary).font(.callout.bold()).lineLimit(2)
                     Spacer()
                     Button("SVG") {
                         let svg = VectorExporter.virtualGelSVG(sizes: gelSizes, title: str(c.nav.sequence, "name") + " Digest")
                         do { try c.saveTextToDisk(svg, suggested: "openmollab-gel.svg") } catch { c.status = error.localizedDescription }
                     }.controlSize(.small)
                     Button("PDF") {
-                        if let pdf = VectorExporter.renderVectorPDF(VirtualGelView(sizes: gelSizes, lang: c.lang), width: 240, height: 320) {
+                        if let pdf = VectorExporter.renderVectorPDF(VirtualGelView(sizes: gelSizes, lang: c.lang), width: 340, height: 420) {
                             do { try c.saveDataToDisk(pdf, suggested: "openmollab-gel.pdf") } catch { c.status = error.localizedDescription }
                         }
                     }.controlSize(.small)
                 }
                 HStack(alignment: .top, spacing: 10) {
-                    VirtualGelView(sizes: gelSizes, lang: c.lang).frame(width: 176, height: 186)
+                    VirtualGelView(sizes: gelSizes, lang: c.lang).frame(width: 248, height: 272)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 5) {
                             ForEach(Array(s.digestFragments.enumerated()), id: \.offset) { _, f in
@@ -486,7 +486,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                                     .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.frame(height: 186)
+                    }.frame(height: 272)
                 }
             }
         }
@@ -533,7 +533,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
         }
-        .frame(height: 192)
+        .frame(height: 262)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
     }
 
@@ -616,50 +616,165 @@ enum StudioTab: String, CaseIterable, Identifiable {
 struct VirtualGelView: View {
     let sizes: [Int]
     var lang: AppLang = .zh
-    private let ladder = [10000, 5000, 3000, 2000, 1000, 500, 250, 100]
 
     var body: some View {
         Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(0.90)))
-            let minLog = log10(80.0), maxLog = log10(15000.0)
-            func yPos(_ bp: Int) -> CGFloat {
-                let v = min(max(log10(Double(max(bp, 80))), minLog), maxLog)
-                let frac = (maxLog - v) / (maxLog - minLog)
-                return 22 + CGFloat(frac) * (size.height - 32)
-            }
-            ctx.draw(Text("bp").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.80)),
-                     at: CGPoint(x: 18, y: 11))
-            ctx.draw(Text("M").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.88)),
-                     at: CGPoint(x: 54, y: 11))
-            ctx.draw(Text(lang == .en ? "Digest" : "酶切").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(.cyan),
-                     at: CGPoint(x: 100, y: 11))
+            let w = Double(size.width)
+            let h = Double(size.height)
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.06, green: 0.09, blue: 0.15)))
 
-            var lastLadY: CGFloat = -100
-            for bp in ladder {
-                let y = yPos(bp)
+            let plan = GelLabelLayout.dnaPlan(for: sizes)
+            let hasOffScale = !plan.offScaleLow.isEmpty
+            let offZoneH = hasOffScale ? min(max(30.0, Double(plan.offScaleLow.count) * 14.0 + 14.0), max(30.0, h * 0.24)) : 0.0
+            let gelTop = 32.0
+            let dividerY = hasOffScale ? max(gelTop + 56.0, h - offZoneH - 6.0) : h
+            let gelBottom = hasOffScale ? max(gelTop + 44.0, dividerY - 12.0) : max(gelTop + 44.0, h - 14.0)
+            let offZoneTop = dividerY + 11.0
+            let offZoneBottom = max(offZoneTop, h - 10.0)
+
+            let ladLabelX = max(34.0, min(52.0, w * 0.165))
+            let ladX1 = ladLabelX + 7.0
+            let ladW = max(28.0, min(56.0, w * 0.145))
+            let ladX2 = ladX1 + ladW
+            let bandX1 = ladX2 + max(10.0, w * 0.048)
+            let bandW = max(38.0, min(76.0, w * 0.21))
+            let bandX2 = bandX1 + bandW
+            let leaderGutter = max(14.0, min(26.0, w * 0.068))
+            let leaderStartX = bandX2 + 2.0
+            let leaderMid1X = bandX2 + leaderGutter * 0.30
+            let leaderMid2X = bandX2 + leaderGutter * 0.78
+            let leaderEndX = bandX2 + leaderGutter
+            let sampleLabelX = leaderEndX + 3.0
+
+            func yPos(_ bp: Int) -> Double {
+                GelLabelLayout.logY(Double(bp), scaleMin: plan.scaleMinBp, scaleMax: plan.scaleMaxBp, topY: gelTop, bottomY: gelBottom)
+            }
+
+            func formatLadder(_ bp: Int) -> String {
+                if bp >= 1000 && bp % 1000 == 0 { return "\(bp / 1000)k" }
+                if bp >= 1000 && bp % 100 == 0 { return String(format: "%.1fk", Double(bp) / 1000.0) }
+                return "\(bp)"
+            }
+
+            ctx.draw(Text("bp").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.76)),
+                     at: CGPoint(x: ladLabelX, y: 11), anchor: .trailing)
+            ctx.draw(Text("M").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.white.opacity(0.88)),
+                     at: CGPoint(x: (ladX1 + ladX2) * 0.5, y: 11))
+            ctx.draw(Text(lang == .en ? "Digest" : "酶切").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.cyan),
+                     at: CGPoint(x: (bandX1 + bandX2) * 0.5, y: 11))
+
+            // Subtle loading wells
+            let ladWell = CGRect(x: ladX1 + 4, y: 19, width: max(14, ladW - 8), height: 4.5)
+            let sampleWell = CGRect(x: bandX1 + 5, y: 19, width: max(18, bandW - 10), height: 4.5)
+            ctx.stroke(Path(roundedRect: ladWell, cornerRadius: 1), with: .color(.white.opacity(0.32)), lineWidth: 0.9)
+            ctx.stroke(Path(roundedRect: sampleWell, cornerRadius: 1), with: .color(.cyan.opacity(0.45)), lineWidth: 0.9)
+
+            // Ladder bands + balanced non-overlapping labels
+            let ladderYs = plan.ladder.map { yPos($0) }
+            let ladderLabelYs = GelLabelLayout.relaxVertical(ladderYs, minY: gelTop - 2.0, maxY: gelBottom + 2.0, minGap: 12.5)
+            for (idx, bp) in plan.ladder.enumerated() {
+                let y = ladderYs[idx]
+                let ly = ladderLabelYs[idx]
+                let isRef = plan.refBands.contains(bp)
                 var p = Path()
-                p.move(to: CGPoint(x: 40, y: y)); p.addLine(to: CGPoint(x: 68, y: y))
-                ctx.stroke(p, with: .color(.white.opacity(bp == 3000 || bp == 1000 ? 0.85 : 0.45)), lineWidth: bp == 3000 || bp == 1000 ? 2.0 : 1.4)
-                if [10000, 3000, 1000, 500, 100].contains(bp) && (y - lastLadY >= 13) {
-                    let lbl = bp >= 1000 ? "\(bp / 1000)k" : "\(bp)"
-                    ctx.draw(Text(lbl).font(.system(size: 10.5, design: .monospaced)).foregroundColor(.white.opacity(0.82)),
-                             at: CGPoint(x: 36, y: y), anchor: .trailing)
-                    lastLadY = y
+                p.move(to: CGPoint(x: ladX1, y: y))
+                p.addLine(to: CGPoint(x: ladX2, y: y))
+                ctx.stroke(p, with: .color(.white.opacity(isRef ? 0.88 : 0.48)), style: StrokeStyle(lineWidth: isRef ? 2.1 : 1.35, lineCap: .round))
+                if abs(ly - y) > 1.5 {
+                    var lp = Path()
+                    lp.move(to: CGPoint(x: ladLabelX + 2.0, y: ly))
+                    lp.addLine(to: CGPoint(x: ladX1 - 2.0, y: y))
+                    ctx.stroke(lp, with: .color(.white.opacity(0.35)), lineWidth: 0.8)
+                }
+                ctx.draw(Text(formatLadder(bp)).font(.system(size: 9.5, weight: isRef ? .bold : .regular, design: .monospaced)).foregroundColor(.white.opacity(isRef ? 0.92 : 0.74)),
+                         at: CGPoint(x: ladLabelX, y: ly), anchor: .trailing)
+            }
+
+            // Resolving sample bands (>= 100 bp) with crisp thin cores on close doublets & balanced PAV callouts
+            let resolvingYs = plan.resolving.map { yPos($0.sizeBp) }
+            let resolvingDists = GelLabelLayout.minNeighborDistances(resolvingYs)
+            let resolvingLabelYs = GelLabelLayout.relaxVertical(resolvingYs, minY: gelTop - 2.0, maxY: gelBottom + 2.0, minGap: 13.0)
+            let showUnit = w >= 220.0
+            for (idx, grp) in plan.resolving.enumerated() {
+                let y = resolvingYs[idx]
+                let ly = resolvingLabelYs[idx]
+                let isClose = resolvingDists[idx] < 4.5
+                let isMulti = grp.count > 1
+
+                var p = Path()
+                p.move(to: CGPoint(x: bandX1, y: y))
+                p.addLine(to: CGPoint(x: bandX2, y: y))
+                ctx.stroke(p, with: .color(.cyan.opacity(isClose ? 0.18 : (isMulti ? 0.34 : 0.24))),
+                           style: StrokeStyle(lineWidth: isClose ? 2.5 : (isMulti ? 5.2 : 4.2), lineCap: .round))
+                let coreColor = isMulti ? Color(red: 0.65, green: 0.95, blue: 0.99) : (isClose ? Color(red: 0.42, green: 0.92, blue: 0.98) : Color.cyan)
+                ctx.stroke(p, with: .color(coreColor),
+                           style: StrokeStyle(lineWidth: isClose ? 1.35 : (isMulti ? 2.6 : 2.0), lineCap: .round))
+
+                if abs(ly - y) > 1.5 {
+                    var lp = Path()
+                    lp.move(to: CGPoint(x: leaderStartX, y: y))
+                    lp.addLine(to: CGPoint(x: leaderMid1X, y: y))
+                    lp.addLine(to: CGPoint(x: leaderMid2X, y: ly))
+                    lp.addLine(to: CGPoint(x: leaderEndX, y: ly))
+                    ctx.stroke(lp, with: .color(.cyan.opacity(0.65)), lineWidth: 0.95)
+                }
+
+                let lbl: String
+                if isMulti {
+                    lbl = "\(grp.sizeBp) ×\(grp.count)"
+                } else {
+                    lbl = showUnit ? "\(grp.sizeBp) bp" : "\(grp.sizeBp)"
+                }
+                ctx.draw(Text(lbl).font(.system(size: 9.8, weight: .semibold, design: .monospaced)).foregroundColor(Color(red: 0.45, green: 0.92, blue: 0.99)),
+                         at: CGPoint(x: sampleLabelX, y: ly), anchor: .leading)
+            }
+
+            // Clearly separated off-scale (<100 bp) dye-front zone
+            if hasOffScale {
+                let amber = Color(red: 0.99, green: 0.80, blue: 0.30)
+                let zoneRect = CGRect(x: 6, y: dividerY + 2, width: max(10, w - 12), height: max(12, h - dividerY - 6))
+                ctx.fill(Path(roundedRect: zoneRect, cornerRadius: 4), with: .color(amber.opacity(0.08)))
+
+                var div = Path()
+                div.move(to: CGPoint(x: 8, y: dividerY))
+                div.addLine(to: CGPoint(x: w - 8, y: dividerY))
+                ctx.stroke(div, with: .color(amber.opacity(0.55)), style: StrokeStyle(lineWidth: 1.0, dash: [4, 3]))
+
+                let offMidY = (offZoneTop + offZoneBottom) * 0.5
+                ctx.draw(Text("<100").font(.system(size: 8.8, weight: .bold, design: .monospaced)).foregroundColor(amber),
+                         at: CGPoint(x: ladLabelX, y: offMidY), anchor: .trailing)
+
+                let minOff = Double(plan.offScaleLow.last?.sizeBp ?? 1)
+                let maxOff = Double(plan.offScaleLow.first?.sizeBp ?? 99)
+                let offYs = plan.offScaleLow.map {
+                    GelLabelLayout.offScaleLowY(Double($0.sizeBp), minVal: minOff, maxVal: maxOff, zoneTop: offZoneTop, zoneBottom: offZoneBottom)
+                }
+                let offLabelYs = GelLabelLayout.relaxVertical(offYs, minY: offZoneTop - 2.0, maxY: offZoneBottom + 2.0, minGap: 12.5)
+                for (idx, grp) in plan.offScaleLow.enumerated() {
+                    let y = offYs[idx]
+                    let ly = offLabelYs[idx]
+                    let isMulti = grp.count > 1
+                    var p = Path()
+                    p.move(to: CGPoint(x: bandX1, y: y))
+                    p.addLine(to: CGPoint(x: bandX2, y: y))
+                    ctx.stroke(p, with: .color(amber.opacity(0.28)), style: StrokeStyle(lineWidth: isMulti ? 4.4 : 3.4, lineCap: .round))
+                    ctx.stroke(p, with: .color(amber), style: StrokeStyle(lineWidth: isMulti ? 2.2 : 1.7, lineCap: .round, dash: [4, 2]))
+
+                    if abs(ly - y) > 1.5 {
+                        var lp = Path()
+                        lp.move(to: CGPoint(x: leaderStartX, y: y))
+                        lp.addLine(to: CGPoint(x: leaderMid1X, y: y))
+                        lp.addLine(to: CGPoint(x: leaderMid2X, y: ly))
+                        lp.addLine(to: CGPoint(x: leaderEndX, y: ly))
+                        ctx.stroke(lp, with: .color(amber.opacity(0.72)), lineWidth: 0.95)
+                    }
+                    let lbl = isMulti ? "\(grp.sizeBp)×\(grp.count) (<100)" : "\(grp.sizeBp) (<100)"
+                    ctx.draw(Text(lbl).font(.system(size: 9.2, weight: .semibold, design: .monospaced)).foregroundColor(amber),
+                             at: CGPoint(x: sampleLabelX, y: ly), anchor: .leading)
                 }
             }
-            let sortedSizes = sizes.sorted(by: >)
-            var lastSampleY: CGFloat = 15
-            for bp in sortedSizes {
-                let y = yPos(bp)
-                var p = Path()
-                p.move(to: CGPoint(x: 80, y: y)); p.addLine(to: CGPoint(x: 118, y: y))
-                ctx.stroke(p, with: .color(.cyan), lineWidth: 2.5)
-                let lblY = min(size.height - 9, max(lastSampleY + 13, y))
-                ctx.draw(Text("\(bp)").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(.cyan),
-                         at: CGPoint(x: 122, y: lblY), anchor: .leading)
-                lastSampleY = lblY
-            }
         }
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.14), lineWidth: 0.8))
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .accessibilityLabel(lang == .en ? "Virtual agarose gel electrophoresis" : "虚拟琼脂糖凝胶电泳")
     }
@@ -668,38 +783,167 @@ struct VirtualGelView: View {
 struct VirtualSDSPageView: View {
     let bands: [(label: String, kda: Double)]
     var lang: AppLang = .zh
-    private let ladder: [Double] = [250, 150, 100, 75, 50, 37, 25, 20, 15, 10]
 
     var body: some View {
         Canvas { ctx, size in
+            let w = Double(size.width)
+            let h = Double(size.height)
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.90, green: 0.94, blue: 0.99)))
-            let minLog = log10(10.0), maxLog = log10(250.0)
-            func yPos(_ kda: Double) -> CGFloat {
-                let v = min(max(log10(max(kda, 8.0)), minLog), maxLog)
-                let frac = (maxLog - v) / (maxLog - minLog)
-                return 20 + CGFloat(frac) * (size.height - 30)
+
+            let plan = GelLabelLayout.sdsPlan(for: bands)
+            let hasOffScale = !plan.offScaleLow.isEmpty
+            let offZoneH = hasOffScale ? min(max(28.0, Double(plan.offScaleLow.count) * 13.5 + 12.0), max(28.0, h * 0.24)) : 0.0
+            let gelTop = 30.0
+            let dividerY = hasOffScale ? max(gelTop + 52.0, h - offZoneH - 6.0) : h
+            let gelBottom = hasOffScale ? max(gelTop + 40.0, dividerY - 11.0) : max(gelTop + 40.0, h - 13.0)
+            let offZoneTop = dividerY + 10.0
+            let offZoneBottom = max(offZoneTop, h - 9.0)
+
+            let ladLabelX = max(26.0, min(42.0, w * 0.145))
+            let ladX1 = ladLabelX + 6.0
+            let ladW = max(24.0, min(48.0, w * 0.135))
+            let ladX2 = ladX1 + ladW
+            let bandX1 = ladX2 + max(8.0, w * 0.045)
+            let bandW = max(32.0, min(70.0, w * 0.195))
+            let bandX2 = bandX1 + bandW
+            let leaderGutter = max(12.0, min(24.0, w * 0.068))
+            let leaderStartX = bandX2 + 2.0
+            let leaderMid1X = bandX2 + leaderGutter * 0.30
+            let leaderMid2X = bandX2 + leaderGutter * 0.78
+            let leaderEndX = bandX2 + leaderGutter
+            let sampleLabelX = leaderEndX + 3.0
+
+            func yPos(_ kda: Double) -> Double {
+                GelLabelLayout.logY(kda, scaleMin: plan.scaleMinKda, scaleMax: plan.scaleMaxKda, topY: gelTop, bottomY: gelBottom)
             }
-            let labelInk = Color(red: 0.22, green: 0.28, blue: 0.42)
-            ctx.draw(Text("kDa").font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundColor(labelInk),
-                     at: CGPoint(x: 18, y: 10))
-            ctx.draw(Text("SDS-PAGE").font(.system(size: 10.5, weight: .bold)).foregroundColor(Color(red: 0.18, green: 0.24, blue: 0.62)),
-                     at: CGPoint(x: size.width * 0.68, y: 10))
-            for kda in ladder {
+
+            let labelInk = Color(red: 0.16, green: 0.22, blue: 0.36)
+            let bandInk = Color(red: 0.10, green: 0.27, blue: 0.68)
+            let refInk = Color(red: 0.72, green: 0.11, blue: 0.42)
+
+            ctx.draw(Text("kDa").font(.system(size: 9.8, weight: .bold, design: .monospaced)).foregroundColor(labelInk),
+                     at: CGPoint(x: ladLabelX, y: 10), anchor: .trailing)
+            ctx.draw(Text("M").font(.system(size: 9.8, weight: .bold, design: .monospaced)).foregroundColor(labelInk),
+                     at: CGPoint(x: (ladX1 + ladX2) * 0.5, y: 10))
+            ctx.draw(Text("SDS-PAGE").font(.system(size: 9.8, weight: .bold)).foregroundColor(bandInk),
+                     at: CGPoint(x: (bandX1 + bandX2) * 0.5 + 8, y: 10))
+
+            let ladWell = CGRect(x: ladX1 + 3, y: 18, width: max(12, ladW - 6), height: 4)
+            let sampleWell = CGRect(x: bandX1 + 4, y: 18, width: max(16, bandW - 8), height: 4)
+            ctx.stroke(Path(roundedRect: ladWell, cornerRadius: 1), with: .color(labelInk.opacity(0.32)), lineWidth: 0.9)
+            ctx.stroke(Path(roundedRect: sampleWell, cornerRadius: 1), with: .color(bandInk.opacity(0.40)), lineWidth: 0.9)
+
+            // Marker rungs (draw all 10 bands; label key rungs cleanly with zero overlap)
+            let labeledSet: Set<Int> = h >= 320 ? [250, 150, 100, 75, 50, 37, 25, 20, 15, 10] : [250, 100, 75, 50, 37, 25, 15, 10]
+            let labeledKdas = plan.ladder.filter { labeledSet.contains(Int($0)) }
+            let labeledTrueYs = labeledKdas.map { yPos($0) }
+            let labeledRelaxedYs = GelLabelLayout.relaxVertical(labeledTrueYs, minY: gelTop - 2.0, maxY: gelBottom + 2.0, minGap: 12.0)
+
+            for kda in plan.ladder {
                 let y = yPos(kda)
                 var lp = Path()
-                lp.move(to: CGPoint(x: 34, y: y)); lp.addLine(to: CGPoint(x: 58, y: y))
-                let isRef = (kda == 75 || kda == 25)
-                ctx.stroke(lp, with: .color(isRef ? .pink.opacity(0.85) : .indigo.opacity(0.55)), lineWidth: isRef ? 2.2 : 1.5)
-                if [250, 100, 50, 25, 10].contains(Int(kda)) {
-                    ctx.draw(Text("\(Int(kda))").font(.system(size: 10.5, design: .monospaced)).foregroundColor(labelInk),
-                             at: CGPoint(x: 30, y: y), anchor: .trailing)
-                }
+                lp.move(to: CGPoint(x: ladX1, y: y))
+                lp.addLine(to: CGPoint(x: ladX2, y: y))
+                let isRef = plan.refBands.contains(kda)
+                ctx.stroke(lp, with: .color(isRef ? Color(red: 0.85, green: 0.15, blue: 0.47).opacity(0.88) : Color(red: 0.31, green: 0.27, blue: 0.80).opacity(0.60)),
+                           style: StrokeStyle(lineWidth: isRef ? 2.2 : 1.4, lineCap: .round))
             }
-            for band in bands {
-                let y = yPos(band.kda)
+            for (idx, kda) in labeledKdas.enumerated() {
+                let y = labeledTrueYs[idx]
+                let ly = labeledRelaxedYs[idx]
+                let isRef = plan.refBands.contains(kda)
+                if abs(ly - y) > 1.5 {
+                    var tp = Path()
+                    tp.move(to: CGPoint(x: ladLabelX + 1.5, y: ly))
+                    tp.addLine(to: CGPoint(x: ladX1 - 1.5, y: y))
+                    ctx.stroke(tp, with: .color(labelInk.opacity(0.35)), lineWidth: 0.8)
+                }
+                ctx.draw(Text("\(Int(kda))").font(.system(size: 9.2, weight: isRef ? .bold : .regular, design: .monospaced)).foregroundColor(isRef ? refInk : labelInk),
+                         at: CGPoint(x: ladLabelX, y: ly), anchor: .trailing)
+            }
+
+            // Resolving sample bands (>= 10 kDa) with balanced PAV labels & elbow leader lines
+            let resolvingYs = plan.resolving.map { yPos($0.kda) }
+            let resolvingDists = GelLabelLayout.minNeighborDistances(resolvingYs)
+            let resolvingLabelYs = GelLabelLayout.relaxVertical(resolvingYs, minY: gelTop - 2.0, maxY: gelBottom + 2.0, minGap: 12.5)
+            let totalBands = plan.resolving.count + plan.offScaleLow.count
+            for (idx, band) in plan.resolving.enumerated() {
+                let y = resolvingYs[idx]
+                let ly = resolvingLabelYs[idx]
+                let isClose = resolvingDists[idx] < 4.5
                 var bp = Path()
-                bp.move(to: CGPoint(x: 68, y: y)); bp.addLine(to: CGPoint(x: size.width - 8, y: y))
-                ctx.stroke(bp, with: .color(Color(red: 0.11, green: 0.30, blue: 0.72)), lineWidth: 3.0)
+                bp.move(to: CGPoint(x: bandX1, y: y))
+                bp.addLine(to: CGPoint(x: bandX2, y: y))
+                ctx.stroke(bp, with: .color(bandInk.opacity(0.18)), style: StrokeStyle(lineWidth: isClose ? 2.8 : 4.6, lineCap: .round))
+                ctx.stroke(bp, with: .color(bandInk), style: StrokeStyle(lineWidth: isClose ? 1.5 : 2.6, lineCap: .round))
+
+                if abs(ly - y) > 1.5 {
+                    var lp = Path()
+                    lp.move(to: CGPoint(x: leaderStartX, y: y))
+                    lp.addLine(to: CGPoint(x: leaderMid1X, y: y))
+                    lp.addLine(to: CGPoint(x: leaderMid2X, y: ly))
+                    lp.addLine(to: CGPoint(x: leaderEndX, y: ly))
+                    ctx.stroke(lp, with: .color(bandInk.opacity(0.55)), lineWidth: 0.95)
+                }
+
+                let lbl: String
+                if w >= 280 {
+                    let shortName = band.label.count > 8 ? String(band.label.prefix(7)) + "…" : band.label
+                    lbl = String(format: "%@ (%.1f kDa)", shortName, band.kda)
+                } else if totalBands <= 1 {
+                    lbl = String(format: "%.1f kDa", band.kda)
+                } else {
+                    let shortName = band.label.count > 5 ? String(band.label.prefix(5)) : band.label
+                    lbl = String(format: "%@ %.1f", shortName, band.kda)
+                }
+                ctx.draw(Text(lbl).font(.system(size: 9.0, weight: .semibold, design: .monospaced)).foregroundColor(Color(red: 0.10, green: 0.21, blue: 0.52)),
+                         at: CGPoint(x: sampleLabelX, y: ly), anchor: .leading)
+            }
+
+            // Clearly separated off-scale (<10 kDa) dye-front zone
+            if hasOffScale {
+                let dyeInk = Color(red: 0.25, green: 0.34, blue: 0.52)
+                let zoneRect = CGRect(x: 6, y: dividerY + 2, width: max(10, w - 12), height: max(10, h - dividerY - 6))
+                ctx.fill(Path(roundedRect: zoneRect, cornerRadius: 4), with: .color(bandInk.opacity(0.08)))
+
+                var div = Path()
+                div.move(to: CGPoint(x: 8, y: dividerY))
+                div.addLine(to: CGPoint(x: w - 8, y: dividerY))
+                ctx.stroke(div, with: .color(dyeInk.opacity(0.55)), style: StrokeStyle(lineWidth: 1.0, dash: [4, 3]))
+
+                let offMidY = (offZoneTop + offZoneBottom) * 0.5
+                ctx.draw(Text("<10").font(.system(size: 8.6, weight: .bold, design: .monospaced)).foregroundColor(dyeInk),
+                         at: CGPoint(x: ladLabelX, y: offMidY), anchor: .trailing)
+
+                let minOff = plan.offScaleLow.last?.kda ?? 1.0
+                let maxOff = plan.offScaleLow.first?.kda ?? 9.9
+                let offYs = plan.offScaleLow.map {
+                    GelLabelLayout.offScaleLowY($0.kda, minVal: minOff, maxVal: maxOff, zoneTop: offZoneTop, zoneBottom: offZoneBottom)
+                }
+                let offLabelYs = GelLabelLayout.relaxVertical(offYs, minY: offZoneTop - 2.0, maxY: offZoneBottom + 2.0, minGap: 12.0)
+                for (idx, band) in plan.offScaleLow.enumerated() {
+                    let y = offYs[idx]
+                    let ly = offLabelYs[idx]
+                    var bp = Path()
+                    bp.move(to: CGPoint(x: bandX1, y: y))
+                    bp.addLine(to: CGPoint(x: bandX2, y: y))
+                    ctx.stroke(bp, with: .color(bandInk.opacity(0.85)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [4, 2]))
+
+                    if abs(ly - y) > 1.5 {
+                        var lp = Path()
+                        lp.move(to: CGPoint(x: leaderStartX, y: y))
+                        lp.addLine(to: CGPoint(x: leaderMid1X, y: y))
+                        lp.addLine(to: CGPoint(x: leaderMid2X, y: ly))
+                        lp.addLine(to: CGPoint(x: leaderEndX, y: ly))
+                        ctx.stroke(lp, with: .color(bandInk.opacity(0.55)), lineWidth: 0.95)
+                    }
+                    let shortName = band.label.count > 5 ? String(band.label.prefix(5)) : band.label
+                    let lbl = w >= 280
+                        ? String(format: "%@ (%.1f <10)", shortName, band.kda)
+                        : String(format: "%@ %.1f*", shortName, band.kda)
+                    ctx.draw(Text(lbl).font(.system(size: 8.8, weight: .semibold, design: .monospaced)).foregroundColor(bandInk),
+                             at: CGPoint(x: sampleLabelX, y: ly), anchor: .leading)
+                }
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(.indigo.opacity(0.35), lineWidth: 1))

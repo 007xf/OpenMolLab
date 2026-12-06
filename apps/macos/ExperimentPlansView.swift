@@ -144,6 +144,7 @@ extension Client {
 
         let contentW = max(460, printInfo.paperSize.width - printInfo.leftMargin - printInfo.rightMargin)
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: contentW, height: 800))
+        textView.appearance = NSAppearance(named: .aqua)
         textView.backgroundColor = .white
         textView.drawsBackground = true
         textView.isVerticallyResizable = true
@@ -351,7 +352,7 @@ extension Client {
             if !s.feedback.isEmpty {
                 Text(s.feedback)
                     .font(.callout)
-                    .foregroundStyle(s.feedbackIsError ? .orange : .green)
+                    .foregroundStyle(s.feedbackIsError ? DesignTokens.statusWarn : DesignTokens.statusPass)
                     .lineLimit(1)
             } else {
                 Text(c.t(
@@ -441,8 +442,8 @@ extension Client {
                                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                                     }
                                     .padding(.horizontal, 6).padding(.vertical, 1.5)
-                                    .background((allDone ? Color.green : (doneC > 0 ? Color.teal : Color.secondary)).opacity(0.14), in: Capsule())
-                                    .foregroundStyle(allDone ? .green : (doneC > 0 ? .teal : .secondary))
+                                    .background((allDone ? DesignTokens.statusPass : (doneC > 0 ? DesignTokens.brandTeal : Color.secondary)).opacity(0.14), in: Capsule())
+                                    .foregroundStyle(allDone ? DesignTokens.statusPass : (doneC > 0 ? DesignTokens.brandTeal : .secondary))
                                 }
                             }
                             Text(String(str(row, "created_at").prefix(19)).replacingOccurrences(of: "T", with: " "))
@@ -479,9 +480,9 @@ extension Client {
 
     private func badgeColor(_ raw: String) -> Color {
         switch raw {
-        case "ai_cli": return .indigo
-        case "mcp": return .purple
-        case "pipeline": return .teal
+        case "ai_cli": return DesignTokens.statusInfo
+        case "mcp": return DesignTokens.featureResistanceInk
+        case "pipeline": return DesignTokens.brandTeal
         default: return .blue
         }
     }
@@ -716,18 +717,21 @@ extension Client {
             if !str(plan, "summary").isEmpty {
                 Text(str(plan, "summary")).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
-            HStack(spacing: 8) {
-                Text("ID: \(String(str(plan, "plan_id").prefix(12)))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
-                Text("SHA256: \(String(str(plan, "plan_sha256").prefix(12)))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
-                ForEach(tags.prefix(6), id: \.self) { tag in
-                    Text(tag).font(.subheadline).padding(.horizontal, 7).padding(.vertical, 1.5)
-                        .background(Color.accentColor.opacity(0.14), in: Capsule())
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Text("ID: \(String(str(plan, "plan_id").prefix(12)))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).fixedSize()
+                    Text("SHA256: \(String(str(plan, "plan_sha256").prefix(12)))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary).fixedSize()
+                    ForEach(tags.prefix(6), id: \.self) { tag in
+                        Text(tag).font(.subheadline).padding(.horizontal, 7).padding(.vertical, 1.5)
+                            .background(DesignTokens.brandTealSelection, in: Capsule())
+                            .fixedSize()
+                    }
                 }
             }
             if !warnings.isEmpty {
                 Text(c.t("注意事项：", "Warnings: ") + warnings.joined(separator: " · "))
                     .font(.callout)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(DesignTokens.statusWarn)
                     .textSelection(.enabled)
             }
         }
@@ -783,12 +787,12 @@ extension Client {
                             Text(str(o, "name")).font(.callout.bold()).frame(width: 134, alignment: .leading).lineLimit(1)
                             Text(seq).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(seq.count) nt").font(.subheadline).foregroundStyle(.secondary).frame(width: 54, alignment: .trailing)
-                            if !tm.isEmpty { Text(tm).font(.subheadline).foregroundStyle(.indigo) }
-                            if !te.isEmpty { Text(te).font(.system(.subheadline, design: .monospaced).bold()).foregroundStyle(.blue) }
+                            if !tm.isEmpty { Text(tm).font(.subheadline).foregroundStyle(DesignTokens.statusInfo).fixedSize() }
+                            if !te.isEmpty { Text(te).font(.system(.subheadline, design: .monospaced).bold()).foregroundStyle(.blue).fixedSize() }
                             Button(c.t("复制", "Copy")) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(seq, forType: .string)
-                            }.controlSize(.small)
+                            }.controlSize(.small).fixedSize()
                         }
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
@@ -895,7 +899,7 @@ extension Client {
                                 Text("☐ \(line)").font(.body).textSelection(.enabled)
                             }
                             if !warns.isEmpty {
-                                Text("⚠️ " + warns.joined(separator: " · ")).font(.callout).foregroundStyle(.orange)
+                                Text("⚠️ " + warns.joined(separator: " · ")).font(.callout).foregroundStyle(DesignTokens.statusWarn)
                             }
                         }
                         .padding(9)
@@ -961,10 +965,10 @@ extension Client {
     private func phaseTint(_ ph: String) -> Color {
         switch ph {
         case "prep": return .blue
-        case "design": return .indigo
-        case "wetlab": return .teal
-        case "reaction": return .orange
-        case "verification": return .green
+        case "design": return DesignTokens.statusInfo
+        case "wetlab": return DesignTokens.brandTeal
+        case "reaction": return DesignTokens.statusWarn
+        case "verification": return DesignTokens.statusPass
         default: return .secondary
         }
     }
@@ -1029,16 +1033,16 @@ extension Client {
                 Spacer(minLength: 6)
                 HStack(spacing: 4) {
                     Image(systemName: allDone ? "checkmark.circle.fill" : "circle.dashed")
-                        .foregroundStyle(allDone ? .green : .teal)
+                        .foregroundStyle(allDone ? DesignTokens.statusPass : DesignTokens.brandTeal)
                     Text(allDone
                          ? c.t("全部完成 · \(doneCount)/\(totalCount)", "All Done · \(doneCount)/\(totalCount)")
                          : c.t("已完成 \(doneCount) / \(totalCount) · \(Int((pct * 100).rounded()))%",
                                "\(doneCount) / \(totalCount) done · \(Int((pct * 100).rounded()))%"))
                         .font(.system(.callout, design: .rounded).bold())
-                        .foregroundStyle(allDone ? .green : .primary)
+                        .foregroundStyle(allDone ? DesignTokens.statusPass : .primary)
                 }
                 .padding(.horizontal, 9).padding(.vertical, 3)
-                .background((allDone ? Color.green : Color.teal).opacity(0.12), in: Capsule())
+                .background((allDone ? DesignTokens.statusPass : DesignTokens.brandTeal).opacity(0.12), in: Capsule())
             }
 
             GeometryReader { geo in
@@ -1056,70 +1060,75 @@ extension Client {
     }
 
     private func todoFilterAndExportBar(allCount: Int, doneCount: Int) -> some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                filterPill(id: "all", label: c.t("全部 \(allCount)", "All \(allCount)"))
-                filterPill(id: "pending", label: c.t("待办 \(max(0, allCount - doneCount))", "To Do \(max(0, allCount - doneCount))"))
-                filterPill(id: "done", label: c.t("已完成 \(doneCount)", "Done \(doneCount)"))
-            }
-            Spacer(minLength: 6)
-            Button {
-                Task {
-                    do { try await c.printOrSaveExperimentPlanPDF(id: planID, format: "todo_html", saveAsPDF: true, suggested: "\(slug)-todo.pdf") }
-                    catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    filterPill(id: "all", label: c.t("全部 \(allCount)", "All \(allCount)"))
+                    filterPill(id: "pending", label: c.t("待办 \(max(0, allCount - doneCount))", "To Do \(max(0, allCount - doneCount))"))
+                    filterPill(id: "done", label: c.t("已完成 \(doneCount)", "Done \(doneCount)"))
                 }
-            } label: {
-                Label(c.t("导出 PDF", "Export PDF"), systemImage: "doc.richtext")
-            }
-            .disabled(s.exporting)
+                Divider().frame(height: 16)
+                Button {
+                    Task {
+                        do { try await c.printOrSaveExperimentPlanPDF(id: planID, format: "todo_html", saveAsPDF: true, suggested: "\(slug)-todo.pdf") }
+                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    }
+                } label: {
+                    Label(c.t("导出 PDF", "Export PDF"), systemImage: "doc.richtext")
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(s.exporting)
 
-            Button {
-                Task {
-                    do { try await c.printOrSaveExperimentPlanPDF(id: planID, format: "todo_html", saveAsPDF: false, suggested: "\(slug)-todo.pdf") }
-                    catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                Button {
+                    Task {
+                        do { try await c.printOrSaveExperimentPlanPDF(id: planID, format: "todo_html", saveAsPDF: false, suggested: "\(slug)-todo.pdf") }
+                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    }
+                } label: {
+                    Label(c.t("打印", "Print"), systemImage: "printer")
                 }
-            } label: {
-                Label(c.t("打印", "Print"), systemImage: "printer")
-            }
-            .disabled(s.exporting)
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(s.exporting)
 
-            Menu {
-                Button(c.t("导出美观清单 (HTML)…", "Export Printable Checklist (HTML)…")) {
-                    Task {
-                        do { try await c.exportExperimentPlan(id: planID, format: "todo_html", suggested: "\(slug)-todo.html") }
-                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                Menu {
+                    Button(c.t("导出美观清单 (HTML)…", "Export Printable Checklist (HTML)…")) {
+                        Task {
+                            do { try await c.exportExperimentPlan(id: planID, format: "todo_html", suggested: "\(slug)-todo.html") }
+                            catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                        }
                     }
-                }
-                Button(c.t("在浏览器中预览待办清单", "Preview Checklist in Browser")) {
-                    Task {
-                        do { try await c.previewExperimentPlanInBrowser(id: planID, format: "todo_html") }
-                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    Button(c.t("在浏览器中预览待办清单", "Preview Checklist in Browser")) {
+                        Task {
+                            do { try await c.previewExperimentPlanInBrowser(id: planID, format: "todo_html") }
+                            catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                        }
                     }
-                }
-                Button(c.t("导出任务清单 Markdown (.md)…", "Export Markdown Checklist (.md)…")) {
-                    Task {
-                        do { try await c.exportExperimentPlan(id: planID, format: "todo_markdown", suggested: "\(slug)-todo.md") }
-                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    Button(c.t("导出任务清单 Markdown (.md)…", "Export Markdown Checklist (.md)…")) {
+                        Task {
+                            do { try await c.exportExperimentPlan(id: planID, format: "todo_markdown", suggested: "\(slug)-todo.md") }
+                            catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                        }
                     }
-                }
-                Button(c.t("导出清单表格 (CSV)…", "Export Checklist Table (CSV)…")) {
-                    Task {
-                        do { try await c.exportExperimentPlan(id: planID, format: "todo_csv", suggested: "\(slug)-todo.csv") }
-                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    Button(c.t("导出清单表格 (CSV)…", "Export Checklist Table (CSV)…")) {
+                        Task {
+                            do { try await c.exportExperimentPlan(id: planID, format: "todo_csv", suggested: "\(slug)-todo.csv") }
+                            catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                        }
                     }
-                }
-                Divider()
-                Button(c.t("复制 Markdown 清单到剪贴板", "Copy Markdown Checklist")) {
-                    Task {
-                        do { try await c.copyExperimentPlanText(id: planID, format: "todo_markdown", label: c.t("待办 Markdown", "To-Do Markdown")) }
-                        catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                    Divider()
+                    Button(c.t("复制 Markdown 清单到剪贴板", "Copy Markdown Checklist")) {
+                        Task {
+                            do { try await c.copyExperimentPlanText(id: planID, format: "todo_markdown", label: c.t("待办 Markdown", "To-Do Markdown")) }
+                            catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
+                        }
                     }
+                } label: {
+                    Label(c.t("导出待办清单", "Export To-Do"), systemImage: "square.and.arrow.up")
                 }
-            } label: {
-                Label(c.t("导出待办清单", "Export To-Do"), systemImage: "square.and.arrow.up")
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(s.exporting)
             }
-            .fixedSize(horizontal: true, vertical: false)
-            .disabled(s.exporting)
+            .padding(.vertical, 2)
         }
     }
 
@@ -1132,9 +1141,10 @@ extension Client {
                 .font(.callout.weight(active ? .semibold : .regular))
                 .padding(.horizontal, 10).padding(.vertical, 4.5)
                 .foregroundStyle(active ? Color.white : Color.primary)
-                .background(active ? Color.accentColor : Color.secondary.opacity(0.12), in: Capsule())
+                .background(active ? DesignTokens.brandTeal : Color.secondary.opacity(0.12), in: Capsule())
         }
         .buttonStyle(.plain)
+        .fixedSize()
     }
 
     private func phaseCard(phase: String, items: [Object]) -> some View {
@@ -1181,7 +1191,7 @@ extension Client {
             } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19, weight: done ? .semibold : .regular))
-                    .foregroundStyle(done ? Color.green : Color.secondary.opacity(0.65))
+                    .foregroundStyle(done ? DesignTokens.statusPass : Color.secondary.opacity(0.65))
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
@@ -1230,8 +1240,8 @@ extension Client {
                             Label(c.t("实测归档：\(linkedEvSummary)", "Evidence: \(linkedEvSummary)"), systemImage: "checkmark.seal.fill")
                                 .font(.subheadline.bold())
                                 .padding(.horizontal, 7).padding(.vertical, 2)
-                                .background(Color.green.opacity(0.14), in: Capsule())
-                                .foregroundStyle(.green)
+                                .background(DesignTokens.statusPass.opacity(0.14), in: Capsule())
+                                .foregroundStyle(DesignTokens.statusPass)
                         }
                         .buttonStyle(.plain)
                         .help(c.t("打开实测与质控归档面板", "Open Measurements & QC Archive"))
@@ -1275,7 +1285,7 @@ extension Client {
             } label: {
                 Image(systemName: linkedEvID.isEmpty ? "paperclip" : "checkmark.seal")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(linkedEvID.isEmpty ? Color.secondary.opacity(0.7) : Color.green)
+                    .foregroundStyle(linkedEvID.isEmpty ? Color.secondary.opacity(0.7) : DesignTokens.statusPass)
                     .padding(4)
             }
             .menuStyle(.borderlessButton)

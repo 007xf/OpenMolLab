@@ -82,6 +82,7 @@ struct MapFeatureSpan: Identifiable {
     let end: Int
     let strand: Int
     let color: Color
+    let inkColor: Color
 }
 
 @MainActor final class MapRenderState: ObservableObject {
@@ -345,7 +346,7 @@ enum SequenceSearchEngine {
     private var findMatchControls: some View {
         if !ed.findQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if ed.findMatches.isEmpty {
-                Text(c.t("0 匹配", "0 hits")).font(.callout.bold()).foregroundStyle(.orange).fixedSize()
+                Text(c.t("0 匹配", "0 hits")).font(.callout.bold()).foregroundStyle(DesignTokens.statusWarn).fixedSize()
             } else {
                 Text("\(ed.findCurrentIndex + 1)/\(ed.findMatches.count)")
                     .font(.system(.callout, design: .monospaced).bold())
@@ -621,7 +622,7 @@ private struct DoubleStrandRowView: View, Equatable {
                 ForEach(Array(revFrames.enumerated()), id: \.offset) { idx, line in
                     Text(String(format: "  -%d   ", idx + 1) + line)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(DesignTokens.brandTeal)
                 }
             }
         }
@@ -714,17 +715,30 @@ private struct DoubleStrandRowView: View, Equatable {
         let findMatches = ed.findMatches
 
         VStack(alignment: .leading, spacing: 6) {
-            // Static-width primary controls stay on 1 line; pagination sits on its own
-            // dedicated bar for long sequences so changing page digit counts never jumps rows.
-            HStack(spacing: 8) {
-                framesPicker
-                rowWidthPicker
-                Spacer(minLength: 4)
-                Button(c.t("跳转到选区", "Jump to Selection")) {
-                    v.pageStart = (selStart / pageSize) * pageSize
+            // Responsive primary controls adapt cleanly when center pane narrows to minWidth.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    framesPicker
+                    rowWidthPicker
+                    Spacer(minLength: 4)
+                    Button(c.t("跳转到选区", "Jump to Selection")) {
+                        v.pageStart = (selStart / pageSize) * pageSize
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .disabled(seqLen == 0)
                 }
-                .fixedSize(horizontal: true, vertical: false)
-                .disabled(seqLen == 0)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        framesPicker
+                        rowWidthPicker
+                        Spacer(minLength: 0)
+                    }
+                    Button(c.t("跳转到选区", "Jump to Selection")) {
+                        v.pageStart = (selStart / pageSize) * pageSize
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .disabled(seqLen == 0)
+                }
             }
 
             if seqLen > pageSize {
@@ -744,34 +758,67 @@ private struct DoubleStrandRowView: View, Equatable {
             }
 
             if hasSubSelection {
-                HStack(spacing: 8) {
-                    Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
-                             "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
-                        .font(.system(.callout, design: .monospaced).bold())
-                        .monospacedDigit()
-                        .foregroundStyle(DesignTokens.brandTeal)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Button(c.t("设为设计目标", "Set as Design Target")) {
-                        c.design.useTarget = true
-                        c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
-                                       "Set primer design target to [\(selStart), \(selEnd))")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
+                                 "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
+                            .font(.system(.callout, design: .monospaced).bold())
+                            .monospacedDigit()
+                            .foregroundStyle(DesignTokens.brandTeal)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        Button(c.t("设为设计目标", "Set as Design Target")) {
+                            c.design.useTarget = true
+                            c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
+                                           "Set primer design target to [\(selStart), \(selEnd))")
+                        }
+                        .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 4))
+                        .fixedSize(horizontal: true, vertical: false)
+                        Button(c.t("复制序列", "Copy DNA")) {
+                            let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(dna, forType: .string)
+                            c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        Button(c.t("全选重置", "Reset")) {
+                            ed.start = "0"
+                            ed.end = String(seqLen)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
                     }
-                    .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 4))
-                    .fixedSize(horizontal: true, vertical: false)
-                    Button(c.t("复制序列", "Copy DNA")) {
-                        let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(dna, forType: .string)
-                        c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
+                                 "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
+                            .font(.system(.callout, design: .monospaced).bold())
+                            .monospacedDigit()
+                            .foregroundStyle(DesignTokens.brandTeal)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        HStack(spacing: 6) {
+                            Button(c.t("设为设计目标", "Set as Design Target")) {
+                                c.design.useTarget = true
+                                c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
+                                               "Set primer design target to [\(selStart), \(selEnd))")
+                            }
+                            .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 4))
+                            .fixedSize(horizontal: true, vertical: false)
+                            Button(c.t("复制序列", "Copy DNA")) {
+                                let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(dna, forType: .string)
+                                c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            Button(c.t("全选重置", "Reset")) {
+                                ed.start = "0"
+                                ed.end = String(seqLen)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: 0)
+                        }
                     }
-                    .fixedSize(horizontal: true, vertical: false)
-                    Button(c.t("全选重置", "Reset")) {
-                        ed.start = "0"
-                        ed.end = String(seqLen)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(DesignTokens.brandTealSelection, in: RoundedRectangle(cornerRadius: 6))

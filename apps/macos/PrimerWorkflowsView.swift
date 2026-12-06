@@ -214,67 +214,105 @@ struct ManualPrimerSnapshot: Equatable {
         return VStack(alignment: .leading, spacing: 7) {
             manualTopControlsRow(canReset: canReset)
             manualSecondControlsRow(primer: primer, revPrimer: revPrimer)
-            if !c.sid.isEmpty {
-                PrimerSequenceTunerStrip(
-                    c: c,
-                    templateSeq: tplSeq,
-                    isCircular: isCirc,
-                    start: Int(w.manualStart) ?? 0,
-                    length: Int(w.manualLength) ?? 20,
-                    strand: w.manualCoupledMode ? 1 : w.manualStrand,
-                    sideBadge: w.manualCoupledMode ? c.t("正向 F+", "FWD +") : "",
-                    scoreVal: scoreVal,
-                    primerObj: primer,
-                    onNudge: { dStart, dLen in nudgeManual(dStart: dStart, dLen: dLen) },
-                    onJumpStart: { newStart in jumpManual(start: newStart, length: Int(w.manualLength) ?? 20, strand: w.manualCoupledMode ? 1 : w.manualStrand) },
-                    onQuickOptimize: w.manualCoupledMode ? { c.work(c.t("智能调优正向引物", "Optimize Forward")) { try await runManualOptimize(targetReverse: false) } } : nil
-                )
-                if w.manualCoupledMode {
+            if w.manualCoupledMode {
+                VSplitView {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if !c.sid.isEmpty {
+                                PrimerSequenceTunerStrip(
+                                    c: c,
+                                    templateSeq: tplSeq,
+                                    isCircular: isCirc,
+                                    start: Int(w.manualStart) ?? 0,
+                                    length: Int(w.manualLength) ?? 20,
+                                    strand: 1,
+                                    sideBadge: c.t("正向 F+", "FWD +"),
+                                    scoreVal: scoreVal,
+                                    primerObj: primer,
+                                    onNudge: { dStart, dLen in nudgeManual(dStart: dStart, dLen: dLen) },
+                                    onJumpStart: { newStart in jumpManual(start: newStart, length: Int(w.manualLength) ?? 20, strand: 1) },
+                                    onQuickOptimize: { c.work(c.t("智能调优正向引物", "Optimize Forward")) { try await runManualOptimize(targetReverse: false) } }
+                                )
+                                PrimerSequenceTunerStrip(
+                                    c: c,
+                                    templateSeq: tplSeq,
+                                    isCircular: isCirc,
+                                    start: Int(w.partnerStart) ?? 320,
+                                    length: Int(w.partnerLength) ?? 20,
+                                    strand: -1,
+                                    sideBadge: c.t("反向 R−", "REV −"),
+                                    scoreVal: revScoreVal,
+                                    primerObj: revPrimer,
+                                    onNudge: { dStart, dLen in nudgePartner(dStart: dStart, dLen: dLen) },
+                                    onJumpStart: { newStart in jumpPartner(start: newStart, length: Int(w.partnerLength) ?? 20) },
+                                    onQuickOptimize: { c.work(c.t("智能调优反向引物", "Optimize Reverse")) { try await runManualOptimize(targetReverse: true) } }
+                                )
+                                coupledPairMetricsBar(fwdPrimer: primer, revPrimer: revPrimer, seqLen: tplSeq.count, isCircular: isCirc)
+                            }
+                            if !w.manualOptResult.isEmpty {
+                                manualAutoOptBanner
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 4)
+                    }
+                    .frame(minHeight: 175, idealHeight: 245, maxHeight: 380)
+
+                    manualResultsSplitView(scoreVal: scoreVal)
+                        .frame(minHeight: 200, maxHeight: .infinity)
+                        .padding(.top, 4)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                if !c.sid.isEmpty {
                     PrimerSequenceTunerStrip(
                         c: c,
                         templateSeq: tplSeq,
                         isCircular: isCirc,
-                        start: Int(w.partnerStart) ?? 320,
-                        length: Int(w.partnerLength) ?? 20,
-                        strand: -1,
-                        sideBadge: c.t("反向 R−", "REV −"),
-                        scoreVal: revScoreVal,
-                        primerObj: revPrimer,
-                        onNudge: { dStart, dLen in nudgePartner(dStart: dStart, dLen: dLen) },
-                        onJumpStart: { newStart in jumpPartner(start: newStart, length: Int(w.partnerLength) ?? 20) },
-                        onQuickOptimize: { c.work(c.t("智能调优反向引物", "Optimize Reverse")) { try await runManualOptimize(targetReverse: true) } }
+                        start: Int(w.manualStart) ?? 0,
+                        length: Int(w.manualLength) ?? 20,
+                        strand: w.manualStrand,
+                        sideBadge: "",
+                        scoreVal: scoreVal,
+                        primerObj: primer,
+                        onNudge: { dStart, dLen in nudgeManual(dStart: dStart, dLen: dLen) },
+                        onJumpStart: { newStart in jumpManual(start: newStart, length: Int(w.manualLength) ?? 20, strand: w.manualStrand) },
+                        onQuickOptimize: nil
                     )
-                    coupledPairMetricsBar(fwdPrimer: primer, revPrimer: revPrimer, seqLen: tplSeq.count, isCircular: isCirc)
                 }
+                if !w.manualOptResult.isEmpty {
+                    manualAutoOptBanner
+                }
+                manualResultsSplitView(scoreVal: scoreVal)
             }
-            if !w.manualOptResult.isEmpty {
-                manualAutoOptBanner
-            }
-            HSplitView {
-                manualLeftBreakdownPane(scoreVal: scoreVal)
-                    .frame(minWidth: 270, idealWidth: 370, maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.regularMaterial.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
-                    .padding(.trailing, 5)
-                    .clipped()
+        }
+    }
 
-                ManualRightResultsPane(
-                    c: c,
-                    w: w,
-                    onPickCandidate: { st, ln, strnd in
-                        if w.manualCoupledMode && strnd < 0 {
-                            jumpPartner(start: st, length: ln)
-                        } else {
-                            jumpManual(start: st, length: ln, strand: w.manualCoupledMode ? 1 : strnd)
-                        }
-                    },
-                    onLoadPairToDual: { fSt, fLn, rSt, rLn in
-                        loadPairIntoDualTuner(fStart: fSt, fLen: fLn, rStart: rSt, rLen: rLn)
-                    }
-                )
-                .frame(minWidth: 300, idealWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.leading, 5)
+    private func manualResultsSplitView(scoreVal: Double?) -> some View {
+        HSplitView {
+            manualLeftBreakdownPane(scoreVal: scoreVal)
+                .frame(minWidth: 270, idealWidth: 370, maxWidth: .infinity, maxHeight: .infinity)
+                .background(.regularMaterial.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.trailing, 5)
                 .clipped()
-            }
+
+            ManualRightResultsPane(
+                c: c,
+                w: w,
+                onPickCandidate: { st, ln, strnd in
+                    if w.manualCoupledMode && strnd < 0 {
+                        jumpPartner(start: st, length: ln)
+                    } else {
+                        jumpManual(start: st, length: ln, strand: w.manualCoupledMode ? 1 : strnd)
+                    }
+                },
+                onLoadPairToDual: { fSt, fLn, rSt, rLn in
+                    loadPairIntoDualTuner(fStart: fSt, fLen: fLn, rStart: rSt, rLen: rLn)
+                }
+            )
+            .frame(minWidth: 300, idealWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.leading, 5)
+            .clipped()
         }
     }
 
@@ -431,11 +469,11 @@ struct ManualPrimerSnapshot: Equatable {
             } label: {
                 Label(c.t("存入引物库", "Save Pair"), systemImage: "tray.and.arrow.down")
             }
-            .buttonStyle(.borderedProminent).tint(.teal)
+            .buttonStyle(.borderedProminent).tint(DesignTokens.brandTeal)
             .fixedSize(horizontal: true, vertical: false)
             .disabled(!canSavePair || c.busy)
             if !w.pairSavedNotice.isEmpty {
-                Text(w.pairSavedNotice).font(.callout.bold()).foregroundStyle(.green).lineLimit(1)
+                Text(w.pairSavedNotice).font(.callout.bold()).foregroundStyle(DesignTokens.statusPass).lineLimit(1)
             }
         }
     }
@@ -461,24 +499,24 @@ struct ManualPrimerSnapshot: Equatable {
 
         return HStack(spacing: 10) {
             Label(c.t("双侧联动实时指标", "Live Coupled Pair"), systemImage: "link")
-                .font(.callout.bold()).foregroundStyle(.teal).fixedSize()
+                .font(.callout.bold()).foregroundStyle(DesignTokens.brandTeal).fixedSize()
             Text(ampLen > 0 ? c.t("产物 \(ampLen) bp", "Amplicon \(ampLen) bp") : c.t("产物坐标倒置", "Inverted coords"))
                 .font(.system(.callout, design: .monospaced).bold())
-                .foregroundStyle(ampLen > 0 ? Color.blue : Color.red)
+                .foregroundStyle(ampLen > 0 ? Color.blue : DesignTokens.statusError)
             if let dTm {
                 Text(String(format: "ΔTm %.1f°C", dTm))
                     .font(.system(.callout, design: .monospaced).bold())
-                    .foregroundStyle(dTm <= 3.0 ? Color.green : Color.orange)
+                    .foregroundStyle(dTm <= 3.0 ? DesignTokens.statusPass : DesignTokens.statusWarn)
             }
             if let hetDg {
                 Text(String(format: "异二聚体 %.1f kcal", hetDg))
                     .font(.system(.callout, design: .monospaced).bold())
-                    .foregroundStyle(hetDg <= -6.0 ? Color.red : Color.green)
+                    .foregroundStyle(hetDg <= -6.0 ? DesignTokens.statusError : DesignTokens.statusPass)
             }
             if let recTa {
                 Text(String(format: "推荐 Ta %.1f°C", recTa))
                     .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(.indigo)
+                    .foregroundStyle(DesignTokens.statusInfo)
             }
             Spacer(minLength: 4)
             Button(c.t("复制 F+R", "Copy F+R")) {
@@ -497,7 +535,7 @@ struct ManualPrimerSnapshot: Equatable {
     private var manualAutoOptBanner: some View {
         let imp = w.manualOptResult["score_improvement"] as? Double ?? 0.0
         let summary = c.lang == .en ? str(w.manualOptResult, "summary_en") : str(w.manualOptResult, "summary_zh")
-        let tint: Color = imp > 0 ? .green : .indigo
+        let tint: Color = imp > 0 ? DesignTokens.statusPass : DesignTokens.statusInfo
         return HStack(spacing: 8) {
             Image(systemName: "sparkles").foregroundStyle(tint)
             Text(summary).font(.callout.bold()).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
@@ -551,7 +589,7 @@ struct ManualPrimerSnapshot: Equatable {
                                 .font(.subheadline).lineLimit(1)
                             Spacer()
                             Text(risk.uppercased()).font(.subheadline.bold())
-                                .foregroundStyle(risk == "high" ? .red : (risk == "medium" ? .orange : .secondary))
+                                .foregroundStyle(risk == "high" ? DesignTokens.statusError : (risk == "medium" ? DesignTokens.statusWarn : .secondary))
                         }
                         .padding(5).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                     }
@@ -1210,12 +1248,29 @@ struct ManualPrimerSnapshot: Equatable {
         }
     }
 
+    private static let baseColorA = DesignTokens.dynamic(
+        light: NSColor(calibratedRed: 0.08, green: 0.49, blue: 0.22, alpha: 1.0),
+        dark: NSColor(calibratedRed: 0.29, green: 0.87, blue: 0.50, alpha: 1.0)
+    )
+    private static let baseColorC = DesignTokens.dynamic(
+        light: NSColor(calibratedRed: 0.11, green: 0.35, blue: 0.80, alpha: 1.0),
+        dark: NSColor(calibratedRed: 0.40, green: 0.68, blue: 0.99, alpha: 1.0)
+    )
+    private static let baseColorG = DesignTokens.dynamic(
+        light: NSColor(calibratedRed: 0.71, green: 0.34, blue: 0.04, alpha: 1.0),
+        dark: NSColor(calibratedRed: 0.98, green: 0.75, blue: 0.20, alpha: 1.0)
+    )
+    private static let baseColorT = DesignTokens.dynamic(
+        light: NSColor(calibratedRed: 0.75, green: 0.13, blue: 0.17, alpha: 1.0),
+        dark: NSColor(calibratedRed: 0.97, green: 0.45, blue: 0.45, alpha: 1.0)
+    )
+
     private func baseTint(_ ch: Character) -> Color {
         switch ch {
-        case "A": return Color(red: 0.10, green: 0.56, blue: 0.25)
-        case "C": return Color(red: 0.14, green: 0.42, blue: 0.84)
-        case "G": return Color(red: 0.80, green: 0.44, blue: 0.05)
-        case "T": return Color(red: 0.78, green: 0.16, blue: 0.20)
+        case "A": return Self.baseColorA
+        case "C": return Self.baseColorC
+        case "G": return Self.baseColorG
+        case "T": return Self.baseColorT
         default: return .secondary
         }
     }
@@ -1302,11 +1357,11 @@ struct ManualPrimerSnapshot: Equatable {
                     .fixedSize()
             }
             if let sc = scoreVal {
-                let sCol: Color = sc >= 85 ? .green : (sc >= 65 ? .orange : .red)
+                let sCol: Color = sc >= 85 ? DesignTokens.statusPass : (sc >= 65 ? DesignTokens.statusWarn : DesignTokens.statusError)
                 Text(String(format: "%.1f / 100", sc))
                     .font(.system(.callout, design: .rounded).bold())
                     .padding(.horizontal, 8).padding(.vertical, 2)
-                    .background(sCol.opacity(0.16), in: Capsule())
+                    .background(sCol.opacity(0.14), in: Capsule())
                     .foregroundStyle(sCol)
                     .fixedSize()
             }
@@ -1346,7 +1401,7 @@ struct ManualPrimerSnapshot: Equatable {
                     baseCellColumn(cell: cell, accent: accent)
                 }
             }
-            .padding(.horizontal, 6).padding(.vertical, 4)
+            .padding(.horizontal, 12).padding(.vertical, 4)
         }
         .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5))
         .overlay(RoundedRectangle(cornerRadius: 5).stroke(accent.opacity(0.25), lineWidth: 0.8))
@@ -1364,22 +1419,22 @@ struct ManualPrimerSnapshot: Equatable {
                 if strand >= 0 && cell.inPrimer {
                     Text(cell.isPrimer5p ? "5" : (cell.isPrimer3p ? "▸" : "─"))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(cell.in3pAnchor ? Color.green : accent)
+                        .foregroundStyle(cell.in3pAnchor ? DesignTokens.statusPass : accent)
                 } else {
                     Text(" ").font(.system(size: 10))
                 }
             }.frame(height: 12)
             Text(String(cell.top))
                 .font(.system(size: 12.5, weight: cell.inPrimer && strand >= 0 ? .bold : .regular, design: .monospaced))
-                .foregroundStyle(cell.inPrimer && strand >= 0 ? baseTint(cell.top) : baseTint(cell.top).opacity(0.55))
+                .foregroundStyle(cell.inPrimer && strand >= 0 ? baseTint(cell.top) : baseTint(cell.top).opacity(0.65))
             Text(String(cell.bot))
                 .font(.system(size: 12.5, weight: cell.inPrimer && strand < 0 ? .bold : .regular, design: .monospaced))
-                .foregroundStyle(cell.inPrimer && strand < 0 ? baseTint(cell.bot) : baseTint(cell.bot).opacity(0.45))
+                .foregroundStyle(cell.inPrimer && strand < 0 ? baseTint(cell.bot) : baseTint(cell.bot).opacity(0.58))
             Group {
                 if strand < 0 && cell.inPrimer {
                     Text(cell.isPrimer3p ? "◂" : (cell.isPrimer5p ? "5" : "─"))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(cell.in3pAnchor ? Color.green : accent)
+                        .foregroundStyle(cell.in3pAnchor ? DesignTokens.statusPass : accent)
                 } else {
                     Text(" ").font(.system(size: 10))
                 }
@@ -1415,7 +1470,7 @@ struct ManualPrimerSnapshot: Equatable {
                 }
                 Divider().frame(height: 16)
                 HStack(spacing: 4) {
-                    Text("3′").font(.callout.bold()).foregroundStyle(.green)
+                    Text("3′").font(.callout.bold()).foregroundStyle(DesignTokens.statusPass)
                     Button(c.t("◀ 缩短", "◀ Trim")) {
                         if strand >= 0 { onNudge(0, -1) } else { onNudge(1, -1) }
                     }.controlSize(.small).disabled(length <= 8)
@@ -1459,7 +1514,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Spacer()
                 Text(String(format: "%.1f / 100", scoreVal))
                     .font(.system(.callout, design: .monospaced).bold())
-                    .foregroundStyle(scoreVal >= 85 ? .green : (scoreVal >= 65 ? .orange : .red))
+                    .foregroundStyle(scoreVal >= 85 ? DesignTokens.statusPass : (scoreVal >= 65 ? DesignTokens.statusWarn : DesignTokens.statusError))
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
@@ -1470,7 +1525,7 @@ struct ManualPrimerSnapshot: Equatable {
                             RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.14))
                             if row.pen > 0.05 {
                                 RoundedRectangle(cornerRadius: 3)
-                                    .fill(row.pen >= 10 ? Color.red.opacity(0.8) : Color.orange.opacity(0.85))
+                                    .fill(row.pen >= 10 ? DesignTokens.statusError.opacity(0.85) : DesignTokens.statusWarn.opacity(0.85))
                                     .frame(width: max(4, geo.size.width * CGFloat(frac)))
                             }
                         }
@@ -1478,7 +1533,7 @@ struct ManualPrimerSnapshot: Equatable {
                     .frame(height: 7)
                     Text(row.pen <= 0.05 ? "✓ 0" : String(format: "-%.1f", row.pen))
                         .font(.system(.subheadline, design: .monospaced).weight(row.pen > 0.05 ? .semibold : .regular))
-                        .foregroundStyle(row.pen <= 0.05 ? .green : (row.pen >= 10 ? .red : .orange))
+                        .foregroundStyle(row.pen <= 0.05 ? DesignTokens.statusPass : (row.pen >= 10 ? DesignTokens.statusError : DesignTokens.statusWarn))
                         .frame(width: 38, alignment: .trailing)
                 }
             }
@@ -1555,7 +1610,7 @@ struct ManualPrimerSnapshot: Equatable {
         let isCur = (w.manualCoupledMode && strnd < 0)
             ? (Int(w.partnerStart) == st && Int(w.partnerLength) == ln)
             : (Int(w.manualStart) == st && Int(w.manualLength) == ln && (w.manualCoupledMode ? 1 : w.manualStrand) == strnd)
-        let scColor: Color = sc >= 85 ? .green : (sc >= 65 ? .orange : .red)
+        let scColor: Color = sc >= 85 ? DesignTokens.statusPass : (sc >= 65 ? DesignTokens.statusWarn : DesignTokens.statusError)
         let shiftTag = dSt >= 0 ? "+\(dSt)" : "\(dSt)"
         return Button {
             onPickCandidate(st, ln, strnd)
@@ -1575,7 +1630,7 @@ struct ManualPrimerSnapshot: Equatable {
                     Text("FP:\(num(cand, "high_risk_false_priming"))").font(.subheadline.bold()).foregroundStyle(.red)
                 }
             }
-            .padding(.horizontal, 6).padding(.vertical, 4)
+            .padding(.horizontal, 12).padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(isCur ? Color.indigo.opacity(0.16) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(isCur ? Color.indigo : Color.clear, lineWidth: 1))
@@ -1586,7 +1641,7 @@ struct ManualPrimerSnapshot: Equatable {
     @ViewBuilder
     private func matchedPartnersSection(_ matchCands: [Object]) -> some View {
         Text(c.t("锁定反配对候选（\(matchCands.count) 对）", "Matched Partner Candidates (\(matchCands.count))"))
-            .font(.callout.bold()).foregroundStyle(.teal)
+            .font(.callout.bold()).foregroundStyle(DesignTokens.brandTeal)
         ForEach(Array(matchCands.prefix(5).enumerated()), id: \.offset) { idx, pair in
             let f = pair["forward"] as? Object ?? [:]
             let r = pair["reverse"] as? Object ?? [:]
@@ -1600,7 +1655,7 @@ struct ManualPrimerSnapshot: Equatable {
                         let rSt = num(r, "start")
                         let rLn = max(8, str(r, "sequence").count)
                         onLoadPairToDual(fSt, fLn, rSt, rLn)
-                    }.controlSize(.small).buttonStyle(.borderedProminent).tint(.teal)
+                    }.controlSize(.small).buttonStyle(.borderedProminent).tint(DesignTokens.brandTeal)
                     Button(c.t("复制引物对", "Copy Pair")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString("F: \(str(f, "sequence"))\nR: \(str(r, "sequence"))", forType: .string)
@@ -1645,7 +1700,7 @@ struct ManualPrimerSnapshot: Equatable {
 
     private func structMiniCard(title: String, ascii: String, warn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.subheadline.bold()).foregroundStyle(warn ? .orange : .secondary)
+            Text(title).font(.subheadline.bold()).foregroundStyle(warn ? DesignTokens.statusWarn : .secondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(ascii.isEmpty ? c.t("无显著二级结构", "No significant structure") : ascii)
                     .font(.system(size: 12, design: .monospaced))

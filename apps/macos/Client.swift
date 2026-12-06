@@ -242,14 +242,45 @@ import SwiftUI
         if let tObj = result["translation"] as? Object { ed.metrics += " · " + str(tObj,"amino_acids") }
     }
 
+    func shortVectorLabel(_ row: Object) -> String {
+        switch str(row, "id") {
+        case "puc19": return "pUC19"
+        case "pet28a": return "pET-28a(+)"
+        case "pcdna3_1": return "pcDNA3.1(+)"
+        case "pu6_ef1a_crispr": return "pU6-EF1a-CRISPR"
+        default:
+            let raw = str(row, "name").trimmingCharacters(in: .whitespacesAndNewlines)
+            if let range = raw.range(of: " Demo") {
+                return String(raw[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if let range = raw.range(of: " (") {
+                return String(raw[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return raw.isEmpty ? t("默认项目", "Default Project") : String(raw.prefix(40))
+        }
+    }
+
+    func ensureProjectForImport(defaultName: String? = nil) async throws {
+        if !pid.isEmpty { return }
+        let trimmed = (defaultName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetName = trimmed.isEmpty ? t("默认项目", "Default Project") : String(trimmed.prefix(80))
+        if let existing = nav.projects.first(where: { str($0, "name") == targetName }) {
+            try await selectProject(existing)
+            return
+        }
+        try await newProject(targetName)
+    }
+
     func importDemo() async throws {
-        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+        try await ensureProjectForImport()
         let b = try await api("/projects/" + pid + "/sequences/import-reviewed","POST",["accession":"NM_001101.5"])
         nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
         if let row = (b["records"] as? [Object])?.first { try await selectSequence(row) }
     }
 
     func importCatalog(_ row: Object) async throws {
+        let label = str(row, "name").trimmingCharacters(in: .whitespacesAndNewlines)
+        try await ensureProjectForImport(defaultName: label.isEmpty ? nil : label)
         let result = try await api("/projects/" + pid + "/sequences/from-catalog/" + str(row,"accession"),"POST",
                                    ["expected_sha256":str(row,"sha256")])
         nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
@@ -257,14 +288,14 @@ import SwiftUI
     }
 
     func importPresetVector(_ row: Object) async throws {
-        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+        try await ensureProjectForImport(defaultName: shortVectorLabel(row))
         let res = try await api("/projects/" + pid + "/sequences/from-vector/" + str(row, "id"), "POST", [:])
         nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
         if let rec = res["record"] as? Object { try await selectSequence(rec) }
     }
 
-    func importText(_ text: String, _ format: String) async throws {
-        guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+    func importText(_ text: String, _ format: String, defaultProjectName: String? = nil) async throws {
+        try await ensureProjectForImport(defaultName: defaultProjectName)
         let b = try await api("/projects/" + pid + "/sequences/import","POST",["format":format,"text":text])
         nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
         if let row = (b["records"] as? [Object])?.first { try await selectSequence(row) }
@@ -277,11 +308,11 @@ import SwiftUI
         guard (values.fileSize ?? Int.max) <= 4_000_000 else {
             throw AppError(text: t("文件超过 4 MB。", "File exceeds 4 MB."))
         }
+        let stem = file.deletingPathExtension().lastPathComponent
         if format == "snapgene" {
-            guard !pid.isEmpty else { throw AppError(text: t("请先选择项目。", "Please select a project first.")) }
+            try await ensureProjectForImport(defaultName: stem.isEmpty ? nil : stem)
             let rawBytes = try Data(contentsOf: file)
             let b64 = rawBytes.base64EncodedString()
-            let stem = file.deletingPathExtension().lastPathComponent
             var payload: Object = ["format": "snapgene", "base64_data": b64]
             if !stem.isEmpty { payload["name"] = stem }
             let b = try await api("/projects/" + pid + "/sequences/import", "POST", payload)
@@ -289,7 +320,7 @@ import SwiftUI
             if let row = (b["records"] as? [Object])?.first { try await selectSequence(row) }
             return
         }
-        try await importText(String(contentsOf:file,encoding:.utf8),format)
+        try await importText(String(contentsOf:file,encoding:.utf8), format, defaultProjectName: stem.isEmpty ? nil : stem)
     }
 
     func edit(_ newName: String, _ newSequence: String) async throws {

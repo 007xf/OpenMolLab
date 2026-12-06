@@ -415,9 +415,12 @@ import SwiftUI
                 // Right result pane with structured blueprint empty state & bottom-pinned RawJSONDisclosure
                 VStack(alignment: .leading, spacing: 4) {
                     if st.result.isEmpty {
-                        pipelineEmptyPreview
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.regularMaterial.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                        ScrollView {
+                            pipelineEmptyPreview
+                                .frame(minWidth: 0, maxWidth: .infinity)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.regularMaterial.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
                     } else {
                         ScrollView {
                             pipelineResultView
@@ -1004,7 +1007,7 @@ import SwiftUI
         let steps = st.result["steps"] as? [Object] ?? []
         let primers = st.result["order_primers"] as? [Object] ?? []
         let warnings = st.result["warnings"] as? [String] ?? []
-        let statusColor: Color = overall == "ok" ? .green : (overall == "failed" ? .red : .orange)
+        let statusColor: Color = overall == "ok" ? DesignTokens.statusPass : (overall == "failed" ? DesignTokens.statusError : DesignTokens.statusWarn)
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
@@ -1042,7 +1045,7 @@ import SwiftUI
                 Spacer()
             }
             if !st.exportNotice.isEmpty {
-                Text(st.exportNotice).font(.callout).foregroundStyle(.green)
+                Text(st.exportNotice).font(.callout).foregroundStyle(DesignTokens.statusPass)
             }
 
             Divider()
@@ -1052,7 +1055,7 @@ import SwiftUI
                 let icon = stStr == "ok" ? "checkmark.circle.fill"
                     : (stStr == "failed" ? "xmark.octagon.fill"
                        : (stStr == "skipped" ? "minus.circle" : "exclamationmark.triangle.fill"))
-                let col: Color = stStr == "ok" ? .green : (stStr == "failed" ? .red : (stStr == "skipped" ? .secondary : .orange))
+                let col: Color = stStr == "ok" ? DesignTokens.statusPass : (stStr == "failed" ? DesignTokens.statusError : (stStr == "skipped" ? .secondary : DesignTokens.statusWarn))
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: icon).foregroundStyle(col)
                         .instantTooltip("\(str(step, "title")) (\(stStr)): \(str(step, "summary"))", owner: "pipeline-step-\(idx)")
@@ -1096,9 +1099,9 @@ import SwiftUI
 
             if !warnings.isEmpty {
                 Divider()
-                Text(c.t("告警与质控提示", "Warnings & QC Notices")).font(.headline).foregroundStyle(.orange)
+                Text(c.t("告警与质控提示", "Warnings & QC Notices")).font(.headline).foregroundStyle(DesignTokens.statusWarn)
                 ForEach(warnings, id: \.self) { w in
-                    Text("• " + w).font(.callout.monospaced()).foregroundStyle(.orange)
+                    Text("• " + w).font(.callout.monospaced()).foregroundStyle(DesignTokens.statusWarn)
                 }
             }
         }

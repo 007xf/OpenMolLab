@@ -88,6 +88,7 @@ import SwiftUI
     @ObservedObject var nav: NavigationState
     @ObservedObject var s: EnvironmentSettingsState
     @ObservedObject var locale: AppLocale
+    @ObservedObject var appearance: AppAppearance = AppAppearance.shared
 
     var body: some View {
         let py = s.env["python"] as? Object ?? [:]
@@ -115,14 +116,24 @@ import SwiftUI
             }
         )
 
+        let appearanceBinding = Binding<AppAppearancePreference>(
+            get: { appearance.preference },
+            set: { pref in
+                appearance.setPreference(pref)
+            }
+        )
+
+        let detectedAppearanceZh = appearance.systemIsDark ? "深色（夜间）" : "浅色（白天）"
+        let detectedAppearanceEn = appearance.systemIsDark ? "Dark" : "Light"
+
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.t("设置与本地环境自检", "Settings & Local Environment"))
                         .font(.title2.bold())
                     Text(c.t(
-                        "管理界面语言、快捷键以及 100% 离线 Python / Primer3 / NCBI BLAST+ 工具链校验。",
-                        "Configure interface language, shortcuts, and 100% offline Python / Primer3 / NCBI BLAST+ diagnostics."
+                        "管理界面语言、外观模式、快捷键以及 100% 离线 Python / Primer3 / NCBI BLAST+ 工具链校验。",
+                        "Configure interface language, appearance, shortcuts, and 100% offline Python / Primer3 / NCBI BLAST+ diagnostics."
                     ))
                     .font(.callout).foregroundStyle(.secondary)
                 }
@@ -173,18 +184,47 @@ import SwiftUI
                         }.padding(4)
                     }
 
+                    // 0b. Appearance Mode (Follow System / Light / Dark)
+                    GroupBox(c.t("外观模式 (Appearance)", "Appearance")) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 12) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: appearance.preference.systemImage)
+                                        .foregroundStyle(DesignTokens.brandTeal)
+                                    Text(c.t("界面主题", "Interface Theme")).font(.headline)
+                                }
+                                Spacer()
+                                Picker("", selection: appearanceBinding) {
+                                    ForEach(AppAppearancePreference.allCases) { pref in
+                                        Text(pref.shortTitle(c.lang)).tag(pref)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.segmented)
+                                .fixedSize()
+                            }
+                            Text(c.t(
+                                "当前 macOS 系统外观：\(detectedAppearanceZh)。可随时在浅色（白天，高对比明亮工作区）、深色（夜间）与跟随系统之间切换；所有主窗口、弹窗与菜单栏即时生效并自动保存。",
+                                "Detected macOS appearance: \(detectedAppearanceEn). Switch anytime between Light (high-contrast daytime workspace), Dark, and Follow System — updates all windows, sheets, and menus immediately and persists across launches."
+                            ))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }.padding(4)
+                    }
+
                     // 1. Runtime & Workspace Summary
                     GroupBox(c.t("应用与工作区", "Application & Workspace")) {
                         VStack(alignment: .leading, spacing: 6) {
                             envRow(
-                                icon: "checkmark.seal.fill", color: .green,
+                                icon: "checkmark.seal.fill", color: DesignTokens.statusPass,
                                 title: "OpenMolLab",
                                 value: "v\(str(s.env, "version")) · " + c.t("完全离线 · 开源自签名分发", "Offline · Zero-Cost Ad-Hoc Signed"),
                                 detail: c.t("工作区：", "Workspace: ") + str(s.env, "workspace_dir")
                             )
                             Divider()
                             envRow(
-                                icon: "checkmark.circle.fill", color: .green,
+                                icon: "checkmark.circle.fill", color: DesignTokens.statusPass,
                                 title: "Python & SQLite",
                                 value: "Python \(str(py, "version")) · SQLite \(str(sq, "version")) (schema v\(num(sq, "schema_version")))",
                                 detail: str(py, "executable")
@@ -197,7 +237,7 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: 6) {
                             envRow(
                                 icon: p3Ready ? "checkmark.circle.fill" : "xmark.octagon.fill",
-                                color: p3Ready ? .green : .red,
+                                color: p3Ready ? DesignTokens.statusPass : DesignTokens.statusError,
                                 title: "Primer3 Core",
                                 value: p3Ready
                                     ? "libprimer3 \(str(p3, "version")) · " + c.t("就绪", "Ready")
@@ -212,7 +252,7 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: 8) {
                             envRow(
                                 icon: blastReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
-                                color: blastReady ? .green : .orange,
+                                color: blastReady ? DesignTokens.statusPass : DesignTokens.statusWarn,
                                 title: "NCBI BLAST+",
                                 value: blastReady
                                     ? "BLAST+ \(str(blast, "version")) · " + c.t("可用", "Available")
@@ -272,7 +312,7 @@ import SwiftUI
                             if !s.feedback.isEmpty {
                                 Text(s.feedback)
                                     .font(.callout)
-                                    .foregroundStyle(s.feedbackIsError ? .orange : .green)
+                                    .foregroundStyle(s.feedbackIsError ? DesignTokens.statusWarn : DesignTokens.statusPass)
                                     .textSelection(.enabled)
                             }
 
@@ -288,7 +328,7 @@ import SwiftUI
                     GroupBox(c.t("其他可选本地加速工具（缺失时自动确定性回退）", "Other Optional Local Tools (Deterministic Built-in Fallbacks)")) {
                         VStack(alignment: .leading, spacing: 6) {
                             envRow(
-                                icon: "checkmark.circle.fill", color: .green,
+                                icon: "checkmark.circle.fill", color: DesignTokens.statusPass,
                                 title: c.t("多序列比对 (MSA)", "Multiple Sequence Alignment"),
                                 value: c.t("当前引擎：", "Active engine: ") + msaDefault,
                                 detail: c.t("自动探测本地 MAFFT / MUSCLE v5，未安装时回退内置 UPGMA 渐进迭代比对。",
@@ -297,7 +337,7 @@ import SwiftUI
                             Divider()
                             envRow(
                                 icon: onnxReady ? "checkmark.circle.fill" : "info.circle",
-                                color: onnxReady ? .green : .secondary,
+                                color: onnxReady ? DesignTokens.statusPass : .secondary,
                                 title: "CRISPR ONNX",
                                 value: onnxReady
                                     ? c.t("离线 ONNX 推理就绪", "Offline ONNX inference ready")
@@ -369,7 +409,7 @@ import SwiftUI
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 12) {
                         shortcutGroup(c.t("通用与文件", "General & File"), [
-                            ("⌘,", c.t("打开设置（语言与环境）", "Open Settings (Language & Env)")),
+                            ("⌘,", c.t("打开设置（语言、外观与环境）", "Open Settings (Language, Appearance & Env)")),
                             ("⌘N", c.t("新建项目", "New Project")),
                             ("⌘O", c.t("从文件导入序列", "Import Sequence from File")),
                             ("⇧⌘V", c.t("粘贴序列文本", "Paste Sequence")),

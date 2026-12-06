@@ -107,43 +107,56 @@ struct EditableFeature: Identifiable {
                     }
                 }.disabled(c.busy || nav.isMRNA)
                 if !f.autoAnnotateSummary.isEmpty {
-                    Text(f.autoAnnotateSummary).font(.callout).foregroundStyle(.teal).lineLimit(1)
+                    Text(f.autoAnnotateSummary).font(.callout).foregroundStyle(DesignTokens.brandTeal).lineLimit(1)
                 }
                 Spacer()
             }
 
-            HStack(spacing: 6) {
-                Picker(c.t("类型", "Type"), selection: $f.editType) {
-                    ForEach(featureTypes, id: \.self) { Text($0).tag($0) }
-                }.frame(width: 145)
-                TextField(c.t("标签名称（如 GFP_CDS）", "Label (e.g. GFP_CDS)"), text: $f.editLabel).frame(width: 145)
-                TextField(c.t("备注（可选）", "Note (optional)"), text: $f.editNote).frame(width: 130)
-                Text(c.t("起", "Start")); TextField("0", text: $f.editStart).frame(width: 56)
-                Text(c.t("止", "End")); TextField("90", text: $f.editEnd).frame(width: 56)
-                Picker(c.t("链", "Strand"), selection: $f.editStrand) {
-                    Text("+").tag(1)
-                    Text("-").tag(-1)
-                }.frame(width: 98)
-                Button(f.selectedIndex == nil ? c.t("新增", "Add") : c.t("保存修改", "Update")) {
-                    guard let sVal = Int(f.editStart), let eVal = Int(f.editEnd), sVal >= 0, eVal > sVal, eVal <= seqLen else {
-                        c.status = c.t("特征起止坐标须满足 0 ≤ start < end ≤ \(seqLen)。", "Coordinates must satisfy 0 ≤ start < end ≤ \(seqLen).")
-                        return
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Picker(c.t("类型", "Type"), selection: $f.editType) {
+                        ForEach(featureTypes, id: \.self) { Text($0).tag($0) }
+                    }.frame(width: 165)
+                    TextField(c.t("标签名称（如 GFP_CDS）", "Label (e.g. GFP_CDS)"), text: $f.editLabel)
+                        .frame(minWidth: 140, maxWidth: .infinity)
+                    TextField(c.t("备注（可选）", "Note (optional)"), text: $f.editNote)
+                        .frame(minWidth: 130, maxWidth: .infinity)
+                }
+                HStack(spacing: 8) {
+                    Text(c.t("起", "Start")).fixedSize()
+                    TextField("0", text: $f.editStart).frame(width: 68)
+                    Text(c.t("止", "End")).fixedSize()
+                    TextField("90", text: $f.editEnd).frame(width: 68)
+                    Picker(c.t("链", "Strand"), selection: $f.editStrand) {
+                        Text("+").tag(1)
+                        Text("-").tag(-1)
+                    }.frame(width: 102)
+                    Spacer(minLength: 4)
+                    if f.selectedIndex != nil {
+                        Button(c.t("取消选择", "Clear")) { f.selectedIndex = nil; f.editLabel = ""; f.editNote = "" }
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    let lbl = f.editLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let finalLbl = lbl.isEmpty ? f.editType : lbl
-                    let payload = f.buildFeatureObject(type: f.editType, label: finalLbl, note: f.editNote, start: sVal, end: eVal, strand: f.editStrand)
-                    let editIdx = f.selectedIndex
-                    c.work(editIdx == nil ? c.t("新增序列特征", "Add feature") : c.t("更新序列特征", "Update feature")) {
-                        if let idx = editIdx {
-                            try await c.updateFeature(index: idx, feature: payload)
-                        } else {
-                            try await c.addFeature(payload)
+                    Button(f.selectedIndex == nil ? c.t("新增", "Add") : c.t("保存修改", "Update")) {
+                        guard let sVal = Int(f.editStart), let eVal = Int(f.editEnd), sVal >= 0, eVal > sVal, eVal <= seqLen else {
+                            c.status = c.t("特征起止坐标须满足 0 ≤ start < end ≤ \(seqLen)。", "Coordinates must satisfy 0 ≤ start < end ≤ \(seqLen).")
+                            return
                         }
-                        f.load(from: nav.sequence)
+                        let lbl = f.editLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let finalLbl = lbl.isEmpty ? f.editType : lbl
+                        let payload = f.buildFeatureObject(type: f.editType, label: finalLbl, note: f.editNote, start: sVal, end: eVal, strand: f.editStrand)
+                        let editIdx = f.selectedIndex
+                        c.work(editIdx == nil ? c.t("新增序列特征", "Add feature") : c.t("更新序列特征", "Update feature")) {
+                            if let idx = editIdx {
+                                try await c.updateFeature(index: idx, feature: payload)
+                            } else {
+                                try await c.addFeature(payload)
+                            }
+                            f.load(from: nav.sequence)
+                        }
                     }
-                }.buttonStyle(.borderedProminent).disabled(c.busy || nav.isMRNA)
-                if f.selectedIndex != nil {
-                    Button(c.t("取消选择", "Clear")) { f.selectedIndex = nil; f.editLabel = ""; f.editNote = "" }
+                    .buttonStyle(.borderedProminent)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .disabled(c.busy || nav.isMRNA)
                 }
             }
 
@@ -312,7 +325,7 @@ struct EditableFeature: Identifiable {
                             let dSid = str(desc, "sequence_id")
                             HStack {
                                 Text("→ \(str(desc, "name"))").font(.callout.bold())
-                                Text("[\(str(desc, "operation"))]").font(.subheadline).foregroundStyle(.teal)
+                                Text("[\(str(desc, "operation"))]").font(.subheadline).foregroundStyle(DesignTokens.brandTeal)
                                 Text(str(desc, "created_at")).font(.subheadline).foregroundStyle(.secondary)
                                 Spacer()
                                 if !dSid.isEmpty {

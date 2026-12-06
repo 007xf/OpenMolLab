@@ -241,11 +241,13 @@ enum M7SubTab: String, CaseIterable, Identifiable {
     }
 
     @ViewBuilder private func epiCpgSection(_ islands: [Object]) -> some View {
-        HStack(spacing: 8) {
-            metricPill(c.t("CpG 岛数", "CpG Islands"), "\(num(m7.cpgResult, "island_count"))", color: num(m7.cpgResult, "island_count") > 0 ? .green : .orange)
-            metricPill(c.t("总 CpG 数", "Total CpGs"), "\(num(m7.cpgResult, "total_cpg_count"))")
-            metricPill(c.t("全局 GC%", "Overall GC%"), String(format: "%.1f%%", m7.cpgResult["overall_gc_percent"] as? Double ?? 0))
-            metricPill("Obs/Exp", String(format: "%.3f", m7.cpgResult["overall_obs_exp_cpg"] as? Double ?? 0))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                metricPill(c.t("CpG 岛数", "CpG Islands"), "\(num(m7.cpgResult, "island_count"))", color: num(m7.cpgResult, "island_count") > 0 ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                metricPill(c.t("总 CpG 数", "Total CpGs"), "\(num(m7.cpgResult, "total_cpg_count"))")
+                metricPill(c.t("全局 GC%", "Overall GC%"), String(format: "%.1f%%", m7.cpgResult["overall_gc_percent"] as? Double ?? 0))
+                metricPill("Obs/Exp", String(format: "%.3f", m7.cpgResult["overall_obs_exp_cpg"] as? Double ?? 0))
+            }
         }
         ForEach(Array(islands.enumerated()), id: \.offset) { _, isl in
             let gc = isl["gc_percent"] as? Double ?? 0
@@ -284,7 +286,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
 
     @ViewBuilder private func epiPrimersSection(bsCands: [Object], bsWarns: [String]) -> some View {
         if !bsWarns.isEmpty {
-            Text(bsWarns.joined(separator: " · ")).font(.subheadline).foregroundStyle(.orange)
+            Text(bsWarns.joined(separator: " · ")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn)
         }
         let mode = str(m7.bsPrimerResult, "mode")
         ForEach(Array(bsCands.enumerated()), id: \.offset) { _, cand in
@@ -330,8 +332,8 @@ enum M7SubTab: String, CaseIterable, Identifiable {
             }
             Text("M-F (\(num(mp, "amplicon_length_bp")) bp, 3'CpG@\(num(mf, "closest_cpg_from_3p_nt"))): \(str(mf, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.blue).textSelection(.enabled)
             Text("M-R (3'CpG@\(num(mr, "closest_cpg_from_3p_nt"))): \(str(mr, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.blue).textSelection(.enabled)
-            Text("U-F (\(num(up, "amplicon_length_bp")) bp, 3'CpG@\(num(uf, "closest_cpg_from_3p_nt"))): \(str(uf, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.green).textSelection(.enabled)
-            Text("U-R (3'CpG@\(num(ur, "closest_cpg_from_3p_nt"))): \(str(ur, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.green).textSelection(.enabled)
+            Text("U-F (\(num(up, "amplicon_length_bp")) bp, 3'CpG@\(num(uf, "closest_cpg_from_3p_nt"))): \(str(uf, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(DesignTokens.statusPass).textSelection(.enabled)
+            Text("U-R (3'CpG@\(num(ur, "closest_cpg_from_3p_nt"))): \(str(ur, "sequence"))").font(.system(.subheadline, design: .monospaced)).foregroundStyle(DesignTokens.statusPass).textSelection(.enabled)
         }
         .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
     }
@@ -387,13 +389,13 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 VStack(alignment: .leading, spacing: 8) {
                     if m7.isoMode == "lamp" {
                         let warns = m7.lampResult["warnings"] as? [String] ?? []
-                        if !warns.isEmpty { Text(warns.joined(separator: " · ")).font(.subheadline).foregroundStyle(.orange) }
+                        if !warns.isEmpty { Text(warns.joined(separator: " · ")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn) }
                         ForEach(Array(lampCands.enumerated()), id: \.offset) { _, cand in
                             lampCandidateCard(cand)
                         }
                     } else {
                         let warns = m7.rpaResult["warnings"] as? [String] ?? []
-                        if !warns.isEmpty { Text(warns.joined(separator: " · ")).font(.subheadline).foregroundStyle(.orange) }
+                        if !warns.isEmpty { Text(warns.joined(separator: " · ")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn) }
                         ForEach(Array(rpaCands.enumerated()), id: \.offset) { _, cand in
                             let f = cand["forward"] as? Object ?? [:]
                             let r = cand["reverse"] as? Object ?? [:]
@@ -482,7 +484,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                                      "Start @ \(num(site, "start_codon_index")) · Codon \(str(site, "start_codon"))")).font(.callout.bold())
                             if let rbs = site["rbs"] as? Object {
                                 let tier = str(rbs, "strength_tier")
-                                let tierColor: Color = (tier == "very_high" || tier == "high") ? .green : (tier == "medium" ? .orange : .red)
+                                let tierColor: Color = (tier == "very_high" || tier == "high") ? DesignTokens.statusPass : (tier == "medium" ? DesignTokens.statusWarn : DesignTokens.statusError)
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 8) {
                                         metricPill(c.t("RBS 强度", "RBS Tier"), tier.uppercased(), color: tierColor)
@@ -494,19 +496,21 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                                     }
                                 }
                                 let rw = rbs["warnings"] as? [String] ?? []
-                                if !rw.isEmpty { Text(rw.joined(separator: " · ")).font(.subheadline).foregroundStyle(.orange) }
+                                if !rw.isEmpty { Text(rw.joined(separator: " · ")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn) }
                             }
                             if let kz = site["kozak"] as? Object {
                                 let kstr = str(kz, "kozak_strength")
-                                let kcol: Color = kstr == "strong" ? .green : (kstr == "adequate" ? .orange : .red)
-                                HStack(spacing: 8) {
-                                    metricPill("Kozak", "\(kstr.uppercased()) · \(String(format: "%.0f", kz["kozak_score_0_100"] as? Double ?? 0))/100", color: kcol)
-                                    metricPill("[-6..+4]", str(kz, "kozak_rna_10nt"))
-                                    metricPill("-3 / +4", "\(str(kz, "pos_minus_3")) / \(str(kz, "pos_plus_4"))")
-                                    metricPill("5' uATG", "\(num(kz, "upstream_uatg_count"))", color: num(kz, "upstream_uatg_count") > 0 ? .orange : .green)
+                                let kcol: Color = kstr == "strong" ? DesignTokens.statusPass : (kstr == "adequate" ? DesignTokens.statusWarn : DesignTokens.statusError)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        metricPill("Kozak", "\(kstr.uppercased()) · \(String(format: "%.0f", kz["kozak_score_0_100"] as? Double ?? 0))/100", color: kcol)
+                                        metricPill("[-6..+4]", str(kz, "kozak_rna_10nt"))
+                                        metricPill("-3 / +4", "\(str(kz, "pos_minus_3")) / \(str(kz, "pos_plus_4"))")
+                                        metricPill("5' uATG", "\(num(kz, "upstream_uatg_count"))", color: num(kz, "upstream_uatg_count") > 0 ? DesignTokens.statusWarn : DesignTokens.statusPass)
+                                    }
                                 }
                                 let kw = kz["warnings"] as? [String] ?? []
-                                if !kw.isEmpty { Text(kw.joined(separator: " · ")).font(.subheadline).foregroundStyle(.orange) }
+                                if !kw.isEmpty { Text(kw.joined(separator: " · ")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn) }
                             }
                         }
                         .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -573,26 +577,26 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 VStack(alignment: .leading, spacing: 8) {
                     if !m7.ivtResult.isEmpty {
                         let sc = m7.ivtResult["readiness_score_0_100"] as? Double ?? 0
-                        let scCol: Color = sc >= 85 ? .green : (sc >= 65 ? .orange : .red)
+                        let scCol: Color = sc >= 85 ? DesignTokens.statusPass : (sc >= 65 ? DesignTokens.statusWarn : DesignTokens.statusError)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 metricPill(c.t("质控总分", "Readiness"), String(format: "%.0f / 100", sc), color: scCol)
-                                metricPill("T7 +1..+3", "\(str(t7, "initiation_bases_1_to_3")) (\(str(t7, "status")))", color: str(t7, "status") == "pass" ? .green : .orange)
-                                metricPill("Poly(A)", "\(num(polyA, "total_a_bp")) nt" + (polyA["is_segmented"] as? Bool == true ? " (\(c.t("分段", "seg")))" : ""), color: str(polyA, "status") == "pass" ? .green : .orange)
+                                metricPill("T7 +1..+3", "\(str(t7, "initiation_bases_1_to_3")) (\(str(t7, "status")))", color: str(t7, "status") == "pass" ? DesignTokens.statusPass : DesignTokens.statusWarn)
+                                metricPill("Poly(A)", "\(num(polyA, "total_a_bp")) nt" + (polyA["is_segmented"] as? Bool == true ? " (\(c.t("分段", "seg")))" : ""), color: str(polyA, "status") == "pass" ? DesignTokens.statusPass : DesignTokens.statusWarn)
                                 metricPill(c.t("尿苷 U%", "Uridine U%"), String(format: "%.1f%% (peak %.1f%%)", uStats["uridine_percent"] as? Double ?? 0, uStats["peak_window_uridine_percent"] as? Double ?? 0))
                                 metricPill("UU / UA", "\(num(uStats, "uu_dinucleotide_count")) / \(num(uStats, "ua_dinucleotide_count"))")
                             }
                         }
 
                         if !warns.isEmpty {
-                            Text(warns.joined(separator: " · ")).font(.subheadline).foregroundStyle(.orange)
+                            Text(warns.joined(separator: " · ")).font(.subheadline).foregroundStyle(DesignTokens.statusWarn)
                         }
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(c.t("质控检查项", "QC Checklist")).font(.callout.bold())
                             ForEach(Array(checks.enumerated()), id: \.offset) { _, chk in
                                 let st = str(chk, "status")
-                                let col: Color = st == "pass" ? .green : (st == "warn" ? .orange : .red)
+                                let col: Color = st == "pass" ? DesignTokens.statusPass : (st == "warn" ? DesignTokens.statusWarn : DesignTokens.statusError)
                                 HStack(spacing: 6) {
                                     Text(st.uppercased()).font(.subheadline.bold()).foregroundStyle(col).frame(width: 54, alignment: .leading)
                                     Text(str(chk, "id")).font(.system(.subheadline, design: .monospaced))
@@ -608,9 +612,9 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                                     let usable = ls["usable"] as? Bool == true
                                     let flush = ls["flush_zero_tail"] as? Bool == true
                                     HStack(spacing: 8) {
-                                        Text(str(ls, "enzyme")).font(.subheadline.bold()).foregroundStyle(usable ? (flush ? .green : .orange) : .red)
+                                        Text(str(ls, "enzyme")).font(.subheadline.bold()).foregroundStyle(usable ? (flush ? DesignTokens.statusPass : DesignTokens.statusWarn) : DesignTokens.statusError)
                                         Text("@ \(num(ls, "site_position")) · +\(num(ls, "extra_3p_non_a_bases")) nt 3'").font(.system(.subheadline, design: .monospaced))
-                                        Text(flush ? c.t("零多余尾巴", "Flush 0-nt") : "").font(.subheadline.bold()).foregroundStyle(.green)
+                                        Text(flush ? c.t("零多余尾巴", "Flush 0-nt") : "").font(.subheadline.bold()).foregroundStyle(DesignTokens.statusPass)
                                         Text(usable ? c.t("唯一可用", "Unique") : c.t("内部有切点", "Internal cut")).font(.subheadline).foregroundStyle(.secondary)
                                     }
                                 }
@@ -731,12 +735,12 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Text("#\(num(cand, "rank")) · \(String(format: "%.1f", cand["score_0_100"] as? Double ?? 0))/100").font(.callout.bold())
                 Text("[\(num(cand, "start")), \(num(cand, "end"))) · GC \(String(format: "%.0f", cand["gc_percent"] as? Double ?? 0))%").font(.subheadline).foregroundStyle(.secondary)
                 Text("Reynolds \(num(cand, "reynolds_score"))").font(.subheadline).foregroundStyle(.blue)
-                if ui1 { Text("Ui-Tei I").font(.subheadline.bold()).foregroundStyle(.green) }
-                Text(String(format: "5'ΔΔG %+.2f", ddg)).font(.subheadline).foregroundStyle(ddg > 0 ? .green : .orange)
+                if ui1 { Text("Ui-Tei I").font(.subheadline.bold()).foregroundStyle(DesignTokens.statusPass) }
+                Text(String(format: "5'ΔΔG %+.2f", ddg)).font(.subheadline).foregroundStyle(ddg > 0 ? DesignTokens.statusPass : DesignTokens.statusWarn)
                 if let ot {
                     let okSpec = ot["specificity_ok"] as? Bool == true
                     Text(okSpec ? c.t("BLAST 唯一", "BLAST Clean") : c.t("Seed 脱靶:\(num(ot, "seed_match_off_target_count"))", "Seed OT:\(num(ot, "seed_match_off_target_count"))"))
-                        .font(.subheadline.bold()).foregroundStyle(okSpec ? .green : .red)
+                        .font(.subheadline.bold()).foregroundStyle(okSpec ? DesignTokens.statusPass : DesignTokens.statusError)
                 }
                 Spacer()
                 Button(c.t("复制 shRNA 对", "Copy shRNA")) {
@@ -800,11 +804,11 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.blue).textSelection(.enabled)
             if let lf {
                 Text("LF  (Tm \(String(format: "%.1f", lf["tm_c"] as? Double ?? 0))°C): \(str(lf, "sequence"))")
-                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.green).textSelection(.enabled)
+                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(DesignTokens.statusPass).textSelection(.enabled)
             }
             if let lb {
                 Text("LB  (Tm \(String(format: "%.1f", lb["tm_c"] as? Double ?? 0))°C): \(str(lb, "sequence"))")
-                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.green).textSelection(.enabled)
+                    .font(.system(.subheadline, design: .monospaced)).foregroundStyle(DesignTokens.statusPass).textSelection(.enabled)
             }
         }
         .padding(7).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
