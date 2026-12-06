@@ -11,7 +11,6 @@ import zipfile
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from . import qpcr_experiment
 from .conversion_cli import (
     MAX_SOURCE,
     build_package,
@@ -160,6 +159,8 @@ def _build_mapped_instrument_zip(filename: str, raw_source: bytes, mapping: dict
 def _summarize_plate_qc(analyses: list[dict]) -> str:
     if not analyses:
         return "not_applicable"
+    from . import qpcr_experiment
+
     return "failed" if any(qpcr_experiment.plate_qc_anomalies(analysis) for analysis in analyses) else "ok"
 
 
@@ -419,6 +420,8 @@ def run(root, args):
             label = re.sub(r"[^A-Za-z0-9_ .,·\u3400-\u9fff-]", "_", entry["label"])[:150]
             text += f"\n### {i}. {label} ({entry['kind']})\n\n"
             if entry["kind"] == "qpcr":
+                from . import qpcr_experiment
+
                 groups = analysis.get("groups", [])
                 flags = qpcr_experiment.plate_qc_anomalies(analysis)
                 text += f"- {len(groups)} groups; {len(analysis.get('controls', []))} control groups.\n"

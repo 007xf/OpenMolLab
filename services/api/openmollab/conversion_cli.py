@@ -10,7 +10,6 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .local_cli import LocalClient, read_bounded
-from .qpcr_experiment import QpcrExperiment
 from .storage import canonical, load_strict_json, sha256
 
 DRAFT = "openmollab.measurement-conversion/v1"
@@ -40,6 +39,8 @@ def prompt_for(source, *, digest=None):
 
 
 def measurement(data):
+    from .qpcr_experiment import QpcrExperiment
+
     body = load_strict_json(data)
     if isinstance(body, dict) and "measurement" in body and "provenance" in body:
         body = body["measurement"]

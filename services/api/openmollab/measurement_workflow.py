@@ -6,7 +6,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import evidence_runs
 from .conversion_cli import write_new
 from .local_cli import read_bounded
 from .storage import Store, load_strict_json
@@ -43,6 +42,8 @@ class ReadRequest(BaseModel):
 
 
 def run(store: Store, kind: MeasurementKind, request: PartitionRequest | GelRequest) -> dict:
+    from . import evidence_runs
+
     source = Path(request.input_file)
     raw = read_bounded(source, evidence_runs.INPUT_LIMITS[kind])
     if isinstance(request, PartitionRequest):
@@ -62,6 +63,8 @@ def run(store: Store, kind: MeasurementKind, request: PartitionRequest | GelRequ
 
 
 def read(store: Store, request: ReadRequest) -> dict:
+    from . import evidence_runs
+
     store.initialize()
     with store.tx() as db:
         record = evidence_runs.require_evidence(db, request.project_id, request.run_id)

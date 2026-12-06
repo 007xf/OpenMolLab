@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 from pydantic import Field
 
 from .bio import LongOligo, StrictModel, is_gt_wobble, reverse_complement
@@ -481,153 +482,230 @@ def fold_dna_mfe(
     multi_a = 3.4
     multi_c = 0.4
     ninio_k = 0.5  # kcal/mol per asymmetric base difference (capped at 3.0)
+    half_inf = INF_ENERGY * 0.5
 
-    # Flat DP tables indexed by i * n + j for speed in pure Python.
-    size_sq = n * n
-    V = [INF_ENERGY] * size_sq   # MFE of subsequence [i..j] given (i, j) are paired
-    W = [0.0] * size_sq          # MFE of subsequence [i..j]
-    WM = [INF_ENERGY] * size_sq  # MFE of multiloop fragment [i..j] with >= 1 helix
-    V_trace: list[tuple | None] = [None] * size_sq
-    W_trace: list[tuple | None] = [None] * size_sq
-    WM_trace: list[tuple | None] = [None] * size_sq
+    # Integer base encoding (A=0, C=1, G=2, T=3) & flat O(1) lookup tables.
+    base_map = {"A": 0, "C": 1, "G": 2, "T": 3}
+    codes = [base_map[ch] for ch in s]
+    pair_ok = [False] * 16
+    is_wc = [False] * 16
+    is_gc = [False] * 16
+    for b1, b2 in _ALL_PAIRS:
+        pair_ok[(base_map[b1] << 2) | base_map[b2]] = True
+    for b1, b2 in _WC_PAIRS:
+        is_wc[(base_map[b1] << 2) | base_map[b2]] = True
+    is_gc[(1 << 2) | 2] = True
+    is_gc[(2 << 2) | 1] = True
+    at_pen_pair = [0.0 if is_gc[k] else at_pen_dg for k in range(16)]
+    is_purine = (True, False, True, False)  # A=0, G=2
 
-    # Precompute stack energy table for all 4x4x4x4 base quads.
-    stack_dg: dict[tuple[str, str, str, str], float] = {}
+    # Precompute stack energies for all 4x4x4x4 base quads into a flat 256-entry list.
+    stack_dg_flat = [INF_ENERGY] * 256
     stack_dhds: dict[tuple[str, str, str, str], tuple[float, float]] = {}
     for b1 in "ACGT":
+        c1 = base_map[b1]
         for b2 in "ACGT":
-            if (b1, b2) not in _ALL_PAIRS:
+            c2 = base_map[b2]
+            if not pair_ok[(c1 << 2) | c2]:
                 continue
             for b3 in "ACGT":
+                c3 = base_map[b3]
                 for b4 in "ACGT":
-                    if (b3, b4) not in _ALL_PAIRS:
+                    c4 = base_map[b4]
+                    if not pair_ok[(c3 << 2) | c4]:
                         continue
                     dg_s, dh_s, ds_s = _pair_stack_energy(b1, b2, b3, b4, temp_k, salt_ds)
-                    stack_dg[(b1, b2, b3, b4)] = dg_s
+                    stack_dg_flat[(c1 << 6) | (c2 << 4) | (c3 << 2) | c4] = dg_s
                     stack_dhds[(b1, b2, b3, b4)] = (dh_s, ds_s)
 
-    def _closing_bonus(i: int, j: int) -> float:
-        # Terminal mismatch stacking into hairpin/internal loops & AT closing penalty.
-        pen = at_pen_dg if (s[i], s[j]) in {("A", "T"), ("T", "A"), ("G", "T"), ("T", "G")} else 0.0
-        # Slight stabilizing stacking of first unpaired bases inside a loop.
-        if j - i >= 4 and (s[i], s[j]) in _WC_PAIRS:
-            pen -= 0.45 if (s[i + 1] in "AG" or s[j - 1] in "AG") else 0.20
-        return pen
+    # Precompute closing bonus matrix (n x n) once to eliminate inner-loop set allocations.
+    closing_bonus = [[0.0] * n for _ in range(n)]
+    for i in range(n - 4):
+        ci = codes[i]
+        ci_p1_pur = is_purine[codes[i + 1]]
+        row_cb = closing_bonus[i]
+        for j in range(i + 4, n):
+            pcode = (ci << 2) | codes[j]
+            if not pair_ok[pcode]:
+                continue
+            pen = at_pen_pair[pcode]
+            if is_wc[pcode]:
+                pen -= 0.45 if (ci_p1_pur or is_purine[codes[j - 1]]) else 0.20
+            row_cb[j] = pen
+
+    # Precompute (max_internal_loop+1, max_internal_loop+1) internal loop cost matrix.
+    max_il = max_internal_loop
+    int_cost = np.full((max_il + 1, max_il + 1), INF_ENERGY, dtype=np.float64)
+    for l1 in range(1, max_il):
+        for l2 in range(1, max_il - l1 + 1):
+            int_cost[l1, l2] = in_loop_dg[l1 + l2] + min(3.0, abs(l1 - l2) * ninio_k)
+
+    # Dense NumPy DP tables (contiguous row + transpose copies for vectorized reductions).
+    V = np.full((n, n), INF_ENERGY, dtype=np.float64)
+    V_cb = np.full((n, n), INF_ENERGY, dtype=np.float64)
+    WM = np.full((n, n), INF_ENERGY, dtype=np.float64)
+    WM_T = np.full((n, n), INF_ENERGY, dtype=np.float64)
+    W = np.zeros((n, n), dtype=np.float64)
+    W_T = np.zeros((n, n), dtype=np.float64)
+
+    # Compact int32 trace arrays (zero Python tuple allocations inside DP loops):
+    # W/WM codes: 0=None, 1=L, 2=R, 3=V, >=4 => B(k = code - 4)
+    # V codes:    0=None, 1=H, 2=S(i+1,j-1), 3..n+2 => M(k = code - 3), >= (n+3) => I(p,q = divmod(code-(n+3), n))
+    v_int_base = n + 3
+    V_trace = np.zeros((n, n), dtype=np.int32)
+    W_trace = np.zeros((n, n), dtype=np.int32)
+    WM_trace = np.zeros((n, n), dtype=np.int32)
 
     # Fill DP tables by increasing span length d = j - i.
     for d in range(4, n):
         for i in range(n - d):
             j = i + d
-            ij = i * n + j
-            bi, bj = s[i], s[j]
-            if (bi, bj) in _ALL_PAIRS:
+            ci, cj = codes[i], codes[j]
+            pcode_ij = (ci << 2) | cj
+            v_ij = INF_ENERGY
+            if pair_ok[pcode_ij]:
+                cb_ij = closing_bonus[i][j]
                 # 1. Hairpin loop closing (i, j)
                 loop_len = d - 1
-                best_v = hp_loop_dg[loop_len] + _closing_bonus(i, j)
+                best_v = hp_loop_dg[loop_len] + cb_ij
                 if loop_len == 4:
-                    tb = _TETRALOOP_BONUS.get(s[i:j + 1])
+                    tb = _TETRALOOP_BONUS.get(s[i : j + 1])
                     if tb is not None:
                         best_v += tb[0] - temp_k * (tb[1] / 1000.0)
                 elif loop_len == 3:
-                    tb3 = _TRILOOP_BONUS.get(s[i:j + 1])
+                    tb3 = _TRILOOP_BONUS.get(s[i : j + 1])
                     if tb3 is not None:
                         best_v += tb3[0] - temp_k * (tb3[1] / 1000.0)
-                best_vt: tuple = ("H",)
+                best_vt = 1  # H
 
                 # 2. Stacked pair (i, j) enclosing (i+1, j-1)
-                inner_ij = (i + 1) * n + (j - 1)
-                v_inner = V[inner_ij]
-                if v_inner < INF_ENERGY * 0.5:
-                    cand = stack_dg[(bi, bj, s[i + 1], s[j - 1])] + v_inner
+                v_inner = float(V[i + 1, j - 1])
+                if v_inner < half_inf:
+                    cand = stack_dg_flat[(pcode_ij << 4) | (codes[i + 1] << 2) | codes[j - 1]] + v_inner
                     if cand < best_v:
                         best_v = cand
-                        best_vt = ("S", i + 1, j - 1)
+                        best_vt = 2  # S
 
-                # 3. Bulge & internal loops (bounded by max_internal_loop for O(L^2 * K^2) speed)
-                max_p = min(j - 5, i + 1 + max_internal_loop)
-                for p in range(i + 1, max_p + 1):
-                    l1 = p - i - 1
-                    rem_loop = max_internal_loop - l1
-                    min_q = max(p + 4, j - 1 - rem_loop)
-                    p_off = p * n
-                    for q in range(min_q, j):
-                        if p == i + 1 and q == j - 1:
+                # 3a. Bulge loops with l1 == 0 (p == i + 1, q in [min_q0 .. j - 2])
+                at_ij = at_pen_pair[pcode_ij]
+                p0 = i + 1
+                min_q0 = max(p0 + 4, j - 1 - max_il)
+                if min_q0 <= j - 2:
+                    cp0 = codes[p0]
+                    v_row_p0 = V[p0]
+                    for q in range(min_q0, j - 1):
+                        v_pq = float(v_row_p0[q])
+                        if v_pq >= half_inf:
                             continue
-                        v_pq = V[p_off + q]
-                        if v_pq >= INF_ENERGY * 0.5:
-                            continue
-                        l2 = j - q - 1
-                        ltot = l1 + l2
-                        if l1 == 0 or l2 == 0:
-                            # Bulge loop
-                            e_loop = bl_loop_dg[ltot] + (
-                                stack_dg[(bi, bj, s[p], s[q])] if ltot == 1 else (
-                                    (at_pen_dg if (bi, bj) not in {("G", "C"), ("C", "G")} else 0.0)
-                                    + (at_pen_dg if (s[p], s[q]) not in {("G", "C"), ("C", "G")} else 0.0)
-                                )
-                            )
-                        else:
-                            # Internal loop + Ninio asymmetry
-                            asym = min(3.0, abs(l1 - l2) * ninio_k)
-                            e_loop = in_loop_dg[ltot] + asym + _closing_bonus(i, j) * 0.5 + _closing_bonus(p, q) * 0.5
+                        ltot = j - q - 1
+                        pcode_pq = (cp0 << 2) | codes[q]
+                        e_loop = bl_loop_dg[ltot] + (
+                            stack_dg_flat[(pcode_ij << 4) | pcode_pq]
+                            if ltot == 1
+                            else (at_ij + at_pen_pair[pcode_pq])
+                        )
                         cand = e_loop + v_pq
                         if cand < best_v:
                             best_v = cand
-                            best_vt = ("I", p, q)
+                            best_vt = v_int_base + p0 * n + q
 
-                # 4. Multiloop closing (i, j) via WM split
-                if d >= 10:
-                    close_ml = multi_a + multi_c + (at_pen_dg if (bi, bj) not in {("G", "C"), ("C", "G")} else 0.0)
-                    row_i1 = (i + 1) * n
-                    for k in range(i + 5, j - 4):
-                        cand = close_ml + WM[row_i1 + k] + WM[(k + 1) * n + (j - 1)]
+                # 3b. Vectorized internal loops (l1 >= 1, l2 >= 1, l1 + l2 <= max_il)
+                max_p_int = min(j - 6, i + max_il)
+                min_q_int = max(i + 6, j - max_il)
+                if max_p_int >= i + 2 and min_q_int <= j - 2:
+                    sub_v = V_cb[i + 2 : max_p_int + 1, min_q_int : j - 1]
+                    sub_cost = int_cost[1 : max_p_int - i, j - min_q_int - 1 : 0 : -1]
+                    cand_mat = sub_v + sub_cost
+                    flat_idx = int(np.argmin(cand_mat))
+                    ncols_sub = cand_mat.shape[1]
+                    r_best, c_best = divmod(flat_idx, ncols_sub)
+                    best_int = float(cand_mat[r_best, c_best]) + cb_ij * 0.5
+                    if best_int < best_v:
+                        best_v = best_int
+                        best_vt = v_int_base + (i + 2 + r_best) * n + (min_q_int + c_best)
+
+                # 3c. Bulge loops with l2 == 0 (q == j - 1, p in [i + 2 .. max_p_b])
+                q0 = j - 1
+                max_p_b = min(q0 - 4, i + 1 + max_il)
+                if max_p_b >= i + 2:
+                    cq0 = codes[q0]
+                    for p in range(i + 2, max_p_b + 1):
+                        v_pq = float(V[p, q0])
+                        if v_pq >= half_inf:
+                            continue
+                        ltot = p - i - 1
+                        pcode_pq = (codes[p] << 2) | cq0
+                        e_loop = bl_loop_dg[ltot] + (
+                            stack_dg_flat[(pcode_ij << 4) | pcode_pq]
+                            if ltot == 1
+                            else (at_ij + at_pen_pair[pcode_pq])
+                        )
+                        cand = e_loop + v_pq
                         if cand < best_v:
                             best_v = cand
-                            best_vt = ("M", k)
+                            best_vt = v_int_base + p * n + q0
 
-                V[ij] = best_v
-                V_trace[ij] = best_vt
+                # 4. Multiloop closing (i, j) via vectorized WM split
+                if d >= 10:
+                    close_ml = multi_a + multi_c + at_ij
+                    ml_sums = WM[i + 1, i + 5 : j - 4] + WM_T[j - 1, i + 6 : j - 3]
+                    k_off = int(np.argmin(ml_sums))
+                    cand = close_ml + float(ml_sums[k_off])
+                    if cand < best_v:
+                        best_v = cand
+                        best_vt = 3 + i + 5 + k_off
+
+                V[i, j] = best_v
+                V_cb[i, j] = best_v + cb_ij * 0.5
+                V_trace[i, j] = best_vt
+                v_ij = best_v
 
             # Update WM[i, j] (multiloop interior)
-            best_wm = V[ij] + multi_c if V[ij] < INF_ENERGY * 0.5 else INF_ENERGY
-            best_wmt: tuple | None = ("V",) if best_wm < INF_ENERGY * 0.5 else None
-            if i + 1 <= j and WM[(i + 1) * n + j] < best_wm:
-                best_wm = WM[(i + 1) * n + j]
-                best_wmt = ("L",)
-            if j - 1 >= i and WM[i * n + (j - 1)] < best_wm:
-                best_wm = WM[i * n + (j - 1)]
-                best_wmt = ("R",)
+            best_wm = v_ij + multi_c if v_ij < half_inf else INF_ENERGY
+            best_wmt = 3 if best_wm < half_inf else 0
+            wm_l = float(WM[i + 1, j])
+            if wm_l < best_wm:
+                best_wm = wm_l
+                best_wmt = 1
+            wm_r = float(WM[i, j - 1])
+            if wm_r < best_wm:
+                best_wm = wm_r
+                best_wmt = 2
             if d >= 9:
-                row_i = i * n
-                for k in range(i + 4, j - 4):
-                    cand = WM[row_i + k] + WM[(k + 1) * n + j]
-                    if cand < best_wm:
-                        best_wm = cand
-                        best_wmt = ("B", k)
-            WM[ij] = best_wm
-            WM_trace[ij] = best_wmt
+                wm_sums = WM[i, i + 4 : j - 4] + WM_T[j, i + 5 : j - 3]
+                k_off = int(np.argmin(wm_sums))
+                cand = float(wm_sums[k_off])
+                if cand < best_wm:
+                    best_wm = cand
+                    best_wmt = 4 + i + 4 + k_off
+            WM[i, j] = best_wm
+            WM_T[j, i] = best_wm
+            WM_trace[i, j] = best_wmt
 
             # Update W[i, j] (unrestricted subsequence MFE)
-            best_w = W[(i + 1) * n + j]
-            best_wt: tuple = ("L",)
-            if W[i * n + (j - 1)] < best_w:
-                best_w = W[i * n + (j - 1)]
-                best_wt = ("R",)
-            if V[ij] < INF_ENERGY * 0.5:
-                v_ext = V[ij] + (at_pen_dg if (bi, bj) not in {("G", "C"), ("C", "G")} else 0.0)
+            best_w = float(W[i + 1, j])
+            best_wt = 1
+            w_r = float(W[i, j - 1])
+            if w_r < best_w:
+                best_w = w_r
+                best_wt = 2
+            if v_ij < half_inf:
+                v_ext = v_ij + at_pen_pair[pcode_ij]
                 if v_ext < best_w:
                     best_w = v_ext
-                    best_wt = ("V",)
-            row_i = i * n
-            for k in range(i + 4, j - 3):
-                cand = W[row_i + k] + W[(k + 1) * n + j]
+                    best_wt = 3
+            if d >= 8:
+                w_sums = W[i, i + 4 : j - 3] + W_T[j, i + 5 : j - 2]
+                k_off = int(np.argmin(w_sums))
+                cand = float(w_sums[k_off])
                 if cand < best_w:
                     best_w = cand
-                    best_wt = ("B", k)
-            W[ij] = best_w
-            W_trace[ij] = best_wt
+                    best_wt = 4 + i + 4 + k_off
+            W[i, j] = best_w
+            W_T[j, i] = best_w
+            W_trace[i, j] = best_wt
 
-    mfe_kcal = W[n - 1]
+    mfe_kcal = float(W[0, n - 1])
     if mfe_kcal >= -0.05:
         return FullChainThermoResult(False, 0.0, 0.0, 0.0, 0.0, None, "." * n, [], 0)
 
@@ -638,11 +716,10 @@ def fold_dna_mfe(
 
     def _trace_v(i: int, j: int) -> None:
         dp_pairs.append([i, j])
-        tr = V_trace[i * n + j]
-        if tr is None:
+        code = int(V_trace[i, j])
+        if code == 0:
             return
-        tag = tr[0]
-        if tag == "H":
+        if code == 1:
             loop_len = j - i - 1
             tot_ds[0] += _loop_entropy(loop_len, 2)
             if (s[i], s[j]) not in {("G", "C"), ("C", "G")}:
@@ -656,14 +733,14 @@ def fold_dna_mfe(
                 dh_b, ds_b = _TRILOOP_BONUS[s[i:j + 1]]
                 tot_dh[0] += dh_b
                 tot_ds[0] += ds_b
-        elif tag == "S":
-            p, q = tr[1], tr[2]
+        elif code == 2:
+            p, q = i + 1, j - 1
             dh_s, ds_s = stack_dhds[(s[i], s[j], s[p], s[q])]
             tot_dh[0] += dh_s
             tot_ds[0] += ds_s
             _trace_v(p, q)
-        elif tag == "I":
-            p, q = tr[1], tr[2]
+        elif code >= v_int_base:
+            p, q = divmod(code - v_int_base, n)
             l1, l2 = p - i - 1, j - q - 1
             ltot = l1 + l2
             if l1 == 0 or l2 == 0:
@@ -675,8 +752,8 @@ def fold_dna_mfe(
             else:
                 tot_ds[0] += _loop_entropy(ltot, 0)
             _trace_v(p, q)
-        elif tag == "M":
-            k = tr[1]
+        else:
+            k = code - 3
             tot_ds[0] -= (multi_a + multi_c) * 1000.0 / temp_k
             _trace_wm(i + 1, k)
             _trace_wm(k + 1, j - 1)
@@ -684,39 +761,37 @@ def fold_dna_mfe(
     def _trace_wm(i: int, j: int) -> None:
         if i >= j:
             return
-        tr = WM_trace[i * n + j]
-        if tr is None:
+        code = int(WM_trace[i, j])
+        if code == 0:
             return
-        tag = tr[0]
-        if tag == "V":
+        if code == 3:
             _trace_v(i, j)
-        elif tag == "L":
+        elif code == 1:
             _trace_wm(i + 1, j)
-        elif tag == "R":
+        elif code == 2:
             _trace_wm(i, j - 1)
-        elif tag == "B":
-            k = tr[1]
+        else:
+            k = code - 4
             _trace_wm(i, k)
             _trace_wm(k + 1, j)
 
     def _trace_w(i: int, j: int) -> None:
         if j - i < 4:
             return
-        tr = W_trace[i * n + j]
-        if tr is None:
+        code = int(W_trace[i, j])
+        if code == 0:
             return
-        tag = tr[0]
-        if tag == "V":
+        if code == 3:
             if (s[i], s[j]) not in {("G", "C"), ("C", "G")}:
                 tot_dh[0] += _SL04_AT_TERM[0]
                 tot_ds[0] += _SL04_AT_TERM[1]
             _trace_v(i, j)
-        elif tag == "L":
+        elif code == 1:
             _trace_w(i + 1, j)
-        elif tag == "R":
+        elif code == 2:
             _trace_w(i, j - 1)
-        elif tag == "B":
-            k = tr[1]
+        else:
+            k = code - 4
             _trace_w(i, k)
             _trace_w(k + 1, j)
 

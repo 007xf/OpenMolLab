@@ -23,6 +23,11 @@ MAX_INPUT = 64 * 1024**3
 MAX_EXPANDED = 256 * 1024**3
 # FASTQ reads may contain IUPAC ambiguity codes.
 ALLOWED_BASES = b"ACGTRYSWKMBDHVN"
+_VALID_ID_BYTES = bytes(range(33, 127))
+_VALID_QUAL_BY_OFFSET = {
+    33: bytes(range(33, 127)),
+    64: bytes(range(64, 127)),
+}
 Q_RANGE = 94
 BATCH_BASES = 192 * 1024
 
@@ -74,10 +79,15 @@ class Source:
         self.expanded += len(data)
         if self.expanded > MAX_EXPANDED:
             raise ApiError(413, "FASTQ_INPUT_LIMIT", "Expanded FASTQ exceeds the 256 GiB limit.")
-        line = data.removesuffix(b"\n").removesuffix(b"\r")
-        if len(line) > MAX_READ_LENGTH:
+        if data[-1] == 10:
+            data = data[:-1]
+            if data and data[-1] == 13:
+                data = data[:-1]
+        elif data[-1] == 13:
+            data = data[:-1]
+        if len(data) > MAX_READ_LENGTH:
             raise invalid(f"FASTQ line or read exceeds 1,000,000 bytes at record {number}.")
-        return line
+        return data
 
     def provenance(self, role: str) -> dict:
         final = os.fstat(self.file.fileno())
@@ -90,7 +100,7 @@ class Source:
                 "expanded_bytes": self.expanded}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Record:
     identifier: bytes
     mate: int | None
@@ -99,40 +109,70 @@ class Record:
 
 
 def records(source: Source, offset: int):
+    valid_qual = _VALID_QUAL_BY_OFFSET.get(offset) or bytes(range(offset, 127))
+    read_line = source.line
     number = 0
-    while (header := source.line(number + 1)) is not None:
+    while (header := read_line(number + 1)) is not None:
         number += 1
         identifier, mate = read_name(header, number)
-        bases = bytearray()
-        while (line := source.line(number)) is not None and not line.startswith(b"+"):
-            if not line:
-                raise invalid(f"Blank sequence line at record {number}.")
-            bases.extend(line.upper())
-            if len(bases) > MAX_READ_LENGTH:
-                raise invalid(f"Read at record {number} exceeds 1,000,000 bases.")
-        if line is None or not bases or bases.translate(None, ALLOWED_BASES):
+        first_seq = read_line(number)
+        if first_seq is None or first_seq.startswith(b"+"):
             raise invalid(f"Missing or invalid nucleotide sequence at record {number}.")
-        if line[1:].strip():
-            repeated_id, repeated_mate = read_name(b"@" + line[1:], number)
+        if not first_seq:
+            raise invalid(f"Blank sequence line at record {number}.")
+        next_line = read_line(number)
+        if next_line is not None and next_line.startswith(b"+"):
+            # Fast path: single-line sequence (standard 4-line FASTQ record).
+            bases_bytes = first_seq.upper()
+            plus_line: bytes | None = next_line
+        else:
+            bases_buf = bytearray(first_seq.upper())
+            line = next_line
+            while line is not None and not line.startswith(b"+"):
+                if not line:
+                    raise invalid(f"Blank sequence line at record {number}.")
+                bases_buf.extend(line.upper())
+                if len(bases_buf) > MAX_READ_LENGTH:
+                    raise invalid(f"Read at record {number} exceeds 1,000,000 bases.")
+                line = read_line(number)
+            plus_line = line
+            bases_bytes = bytes(bases_buf)
+        if plus_line is None or not bases_bytes or bases_bytes.translate(None, ALLOWED_BASES):
+            raise invalid(f"Missing or invalid nucleotide sequence at record {number}.")
+        if len(plus_line) > 1 and plus_line[1:].strip():
+            repeated_id, repeated_mate = read_name(b"@" + plus_line[1:], number)
             if repeated_id != identifier or repeated_mate not in (None, mate):
                 raise invalid(f"Repeated FASTQ identifier disagrees at record {number}.")
-        quality = bytearray()
-        while len(quality) < len(bases):
-            fragment = source.line(number)
-            if not fragment:
-                raise invalid(f"Truncated or blank quality data at record {number}.")
-            if min(fragment) < offset or max(fragment) > 126:
-                raise invalid(f"Quality characters at record {number} disagree with the selected Phred encoding.")
-            quality.extend(fragment)
-        if len(quality) != len(bases):
+        expected_len = len(bases_bytes)
+        first_q = read_line(number)
+        if not first_q:
+            raise invalid(f"Truncated or blank quality data at record {number}.")
+        if first_q.translate(None, valid_qual):
+            raise invalid(f"Quality characters at record {number} disagree with the selected Phred encoding.")
+        if len(first_q) == expected_len:
+            quality_bytes = first_q
+        elif len(first_q) > expected_len:
             raise invalid(f"Sequence and quality lengths disagree at record {number}.")
-        yield Record(identifier, mate, bytes(bases), bytes(quality))
+        else:
+            quality_buf = bytearray(first_q)
+            while len(quality_buf) < expected_len:
+                fragment = read_line(number)
+                if not fragment:
+                    raise invalid(f"Truncated or blank quality data at record {number}.")
+                if fragment.translate(None, valid_qual):
+                    raise invalid(f"Quality characters at record {number} disagree with the selected Phred encoding.")
+                quality_buf.extend(fragment)
+            if len(quality_buf) != expected_len:
+                raise invalid(f"Sequence and quality lengths disagree at record {number}.")
+            quality_bytes = bytes(quality_buf)
+        yield Record(identifier, mate, bases_bytes, quality_bytes)
 
 
 def read_name(header: bytes, number: int) -> tuple[bytes, int | None]:
+    if not header.startswith(b"@"):
+        raise invalid(f"Missing or invalid FASTQ identifier at record {number}.")
     fields = header[1:].split(maxsplit=1)
-    if (not header.startswith(b"@") or not fields
-            or not all(33 <= ch <= 126 for ch in fields[0])):
+    if not fields or fields[0].translate(None, _VALID_ID_BYTES):
         raise invalid(f"Missing or invalid FASTQ identifier at record {number}.")
     name = fields[0]
     suffix_mate = int(name[-1:]) if name.endswith((b"/1", b"/2")) else None

@@ -1,4 +1,5 @@
 """Workspace transactions and verified content-addressed storage (Layer 0)."""
+from __future__ import annotations
 
 import base64
 import hashlib
@@ -13,13 +14,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import local
 from time import monotonic, sleep
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
 from uuid import uuid4
 
-from fastapi import Request, Response
-from fastapi.responses import FileResponse
-
 from .schema import MIGRATIONS, SCHEMA_VERSION
+
+if TYPE_CHECKING:
+    from fastapi import Request, Response
+    from fastapi.responses import FileResponse
 
 DIGEST = re.compile(r"[0-9a-f]{64}")
 DB_TIMEOUT_SECONDS = 5
@@ -88,10 +90,14 @@ def _attachment_headers(filename: str, digest: str) -> dict[str, str]:
 
 
 def attachment_response(data: bytes, media_type: str, filename: str, digest: str) -> Response:
+    from fastapi import Response
+
     return Response(data, media_type=media_type, headers=_attachment_headers(filename, digest))
 
 
 def attachment_file_response(path: Path, media_type: str, filename: str, digest: str) -> FileResponse:
+    from fastapi.responses import FileResponse
+
     return FileResponse(path, media_type=media_type, headers=_attachment_headers(filename, digest))
 
 

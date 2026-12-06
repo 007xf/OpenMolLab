@@ -3,7 +3,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import cloning, codon_opt, thermo
+# Pure-stdlib choice mirrors (locked in sync with thermo/cloning/codon_opt by contract test)
+# so ``openmollab --help`` parses CLI subcommands without importing NumPy, Biopython, or Primer3.
+POLYMERASE_CHOICES: tuple[str, ...] = (
+    "standard", "neb_q5", "phusion_hf", "phusion_gc", "taq", "kapa_hifi", "primestar_gxl",
+)
+TYPE_IIS_CHOICES: tuple[str, ...] = ("BsaI", "BsmBI", "Esp3I", "BbsI", "PaqCI", "SapI")
+HOST_CODON_CHOICES: tuple[str, ...] = ("ecoli", "yeast", "human", "mouse", "cho")
 
 
 def add_seq_source_args(parser, *, required: bool = True) -> None:
@@ -153,7 +159,7 @@ def add_commands(sub) -> None:
     p.add_argument("--probe", action="store_true", help="Also design an internal TaqMan hybridization probe.")
     p.add_argument("--exon-junction", action="store_true", help="Require a primer to span an exon junction.")
     p.add_argument("--exon-boundary", type=int, action="append", help="Explicit 0-based exon junction coordinate.")
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
     p.add_argument("--dmso", type=float, default=0.0, help="DMSO concentration percent (0-15).")
     p.add_argument("--betaine", type=float, default=0.0, help="Betaine concentration M (0-2.5).")
     p.add_argument("--avoid-template-hairpins", action="store_true", help="Predict stable template hairpins and exclude them before Primer3 design.")
@@ -170,7 +176,7 @@ def add_commands(sub) -> None:
     p.add_argument("--dv", type=float, default=1.5)
     p.add_argument("--dntp", type=float, default=0.6)
     p.add_argument("--oligo", type=float, default=50.0)
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
     p.add_argument("--dmso", type=float, default=0.0)
     p.add_argument("--betaine", type=float, default=0.0)
 
@@ -242,7 +248,7 @@ def add_commands(sub) -> None:
     p.add_argument("--spec", type=Path, help="JSON specification file.")
     p.add_argument("--part", action="append", help="Part as NAME=DNA, NAME=FILE, or NAME=@SEQ_ID (repeatable, ordered).")
     p.add_argument("--project", help="Project ID when referencing parts via @SEQ_ID.")
-    p.add_argument("--enzyme", choices=list(cloning.TYPE_IIS_ENZYMES), default="BsaI")
+    p.add_argument("--enzyme", choices=list(TYPE_IIS_CHOICES), default="BsaI")
     p.add_argument("--mode", choices=["scarred", "seamless"], default="scarred")
     p.add_argument("--overhang", action="append", dest="overhangs")
     p.add_argument("--linear", action="store_true")
@@ -277,7 +283,7 @@ def add_commands(sub) -> None:
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--protein")
     src.add_argument("--dna-cds")
-    p.add_argument("--host", choices=list(codon_opt.HOST_CODONS), default="ecoli")
+    p.add_argument("--host", choices=list(HOST_CODON_CHOICES), default="ecoli")
     p.add_argument("--avoid-enzyme", action="append", default=[])
     p.add_argument("--avoid-motif", action="append", default=[])
     p.add_argument("--solver", choices=["dp_sa", "greedy"], default="dp_sa")
@@ -356,7 +362,7 @@ def add_commands(sub) -> None:
     p.add_argument("--step", type=int, default=15)
     p.add_argument("--temp", type=float, default=55.0)
     p.add_argument("--dg-threshold", type=float, default=-4.5)
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
 
     p = sub.add_parser("degenerate-primers", help="Design degenerate primers from IUPAC DNA, protein sequence, or MSA sequences.")
     p.add_argument("--iupac", help="Inline IUPAC DNA template.")
@@ -369,7 +375,7 @@ def add_commands(sub) -> None:
     p.add_argument("--tm", type=float, default=58.0)
     p.add_argument("--product-min", type=int, default=80)
     p.add_argument("--product-max", type=int, default=800)
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
 
     p = sub.add_parser("primer-walking", help="Design Sanger sequencing walking primers covering a linear or circular construct.")
     add_seq_source_args(p)
@@ -412,7 +418,7 @@ def add_commands(sub) -> None:
     p.add_argument("--partner", help="Optional partner primer sequence 5'->3' for heterodimer & kinetics check.")
     p.add_argument("--max-mismatches", type=int, default=5)
     p.add_argument("--tm", type=float, default=60.0)
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
 
     p = sub.add_parser("optimize-primer", help="Auto-optimize a manual primer around --start within ±radius to pick the highest-scoring primer.")
     add_seq_source_args(p)
@@ -425,7 +431,7 @@ def add_commands(sub) -> None:
     p.add_argument("--partner", help="Optional partner primer sequence 5'->3' for heterodimer check.")
     p.add_argument("--max-mismatches", type=int, default=5)
     p.add_argument("--tm", type=float, default=60.0)
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
     p.add_argument("--count", type=int, default=8)
 
     p = sub.add_parser("match-partner", help="Lock an existing single primer and design compatible partner primers on a template.")
@@ -547,7 +553,7 @@ def add_commands(sub) -> None:
     p.add_argument("--read-length", type=int, default=750)
     p.add_argument("--unique-only", action="store_true")
     p.add_argument("--category", action="append", dest="categories", choices=["bacterial", "mammalian", "viral_crispr", "tag_reporter"])
-    p.add_argument("--polymerase", choices=list(thermo.POLYMERASE_PROFILES), default="standard")
+    p.add_argument("--polymerase", choices=list(POLYMERASE_CHOICES), default="standard")
 
     p = sub.add_parser("preset-vectors", help="List bundled classic plasmid vector presets or import one into a project.")
     p.add_argument("--import-vector", help="Preset vector ID to import (puc19, pet28a, pcdna3_1, pu6_ef1a_crispr).")

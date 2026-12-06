@@ -11,20 +11,25 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from . import design_cli_parser, engines
-from .design_cli_common import MAX_TEXT_FILE, SCHEMA, write_new
-from .design_cli_evidence import dispatch_evidence
-from .design_cli_molecular import dispatch_molecular
-from .design_cli_workspace import dispatch_workspace
+from . import design_cli_parser
 from .storage import ApiError
+
+SCHEMA = "openmollab.design-cli/v1"
+MAX_TEXT_FILE = 4 * 1024 * 1024
 
 __all__ = ["COMMANDS", "MAX_TEXT_FILE", "SCHEMA", "add_commands", "contract", "launch"]
 
-# Backwards-compatible alias retained for regression tests targeting atomic new-file writing.
-_write_new = write_new
+
+def _write_new(path: Path, data: bytes) -> None:
+    """Backwards-compatible lazy wrapper for atomic new-file writing."""
+    from .design_cli_common import write_new
+
+    write_new(path, data)
 
 
 def contract() -> dict:
+    from . import engines
+
     return {
         "schema": SCHEMA,
         "sequence_design": "unrestricted_local_deterministic",
@@ -145,11 +150,19 @@ def launch(root: Path, args: Any) -> dict[str, Any]:
     cmd = args.command
     if cmd == "design-contract":
         return contract()
+    from .design_cli_workspace import dispatch_workspace
+
     result = dispatch_workspace(cmd, root, args, file_writer=_write_new)
     if result is not None:
         return result
-    for dispatcher in (dispatch_molecular, dispatch_evidence):
-        result = dispatcher(cmd, root, args)
-        if result is not None:
-            return result
+    from .design_cli_molecular import dispatch_molecular
+
+    result = dispatch_molecular(cmd, root, args)
+    if result is not None:
+        return result
+    from .design_cli_evidence import dispatch_evidence
+
+    result = dispatch_evidence(cmd, root, args)
+    if result is not None:
+        return result
     raise ApiError(400, "UNKNOWN_COMMAND", f"Unknown design command: {cmd}")

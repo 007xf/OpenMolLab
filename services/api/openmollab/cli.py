@@ -11,14 +11,9 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
-import uvicorn
-from filelock import FileLock
-from filelock import Timeout as FileLockTimeout
-
-from . import __version__, crispr, engines, local_cli, msa, references, thermo
-from .app import create_app
-from .backup import transfer
+from . import __version__, local_cli
 from .storage import ApiError, Store
 
 
@@ -37,7 +32,7 @@ def _parent_is_alive(parent_pid: int) -> bool:
 
 
 def _start_parent_watchdog(
-    server: uvicorn.Server,
+    server: Any,
     *,
     parent_pid: int | None,
     watch_stdin: bool,
@@ -91,25 +86,32 @@ def _start_parent_watchdog(
     return stop_event
 
 
-class ReadyServer(uvicorn.Server):
-    @contextmanager
-    def capture_signals(self):
-        # Return normally after graceful shutdown so the owner-only connection files
-        # are removed under the launcher lock before Python exits.
-        previous = {sig: signal.signal(sig, self.handle_exit) for sig in (signal.SIGINT, signal.SIGTERM)}
-        try:
-            yield
-        finally:
-            for sig, handler in previous.items():
-                signal.signal(sig, handler)
+def _build_ready_server(config: Any) -> Any:
+    import uvicorn
 
-    async def startup(self, sockets=None):
-        await super().startup(sockets=sockets)
-        if self.started and not self.should_exit and sockets:
-            print(f"OpenMolLab ready at http://127.0.0.1:{sockets[0].getsockname()[1]}", file=sys.stderr, flush=True)
+    class ReadyServer(uvicorn.Server):
+        @contextmanager
+        def capture_signals(self):
+            # Return normally after graceful shutdown so the owner-only connection files
+            # are removed under the launcher lock before Python exits.
+            previous = {sig: signal.signal(sig, self.handle_exit) for sig in (signal.SIGINT, signal.SIGTERM)}
+            try:
+                yield
+            finally:
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
+
+        async def startup(self, sockets=None):
+            await super().startup(sockets=sockets)
+            if self.started and not self.should_exit and sockets:
+                print(f"OpenMolLab ready at http://127.0.0.1:{sockets[0].getsockname()[1]}", file=sys.stderr, flush=True)
+
+    return ReadyServer(config)
 
 
 def doctor(root):
+    from . import crispr, engines, msa, references
+
     store = Store(root)
     status = "uninitialized"
     schema = None
@@ -165,6 +167,12 @@ def main():
             serve_stdio(root)
             return
         if args.command == "serve":
+            import uvicorn
+            from filelock import FileLock
+            from filelock import Timeout as FileLockTimeout
+
+            from .app import create_app
+
             root.mkdir(parents=True, exist_ok=True, mode=0o700)
             try:
                 lock_ctx = FileLock(str(root / ".launcher.lock"), timeout=0)
@@ -185,7 +193,7 @@ def main():
                                 with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
                                     handle.write(value)
                                 tmp.replace(dest)
-                            server = ReadyServer(config)
+                            server = _build_ready_server(config)
                             watchdog_stop = _start_parent_watchdog(
                                 server,
                                 parent_pid=args.parent_pid,
@@ -209,15 +217,23 @@ def main():
         if args.command == "doctor":
             result = doctor(root)
         elif args.command == "migrate":
+            from filelock import FileLock
+
             root.mkdir(mode=0o700, parents=True, exist_ok=True)
             with FileLock(str(root / ".instance.lock"), timeout=0):
                 Store(root).initialize()
             result = doctor(root)
         elif args.command == "schema":
+            from .app import create_app
+
             result = create_app(root, "schema-only").openapi()
         elif args.command == "backup":
+            from .backup import transfer
+
             result = transfer(root, args.path)
         elif args.command == "restore":
+            from .backup import transfer
+
             result = transfer(args.path, root, restoring=True)
         elif args.command in {"surface", "call"}:
             result = local_cli.launch(root, args)
@@ -256,11 +272,12 @@ def main():
     except ApiError as exc:
         print(f"OpenMolLab: {exc.code}: {exc.message}", file=sys.stderr)
         raise SystemExit(1) from None
-    except thermo.OptionalEngineUnavailableError as exc:
-        print(f"OpenMolLab: {exc.code}: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
     except (ValueError, OSError, RuntimeError, sqlite3.Error, KeyError) as exc:
-        print(f"OpenMolLab: {exc}", file=sys.stderr)
+        err_code = getattr(exc, "code", None)
+        if type(exc).__name__ == "OptionalEngineUnavailableError" and isinstance(err_code, str):
+            print(f"OpenMolLab: {err_code}: {exc}", file=sys.stderr)
+        else:
+            print(f"OpenMolLab: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
 
 

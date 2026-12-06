@@ -233,6 +233,7 @@ TESTS = (
     "test_elab_read",
     "test_dpcr",
     "test_elisa",
+    "test_engineering_resilience",
     "test_evidence_runs",
     "test_experiment_plans",
     "test_free_design",

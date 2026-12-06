@@ -11,7 +11,6 @@ from zipfile import ZipFile
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from . import evidence_runs, rna_index
 from .conversion_cli import write_new
 from .local_cli import read_bounded
 from .storage import (
@@ -203,6 +202,8 @@ def export_report(working: Path, kind: str, analysis: dict, *, bam: Path | None 
             "cigar", "feature_id",
         ), delimiter="\t")
     elif kind == "rna_seq":
+        from . import rna_index
+
         if bam is None:
             raise ValueError("The BAM is missing from the frozen alignment.")
         exports["gene-counts.csv"] = _csv_text(analysis["gene_counts"],
@@ -214,6 +215,8 @@ def export_report(working: Path, kind: str, analysis: dict, *, bam: Path | None 
             rna_index.validate(index, info, analysis["bam"]["sha256"])
             exports[info.filename] = index
     elif kind == "single_cell_umi":
+        from . import evidence_runs
+
         if matrix is None:
             raise ValueError("The MEX ZIP is missing from the frozen result.")
         droplet_info = evidence_runs.droplet_descriptor(analysis)
@@ -304,6 +307,8 @@ def export_report(working: Path, kind: str, analysis: dict, *, bam: Path | None 
             exports["normalized.mtx.gz"] = gzip.compress(raw, mtime=0)
     else:
         raise ApiError(422, "REPORT_EXPORT_UNAVAILABLE", "Table export applies to FASTQ and single-cell analysis records.")
+    from . import evidence_runs
+
     names = list(exports) + (["alignments.bam"] if bam is not None else []) + (
         [*evidence_runs.MEX_FILENAMES, "matrix.zip"] if matrix is not None else [])
     if droplets is not None:
@@ -330,6 +335,8 @@ def export_report(working: Path, kind: str, analysis: dict, *, bam: Path | None 
 
 
 def _export_mex(working: Path, bundle: Path, descriptors: dict) -> None:
+    from . import evidence_runs
+
     digest = descriptors["matrix.zip"]
     local = working / "matrix.zip"
     copy_new_verified(bundle, local, digest["sha256"], digest["bytes"])
@@ -385,13 +392,15 @@ def run(store: Store, request: AnalysisRequest) -> dict:
 
 
 def _run(store: Store, request: AnalysisRequest, path: Path, folder: Path | None, scratch: Path | None = None) -> dict:
+    from . import evidence_runs
+
     bam = None
     index = None
     matrix_file = None
     droplets = None
     runtime: dict = {}
     if isinstance(request, RNASeqRequest):
-        from . import rna_seq
+        from . import rna_index, rna_seq
 
         mate = Path(request.mate_file) if request.mate_file else None
         assert scratch is not None

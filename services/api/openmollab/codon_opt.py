@@ -213,19 +213,22 @@ def _encode_acgt_2bit(seq: str) -> np.ndarray | None:
 def _rolling_kmer_codes(vals: np.ndarray, k: int) -> np.ndarray:
     """Compute all 2-bit packed uint64 k-mers (k <= 31) in O(k) vectorized NumPy ops."""
     m = vals.size - k + 1
-    codes = np.zeros(m, dtype=np.uint64)
-    for offset in range(k):
-        codes = (codes << np.uint64(2)) | vals[offset:offset + m].astype(np.uint64)
+    vals64 = vals.astype(np.uint64)
+    codes = vals64[:m].copy()
+    for offset in range(1, k):
+        codes <<= np.uint64(2)
+        codes |= vals64[offset : offset + m]
     return codes
 
 
 def _rolling_rc_kmer_codes(vals: np.ndarray, k: int) -> np.ndarray:
     """Compute all 2-bit packed uint64 reverse-complement k-mers (k <= 31) in O(k) NumPy ops."""
     m = vals.size - k + 1
-    comp = np.uint8(3) - vals
-    codes = np.zeros(m, dtype=np.uint64)
-    for offset in range(k - 1, -1, -1):
-        codes = (codes << np.uint64(2)) | comp[offset:offset + m].astype(np.uint64)
+    comp64 = (np.uint8(3) - vals).astype(np.uint64)
+    codes = comp64[k - 1 : k - 1 + m].copy()
+    for offset in range(k - 2, -1, -1):
+        codes <<= np.uint64(2)
+        codes |= comp64[offset : offset + m]
     return codes
 
 
@@ -689,6 +692,7 @@ def optimize_codons(body: CodonOptimizeInput, store=None) -> dict:
 
     host_table = HOST_CODONS[body.host]
     weight_map = {codon: w for aa_entries in host_table.values() for codon, w in aa_entries}
+    log_weight_map = {codon: math.log(max(w, 1e-6)) for codon, w in weight_map.items()}
     forbidden: list[tuple[str, str]] = []
     for enz_name in body.avoid_enzymes:
         enz = getattr(Restriction, enz_name, None)
@@ -765,7 +769,7 @@ def optimize_codons(body: CodonOptimizeInput, store=None) -> dict:
         return min(gcs), max(gcs), excess, out_of_bounds
 
     def compute_cai(codon_list: list[str]) -> float:
-        log_cai = sum(math.log(max(weight_map[c], 1e-6)) for c in codon_list) / len(codon_list)
+        log_cai = sum(log_weight_map[c] for c in codon_list) / len(codon_list)
         return math.exp(log_cai)
 
     # Baseline naive sequence (highest-CAI codon per residue) for before/after comparison.
@@ -856,34 +860,43 @@ def optimize_codons(body: CodonOptimizeInput, store=None) -> dict:
             best_e = cur_e
             n_iter = min(body.sa_iterations, max(80, len(codons) * 4))
             five_p_limit = (body.five_prime_window_nt // 3) if body.optimize_five_prime_hairpin else 0
+            cached_seq: str | None = None
+            cached_target_pool: list[int] | None = None
             for step in range(n_iter):
                 temp = max(0.08, 6.0 * ((0.02) ** (step / max(1, n_iter - 1))))
-                cur_seq = "".join(codons)
                 # Bias proposals 70% toward active constraint violations (hard, cryptic, repeats, out-of-range GC windows).
                 target_pool: list[int] = []
                 if rng.random() < 0.70:
-                    for _, s_a, s_b in find_hard_conflicts(cur_seq):
-                        target_pool.extend(range(s_a // 3, min(len(codons), (s_b - 1) // 3 + 1)))
-                    if not target_pool and body.avoid_cryptic_motifs:
-                        for _, s_a, s_b in find_cryptic(cur_seq):
-                            target_pool.extend(range(s_a // 3, min(len(codons), (s_b - 1) // 3 + 1)))
-                    if not target_pool and body.avoid_repeats and len(cur_seq) <= 9000:
-                        for h in find_repeats(cur_seq, min_direct=15, min_inverted=12, max_hits=6):
-                            target_pool.extend(range(h["start"] // 3, min(len(codons), (h["end"] - 1) // 3 + 1)))
-                    if not target_pool:
-                        # Find worst out-of-range GC window
-                        win = min(body.gc_window_bp, len(cur_seq))
-                        w_step = max(6, win // 4)
-                        worst_win = None
-                        for wi in range(0, max(1, len(cur_seq) - win + 1), w_step):
-                            seg = cur_seq[wi:wi + win]
-                            gc_w = 100.0 * (seg.count("G") + seg.count("C")) / len(seg)
-                            dev = max(0.0, body.target_gc_min - gc_w) + max(0.0, gc_w - body.target_gc_max)
-                            if dev > 0 and (worst_win is None or dev > worst_win[0]):
-                                worst_win = (dev, wi, wi + win)
-                        if worst_win is not None:
-                            target_pool.extend(range(max(five_p_limit, worst_win[1] // 3), min(len(codons), worst_win[2] // 3)))
-                    target_pool = [idx for idx in target_pool if len(host_table[protein[idx]]) > 1 and (idx > 0 or not body.optimize_five_prime_hairpin)]
+                    if cached_target_pool is None:
+                        cur_seq = cached_seq if cached_seq is not None else "".join(codons)
+                        cached_seq = cur_seq
+                        pool_tmp: list[int] = []
+                        for _, s_a, s_b in find_hard_conflicts(cur_seq):
+                            pool_tmp.extend(range(s_a // 3, min(len(codons), (s_b - 1) // 3 + 1)))
+                        if not pool_tmp and body.avoid_cryptic_motifs:
+                            for _, s_a, s_b in find_cryptic(cur_seq):
+                                pool_tmp.extend(range(s_a // 3, min(len(codons), (s_b - 1) // 3 + 1)))
+                        if not pool_tmp and body.avoid_repeats and len(cur_seq) <= 9000:
+                            for h in find_repeats(cur_seq, min_direct=15, min_inverted=12, max_hits=6):
+                                pool_tmp.extend(range(h["start"] // 3, min(len(codons), (h["end"] - 1) // 3 + 1)))
+                        if not pool_tmp:
+                            # Find worst out-of-range GC window
+                            win = min(body.gc_window_bp, len(cur_seq))
+                            w_step = max(6, win // 4)
+                            worst_win = None
+                            for wi in range(0, max(1, len(cur_seq) - win + 1), w_step):
+                                seg = cur_seq[wi:wi + win]
+                                gc_w = 100.0 * (seg.count("G") + seg.count("C")) / len(seg)
+                                dev = max(0.0, body.target_gc_min - gc_w) + max(0.0, gc_w - body.target_gc_max)
+                                if dev > 0 and (worst_win is None or dev > worst_win[0]):
+                                    worst_win = (dev, wi, wi + win)
+                            if worst_win is not None:
+                                pool_tmp.extend(range(max(five_p_limit, worst_win[1] // 3), min(len(codons), worst_win[2] // 3)))
+                        cached_target_pool = [
+                            idx for idx in pool_tmp
+                            if len(host_table[protein[idx]]) > 1 and (idx > 0 or not body.optimize_five_prime_hairpin)
+                        ]
+                    target_pool = cached_target_pool
 
                 # Propose 1-codon or occasional 2-codon joint move (escapes coupled enzyme/repeat local minima).
                 k_moves = 2 if (len(mutable_indices) >= 2 and rng.random() < 0.2) else 1
@@ -907,6 +920,8 @@ def optimize_codons(body: CodonOptimizeInput, store=None) -> dict:
                 delta = new_e - cur_e
                 if delta <= 0.0 or rng.random() < math.exp(-min(50.0, delta / temp)):
                     cur_e = new_e
+                    cached_seq = None
+                    cached_target_pool = None
                     if new_e < best_e:
                         best_e = new_e
                         best_codons = list(codons)
