@@ -1,6 +1,7 @@
 """Local deterministic Multiple Sequence Alignment (MAFFT / MUSCLE v5 / UPGMA Progressive) & conserved primer design."""
 from __future__ import annotations
 
+import ctypes
 import io
 import os
 import re
@@ -21,7 +22,7 @@ from fastapi import APIRouter, Request
 from pydantic import Field, model_validator
 
 from . import engines, processes
-from .bio import StrictModel
+from .bio import StrictModel, load_native_bio_kernels
 from .sequences import get_revision, normalized
 from .storage import ApiError, sha256, store_for
 from .worker import run_engine
@@ -259,104 +260,125 @@ def _align_profiles(prof_a: list[str], prof_b: list[str], alphabet: str) -> list
 
     freq_a, sub = _encode_profile_frequencies(prof_a, alphabet)
     freq_b, _ = _encode_profile_frequencies(prof_b, alphabet)
-    scores = (freq_a @ sub) @ freq_b.T
-    scores_flip = scores[:, ::-1]
+    scores = np.ascontiguousarray((freq_a @ sub) @ freq_b.T, dtype=np.float64)
 
     gap_open = -4.0
     gap_ext = -0.5
-    neg_inf = -1e15
     rows = len_a + 1
     cols = len_b + 1
 
     # Packed traceback byte per cell: bits 0..1 = tM, bits 2..3 = tIx, bits 4..5 = tIy (0=M, 1=Ix, 2=Iy).
-    trace = np.zeros((rows, cols), dtype=np.uint8)
-    trace[1:, 0] = np.uint8(1 << 2)
-    trace[0, 1:] = np.uint8(2 << 4)
-    trace_flat = trace.ravel()
-    anti_stride = cols - 1
+    trace = np.empty((rows, cols), dtype=np.uint8)
+    state: int | None = None
+    native = load_native_bio_kernels()
+    if native is not None:
+        best_state = ctypes.c_int32(0)
+        rc = int(
+            native.oml_msa_align_profiles(
+                len_a,
+                len_b,
+                scores.ctypes.data,
+                gap_open,
+                gap_ext,
+                trace.ctypes.data,
+                ctypes.byref(best_state),
+            )
+        )
+        if rc == 0:
+            state = int(best_state.value)
 
-    # Rolling 1D anti-diagonal DP buffers indexed directly by row i in [0..len_a].
-    m_d2 = np.full(rows, neg_inf, dtype=np.float64)
-    ix_d2 = np.full(rows, neg_inf, dtype=np.float64)
-    iy_d2 = np.full(rows, neg_inf, dtype=np.float64)
-    m_d1 = np.full(rows, neg_inf, dtype=np.float64)
-    ix_d1 = np.full(rows, neg_inf, dtype=np.float64)
-    iy_d1 = np.full(rows, neg_inf, dtype=np.float64)
-    m_cur = np.full(rows, neg_inf, dtype=np.float64)
-    ix_cur = np.full(rows, neg_inf, dtype=np.float64)
-    iy_cur = np.full(rows, neg_inf, dtype=np.float64)
+    if state is None:
+        scores_flip = scores[:, ::-1]
+        neg_inf = -1e15
+        trace.fill(0)
+        trace[1:, 0] = np.uint8(1 << 2)
+        trace[0, 1:] = np.uint8(2 << 4)
+        trace_flat = trace.ravel()
+        anti_stride = cols - 1
 
-    # Anti-diagonal k = 0: cell (0, 0)
-    m_d2[0] = 0.0
-    # Anti-diagonal k = 1: cells (0, 1) at i=0 and (1, 0) at i=1
-    iy_d1[0] = gap_open
-    ix_d1[1] = gap_open
+        # Rolling 1D anti-diagonal DP buffers indexed directly by row i in [0..len_a].
+        m_d2 = np.full(rows, neg_inf, dtype=np.float64)
+        ix_d2 = np.full(rows, neg_inf, dtype=np.float64)
+        iy_d2 = np.full(rows, neg_inf, dtype=np.float64)
+        m_d1 = np.full(rows, neg_inf, dtype=np.float64)
+        ix_d1 = np.full(rows, neg_inf, dtype=np.float64)
+        iy_d1 = np.full(rows, neg_inf, dtype=np.float64)
+        m_cur = np.full(rows, neg_inf, dtype=np.float64)
+        ix_cur = np.full(rows, neg_inf, dtype=np.float64)
+        iy_cur = np.full(rows, neg_inf, dtype=np.float64)
 
-    u0, u1, u2 = np.uint8(0), np.uint8(1), np.uint8(2)
+        # Anti-diagonal k = 0: cell (0, 0)
+        m_d2[0] = 0.0
+        # Anti-diagonal k = 1: cells (0, 1) at i=0 and (1, 0) at i=1
+        iy_d1[0] = gap_open
+        ix_d1[1] = gap_open
 
-    for k in range(2, len_a + len_b + 1):
-        if k <= len_b:
-            m_cur[0] = neg_inf
-            ix_cur[0] = neg_inf
-            iy_cur[0] = gap_open + (k - 1) * gap_ext
-        if k <= len_a:
-            m_cur[k] = neg_inf
-            ix_cur[k] = gap_open + (k - 1) * gap_ext
-            iy_cur[k] = neg_inf
+        u0, u1, u2 = np.uint8(0), np.uint8(1), np.uint8(2)
 
-        i_lo = max(1, k - len_b)
-        i_hi = min(k - 1, len_a)
-        span = i_hi - i_lo + 1
+        for k in range(2, len_a + len_b + 1):
+            if k <= len_b:
+                m_cur[0] = neg_inf
+                ix_cur[0] = neg_inf
+                iy_cur[0] = gap_open + (k - 1) * gap_ext
+            if k <= len_a:
+                m_cur[k] = neg_inf
+                ix_cur[k] = gap_open + (k - 1) * gap_ext
+                iy_cur[k] = neg_inf
 
-        # Diagonal (i-1, j-1) on k-2; up (i-1, j) and left (i, j-1) on k-1.
-        dm = m_d2[i_lo - 1 : i_hi]
-        dix = ix_d2[i_lo - 1 : i_hi]
-        diy = iy_d2[i_lo - 1 : i_hi]
-        sc_diag = scores_flip.diagonal(len_b - k + 1)
+            i_lo = max(1, k - len_b)
+            i_hi = min(k - 1, len_a)
+            span = i_hi - i_lo + 1
 
-        m_from_ix = dix > dm
-        best_m = np.where(m_from_ix, dix, dm)
-        tm = np.where(m_from_ix, u1, u0)
-        m_from_iy = diy > best_m
-        m_cur[i_lo : i_hi + 1] = np.where(m_from_iy, diy, best_m) + sc_diag
-        tm = np.where(m_from_iy, u2, tm)
+            # Diagonal (i-1, j-1) on k-2; up (i-1, j) and left (i, j-1) on k-1.
+            dm = m_d2[i_lo - 1 : i_hi]
+            dix = ix_d2[i_lo - 1 : i_hi]
+            diy = iy_d2[i_lo - 1 : i_hi]
+            sc_diag = scores_flip.diagonal(len_b - k + 1)
 
-        open_x = m_d1[i_lo - 1 : i_hi] + gap_open
-        ext_x = ix_d1[i_lo - 1 : i_hi] + gap_ext
-        switch_x = iy_d1[i_lo - 1 : i_hi] + gap_open
-        ix_open = open_x > ext_x
-        best_ix = np.where(ix_open, open_x, ext_x)
-        tix = np.where(ix_open, u0, u1)
-        ix_sw = switch_x > best_ix
-        ix_cur[i_lo : i_hi + 1] = np.where(ix_sw, switch_x, best_ix)
-        tix = np.where(ix_sw, u2, tix)
+            m_from_ix = dix > dm
+            best_m = np.where(m_from_ix, dix, dm)
+            tm = np.where(m_from_ix, u1, u0)
+            m_from_iy = diy > best_m
+            m_cur[i_lo : i_hi + 1] = np.where(m_from_iy, diy, best_m) + sc_diag
+            tm = np.where(m_from_iy, u2, tm)
 
-        open_y = m_d1[i_lo : i_hi + 1] + gap_open
-        ext_y = iy_d1[i_lo : i_hi + 1] + gap_ext
-        switch_y = ix_d1[i_lo : i_hi + 1] + gap_open
-        iy_open = open_y > ext_y
-        best_iy = np.where(iy_open, open_y, ext_y)
-        tiy = np.where(iy_open, u0, u2)
-        iy_sw = switch_y > best_iy
-        iy_cur[i_lo : i_hi + 1] = np.where(iy_sw, switch_y, best_iy)
-        tiy = np.where(iy_sw, u1, tiy)
+            open_x = m_d1[i_lo - 1 : i_hi] + gap_open
+            ext_x = ix_d1[i_lo - 1 : i_hi] + gap_ext
+            switch_x = iy_d1[i_lo - 1 : i_hi] + gap_open
+            ix_open = open_x > ext_x
+            best_ix = np.where(ix_open, open_x, ext_x)
+            tix = np.where(ix_open, u0, u1)
+            ix_sw = switch_x > best_ix
+            ix_cur[i_lo : i_hi + 1] = np.where(ix_sw, switch_x, best_ix)
+            tix = np.where(ix_sw, u2, tix)
 
-        start = i_lo * cols + (k - i_lo)
-        trace_flat[start : start + span * anti_stride : anti_stride] = tm | (tix << u2) | (tiy << np.uint8(4))
+            open_y = m_d1[i_lo : i_hi + 1] + gap_open
+            ext_y = iy_d1[i_lo : i_hi + 1] + gap_ext
+            switch_y = ix_d1[i_lo : i_hi + 1] + gap_open
+            iy_open = open_y > ext_y
+            best_iy = np.where(iy_open, open_y, ext_y)
+            tiy = np.where(iy_open, u0, u2)
+            iy_sw = switch_y > best_iy
+            iy_cur[i_lo : i_hi + 1] = np.where(iy_sw, switch_y, best_iy)
+            tiy = np.where(iy_sw, u1, tiy)
 
-        m_d2, m_d1, m_cur = m_d1, m_cur, m_d2
-        ix_d2, ix_d1, ix_cur = ix_d1, ix_cur, ix_d2
-        iy_d2, iy_d1, iy_cur = iy_d1, iy_cur, iy_d2
+            start = i_lo * cols + (k - i_lo)
+            trace_flat[start : start + span * anti_stride : anti_stride] = tm | (tix << u2) | (tiy << np.uint8(4))
 
-    # Traceback from (len_a, len_b), whose scores now sit in *_d1[len_a].
+            m_d2, m_d1, m_cur = m_d1, m_cur, m_d2
+            ix_d2, ix_d1, ix_cur = ix_d1, ix_cur, ix_d2
+            iy_d2, iy_d1, iy_cur = iy_d1, iy_cur, iy_d2
+
+        # Traceback from (len_a, len_b), whose scores now sit in *_d1[len_a].
+        state = 0
+        best_end = float(m_d1[len_a])
+        if float(ix_d1[len_a]) > best_end:
+            best_end = float(ix_d1[len_a])
+            state = 1
+        if float(iy_d1[len_a]) > best_end:
+            state = 2
+
     i, j = len_a, len_b
-    state = 0
-    best_end = float(m_d1[len_a])
-    if float(ix_d1[len_a]) > best_end:
-        best_end = float(ix_d1[len_a])
-        state = 1
-    if float(iy_d1[len_a]) > best_end:
-        state = 2
 
     out_a: list[list[str]] = [[] for _ in range(n_a)]
     out_b: list[list[str]] = [[] for _ in range(n_b)]
@@ -395,28 +417,41 @@ def _sum_of_pairs_score(aligned_seqs: list[str], alphabet: str) -> float:
     n = len(aligned_seqs)
     if n < 2:
         return 0.0
-    total = 0.0
     aln_len = len(aligned_seqs[0])
-    for col in range(aln_len):
-        chars = [s[col] for s in aligned_seqs]
-        for i in range(n):
-            ci = chars[i]
-            for j in range(i + 1, n):
-                cj = chars[j]
-                if ci == "-" and cj == "-":
-                    continue
-                if ci == "-" or cj == "-":
-                    total -= 1.0
-                elif ci == cj and ci in alphabet:
-                    total += 2.0
-                else:
-                    total -= 1.0
-    return round(total, 2)
+    if aln_len == 0:
+        return 0.0
+    alpha_chars = sorted(set(alphabet))
+    k_syms = len(alpha_chars) + 2
+    other_idx = k_syms - 1
+    lut = np.full(128, other_idx, dtype=np.int32)
+    lut[ord("-")] = 0
+    for idx, ch in enumerate(alpha_chars, start=1):
+        code = ord(ch)
+        if code < 128:
+            lut[code] = idx
+    counts = np.zeros((aln_len, k_syms), dtype=np.int64)
+    col_arange = np.arange(aln_len)
+    for row in aligned_seqs:
+        raw = np.frombuffer(row.encode("ascii", errors="replace"), dtype=np.uint8)
+        counts[col_arange, lut[np.minimum(raw, 127)]] += 1
+    c_gap = counts[:, 0]
+    p_gg = (c_gap * (c_gap - 1)) // 2
+    c_alpha = counts[:, 1:other_idx]
+    p_match = ((c_alpha * (c_alpha - 1)) // 2).sum(axis=1)
+    total_pairs = (n * (n - 1)) // 2
+    total = int((3 * p_match + p_gg - total_pairs).sum())
+    return round(float(total), 2)
 
 
 def _strip_all_gap_cols(seqs: list[str]) -> list[str]:
-    keep = [col for col in range(len(seqs[0])) if any(s[col] != "-" for s in seqs)]
-    return ["".join(s[c] for c in keep) for s in seqs]
+    if not seqs or not seqs[0]:
+        return list(seqs)
+    mat = np.frombuffer("".join(seqs).encode("ascii"), dtype=np.uint8).reshape(len(seqs), len(seqs[0]))
+    keep = (mat != ord("-")).any(axis=0)
+    if bool(keep.all()):
+        return list(seqs)
+    kept = mat[:, keep]
+    return [kept[i].tobytes().decode("ascii") for i in range(len(seqs))]
 
 
 def _progressive_upgma_align(entries: list[tuple[str, str]], alphabet: str) -> tuple[list[tuple[str, str]], list[dict]]:
@@ -566,13 +601,16 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
     alphabet = protein_letters if protein else "ACGT"
     unit = "aa" if protein else "bp"
     resolved = _resolve_msa_sequences(store, body.sequences, body.molecule_type)
-    cap = capability()
     eng_choice = body.engine
-    if eng_choice == "auto":
-        eng_choice = cap["default_engine"]
+    cap: dict[str, Any] | None = None
+    if eng_choice in ("auto", "mafft", "muscle"):
+        cap = capability()
+        if eng_choice == "auto":
+            eng_choice = cap["default_engine"]
 
     guide_tree: list[dict] | None = None
     if eng_choice == "mafft":
+        assert cap is not None
         info = cap["engines"]["mafft"]
         if not info["available"] or not info["path"]:
             raise ApiError(503, "MAFFT_UNAVAILABLE", "Local MAFFT binary is not installed or configured via OPENMOLLAB_MAFFT_BIN")
@@ -580,6 +618,7 @@ def align_multiple_sequences(body: MSAInput, store=None) -> dict:
         method = "mafft_msa_v1"
         engine_meta = {"name": "mafft", "version": info["version"]}
     elif eng_choice == "muscle":
+        assert cap is not None
         info = cap["engines"]["muscle"]
         if not info["available"] or not info["path"]:
             raise ApiError(503, "MUSCLE_UNAVAILABLE", "Local MUSCLE v5 binary is not installed or configured via OPENMOLLAB_MUSCLE_BIN")

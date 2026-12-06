@@ -6,11 +6,13 @@ bounded minimap2 source archive reading).
 """
 from __future__ import annotations
 
+import ctypes
 import gzip
 import importlib.util
 import io
 import math
 import random
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,6 +21,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
 import pytest
 from Bio.Seq import Seq
 
@@ -530,3 +533,318 @@ def test_performance_regression_guardrails():
     msa.align_multiple_sequences(msa.MSAInput(sequences=entries, engine="progressive"))
     msa_ms = (time.perf_counter() - t2) * 1000.0
     assert msa_ms < 2000.0, f"6x300 progressive MSA regressed: {msa_ms:.1f} ms"
+
+
+def _load_bio_kernels_builder():
+    script_path = REPO_ROOT / "tools" / "build-bio-kernels.py"
+    spec = importlib.util.spec_from_file_location("build_bio_kernels", script_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def native_bio_kernels_lib(tmp_path_factory) -> Path:
+    builder = _load_bio_kernels_builder()
+    out_dir = tmp_path_factory.mktemp("native-bio-kernels")
+    try:
+        return builder.build(out_dir)
+    except FileNotFoundError:
+        pytest.skip("C99 compiler unavailable in this environment")
+
+
+@pytest.mark.contract
+def test_native_c99_loader_discovery_and_fallback(native_bio_kernels_lib: Path, tmp_path: Path, monkeypatch):
+    """bio.load_native_bio_kernels discovers env var, bundled Tools/ path, disables cleanly, and ignores corrupt files."""
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+    loaded = bio.load_native_bio_kernels()
+    assert loaded is not None
+    assert int(loaded.oml_kernels_abi_version()) == 1
+
+    # Explicit disable switch forces pure Python/NumPy fallback.
+    for flag in ("0", "off", "none", "false", "disabled"):
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", flag)
+        assert bio.load_native_bio_kernels() is None
+
+    # Bundled app discovery: <bundle>/Contents/Resources/PythonRuntime/bin/python3.13 -> .../Tools/libopenmollab_kernels.*
+    fake_bundle_res = tmp_path / "OpenMolLab.app" / "Contents" / "Resources"
+    fake_py = fake_bundle_res / "PythonRuntime" / "bin" / "python3.13"
+    fake_py.parent.mkdir(parents=True)
+    fake_py.write_bytes(b"")
+    tools_dir = fake_bundle_res / "Tools"
+    tools_dir.mkdir(parents=True)
+    bundled_lib = tools_dir / native_bio_kernels_lib.name
+    shutil.copy2(native_bio_kernels_lib, bundled_lib)
+    monkeypatch.delenv("OPENMOLLAB_NATIVE_KERNELS", raising=False)
+    monkeypatch.setattr(sys, "executable", str(fake_py))
+    assert bio.load_native_bio_kernels() is not None
+
+    # Corrupt file at OPENMOLLAB_NATIVE_KERNELS degrades gracefully without raising.
+    corrupt = tmp_path / "corrupt.dylib"
+    corrupt.write_bytes(b"not a valid shared library")
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(corrupt))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "nowhere" / "bin" / "python"))
+    res = bio.load_native_bio_kernels()
+    # Either None (if no local csrc binary exists) or a valid local binary; never crashes.
+    assert res is None or int(res.oml_kernels_abi_version()) == 1
+
+
+@pytest.mark.contract
+def test_native_c99_msa_bit_identical_to_python_and_bounds_safe(native_bio_kernels_lib: Path, monkeypatch):
+    """Differential + bounds test: C99 oml_msa_align_profiles matches Python/NumPy wavefront bit-for-bit."""
+    rng = random.Random(202608)
+    for trial in range(36):
+        len_a = 1 if trial == 0 else rng.randint(2, 55)
+        len_b = 1 if trial == 1 else rng.randint(2, 55)
+        alpha = "ACGT" if trial % 2 == 0 else "ACDEFGHIKLMNPQRSTVWY"
+        pool = alpha + "-N" if alpha == "ACGT" else alpha + "-X"
+        prof_a = ["".join(rng.choices(pool, k=len_a)) for _ in range(rng.randint(1, 5))]
+        prof_b = ["".join(rng.choices(pool, k=len_b)) for _ in range(rng.randint(1, 5))]
+
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", "0")
+        expected = msa._align_profiles(prof_a, prof_b, alpha)
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+        actual = msa._align_profiles(prof_a, prof_b, alpha)
+        assert actual == expected, f"C99 vs NumPy MSA profile mismatch on trial {trial}"
+
+    # Full progressive MSA parity for both DNA and protein.
+    for mol, alpha in (("dna", "ACGT"), ("protein", "ACDEFGHIKLMNPQRSTVWY")):
+        base = "".join(rng.choices(alpha, k=160))
+        entries = []
+        for idx in range(5):
+            chars = list(base)
+            for pos in rng.sample(range(len(chars)), 10):
+                chars[pos] = rng.choice([c for c in alpha if c != chars[pos]])
+            if idx % 2 == 1:
+                del chars[40 + idx * 5 : 43 + idx * 5]
+            entries.append(msa.MSASequenceEntry(name=f"s{idx}", sequence="".join(chars)))
+        req = msa.MSAInput(molecule_type=mol, sequences=entries, engine="progressive")
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", "0")
+        py_res = msa.align_multiple_sequences(req)
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+        c_res = msa.align_multiple_sequences(req)
+        assert c_res == py_res
+
+    # Direct C API bounds/error safety checks.
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+    lib = bio.load_native_bio_kernels()
+    assert lib is not None
+    dummy_scores = np.zeros((2, 2), dtype=np.float64)
+    dummy_trace = np.zeros((3, 3), dtype=np.uint8)
+    best_state = ctypes.c_int32(0)
+    assert lib.oml_msa_align_profiles(0, 2, dummy_scores.ctypes.data, -4.0, -0.5, dummy_trace.ctypes.data, ctypes.byref(best_state)) == -1
+    assert lib.oml_msa_align_profiles(2, -1, dummy_scores.ctypes.data, -4.0, -0.5, dummy_trace.ctypes.data, ctypes.byref(best_state)) == -1
+    assert lib.oml_msa_align_profiles(2, 2, 0, -4.0, -0.5, dummy_trace.ctypes.data, ctypes.byref(best_state)) == -1
+    assert lib.oml_msa_align_profiles(2, 2, dummy_scores.ctypes.data, -4.0, -0.5, 0, ctypes.byref(best_state)) == -1
+    assert lib.oml_msa_align_profiles(2, 2, dummy_scores.ctypes.data, -4.0, -0.5, dummy_trace.ctypes.data, None) == -1
+
+
+@pytest.mark.contract
+def test_native_c99_zuker_mfe_bit_identical_to_python_and_bounds_safe(native_bio_kernels_lib: Path, monkeypatch):
+    """Differential + bounds test: C99 oml_zuker_mfe_dp matches Python/NumPy bit-for-bit across oligos & settings."""
+    rng = random.Random(202609)
+    oligos = [
+        "AAAAAAA",
+        "GCGCAAAGCG",
+        "GCGCGCAAAAGCGCGC",
+        "GCCCGAAAGGGC",
+        "GCCCGAAGGGC",
+        "CGCGCTTTTGCGCGAAACGCGCAAAAGCGCG",
+        "GGGAAACCCGGGTTTCCCGGGAAACCC",
+        *["".join(rng.choices("ACGT", k=rng.randint(12, 95))) for _ in range(20)],
+        "".join(rng.choices("ACGT", k=135)),
+    ]
+    for seq in oligos:
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", "0")
+        py_res = thermo.fold_dna_mfe(seq)
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+        c_res = thermo.fold_dna_mfe(seq)
+        assert c_res == py_res, f"C99 vs NumPy Zuker MFE mismatch for {seq}"
+
+    # Verify across temperature and max_internal_loop boundary values (including 0 and 1).
+    probe_seq = "".join(rng.choices("ACGT", k=75))
+    for temp_c, max_il in ((25.0, 12), (55.0, 12), (37.0, 0), (37.0, 1), (37.0, 6)):
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", "0")
+        py_res = thermo.fold_dna_mfe(probe_seq, temp_c=temp_c, max_internal_loop=max_il)
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+        c_res = thermo.fold_dna_mfe(probe_seq, temp_c=temp_c, max_internal_loop=max_il)
+        assert c_res == py_res
+
+    # Direct C API bounds/error safety checks.
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+    lib = bio.load_native_bio_kernels()
+    assert lib is not None
+    n = 8
+    codes_bad = np.array([0, 1, 2, 3, 4, 0, 1, 2], dtype=np.uint8)
+    codes_ok = np.array([0, 1, 2, 3, 0, 1, 2, 3], dtype=np.uint8)
+    zeros_n1 = np.zeros(n + 1, dtype=np.float64)
+    zeros_256 = np.zeros(256, dtype=np.float64)
+    zeros_nn = np.zeros((n, n), dtype=np.float64)
+    zeros_16 = np.zeros(16, dtype=np.float64)
+    pair_ok = np.zeros(16, dtype=np.uint8)
+    tr = np.zeros((n, n), dtype=np.int32)
+    mfe = ctypes.c_double(0.0)
+    # Invalid base code (>= 4) rejected with -1.
+    assert lib.oml_zuker_mfe_dp(
+        n, codes_bad.ctypes.data, 12, zeros_n1.ctypes.data, zeros_n1.ctypes.data, zeros_n1.ctypes.data,
+        zeros_256.ctypes.data, zeros_nn.ctypes.data, zeros_16.ctypes.data, pair_ok.ctypes.data,
+        zeros_nn.ctypes.data, zeros_nn.ctypes.data, 3.4, 0.4, 0.5,
+        tr.ctypes.data, tr.ctypes.data, tr.ctypes.data, ctypes.byref(mfe),
+    ) == -1
+    # Non-positive n, negative max_il, and NULL output pointer rejected with -1.
+    assert lib.oml_zuker_mfe_dp(
+        0, codes_ok.ctypes.data, 12, zeros_n1.ctypes.data, zeros_n1.ctypes.data, zeros_n1.ctypes.data,
+        zeros_256.ctypes.data, zeros_nn.ctypes.data, zeros_16.ctypes.data, pair_ok.ctypes.data,
+        0, 0, 3.4, 0.4, 0.5, tr.ctypes.data, tr.ctypes.data, tr.ctypes.data, ctypes.byref(mfe),
+    ) == -1
+    assert lib.oml_zuker_mfe_dp(
+        n, codes_ok.ctypes.data, -1, zeros_n1.ctypes.data, zeros_n1.ctypes.data, zeros_n1.ctypes.data,
+        zeros_256.ctypes.data, zeros_nn.ctypes.data, zeros_16.ctypes.data, pair_ok.ctypes.data,
+        0, 0, 3.4, 0.4, 0.5, tr.ctypes.data, tr.ctypes.data, tr.ctypes.data, ctypes.byref(mfe),
+    ) == -1
+    assert lib.oml_zuker_mfe_dp(
+        n, codes_ok.ctypes.data, 12, zeros_n1.ctypes.data, zeros_n1.ctypes.data, zeros_n1.ctypes.data,
+        zeros_256.ctypes.data, zeros_nn.ctypes.data, zeros_16.ctypes.data, pair_ok.ctypes.data,
+        0, 0, 3.4, 0.4, 0.5, tr.ctypes.data, tr.ctypes.data, tr.ctypes.data, None,
+    ) == -1
+
+
+@pytest.mark.contract
+def test_native_c99_fastq_qc_bit_identical_multiline_chunks_and_errors(
+    native_bio_kernels_lib: Path, tmp_path: Path, monkeypatch
+):
+    """Differential + chunk-boundary + negative fuzz tests for C99 oml_fastq_scan_chunk vs Python."""
+    rng = random.Random(202610)
+    iupac_mixed = "ACGTRYSWKMBDHVNacgtryswkmbdhvn"
+
+    # 1. Varied lengths, all IUPAC codes (upper+lower), varied Phred+33 scores, optional repeated headers.
+    rec_lines: list[str] = []
+    for idx in range(250):
+        rlen = rng.randint(15, 220)
+        seq = "".join(rng.choices(iupac_mixed, k=rlen))
+        qual = "".join(chr(rng.randint(33, 126)) for _ in range(rlen))
+        if idx % 4 == 0:
+            hdr, plus = f"@read_{idx}/1 1:N:0:AAA", f"+read_{idx}/1"
+        elif idx % 4 == 1:
+            hdr, plus = f"@read_{idx} 2:N:0:TTT", f"+read_{idx}"
+        elif idx % 4 == 2:
+            hdr, plus = f"@read_{idx}", "+   "
+        else:
+            hdr, plus = f"@read_{idx}", "+"
+        rec_lines.append(f"{hdr}\n{seq}\n{plus}\n{qual}\n")
+    mixed_fq = tmp_path / "mixed.fastq"
+    mixed_fq.write_bytes("".join(rec_lines).encode("ascii"))
+
+    # 2. Phred+64 + CRLF + no trailing newline + trailing CR at EOF.
+    phred64_fq = tmp_path / "phred64.fastq"
+    phred64_fq.write_bytes(b"@r1\r\nACGTacgt\r\n+r1\r\n@@@@IIII\r\n@r2\r\nNNTT\r\n+\r\nHHHH\r")
+
+    # 3. Gzip compressed FASTQ.
+    gz_fq = tmp_path / "mixed.fastq.gz"
+    gz_fq.write_bytes(gzip.compress(mixed_fq.read_bytes(), mtime=0))
+
+    # 4. Hybrid file: valid 4-line records followed mid-file by multi-line wrapped sequence and quality.
+    hybrid_fq = tmp_path / "hybrid_multiline.fastq"
+    hybrid_fq.write_bytes(
+        b"@s1/1\nACGTACGT\n+\nIIIIIIII\n"
+        b"@s2/1\nGGCCAA\n+s2/1\nHHHHHH\n"
+        b"@m1/1\nACGT\nTGCA\n+m1/1\nIII\nIIIII\n"
+        b"@s3\nTTAA\n+\nJJJJ\n"
+    )
+
+    for fq_file, offset, cycles in (
+        (mixed_fq, 33, 100),
+        (mixed_fq, 33, 500),
+        (phred64_fq, 64, 50),
+        (gz_fq, 33, 150),
+        (hybrid_fq, 33, 50),
+    ):
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", "0")
+        py_res = fastq_qc.analyze(fq_file, phred_offset=offset, max_profile_cycles=cycles)
+        monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+        c_res = fastq_qc.analyze(fq_file, phred_offset=offset, max_profile_cycles=cycles)
+        assert c_res == py_res, f"C99 vs Python FASTQ mismatch on {fq_file.name}"
+
+    # 5. Stress chunk-boundary splitting across tiny chunk sizes (including exact newline & CRLF splits).
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", "0")
+    ref_hybrid = fastq_qc.analyze(hybrid_fq)
+    ref_mixed = fastq_qc.analyze(mixed_fq)
+    ref_phred64 = fastq_qc.analyze(phred64_fq, phred_offset=64)
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+    for tiny_chunk in (1, 5, 13, 17, 26, 64, 128):
+        monkeypatch.setattr(fastq_qc, "_NATIVE_CHUNK_BYTES", tiny_chunk)
+        assert fastq_qc.analyze(hybrid_fq) == ref_hybrid
+        assert fastq_qc.analyze(phred64_fq, phred_offset=64) == ref_phred64
+    for tiny_chunk in (17, 64, 128):
+        monkeypatch.setattr(fastq_qc, "_NATIVE_CHUNK_BYTES", tiny_chunk)
+        assert fastq_qc.analyze(mixed_fq) == ref_mixed
+
+    # 6. Negative parity: every malformed FASTQ is rejected with INVALID_FASTQ under BOTH C99 and Python.
+    malformed_cases: list[tuple[bytes, int]] = [
+        (b"not_at\nACGT\n+\nIIII\n", 33),
+        (b"@\nACGT\n+\nIIII\n", 33),
+        (b"@   \nACGT\n+\nIIII\n", 33),
+        (b"@/1\nACGT\n+\nIIII\n", 33),
+        (b"@r1/1 2:N:0:AAA\nACGT\n+\nIIII\n", 33),
+        (b"@r\x7f1\nACGT\n+\nIIII\n", 33),
+        (b"@r\x011\nACGT\n+\nIIII\n", 33),
+        (b"@r1\n\n+\n\n", 33),
+        (b"@r1\n+oops\n+\nIIII\n", 33),
+        (b"@r1\nACGTZ\n+\nIIIII\n", 33),
+        (b"@r1\nACGU\n+\nIIII\n", 33),
+        (b"@r1\nACGT\n+r2\nIIII\n", 33),
+        (b"@r1/1\nACGT\n+r1/2\nIIII\n", 33),
+        (b"@r1\nACGT\n+r1/1\nIIII\n", 33),
+        (b"@r1\nACGT\n+\n", 33),
+        (b"@r1\nACGT\n+\nIII\n", 33),
+        (b"@r1\nACGT\n+\nIIIII\n", 33),
+        (b"@r1\nACGT\n+\n\x1fIII\n", 33),
+        (b"@r1\nACGT\n+\n\x7fIII\n", 33),
+        (b"@r1\nACGT\n+\n?III\n", 64),
+        (b"@r1\nACGT\n", 33),
+        (b"@r1\nACGT\n+\nIIII\n\n", 33),
+        (b"@r1\nACGT\n+\nIIII\n@r2\nACGT\n+r3\nIIII\n", 33),
+    ]
+    for idx, (payload, offset) in enumerate(malformed_cases):
+        bad_path = tmp_path / f"bad_c99_{idx}.fastq"
+        bad_path.write_bytes(payload)
+        for env_val in ("0", str(native_bio_kernels_lib)):
+            monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", env_val)
+            with pytest.raises(ApiError) as exc_info:
+                fastq_qc.analyze(bad_path, phred_offset=offset)
+            assert exc_info.value.code == "INVALID_FASTQ"
+
+    # 7. Direct C API bounds/error safety + atomic non-mutation on invalid record.
+    monkeypatch.setenv("OPENMOLLAB_NATIVE_KERNELS", str(native_bio_kernels_lib))
+    lib = bio.load_native_bio_kernels()
+    assert lib is not None
+    stats = np.array([0, 0, -1, 0], dtype=np.int64)
+    comp = np.zeros(128, dtype=np.int64)
+    hist = np.zeros(94, dtype=np.int64)
+    cn = np.zeros(16, dtype=np.int64)
+    cq = np.zeros(16, dtype=np.int64)
+    cq30 = np.zeros(16, dtype=np.int64)
+    consumed = ctypes.c_size_t(0)
+    bad_buf = np.frombuffer(b"@r1\nACGT\n+\n\x1fIII\n", dtype=np.uint8)
+    # Invalid phred_offset / max_cycles / NULL rejected with -1.
+    assert lib.oml_fastq_scan_chunk(
+        bad_buf.ctypes.data, len(bad_buf), 1, 32, 16, ctypes.byref(consumed),
+        stats.ctypes.data, comp.ctypes.data, hist.ctypes.data, cn.ctypes.data, cq.ctypes.data, cq30.ctypes.data,
+    ) == -1
+    assert lib.oml_fastq_scan_chunk(
+        bad_buf.ctypes.data, len(bad_buf), 1, 33, 0, ctypes.byref(consumed),
+        stats.ctypes.data, comp.ctypes.data, hist.ctypes.data, cn.ctypes.data, cq.ctypes.data, cq30.ctypes.data,
+    ) == -1
+    assert lib.oml_fastq_scan_chunk(
+        bad_buf.ctypes.data, len(bad_buf), 1, 33, 16, None,
+        stats.ctypes.data, comp.ctypes.data, hist.ctypes.data, cn.ctypes.data, cq.ctypes.data, cq30.ctypes.data,
+    ) == -1
+    # Invalid quality byte returns -7 and leaves accumulators completely untouched.
+    rc = lib.oml_fastq_scan_chunk(
+        bad_buf.ctypes.data, len(bad_buf), 1, 33, 16, ctypes.byref(consumed),
+        stats.ctypes.data, comp.ctypes.data, hist.ctypes.data, cn.ctypes.data, cq.ctypes.data, cq30.ctypes.data,
+    )
+    assert rc == -7
+    assert int(consumed.value) == 0
+    assert int(stats[0]) == 0 and int(comp.sum()) == 0 and int(hist.sum()) == 0

@@ -16,13 +16,13 @@
 
 | 层级 | 核心模块 | 允许依赖 | 禁止跨越边界 |
 |---|---|---|---|
-| **Layer 0 基础设施** | `schema`, `bio`, `storage`, `processes`, `jobs`, `backup`, `package_crypto` | 仅标准库 + 同层向下 | `schema`/`bio` 零内部导入；`storage` 仅导入 `schema`（且不顶层导入 FastAPI）；`jobs` 仅依赖 `processes`/`schema`/`storage` 并通过 `register_publisher()` 倒置依赖 |
-| **Layer 1 生物计算引擎** | `cds`, `thermo`, `engines`, `msa`, `orfs_restriction`, `cloning`, `codon_opt`, `crispr`, `sanger`, `fastq_qc`, `rna_*`, `single_cell_*`, `bulk_*` | Layer 0 + 同层纯算法 | `cds`/`thermo` 仅依赖 `bio`；**全部 `primer3` 导入与参数构造严格收敛在 `thermo.py`**；禁止在其他模块重复定义 `reverse_complement`/`load_strict_json`/`spreadsheet_cell` |
+| **Layer 0 基础设施** | `schema`, `bio`, `storage`, `processes`, `jobs`, `backup`, `package_crypto` | 仅标准库 + 同层向下 | `schema`/`bio` 零内部导入（`bio.load_native_bio_kernels()` 统一承载可选 C99 加速库发现）；`storage` 仅导入 `schema`（且不顶层导入 FastAPI）；`jobs` 仅依赖 `processes`/`schema`/`storage` 并通过 `register_publisher()` 倒置依赖 |
+| **Layer 1 生物计算引擎** | `cds`, `thermo`, `engines`, `msa`, `orfs_restriction`, `cloning`, `codon_opt`, `crispr`, `sanger`, `fastq_qc`, `rna_*`, `single_cell_*`, `bulk_*` | Layer 0 + 同层纯算法 | `cds`/`thermo` 仅依赖 `bio`；**全部 `primer3` 导入与参数构造严格收敛在 `thermo.py`**；`msa`/`thermo`/`fastq_qc` 经 `bio.load_native_bio_kernels()` 透明加速并保留 100% 比特一致 Python/NumPy 回退；禁止在其他模块重复定义 `reverse_complement`/`load_strict_json`/`spreadsheet_cell` |
 | **Layer 2 领域与持久层** | `sequences`, `constructs`, `primer_library`, `evidence_registry`, `evidence_runs`, `references`, `library_catalog`, `workspace_search` | Layer 0–1 | `evidence_registry.py` 为 17 类实测模态唯一真源；`evidence_runs`/`primer_library`/`multiplex` 禁依赖 `reports`；`references` 禁依赖 `analysis` |
 | **Layer 3 编排与流水线** | `analysis`, `reports`, `pipelines` (`pipeline_*`), `experiment_plans` (`experiment_plan_*`), `ai_proposals`, `project_exchange` | Layer 0–2 | `project_exchange` 仅允许 `app.py` 挂载；`pipelines` 扇出 `<= 6`；`experiment_plans` 扇出 `<= 8` |
 | **Layer 4 传输与接口** | `app`, `design_studio`, `cli`, `local_cli`, `design_cli*`, `mcp_*`, `*_workflow` | Layer 0–3 | **CLI (`design_cli*`) 与 MCP (`mcp_*`) 严格互斥零交叉导入**；`design_studio` 仅允许 `app`/`mcp_server` 导入；`design_cli` 扇出 `<= 7`，`mcp_server` 扇出 `<= 14`；`cli`/`design_cli_parser` 保持懒加载（冷启动 < 150 ms） |
 
-**全局静态纪律**：0 循环依赖（含函数内懒导入）、0 跨模块私有 `_` 符号访问、0 新增 `# noqa` / `# type: ignore`（仅保留 `app.py`/`jobs.py` 顶层 2 处 `BLE001`）、所有新增文件必须同步登记在 [`tools/build-source-archive.py`](tools/build-source-archive.py)。
+**全局静态纪律**：0 循环依赖（含函数内懒导入）、0 跨模块私有 `_` 符号访问、0 新增 `# noqa` / `# type: ignore`（仅保留 `app.py`/`jobs.py` 顶层 2 处 `BLE001`）、所有新增文件必须同步登记在 [`tools/build-source-archive.py`](tools/build-source-archive.py)；**绝不向 Git 提交编译产物（`*.dylib` / `*.so`）**。
 
 **macOS 前端（`apps/macos/*.swift`，33 文件，扁平目录）**：
 - 零 Swift 宏（禁止 `@State`、`@Observable`、`#Preview`，保障 Xcode CLT `swiftc` 兼容）；
@@ -42,8 +42,10 @@
   /tmp/openmollab-dev-venv/bin/mypy openmollab && \
   /tmp/openmollab-dev-venv/bin/pytest -q)
 
-# 3. 性能基准（默认 API 样本 + --full 全量 CLI/MSA/MFE/FASTQ/Codon/SQLite 套件）
-(cd services/api && /tmp/openmollab-dev-venv/bin/python scripts/benchmark_local.py --full)
+# 3. 编译原生 C99 生物计算核心并运行性能基准（支持 OPENMOLLAB_NATIVE_KERNELS=0 切换回纯 Python/NumPy）
+/tmp/openmollab-dev-venv/bin/python tools/build-bio-kernels.py /tmp/openmollab-c99-build
+(cd services/api && OPENMOLLAB_NATIVE_KERNELS=/tmp/openmollab-c99-build/libopenmollab_kernels.dylib \
+  /tmp/openmollab-dev-venv/bin/python scripts/benchmark_local.py --full)
 
 # 4. macOS 原生前端零警告类型检查
 MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors apps/macos/*.swift
@@ -61,4 +63,5 @@ OPENMOLLAB_DATA_DIR="/tmp/openmollab-smoke-en-$$" "OpenMolLab 0.5.0 Dev.app/Cont
 - **新增 MCP 工具**：在对应的领域文件（`mcp_core_tools.py` / `mcp_design_tools.py` / `mcp_omics_tools.py` / `mcp_workspace_tools.py`）实现并注册，不要把业务逻辑塞回 `mcp_server.py`。
 - **新增 CLI 子命令**：在 `design_cli_parser.py` 添加纯标准库 `argparse` 参数（不引入重依赖），在 `design_cli_{workspace,molecular,evidence}.py` 实现分发，并保持 `design_cli.py` 懒导入。
 - **新增 macOS 弹窗/视图**：在 `AppRouter.swift` 的 `WorkspaceSheet` 枚举新增路由分支，样式复用 `DesignTokens.swift`，顶部包含 `InlineErrorBanner(c: c)`。
+- **新增/修改原生 C99 加速内核**：所有 C99 计算内核收敛在 `services/api/openmollab/csrc/bio_kernels.c`（严格 ISO C99，零 libc/libm 外依赖，`-O3 -Wall -Wextra -Werror`），由 `tools/build-bio-kernels.py` 编译并在 `apps/macos/build.sh` 自动打包进 `Contents/Resources/Tools/`；通过 Layer-0 `bio.load_native_bio_kernels()` 加载，必须在 `tests/test_engineering_resilience.py` 补充与 `OPENMOLLAB_NATIVE_KERNELS=0` 回退路径的比特一致差分测试与边界安全测试（见 [ADR-0014](docs/adr/0014-lazy-cli-dispatch-and-vectorized-bio-kernels.md)）。
 - **并行多 Agent 协作**：跨领域任务使用 `git worktree add ../openmollab-<task> -b <task>` 隔离工作树，并在合并前统一执行第 3 节全量检查与源码归档白名单校验；重要架构决策记录在 `docs/adr/NNNN-*.md` 并登记至 `tools/build-source-archive.py`。

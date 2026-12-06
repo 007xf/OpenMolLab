@@ -1,6 +1,7 @@
 """Streaming deterministic quality summaries for local FASTQ, without storing read content."""
 from __future__ import annotations
 
+import ctypes
 import gzip
 import io
 import os
@@ -10,11 +11,12 @@ from dataclasses import dataclass
 from hashlib import sha256
 from itertools import zip_longest
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Protocol
 from zlib import error as ZlibError
 
 import numpy as np
 
+from .bio import load_native_bio_kernels
 from .storage import ApiError
 
 VERSION = "fastq_qc_v1"
@@ -30,6 +32,38 @@ _VALID_QUAL_BY_OFFSET = {
 }
 Q_RANGE = 94
 BATCH_BASES = 192 * 1024
+_NATIVE_CHUNK_BYTES = 256 * 1024
+
+
+class _ByteStream(Protocol):
+    def read(self, size: int = -1, /) -> bytes: ...
+    def readline(self, size: int = -1, /) -> bytes: ...
+
+
+class _PrefixReader:
+    """Minimal byte stream prepending unconsumed bytes ahead of an underlying reader."""
+
+    def __init__(self, prefix: bytes, inner: _ByteStream):
+        self._prefix = io.BytesIO(prefix)
+        self._inner = inner
+
+    def read(self, size: int = -1) -> bytes:
+        chunk = self._prefix.read(size)
+        if size >= 0 and len(chunk) >= size:
+            return chunk
+        remaining = -1 if size < 0 else size - len(chunk)
+        tail = self._inner.read(remaining)
+        return chunk + tail if chunk else tail
+
+    def readline(self, size: int = -1) -> bytes:
+        chunk = self._prefix.readline(size)
+        if chunk:
+            if chunk.endswith(b"\n") or (size >= 0 and len(chunk) >= size):
+                return chunk
+            remaining = -1 if size < 0 else size - len(chunk)
+            tail = self._inner.readline(remaining)
+            return chunk + tail
+        return self._inner.readline(size)
 
 
 def invalid(message: str) -> ApiError:
@@ -68,7 +102,9 @@ class Source:
         self.raw = DigestStream(self.file)
         buffered = stack.enter_context(io.BufferedReader(self.raw))
         self.compressed = buffered.peek(2)[:2] == b"\x1f\x8b"
-        self.reader = stack.enter_context(gzip.GzipFile(fileobj=buffered)) if self.compressed else buffered
+        self.reader: _ByteStream = (
+            stack.enter_context(gzip.GzipFile(fileobj=buffered)) if self.compressed else buffered
+        )
         self.path = path
         self.expanded = 0
 
@@ -108,10 +144,10 @@ class Record:
     quality: bytes
 
 
-def records(source: Source, offset: int):
+def records(source: Source, offset: int, *, start_number: int = 0):
     valid_qual = _VALID_QUAL_BY_OFFSET.get(offset) or bytes(range(offset, 127))
     read_line = source.line
-    number = 0
+    number = start_number
     while (header := read_line(number + 1)) is not None:
         number += 1
         identifier, mate = read_name(header, number)
@@ -254,27 +290,108 @@ class Accumulator:
         }
 
 
+def _raise_native_fastq_error(rc: int, record_number: int) -> None:
+    messages = {
+        -2: f"FASTQ line or read exceeds 1,000,000 bytes at record {record_number}.",
+        -3: f"Missing or invalid FASTQ identifier at record {record_number}.",
+        -4: f"Missing or invalid nucleotide sequence at record {record_number}.",
+        -5: f"Repeated FASTQ identifier disagrees at record {record_number}.",
+        -6: f"Truncated or blank quality data at record {record_number}.",
+        -7: f"Quality characters at record {record_number} disagree with the selected Phred encoding.",
+        -8: f"Sequence and quality lengths disagree at record {record_number}.",
+    }
+    raise invalid(messages.get(rc, f"Invalid FASTQ record at record {record_number}."))
+
+
+def _scan_single_native(source: Source, accum: Accumulator, native: ctypes.CDLL) -> None:
+    stats = np.array([0, 0, -1, 0], dtype=np.int64)
+    consumed = ctypes.c_size_t(0)
+    leftover = b""
+
+    while True:
+        chunk = source.reader.read(_NATIVE_CHUNK_BYTES)
+        is_eof = 1 if not chunk else 0
+        if chunk:
+            source.expanded += len(chunk)
+            if source.expanded > MAX_EXPANDED:
+                raise ApiError(413, "FASTQ_INPUT_LIMIT", "Expanded FASTQ exceeds the 256 GiB limit.")
+        buf = (leftover + chunk) if leftover else chunk
+        if not buf:
+            break
+
+        buf_view = np.frombuffer(buf, dtype=np.uint8)
+        consumed.value = 0
+        rc = int(
+            native.oml_fastq_scan_chunk(
+                buf_view.ctypes.data,
+                len(buf),
+                is_eof,
+                accum.offset,
+                accum.max_cycles,
+                ctypes.byref(consumed),
+                stats.ctypes.data,
+                accum.composition.ctypes.data,
+                accum.histogram.ctypes.data,
+                accum.cycle_n.ctypes.data,
+                accum.cycle_q.ctypes.data,
+                accum.cycle_q30.ctypes.data,
+            )
+        )
+        c_len = int(consumed.value)
+        leftover = buf[c_len:]
+
+        if rc == 0:
+            if is_eof:
+                if leftover:
+                    _raise_native_fastq_error(-6, int(stats[0]) + 1)
+                break
+            continue
+
+        if rc == 1 or rc == -1:
+            # Seamless fallback to Python parser for multi-line wrapped sequences/qualities.
+            accum.reads = int(stats[0])
+            accum.bases = int(stats[1])
+            accum.shortest = None if int(stats[2]) < 0 else int(stats[2])
+            accum.longest = int(stats[3])
+            source.expanded -= len(leftover)
+            source.reader = _PrefixReader(leftover, source.reader)
+            for read in records(source, accum.offset, start_number=accum.reads):
+                accum.consume(read)
+            return
+
+        _raise_native_fastq_error(rc, int(stats[0]) + 1)
+
+    accum.reads = int(stats[0])
+    accum.bases = int(stats[1])
+    accum.shortest = None if int(stats[2]) < 0 else int(stats[2])
+    accum.longest = int(stats[3])
+
+
 def analyze(path: Path, mate_path: Path | None = None, *, phred_offset: int = 33, max_profile_cycles: int = 500) -> dict:
     if phred_offset not in (33, 64) or not 1 <= max_profile_cycles <= 2000:
         raise invalid("Use Phred+33 or +64 and a cycle limit between 1 and 2000.")
     paths = [path] if mate_path is None else [path, mate_path]
     accum = [Accumulator(phred_offset, max_profile_cycles) for _ in paths]
+    native = load_native_bio_kernels() if mate_path is None else None
     try:
         with ExitStack() as stack:
             sources = [Source(item, stack) for item in paths]
             if len(sources) == 2 and os.path.samestat(sources[0].initial, sources[1].initial):
                 raise invalid("Mate paths point to the same file.")
-            iterators = [records(item, phred_offset) for item in sources]
-            for index, reads in enumerate(zip_longest(*iterators), 1):
-                if len(reads) == 2:
-                    a, b = reads
-                    if a is None or b is None:
-                        raise invalid(f"Mate files have unequal read counts (pair {index}).")
-                    if a.identifier != b.identifier or a.mate not in (None, 1) or b.mate not in (None, 2):
-                        raise invalid(f"Mate IDs or orientation disagree at pair {index}.")
-                for metric, read in zip(accum, reads, strict=True):
-                    assert read is not None
-                    metric.consume(read)
+            if native is not None and len(sources) == 1:
+                _scan_single_native(sources[0], accum[0], native)
+            else:
+                iterators = [records(item, phred_offset) for item in sources]
+                for index, reads in enumerate(zip_longest(*iterators), 1):
+                    if len(reads) == 2:
+                        a, b = reads
+                        if a is None or b is None:
+                            raise invalid(f"Mate files have unequal read counts (pair {index}).")
+                        if a.identifier != b.identifier or a.mate not in (None, 1) or b.mate not in (None, 2):
+                            raise invalid(f"Mate IDs or orientation disagree at pair {index}.")
+                    for metric, read in zip(accum, reads, strict=True):
+                        assert read is not None
+                        metric.consume(read)
             if accum[0].reads == 0:
                 raise invalid("FASTQ contains no reads.")
             roles = ("read",) if mate_path is None else ("read1", "read2")

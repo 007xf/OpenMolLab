@@ -1,6 +1,20 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.5.0（build `22`，schema `v17`），2026-12-06（从 `0.13.1` 统一收口版本号至 `0.5.0` 预发布阶段，待正式发布后再规划 `1.0.0`）。** 当前开发工作目录在本地 **`~/Developer/OpenMolLab`**（仅本地 Git 仓库，无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，`296 MiB`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`；原有 `~/.local/share/openmollab-dev-0.13` 用户数据原样保留未触碰，旧版 `OpenMolLab 0.13.1 Dev.app` 已在 `0.5.0` 全链路实包验收通过后清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.5.0（build `22`，schema `v17`），2026-12-07（从 `0.13.1` 统一收口版本号至 `0.5.0` 预发布阶段，待正式发布后再规划 `1.0.0`）。** 当前开发工作目录在本地 **`~/Developer/OpenMolLab`**（仅本地 Git 仓库，无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，`298 MiB`，`CDHash=f16fa7b30684d106dd36cf65bd3e0d4090628d46`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`；原有 `~/.local/share/openmollab-dev-0.13` 用户数据原样保留未触碰，旧版 `OpenMolLab 0.13.1 Dev.app` 已在 `0.5.0` 全链路实包验收通过后清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+
+## 2026-12-07 原生 C99 核心加速、浅色/深色主题切换、凝胶/SVG 防重叠与 12 视图布局对比度审计（0.5.0 最新实包）
+
+- **最新实包与全链路验收**：根目录现行 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，`298 MiB`，`CDHash=f16fa7b30684d106dd36cf65bd3e0d4090628d46`，`codesign --verify --deep --strict` 通过），`Contents/Resources/Tools/` 同时内嵌原生编译 `minimap2 2.30`（`275,112 B`）与 **`libopenmollab_kernels.dylib`**（`33,992 B`，ABI v1，取消环境变量覆盖后包内 Python 自动发现并加载）。全量 `pytest` **577/577 通过**（`214.24s`）、`ruff check --no-cache` 0 错误、`mypy openmollab`（107 文件）0 问题、`swiftc -swift-version 5 -typecheck -warnings-as-errors`（33 文件）0 告警、源码归档 **275 文件**通过；隔离 `/tmp` `--smoke --lang zh`、`--smoke --lang en`、`--smoke --lang zh --appearance light`、`tools/openmollab-local doctor --json`（`0.5.0`）与 `tools/openmollab-mcp`（`0.5.0`，107 工具）全通过。
+- **零外部依赖 ISO C99 计算内核（`services/api/openmollab/csrc/bio_kernels.c` + `tools/build-bio-kernels.py` + `bio.load_native_bio_kernels()`，见 `ADR-0014`）**：使用系统自带 `/usr/bin/clang -O3 -std=c99 -Wall -Wextra -Werror -fPIC -shared` 编译，保留 100% 比特一致 Python/NumPy 回退（`OPENMOLLAB_NATIVE_KERNELS=0`），`test_engineering_resilience.py` 补齐 4 组 C99 差分/分块边界/反例与 C ABI 安全契约测试。同机 Apple Silicon 实测（vs Phase 1 NumPy）：
+  - `msa_progressive_6x720`：`286.76 ms → 25.33 ms`（**11.3×**，vs 原始纯 Python **2,139×**）；
+  - `thermo_mfe_130bp` / `200bp`：`33.27 ms → 1.41 ms`（**23.6×**）/ `85.30 ms → 3.71 ms`（**23.0×**，`dg=-15469.58` 逐比特一致）；`thermo_mfe_90bp` `15.87 → 1.76 ms`；
+  - `codon_opt_egfp_239aa`（经 MFE 联动受益）：`1,088.38 ms → 97.37 ms`（**11.2×**）；
+  - `fastq_qc_50k_150bp`：`150.27 ms → 21.71 ms`（**6.9×**），峰值 Python 内存 `2.396 MiB → 1.030 MiB`（**降内存 2.3×**）。
+- **macOS 原生客户端视觉与交互全面升级（21 个 Swift 文件 + [`apps/macos/FRONTEND_REFACTOR_SPEC.md`](apps/macos/FRONTEND_REFACTOR_SPEC.md)）**：
+  - **浅色 / 深色 / 跟随系统外观切换（`DesignTokens.swift`, `EnvironmentSettingsView.swift`, `main.swift`）**：新增 `AppAppearancePreference` / `AppAppearance.shared`（`UserDefaults` `openmollab.appearance` + `--appearance`/`OPENMOLLAB_APPEARANCE` 覆盖、实时 `NSApp.appearance` 切换及 `AppearanceRootView`）、设置页分段选择器、全套真实 sRGB WCAG-AA 动态色板（含 `featureInkColor` 与 `TealTintedButtonStyle` / `tealTintedPill`）。
+  - **电泳凝胶与矢量 SVG 彻底防重叠（`VectorExporter.swift`, `DesignStudio.swift`, `M6ToolsView.swift`, `M8ToolsView.swift`）**：引入 `GelLabelLayout` 有界双向 Pool-Adjacent-Violators（PAV）对称标签去重、3 段折线引出线、独立 `<100 bp` / `<10 kDa` 染料前沿越界区、紧邻双带细核心渲染与扩宽后的凝胶容器（`248×272` / `204×236`），同步升级线性/环状质粒与 Sanger SVG。
+  - **空工作区无缝导入与可点控件高亮（`Client.swift`, `WorkspaceView.swift`, `main.swift`）**：`Client.ensureProjectForImport` 让 `+ 导入 ▾`、`⌘O`、`⇧⌘V`、预设载体与演示导入在空工作区下自动创建默认项目（取消不留空项目）；全工作区可点操作按钮统一使用 Deep Teal 胶囊高亮样式（与禁用态清晰区分）并补充中心空状态一键引导。
+  - **12 视图全量布局与浅色模式对比度审计修复**：解决 `PrimerWorkflowsView` 双 F+R 手动调参纵向挤压（改为可滚动 `VSplitView`）、`QpcrPlateHeatmapView` 浅色不可读白字、`PlasmidMapView` WCAG-AA 标签墨色与膝折引线、`DesignStudioVisuals`/`DesignStudioTabs` KPI 与悬臂胶囊横向裁切、`FeatureEditorView`/`ExperimentPlansView`/`PipelinesView`/`Conversion`/`SequenceViewer`/`M7ToolsView` 等全部 P0/P1 与重点 P2 项。
 
 ## 2026-12-06 全项目工程审计、性能优化、版本切换至 0.5.0 与前端交接更新
 

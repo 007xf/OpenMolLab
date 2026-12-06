@@ -5,6 +5,8 @@
 # Python & tool caches
 __pycache__/
 *.py[cod]
+*.dylib
+*.so
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

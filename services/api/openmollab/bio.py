@@ -6,7 +6,12 @@ strict Pydantic models.
 """
 from __future__ import annotations
 
+import ctypes
+import os
 import re
+import sys
+from functools import lru_cache
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -90,3 +95,143 @@ def oligo_biophysics(seq: str) -> dict:
         "three_prime_gc_in_last_5": gc_clamp_3p,
         "max_homopolymer": max_run,
     }
+
+
+_DISABLE_NATIVE_VALUES = frozenset({"0", "off", "none", "false", "disabled"})
+
+
+def _native_kernel_filenames() -> tuple[str, ...]:
+    if sys.platform == "darwin":
+        return ("libopenmollab_kernels.dylib", "libopenmollab_kernels.so")
+    return ("libopenmollab_kernels.so", "libopenmollab_kernels.dylib")
+
+
+def _configure_native_bio_kernels(lib: ctypes.CDLL) -> ctypes.CDLL | None:
+    try:
+        abi_fn = lib.oml_kernels_abi_version
+        abi_fn.argtypes = []
+        abi_fn.restype = ctypes.c_int
+        if int(abi_fn()) != 1:
+            return None
+
+        msa_fn = lib.oml_msa_align_profiles
+        msa_fn.argtypes = [
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_void_p,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_int32),
+        ]
+        msa_fn.restype = ctypes.c_int
+
+        zuker_fn = lib.oml_zuker_mfe_dp
+        zuker_fn.argtypes = [
+            ctypes.c_int32,
+            ctypes.c_void_p,
+            ctypes.c_int32,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        zuker_fn.restype = ctypes.c_int
+
+        fastq_fn = lib.oml_fastq_scan_chunk
+        fastq_fn.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_size_t,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.c_int32,
+            ctypes.POINTER(ctypes.c_size_t),
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        fastq_fn.restype = ctypes.c_int
+    except (AttributeError, OSError):
+        return None
+    return lib
+
+
+def _native_kernel_candidates(override: str | None, executable: str) -> list[Path]:
+    candidates: list[Path] = []
+    if override:
+        candidates.append(Path(override).expanduser())
+
+    names = _native_kernel_filenames()
+    exe_paths: list[Path] = []
+    if executable:
+        raw_exe = Path(executable)
+        exe_paths.append(raw_exe)
+        try:
+            resolved_exe = raw_exe.resolve()
+        except OSError:
+            resolved_exe = raw_exe
+        if resolved_exe != raw_exe:
+            exe_paths.append(resolved_exe)
+
+    for exe_path in exe_paths:
+        parents = exe_path.parents
+        if len(parents) >= 3:
+            tools_dir = parents[2] / "Tools"
+            for name in names:
+                candidates.append(tools_dir / name)
+
+    csrc_dir = Path(__file__).resolve().parent / "csrc"
+    for name in names:
+        candidates.append(csrc_dir / name)
+
+    deduped: list[Path] = []
+    seen: set[Path] = set()
+    for path in candidates:
+        if path not in seen:
+            seen.add(path)
+            deduped.append(path)
+    return deduped
+
+
+@lru_cache(maxsize=8)
+def _load_native_bio_kernels_cached(override: str | None, executable: str) -> ctypes.CDLL | None:
+    if override is not None and override.strip().lower() in _DISABLE_NATIVE_VALUES:
+        return None
+    for candidate in _native_kernel_candidates(override, executable):
+        try:
+            if not candidate.is_file():
+                continue
+            lib = ctypes.CDLL(str(candidate))
+        except OSError:
+            continue
+        configured = _configure_native_bio_kernels(lib)
+        if configured is not None:
+            return configured
+    return None
+
+
+def load_native_bio_kernels() -> ctypes.CDLL | None:
+    """Locate and load OpenMolLab's optional C99 compute kernels shared library.
+
+    Search order:
+      1. ``OPENMOLLAB_NATIVE_KERNELS`` env var (if set & regular file; set to ``0``/``off`` to disable)
+      2. ``<sys.executable>/../../../Tools/libopenmollab_kernels.{dylib,so}`` (macOS app bundle)
+      3. ``<package_dir>/csrc/libopenmollab_kernels.{dylib,so}`` (local/dev build)
+    Returns ``None`` cleanly when unavailable so callers fall back to Python/NumPy.
+    """
+    return _load_native_bio_kernels_cached(os.environ.get("OPENMOLLAB_NATIVE_KERNELS"), sys.executable)

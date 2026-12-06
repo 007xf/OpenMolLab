@@ -31,6 +31,7 @@ if [[ "$embed" == 1 ]]; then
     native_engine_args=(--archive "$OPENMOLLAB_MINIMAP2_SOURCE_ARCHIVE")
   fi
   "$venv_python" -B "$root/tools/build-minimap2-engine.py" "$bundle/Contents/Resources/Tools" "${native_engine_args[@]}"
+  "$venv_python" -B "$root/tools/build-bio-kernels.py" "$bundle/Contents/Resources/Tools"
   base=$("$venv_python" -Ic 'import sys; print(sys.base_prefix)')
   packages=$("$venv_python" -Ic 'import sysconfig; print(sysconfig.get_path("purelib"))')
   version=$("$venv_python" -Ic 'import platform; print(platform.python_version())')
