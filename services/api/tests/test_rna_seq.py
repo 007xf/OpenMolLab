@@ -267,8 +267,15 @@ def test_rna_outputs_are_atomic_and_concurrent_cache_builds_once(tmp_path, monke
 
 
 def test_rna_native_cached_multipart_aligns_across_global_parts(tmp_path, monkeypatch):
-    native = Path(__file__).resolve().parents[3] / "OpenMolLab 0.13.1 Dev.app/Contents/Resources/Tools/minimap2"
-    if not native.is_file():
+    from openmollab import __version__
+
+    repo_root = Path(__file__).resolve().parents[3]
+    candidates = (
+        repo_root / f"OpenMolLab {__version__} Dev.app/Contents/Resources/Tools/minimap2",
+        repo_root / "OpenMolLab 0.13.1 Dev.app/Contents/Resources/Tools/minimap2",
+    )
+    native = next((p for p in candidates if p.is_file()), None)
+    if native is None:
         pytest.skip("Minimap2 native executable not present in this source checkout")
     monkeypatch.setenv("OPENMOLLAB_MINIMAP2", str(native))
     monkeypatch.setattr(rna_seq, "INDEX_BATCH", "1k")

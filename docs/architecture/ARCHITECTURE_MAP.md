@@ -1,7 +1,7 @@
 # OpenMolLab Architecture Map & Governance Baseline
 
 > Baseline snapshot: OpenMolLab `0.9.0` (87 OpenAPI endpoints, 31 MCP tools, 190 passing pytest cases, 40 Python modules, 10 macOS Swift files, 4 shell/Python launcher scripts).
-> Current `0.13.1` measured inventory (155 OpenAPI 3.1 paths, 104 MCP tools + 1 static resource + 9 resource templates + 5 SOP prompts, 78 `design-contract` CLI commands, 84 Python modules, 28 macOS Swift files, SQLite `SCHEMA_VERSION = 15`) is tracked in [HANDOFF.md](../../HANDOFF.md).
+> Current `0.5.0` measured inventory (155 OpenAPI 3.1 paths, 107 MCP tools + 1 static resource + 9 resource templates + 5 SOP prompts, 78 `design-contract` CLI commands, 107 Python modules, 33 macOS Swift files, SQLite `SCHEMA_VERSION = 17`, 573 passing tests) is tracked in [HANDOFF.md](../../HANDOFF.md).
 
 ## 1. Ideal Target Layer Architecture (Acyclic DAG)
 
@@ -128,9 +128,9 @@ Every architectural target in Sections 1–4 has been converged safely across si
 
 ---
 
-## 6. Full-Stack High-Cohesion Low-Coupling Modular Architecture (`0.13.1`, 2026-12-06)
+## 6. Full-Stack High-Cohesion Low-Coupling Modular Architecture & Performance Upgrade (`0.5.0`, 2026-12-06)
 
-Following build 21 feature expansion (155 OpenAPI 3.1 paths, 107 MCP tools, schema `v17`, 16 measurement/omics modalities), both Python backend and macOS SwiftUI frontend underwent a comprehensive decoupling and visual unification pass locked by new machine-enforced architecture gates in `test_architecture.py`:
+Following build 22 architectural governance and engineering optimization (155 OpenAPI 3.1 paths, 107 MCP tools, schema `v17`, 16 measurement/omics modalities, ADRs `0013`–`0014`), both Python backend and macOS SwiftUI frontend are converged under strict machine-enforced architecture, differential, and performance gates:
 
 ### 6.1 Backend Modular Decoupling (107 Python Modules, 0 Cycles, 0 Private Leaks)
 - **Declarative Evidence Modality SSOT (`evidence_registry.py`)**: Centralizes all 17 `Kind` definitions, provenance models, size/media-type registries, and archive/manifest validators as frozen `EvidenceModalitySpec` metadata; `evidence_runs.py` stays focused strictly on persistence, content-addressed blob storage, and HTTP routes.
@@ -144,6 +144,12 @@ Following build 21 feature expansion (155 OpenAPI 3.1 paths, 107 MCP tools, sche
 - **`AppRouter.swift`**: Single type-safe `WorkspaceSheet` enum + `WorkspaceSheetRouterView` consolidating 23 scattered `.sheet(isPresented:)` mounts in `WorkspaceView.swift` into ONE `.sheet(item: c.workspaceSheetBinding)` mount (while keeping nested sheets in `MeasurementsView` isolated).
 - **`APIServices.swift`**: Strongly typed `Codable` domain DTOs (`ProjectSummaryDTO`, `SequenceSummaryDTO`, `JobStatusDTO`, `EnvironmentRuntimeDTO`), `SequenceExportFormat` (including SnapGene `.dna`), and `SequenceFormatting` helpers.
 - **`SmokeTestRunner.swift` & `DesignStudioDemo.swift`**: Extracted all native `--smoke` test suites out of `main.swift` / `ProjectExchange.swift` / `Advanced.swift`, and extracted the 10-tab live demo populator out of `DesignStudioTabs.swift`.
-- **Global Concept Mockup ①–⑩ Shell & Build-21 Hooks**: Unified dynamic titlebar, borderless icon+label toolbar, `⌘K` search pill, minimalist Source List sidebar (`+` modal & `+ 导入 ▾` menu), resizable `VSplitView` (`分屏 | 图谱 | 双链 | 文本`), bilingual circular plasmid legend + bottom-right translucent zoom/pan/select/expand capsule, low-saturation Deep Teal dsDNA highlight, 5-group collapsed bottom action bar (with SnapGene `.dna` export), progressive-disclosure right Inspector, MSA `DNA / Protein` selector, qPCR Stage B `require_quantification` & `sort_melt_by_temperature` toggles, and `StudioKpiCard`-styled measurement/omics archive views.
-- **Machine-Enforced Guardrails**: `test_evidence_registry_ssot_and_facade_fanout_limits` + `test_macos_modular_architecture_and_design_system_guardrails` locked in `services/api/tests/test_architecture.py` (563/563 tests, 270 source archive files).
+- **Global Concept Mockup ①–⑩ Shell, Plasmid Min-Height Fix & Build-22 Hooks**: Unified dynamic titlebar, borderless icon+label toolbar, `⌘K` search pill, minimalist Source List sidebar (`+` modal & `+ 导入 ▾` menu), resizable `VSplitView` (`minHeight: 330` for map pane; `分屏 | 图谱 | 双链 | 文本`), bilingual circular plasmid legend + non-overlapping bottom `mapBottomControlsRow` control bar (zero callout clipping even at minimum split height), low-saturation Deep Teal dsDNA highlight, 5-group collapsed bottom action bar (with SnapGene `.dna` export), progressive-disclosure right Inspector, MSA `DNA / Protein` selector, qPCR Stage B `require_quantification` & `sort_melt_by_temperature` toggles, and `StudioKpiCard`-styled measurement/omics archive views.
+- **Performance & Reliability Engineering (`0.5.0`, ADR-0013 & ADR-0014)**:
+  - Layer-0 `storage.py` decoupled from top-level `fastapi` imports + lazy CLI dispatch across `cli.py`/`design_cli.py`/`design_cli_parser.py`/`*_workflow.py` → CLI `--help` cold startup `417.89 ms → 87.65 ms` (**4.8× faster**).
+  - Vectorized NumPy BLAS + wavefront anti-diagonal DP with 1-byte packed traceback in `msa._align_profiles` → 6×720 bp MSA `2,586.38 ms → 278.89 ms` (**9.3× faster**), peak RAM `49.37 MiB → 4.66 MiB` (**10.6× lower**), 100% character-identical to scalar reference.
+  - Integer-encoded + NumPy-vectorized Zuker MFE DP with compact `int32` trace tables in `thermo.fold_dna_mfe` → 130 bp `76.63 ms → 32.41 ms` (**2.4× faster**), 200 bp `248.38 ms → 84.24 ms` (**3.0× faster**).
+  - C-level `bytes.translate` + single-line fast path in `fastq_qc.py` (`242.90 ms → 148.39 ms`, **1.64× faster**, flat `2.40 MiB` RAM) & SA state caching in `codon_opt.py` (`127.18 ms → 95.49 ms`).
+  - Streaming `file_identity` blob dedup + SQLite cache/temp PRAGMAs (`storage.py`), event-driven `jobs.Worker` wake-up (< 50 ms claim latency), and bounded chunk-loop archive reader (`tools/build-minimap2-engine.py`).
+- **Machine-Enforced Guardrails**: `test_evidence_registry_ssot_and_facade_fanout_limits`, `test_macos_modular_architecture_and_design_system_guardrails`, and `test_engineering_resilience.py` (differential, fuzz, concurrency stress, fault injection, perf guardrails) locked in CI (**573 tests**, 273 source archive files).
 

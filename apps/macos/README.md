@@ -1,6 +1,6 @@
 # OpenMolLab macOS 原生客户端
 
-当前开发入口是项目根目录的 **OpenMolLab 0.13.1 Dev.app**（build `18`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
+当前开发入口是项目根目录的 **OpenMolLab 0.5.0 Dev.app**（build `22`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
 
 ## 构建、离线 DMG 打包与首次打开
 
@@ -19,7 +19,7 @@ OPENMOLLAB_DATA_DIR="$scratch/data-en" /path/to/new/OpenMolLab.app/Contents/MacO
 rm -rf "$scratch"
 ```
 
-在新 Mac 上首次打开自签名 `.app`/`.dmg` 时，如遇 Gatekeeper 提示，可将应用拖入 `/Applications` 后在终端执行 `xattr -cr "/Applications/OpenMolLab 0.13.1 Dev.app"`，或右键「打开」/「系统设置 → 隐私与安全性 → 仍要打开」。应用 **设置 (`⌘,`)** 内置环境自检面板，可实时校验 Python / Primer3 / BLAST+ 并持久化选择本地 BLAST+ 目录（绝不自动联网下载）。详见 [开源发布与分发说明](../../docs/RELEASING.md)。
+在新 Mac 上首次打开自签名 `.app`/`.dmg` 时，如遇 Gatekeeper 提示，可将应用拖入 `/Applications` 后在终端执行 `xattr -cr "/Applications/OpenMolLab 0.5.0 Dev.app"`，或右键「打开」/「系统设置 → 隐私与安全性 → 仍要打开」。应用 **设置 (`⌘,`)** 内置环境自检面板，可实时校验 Python / Primer3 / BLAST+ 并持久化选择本地 BLAST+ 目录（绝不自动联网下载）。详见 [开源发布与分发说明](../../docs/RELEASING.md)。
 
 构建需要本机 Xcode Command Line Tools 和 uv，首次依赖准备可能需要联网。构建会把锁定版本的服务安装到本机专用环境；默认将 Apple Silicon Python 运行时与依赖嵌入 .app；设 OPENMOLLAB_EMBED_RUNTIME=0 可构建绑定本机开发运行环境的版本。首次依赖准备之后，运行与科学计算不依赖网络。BLAST+ 单独安装，不随 .app 分发。不需要将数据库放到 OneDrive。
 

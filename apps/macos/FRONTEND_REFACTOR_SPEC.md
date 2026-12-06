@@ -1,8 +1,9 @@
-# OpenMolLab 0.13.1 macOS 原生前端全量功能、按钮与重构契约清单
+# OpenMolLab 0.5.0 macOS 原生前端全量功能、按钮与交接契约清单
 
-> **状态更新（2026-12-06 已完成落地并验收）**：本清单规划的模块化拆解（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，共 33 个 Swift 文件）与概念图 ①–⑩ 全局视觉统一已全量实施完毕，已通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）、96/96 端点零缺失对账、563 项自动化测试、中英双语 `--smoke` 及 `OpenMolLab 0.13.1 Dev.app`（`CDHash=a4073c4f64b19ee9edc9716a8819e44e71839a59`）实包签名验收。下文保留作为完整功能基线与回归契约参考。
->
-> **文档用途**：本文件专为 **仅操作 `apps/macos/` 的前端重构** 编写（已同步至 **2026-12-04 build 21 / schema v17 / 560 项测试基线**），完整收录全部 28 个 Swift 文件（约 21.5k 行，398 个 `Button`、24 个 `Menu`、30 处 `.sheet`/浮层/右键菜单、36+1 个原生菜单项、全部 16 类实测/组学归档视图及近百条本地 HTTP 接口调用）的**每一项功能、每一个按钮/菜单项/开关/选择器/快捷键/手势、每一条隐藏自动化测试守卫与性能/视觉契约**。
+> **状态更新（2026-12-06 已升版至 `OpenMolLab 0.5.0` / build 22，完成架构解耦、性能升级与质粒图谱布局修复）**：
+> - **已完成落地并锁定**：本清单规划的 5 个新模块化文件（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，总计 **33 个 Swift 文件**，约 22.9k 行）、概念图 ①–⑩ 全局视觉统一、build 20/21 新增前端对接（MSA `DNA/蛋白`、qPCR 严格定量与熔解排序开关、SnapGene `.dna` 导出、16 类实测/组学 `StudioKpiCard` 摘要）、以及 **`0.5.0` 新增质粒图谱最小高度防裁切修复**（将缩放/平移/框选/大图控制胶囊移至画布下方独立非遮挡控制条 `mapBottomControlsRow`，`VSplitView` 图谱区 `minHeight: 330`，彻底消除窄高状态下标柱裁切与遮挡）已全部落地并通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）、96/96 端点零缺失对账与 **573 项自动化测试**（含前后端模块化守卫、差分、模糊、并发与故障注入测试）。
+> - **当前版本与工作区**：版本号已从 `0.13.1` 正式统一切换为 **`0.5.0`**（`build 22`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`，数据库 `schema v17`；后端 CLI 冷启动优化至 `< 90 ms`，内置 MSA 提速 `9.3×` / 内存降 `10.6×`，Zuker 长链折叠提速 `2.1×–3.0×`）。
+> - **给 Claude 的下一步范围**：**无需重做已完成的前端模块化拆解与概念图 ①–⑩ 视觉改造**；若继续推进前端打磨，请直接参考文末 **第 11 节「0.5.0+ 前端后续精修路线图」**，同时严格遵守第 0 节全部红线。
 >
 > **重构协作边界（请严格遵守）**：
 > 1. **只读/只改 `apps/macos/`**：不要读取 `services/api/` 下的 Python 源码或测试文件，也不要运行 `pytest` 或任何后端 CLI 命令。本文件已将后端所有接口路径、参数约定和自动化测试对前端的静态检查规则完整摘出。
@@ -11,7 +12,7 @@
 >    MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors apps/macos/*.swift
 >    ```
 >    若新增/删除/重命名了 `apps/macos/*.swift`，必须同步更新 `apps/macos/build.sh` 第 24 行的 `swiftc` 文件列表（**使用双引号 `"$script/FileName.swift"`**），并在交付说明中列出增删的文件名，由验收方同步登记至 `tools/build-source-archive.py` 并运行全套后端测试、`.app` 重编签名、双语 `--smoke` 及实机功能对账。
-> 3. **禁止丢失任何既有功能、按钮、导出格式、快捷键、手势、API 字段或原生冒烟钩子**。本次重构目标是**一步到位完成全应用全局视觉统一**（详见第 8 节概念图落地规范与 `DesignTokens.swift` 体系），只重塑视觉系统与布局外壳，**不破坏**既有业务逻辑、高性能缓存、原生手势、矢量导出与第 1–9 节列出的全部功能。
+> 3. **禁止丢失任何既有功能、按钮、导出格式、快捷键、手势、API 字段或原生冒烟钩子**，且**禁止回退 `DesignTokens.swift` / `AppRouter.swift` / `APIServices.swift` / `SmokeTestRunner.swift` / `DesignStudioDemo.swift` 模块化边界与 `PlasmidMapView.swift` 非遮挡控制条布局**。
 
 ---
 
@@ -27,7 +28,7 @@
 4. **扁平目录与 `build.sh` 单行编译守卫**：
    - 全部前端 `.swift` 文件必须直接放在 `apps/macos/` 根目录（**不可建子目录放 `.swift`**，正则要求 `^[A-Za-z0-9_]+\.swift$`）。
    - `apps/macos/build.sh` 中只能有 **1 条** 活跃 `xcrun swiftc` 命令，且每个文件必须写作双引号 `"$script/Foo.swift"`（不能用 `${script}`），与 `apps/macos/*.swift` 100% 一一对应、无遗漏、无重复。
-   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.13.1"`、`CFBundleVersion = "21"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
+   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.5.0"`、`CFBundleVersion = "22"`、`OpenMolLabWorkspace = ".local/share/openmollab-dev-0.5"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
 5. **零告警编译**：`MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors` 必须 **0 error、0 warning**。
 6. **`Client.swift` 瘦身守卫**：`Client.swift` 中的 `@Published var` 数量必须 **`<= 15`**（当前为 13；精细状态放在 `ClientStates.swift` 或各功能独立 `ObservableObject` Store 中）。
 7. **自动化测试锁定的精确文件名与符号名（`test_m3_extensions.py`）**：
@@ -38,8 +39,12 @@
    - `SequenceViewer.swift`：`enum SequenceSearchEngine`、`struct SequenceFindBar: View`
    - `PlasmidMapView.swift`：必须包含 `.contextMenu`
    - `WorkspaceToolsView.swift`：`struct SequenceDiffView: View`、`struct GlobalSearchView: View`
-8. **保留全部原生 `--smoke` 集成验收钩子**：
-   - `main.swift` 的 `--smoke`、`--smoke-archive-reopen`、`OPENMOLLAB_DATA_DIR` 临时目录安全隔离守卫、`OPENMOLLAB_SMOKE_FIXTURES`、`OPENMOLLAB_SMOKE_PUBLIC_GENBANK`、`OPENMOLLAB_SMOKE_ADVANCED`，以及 `runFreeDesignSmoke()`、`runMRNAArchiveSmoke(_:)`、`runMeasurementSmoke(_:)`、`ProjectExchange.swift` 的 `runProjectExchangeSmoke()` / `runProjectArchiveSmoke(_:)` / `checkArchiveAfterReopen()`、`Advanced.swift` 的 `runAdvancedSmoke(_:)` 均须保持可编译且行为不变。
+8. **保留全部原生 `--smoke` 集成验收钩子与独立 `SmokeTestRunner.swift` 边界**：
+   - `main.swift` 的 `--smoke`、`--smoke-archive-reopen`、`OPENMOLLAB_DATA_DIR` 临时目录安全隔离守卫、`OPENMOLLAB_SMOKE_FIXTURES`、`OPENMOLLAB_SMOKE_PUBLIC_GENBANK`、`OPENMOLLAB_SMOKE_ADVANCED` 保持不变；全部烟测执行函数（`runFreeDesignSmoke()`、`runMRNAArchiveSmoke(_:)`、`runMeasurementSmoke(_:)`、`runProjectExchangeSmoke()`、`runProjectArchiveSmoke(_:)`、`checkArchiveAfterReopen()`、`runAdvancedSmoke(_:)`）已统一抽离至 **`SmokeTestRunner.swift`**，严禁再复制回 `main.swift`、`ProjectExchange.swift` 或 `Advanced.swift`。
+9. **新增模块化与视觉系统机检守卫（`test_macos_modular_architecture_and_design_system_guardrails`）**：
+   - 必须保留 5 个独立模块文件：`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`。
+   - `WorkspaceView.swift` **只能包含 1 处 `.sheet(` 修饰符**，且必须为统一路由 `.sheet(item: c.workspaceSheetBinding)`（禁止退回 23 处零散 `.sheet(isPresented:)`）。
+   - 全部 `apps/macos/*.swift` **严禁出现 `.controlSize(.mini)`**。
 
 ---
 
@@ -137,7 +142,7 @@
 ## 3. 主工作区与全应用弹窗注册表（`WorkspaceView.swift` & `WorkspaceToolsView.swift`）
 
 ### 3.1 全应用全部 28 个 `.sheet` 注册与归属（严禁重复绑定同一开关！）
-1. **主窗口 `Workspace` 注册的 23 个 `.sheet`**：
+1. **主窗口 `Workspace` 经 `AppRouter.swift` 单一 `.sheet(item: c.workspaceSheetBinding)` 统一挂载的 23 个弹窗**（`WorkspaceSheet` 枚举 + `WorkspaceSheetRouterView`，严禁在 `WorkspaceView.swift` 新增第二处 `.sheet(`）：
    - `$nav.showNewProject`：新建项目表单（`TextField` + `取消` + `创建`）
    - `$nav.showPaste`：粘贴导入序列（`TextEditor` 520×220 + `取消` + `导入`）
    - `$nav.showEdit`：编辑当前序列（名称 `TextField` + mRNA 只读说明或 `TextEditor` + `取消` + `保存`）
@@ -313,7 +318,7 @@
      - `离心机换算`（`RPM → RCF` / `RCF → RPM` + **`常用转子` 3 预设 `Menu`**：`8.4 / 12.5 / 16.0 cm`）
      - `常用缓冲液配方`（**12 缓冲液/培养基预设 `Picker`** + `250 / 500 / 1000 mL` 3 快捷按钮 + `按体积缩放配方` + `复制配方`）。
   6. `真实凝胶测算`（`RealGelSizingView`）：`打开凝胶照片…`（含 `.onDrop` 拖拽本地图片 ≤25MB，绝不上传图片）、`载入示例凝胶`（CoreGraphics 合成胶）、`计算条带大小`、**6 项 Marker 预设 `Picker`**、**4 项拟合算法 `Picker`**；点选模式分段 `Picker`（`设加样孔线` / `标 Marker` / `标样本条带`）+ `撤销 Marker`/`撤销样本`/`清空标注`；暗色照片交互画布（黄虚线加样孔、青 Marker 线与防重叠标签、绿样本点与实时测算 bp）；右侧预期条带比对 3 模式（`手动 bp`/`虚拟酶切`/`PCR`）+ 容差 ±% + `导出 CSV…`/`导出 JSON…` + 残差折叠 + 外置 `RawJSONDisclosure`。
-- **Tab 8 `多序列比对`**：`载入当前项目全部序列`、5 引擎 `Picker`（`auto/mafft/muscle/progressive/center_star`）、`执行多序列比对`、`在保守区设计通用引物`、`TextEditor` → `MSAStructuredView`（彩色 60 列对齐矩阵 + 保守区胶囊 + 通用引物带 `复制` + 外置 `RawJSONDisclosure`）。**［build 20 后端新增可顺手接入］**：`POST /tools/msa` 现已支持 `molecule_type: "dna" | "protein"`（默认 `"dna"`）与 `alignment_format: "fasta" | "clustal" | null`，重构时可顺手加一个 `DNA / 蛋白` 分子类型切换 `Picker`（选 `protein` 时禁用“在保守区设计通用引物”按钮）。
+- **Tab 8 `多序列比对`**：`载入当前项目全部序列`、5 引擎 `Picker`（`auto/mafft/muscle/progressive/center_star`）、**`DNA / 蛋白` 分子类型切换 `Picker`**（`0.5.0` 已落地，选 `protein` 时自动禁用"在保守区设计通用引物"）、`执行多序列比对`、`在保守区设计通用引物`、`TextEditor` → `MSAStructuredView`（彩色 60 列对齐矩阵 + 保守区胶囊 + 通用引物带 `复制` + 外置 `RawJSONDisclosure`）。
 - **Tab 9 `引物库`**：`刷新`、`导出 CSV…`、`二聚体检查 (N)`、`SADDLE 多池拆分`、`扩增子`/`池数` 输入、`平铺多重面板`；手工录入 4 输入 + `手动录入`；左栏多选引物库列表，右栏 `MultiplexStructuredView`（N×N 2D 交叉二聚体热力矩阵 + 高危列表 / SADDLE 分池带 `复制订购 CSV` + 外置 `RawJSONDisclosure`）。
 - **Tab 10 `表观/等温/RNA`（`M7ToolsContainerView`，5 子页签，均有外置 `RawJSONDisclosure`）**：
   1. `CpG 与 BSP/MSP`：输入 + `载入示例`、阈值 + `检测 CpG 岛`、`亚硫酸氢盐转化`（结果带 `复制 M`/`复制 U`）、BSP/MSP 分段 + 正/反链 + Tm + `设计 BSP/MSP 引物`（BSP 带 `复制`，MSP 带 `复制 4 条`）。
@@ -335,7 +340,7 @@
 - 顶部 3 条流水线 Tab + 左右 `HSplitView`（左表单 + 吸底红字报错与 `一键运行流水线` 主按钮；右空态蓝图预览或结构化结果 + 3 导出按钮 `导出 HTML 报告…` / `导出 JSON…` / 条件 `导出引物 CSV…` + 步骤清单带 `instantTooltip` + 引物订购表 + 警告 + 外置 `RawJSONDisclosure`）：
   1. **`gene-to-plasmid`**：基因名、蛋白/DNA CDS 切换、`TextEditor`（默认 eGFP 演示）、5 宿主、N 端 7 标签、C 端 6 标签；载体来源（4 内置演示骨架 `pet28a/puc19/pcdna3_1/pu6_ef1a_crispr` 或当前项目序列）、3 克隆方法（`gibson/golden_gate/restriction_ligation`，Golden Gate 显 4 酶 `BsaI/BsmBI/BbsI/Esp3I`）、4 聚合酶、构筑物名、`自动保存构筑物与血缘到当前项目` Toggle。
   2. **`mutagenesis-to-verify`**：3 阶段（`design`/`verify`/`full`）；模板来源（项目 / `pUC19` / 粘贴 DNA）；起/止/替换、3 引物策略、3 聚合酶、`保存预期突变体` Toggle；阶段 B 测序类型（Sanger `.ab1`/FASTA 多选按钮 vs 全质粒 `.fastq`/`.fasta` 单选按钮）+ `自动归档核验结果` Toggle。
-  3. **`qpcr-assay-to-qc`**：3 阶段（`design`/`qc`/`full`）；项目名、模板来源（内置 `NM_001101.5` / 项目 / 自定义）、产物区间、`跨外显子接头` & `TaqMan 探针` Toggle、BLAST release ID、`保存首选引物对` Toggle；阶段 B 3 格式（`JSON` / `Excel .xlsx` 选文件+映射 JSON / `RDML .rdml` 选文件+选择 JSON）+ `加载熔解曲线 JSON（可选）…` + `归档实测数据并生成冻结报告` Toggle。**［build 20 后端新增可选字段］**：`require_quantification: bool`（严格定量门禁，默认 `false`）与 `sort_melt_by_temperature: bool`（熔解曲线按温度排序，默认 `false`），可按需在阶段 B 补充轻量开关。
+  3. **`qpcr-assay-to-qc`**：3 阶段（`design`/`qc`/`full`）；项目名、模板来源（内置 `NM_001101.5` / 项目 / 自定义）、产物区间、`跨外显子接头` & `TaqMan 探针` Toggle、BLAST release ID、`保存首选引物对` Toggle；阶段 B 3 格式（`JSON` / `Excel .xlsx` 选文件+映射 JSON / `RDML .rdml` 选文件+选择 JSON）+ `加载熔解曲线 JSON（可选）…` + `归档实测数据并生成冻结报告` Toggle + **`require_quantification`（严格定量门禁）与 `sort_melt_by_temperature`（熔解按温度排序）开关**（`0.5.0` 已落地）。
 - 须保留提交前本地 preflight 校验，且运行结束后自动刷新项目序列、证据归档与报告。
 
 ### 6.2 实验方案中心（`ExperimentPlansView.swift`，`⌘5`，`860×620` min / `1120×760` ideal）
@@ -430,9 +435,9 @@
    - 标题行：当前序列名 + 精炼一行元数据（修订、拓扑、长度、GC%）；右侧放 **`⌘F` 查找图标按钮**（开关 `SequenceFindBar`）+ 分段视图切换 **`分屏 | 仅图谱 | 仅双链 | 文本`**（保留「图谱 + 双链同屏联动」体验）。
    - **默认分屏模式中间使用可上下拖拽调节比例的原生 `VSplitView`**（上半图谱、下半双链六框序列）。
    - **严格保持 `0-based half-open [start, end)` 坐标体系**：区段输入框与前后端全链路保持 0-based（不要改成 1-based，避免与 Diff、Sanger 比对、AI 协议产生 1 bp 偏移）。
-6. **⑦ 环状 / 线性图谱视觉升级（不动底层高性能引擎）**：
-   - 环状图谱右侧增加整洁的**元件类型色彩图例**（启动子 / CDS / 复制起点 / 抗性标记 / 多克隆位点 / 引物 / 调控元件 / 终止子，支持双语）。
-   - 原缩放滑块/倍率、拖拽平移 vs 框选模式切换与大图窗按钮 `⤢` 收纳为**图谱右下角半透明浮动胶囊**（`-  1.0×  +  ✋/⬚  ⤢`），顶栏仅留精炼 `区间` / `反链` / `翻译` / `查看区间` / `单切酶` / `设为目标` / 导出（SVG/PDF）。
+6. **⑦ 环状 / 线性图谱视觉升级与最小高度防遮挡契约（`0.5.0` 已落地，不动底层高性能引擎）**：
+   - 环状图谱右侧展示**元件类型色彩图例**（启动子 / CDS / 复制起点 / 抗性标记 / 多克隆位点 / 引物 / 调控元件 / 终止子，支持双语），圆心副标题支持双语（`bp · 环状` / `bp · circular`）。
+   - **非遮挡底栏控制条 `mapBottomControlsRow`（`0.5.0` 新增修复，严禁改回画布右下角浮动遮挡）**：缩放滑块/倍率、拖拽平移 vs 框选模式切换与大图窗按钮 `⤢` 独立置于画布下方、特征丝带正上方；同时 `WorkspaceView.swift` 的 `VSplitView` 图谱区设置 `minHeight: 330`，环状画布保留安全上下呼出留白 `safeMarginY`，保证在最小高度状态下顶部/底部元件标签（如 `T7 promoter`、`KanR (nptII)`）也完全可见、零裁切、零遮挡。
    - **严禁重写或回退**：120 fps Metal 缓存 (`SettledCircularCanvasHost` + `PannableCircularViewport`)、AppKit `CircularMapInteractionNSView` 拖拽/双指平移/捏合/角度选区/双击复位、线性图谱缩放不变 4 轨算法、`←`/`→`/`Esc` 键盘导航、以及特征 6 项 & 单切酶 3 项右键 `.contextMenu`。
 7. **⑧⑨ 双链六框视图与底部收束栏（不动底层 O(1) 缓存）**：
    - 选区高亮切换为低饱和品牌青绿（替代刺眼亮黄）；**完整保留** `DoubleStrandSeqCache` + `FastSeqCodec` + `DoubleStrandRowView: Equatable` + `2400 bp` 分页 + `翻译框 (0/1/3/6)` / `每行 (60/90 bp)` / `跳转到选区` + 拖拽框选浮条（`设为设计目标` / `复制序列` / `全选重置`）。
@@ -474,9 +479,25 @@
 
 1. **Claude 交付前自检（仅限 Swift 编译检查，不触碰后端）**：
    - 运行 `MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors apps/macos/*.swift` 确保 **0 error、0 warning**。
-   - 对照第 0 节核对：无 `@State`/`@Observable`/`#Preview`、无 `SequenceMap`、仅 `Support.swift` 扩展 `Dictionary`、`Client.swift` `<= 15` `@Published`、锁定的 17 个符号名完整保留、`apps/macos/build.sh` 已同步全部 `.swift` 文件。
-   - 在回复中给出变更文件清单（新增/删除/重命名的 `.swift`）以及重构亮点摘要。
+   - 对照第 0 节核对：无 `@State`/`@Observable`/`#Preview`、无 `SequenceMap`、无 `.controlSize(.mini)`、仅 `Support.swift` 扩展 `Dictionary`、`Client.swift` `<= 15` `@Published`、`WorkspaceView.swift` 仅 1 处 `.sheet(item:)`、锁定的 17 个符号名与 5 个模块化文件完整保留、`apps/macos/build.sh` 已同步全部 `.swift` 文件且版本号保持 `0.5.0`（build `22+`）。
+   - 在回复中给出变更文件清单（新增/删除/重命名的 `.swift`）以及改动摘要。
 2. **交付后由验收方（Antigravity）执行的完整回归与功能对账**：
-   - 同步 `tools/build-source-archive.py`（若有增删文件）并做结构化基线比对（逐项核对 28 弹窗、36+1 菜单项、14 项数据菜单、11 种方案导出、全部 HTTP 路由与按钮覆盖率）。
-   - 跑全套 `ruff` + `mypy` + **560+ 项 `pytest`**（含 `test_architecture.py`、`test_r5_baseline.py`、`test_m3_extensions.py`、`test_m5_distribution.py` 与 schema v17 迁移测试）。
-   - 原子重编并签名 `OpenMolLab 0.13.1 Dev.app`（build 21+，含原生 `minimap2`、`mappy`、`pysam`），运行中英双语 `--smoke --lang zh/en`、`tools/openmollab-local --help` 及 `kill -9` 侧车自退出复现测试。
+   - 同步 `tools/build-source-archive.py`（若有增删文件）并做结构化基线比对（逐项核对 28 弹窗、36+1 菜单项、14 项数据菜单、11 种方案导出、全部 96+ HTTP 路由与按钮覆盖率）。
+   - 跑全套 `ruff` + `mypy` + **573+ 项 `pytest`**（含 `test_architecture.py`、`test_engineering_resilience.py`、`test_r5_baseline.py`、`test_m3_extensions.py`、`test_m5_distribution.py` 与 schema v17 迁移测试）。
+   - 原子重编并签名 **`OpenMolLab 0.5.0 Dev.app`**（build `22+`，含原生 `minimap2`、`mappy`、`pysam`），运行中英双语 `--smoke --lang zh/en`、`tools/openmollab-local --help`（验证冷启动 `< 150 ms`）、`tools/openmollab-mcp`（107 工具）及 `kill -9` 侧车自退出复现测试。
+
+---
+
+## 11. `0.5.0+` 给 Claude 的前端后续精修路线图（可选增量任务，勿重复已完成的模块化重构）
+
+以下 4 项是 `0.5.0` 之后最有价值的纯前端增量改进，按优先级排序，Claude 可按需分批实施：
+
+1. **拆解 `DesignStudioState` 巨型状态对象（高收益、低风险）**：
+   - 当前 `ClientStates.swift` 中的 `DesignStudioState` 仍集中持有约 `125` 个 `@Published` 属性，任何 Tab 内输入变化都会触发 `DesignStudioView` 较大范围重绘。
+   - 建议拆分为 5 个领域子 Store（如 `ThermoPCRStore`、`CloningStore`、`CodonCrisprStore`、`WetlabBenchStore`、`MSAMultiplexStore`），在 `Client` 中按需注入，保持零 `@State` 宏和现有 API 字段完全不变。
+2. **浅色模式（Light Mode）深度视觉巡检**：
+   - 逐一检查 `MeasurementsView`（特别是 qPCR 96/384 孔热图与 Sanger 峰图）、`PrimerWorkflowsView`（微调条）、`PipelinesView` 与 `ExperimentPlansView` 在 macOS 浅色模式下的卡片层级、描边对比度与次级文字可读性，复用 `DesignTokens.swift` 语义色阶消除任何残余低对比度硬编码色值。
+3. **原生拖拽文件导入增强**：
+   - 为主窗口 `WorkspaceView` 增加 `.onDrop(of: [.fileURL])` 快捷导入支持，按扩展名自动识别 `.fa/.fasta`、`.gb/.gbk`、`.embl`、`.dna`（SnapGene）、`.gff/.gff3` 并直接调用现有导入流程（复用既有文件大小上限校验，绝不自动导入未知二进制）。
+4. **macOS 无障碍与键盘导航增强**：
+   - 为顶栏图标按钮、质粒图谱控制条、双链碱基选区条及各弹窗关键操作补充双语 `.accessibilityLabel` / `.accessibilityHint`，改善 VoiceOver 与键盘焦点切换体验。

@@ -1,6 +1,6 @@
 # OpenMolLab
 
-**OpenMolLab 0.13.1** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`，155 条 OpenAPI 3.1 路径），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
+**OpenMolLab 0.5.0** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`，155 条 OpenAPI 3.1 路径），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
 
 ## 核心能力一览
 
@@ -12,17 +12,17 @@
 - **原生实验工具、质控与数据安全**：支持 120 fps Metal 缓存缩放平移与缩放不变折线标注的交互式线性/环状质粒图谱、字节级缓存加速的平滑双链 6 框拖拽框选序列视图与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3（支持环状与跨原点特征往返）/GenBank（含 mRNA 与病毒 `ss-RNA` 按 cDNA 导入并显式告警）/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE，兼容 DNA/RNA `U` 记法 sgRNA）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算（含预期条带缺失检测）、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及 **设置 (`⌘,`)** 内置环境自检（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
 - **数字 PCR 与凝胶原图**：RDML 预分类分区的泊松定量与 95% 区间，PNG、JPEG、TIFF 凝胶图的泳道及条带识别和梯度内大小估算，支持本地 CLI/MCP 和项目原件归档。
 - **FASTQ 和单细胞分析**：从普通或 gzip FASTQ 流式计算读段与碱基质量，用内置 minimap2 将短读段比对到本地 FASTA，并按 contig 或 BED 注释计数。RNA-seq 支持复用全参考索引、BAM／CSI、转录本定量、多样本合并以及带批次协变量的负二项模型。单细胞可从双端 FASTQ 生成 UMI 矩阵，进行条码纠错、自动细胞识别、无需手工标记的环境 RNA 估计及双细胞候选评分，随后进行质控、聚类和表达统计。报告、计数表和矩阵可导出并从项目归档恢复。
-- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **107 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v17）。前后端均采用高内聚低耦合模块化架构（107 个 Python 模块 + 33 个 macOS SwiftUI 模块与统一 `DesignTokens` 浅/深双色设计系统），已通过 **563 项自动化测试**、**47 项独立黑盒验收**及 **10 篇已发表论文 41 项端到端真实数据复现验证**。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md)、[终端工作流](docs/AGENT-WORKFLOW.md) 与 [架构地图](docs/architecture/ARCHITECTURE_MAP.md)。
+- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **107 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v17）。前后端均采用高内聚低耦合模块化架构（107 个 Python 模块 + 33 个 macOS SwiftUI 模块与统一 `DesignTokens` 浅/深双色设计系统），已通过 **573 项自动化测试**（含差分、模糊、并发与故障注入测试）、**47 项独立黑盒验收**及 **10 篇已发表论文 41 项端到端真实数据复现验证**。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md)、[终端工作流](docs/AGENT-WORKFLOW.md) 与 [架构地图](docs/architecture/ARCHITECTURE_MAP.md)。
 
 ## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
 
-当前项目目录中的现行开发版为 **`OpenMolLab 0.13.1 Dev.app`**（build `21`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`）。
+当前项目目录中的现行开发版为 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。
 
 本应用采用**零成本开源本地 ad-hoc 签名**（不使用付费 Apple Developer ID 签名与 Apple 公证）。在新 Mac 上通过 `.dmg` 或 `.app` 首次打开时，如遇 macOS Gatekeeper 提示“无法验证开发者”或“已损坏”，请按以下任一方式放行：
 
 1. **终端放行（推荐）**：将应用拖入 `/Applications` 后运行一次：
    ```zsh
-   xattr -cr "/Applications/OpenMolLab 0.13.1 Dev.app"
+   xattr -cr "/Applications/OpenMolLab 0.5.0 Dev.app"
    ```
 2. **图形界面放行**：右键点击应用图标 → 选择 **「打开（Open）」**，或在 **「系统设置 → 隐私与安全性」** 底部点击 **「仍要打开（Open Anyway）」**。
 
@@ -34,11 +34,11 @@
 
 ```zsh
 # 1. 构建独立 ad-hoc 签名 .app（内嵌 Apple Silicon Python 3.13 运行时）
-apps/macos/build.sh "$PWD/OpenMolLab 0.13.1 Dev.app"
-codesign --verify --strict "$PWD/OpenMolLab 0.13.1 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab 0.5.0 Dev.app"
+codesign --verify --strict "$PWD/OpenMolLab 0.5.0 Dev.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 .dmg（无需付费签名或联网）
-tools/build-dmg.sh "$PWD/OpenMolLab 0.13.1 Dev.app" "/tmp/OpenMolLab-0.13.1-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab 0.5.0 Dev.app" "/tmp/OpenMolLab-0.5.0-arm64.dmg"
 ```
 
 ## 测试与接手开发

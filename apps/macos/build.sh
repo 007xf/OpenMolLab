@@ -54,8 +54,8 @@ bundle, launch, embed = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 metadata = {"CFBundleIdentifier":"org.openmollab.desktop","CFBundleExecutable":"OpenMolLab",
     "CFBundleDisplayName":"OpenMolLab","CFBundleName":"OpenMolLab","CFBundlePackageType":"APPL",
     "CFBundleIconFile":"AppIcon",
-    "CFBundleShortVersionString":"0.13.1","CFBundleVersion":"21",
-    "OpenMolLabWorkspace":".local/share/openmollab-dev-0.13","NSHighResolutionCapable":True}
+    "CFBundleShortVersionString":"0.5.0","CFBundleVersion":"22",
+    "OpenMolLabWorkspace":".local/share/openmollab-dev-0.5","NSHighResolutionCapable":True}
 if embed == "1":
     metadata["OpenMolLabBundledPython"] = "PythonRuntime/bin/python3.13"
 else:

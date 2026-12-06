@@ -1,9 +1,22 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.13.1，2026-11-30（里程碑 M1–M8 + 3 条端到端自动流水线 + M5 开源合规审计与零成本分发 + 全模块离线 CLI/MCP 控制、持久化实验方案中心 `Experiment Plans`、可勾选持久化 To-Do 清单与实测归档闭环 + 120 fps Metal 缓存图谱缩放平移、线性图谱缩放不变折线标注、字节级缓存加速平滑双链序列滚动与全应用常规尺寸按钮/字号统一 + 多场景端到端 QA 21 项缺陷 F01–F21 闭环修复 + 10 篇已发表论文 9 套件 41/41 真实数据全流程复现与 5 项真实数据边界修复 RP-01～RP-05 + 生命周期看门狗/原生应用图标/浅色模式对比度与显式错误横幅治理 + 47/47 独立黑盒验收 + 309/309 自动化测试全通过）。** 当前开发工作目录已从 OneDrive 迁至本地 **`~/Developer/OpenMolLab`**（避免 OneDrive 按需文件回收 `.app` 内嵌 Python 文件；已初始化**仅本地 Git 仓库**，无 remote，不推送 GitHub，待全部收尾后再按需归档回 OneDrive）。当前唯一现行应用是 **`OpenMolLab 0.13.1 Dev.app`**（build `21`，独立开发工作区 `~/.local/share/openmollab-dev-0.13`；旧版 `0.8.0`–`0.13.0 Dev.app` 及旧版 `10`–`14` 验收文档已清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.5.0（build `22`，schema `v17`），2026-12-06（从 `0.13.1` 统一收口版本号至 `0.5.0` 预发布阶段，待正式发布后再规划 `1.0.0`）。** 当前开发工作目录在本地 **`~/Developer/OpenMolLab`**（仅本地 Git 仓库，无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，`296 MiB`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`；原有 `~/.local/share/openmollab-dev-0.13` 用户数据原样保留未触碰，旧版 `OpenMolLab 0.13.1 Dev.app` 已在 `0.5.0` 全链路实包验收通过后清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+
+## 2026-12-06 全项目工程审计、性能优化、版本切换至 0.5.0 与前端交接更新
+
+- **独立开发包与实包全链路验收**：根目录现行唯一应用为 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，`CDHash=2612117a0b2e6a6483685060ea9d65c202280aab`，`codesign --verify --deep --strict` 通过，含原生编译 `minimap2 2.30`、`mappy`、`pysam`、`primer3-py`）。默认 CLI（`tools/openmollab-local`，实测 `-I -B` 冷启动中位 `333.2 ms`，较 `0.13.1` `1,217.8 ms` 提速 **3.65×**）与 stdio MCP（`tools/openmollab-mcp`，`serverInfo.version == "0.5.0"`，实测 **107 工具**）均自动优先使用 `0.5.0` 包内 Python 3.13.5 运行时。隔离 `/tmp` 中英双语原生 `--smoke --lang zh/en`、Web Fallback UI `smoke_ui.mjs`、`smoke_backend.py` 及 `kill -9`/stdin EOF 侧车看门狗（`0.240s` 干净自退出，零锁/令牌残留）全部通过。
+- **架构与技术选型决策（`ADR-0013` / `ADR-0014`）**：保留“单机离线双层架构（SwiftUI/AppKit 原生端 ↔ Loopback FastAPI/SQLite WAL + 子进程隔离 Worker + CLI/MCP）”，拒绝引入 Rust/Electron/微服务额外工具链；Layer-0 `storage.py` 彻底剥离顶层 `fastapi` 依赖，全部 107 个 Python 模块保持 0 循环依赖、0 跨模块 `_` 访问、0 `eval`/`exec`/`shell=True`。
+- **实测热点性能优化（洁净墙钟基准 `services/api/scripts/benchmark_local.py --full`，同机 Apple Silicon 前后对比）**：
+  - CLI 冷启动（`openmollab --help`）：`417.89 ms → 87.65 ms`（**4.77× 提速**）；
+  - 内置 UPGMA MSA（`6 × 720 bp`）：`2,586.38 ms → 278.89 ms`（**9.27× 提速**），峰值内存 `49.37 MiB → 4.66 MiB`（**10.6× 降内存**，BLAS 矩阵打分 + NumPy 波前反斜线 DP + 1 字节压缩回溯，与标量参考逐字符 100% 一致）；
+  - 长链 Zuker DNA MFE 折叠（`thermo.fold_dna_mfe`）：`90 bp` `32.01 → 15.53 ms`（**2.06×**）、`130 bp` `76.63 → 32.41 ms`（**2.36×**）、`200 bp` `248.38 → 84.24 ms`（**2.95×**），整数编码 + 紧凑 `int32` 回溯表，ΔG/Tm/配对逐比特一致；
+  - 流式 FASTQ QC（`50k × 150 bp`）：`242.90 ms → 148.39 ms`（**1.64× 提速**，约 `337k reads/s`，内存稳定 `2.40 MiB`）；
+  - 密码子优化（eGFP 239 aa DP+SA）：`127.18 ms → 95.49 ms`（**1.33× 提速**）；
+  - 可靠性修复：`storage.py` 流式 `file_identity` 校验去重与 SQLite 缓存 PRAGMA、`jobs.py` 事件驱动 `Worker` 唤醒（`< 50 ms` 抢占，消除 100 ms 空转延迟）、`tools/build-minimap2-engine.py` 分块有界读取与重试、`PlasmidMapView.swift` / `WorkspaceView.swift` 最小高度防裁切与非遮挡底栏控制条 `mapBottomControlsRow`。
+- **测试、AI Agent 工程与交接更新**：新增 `tests/test_engineering_resilience.py`（差分、模糊、12 线程并发 WAL 压力、Worker 唤醒延迟、损坏/缺失 Blob 故障注入与性能回归守卫），全量 `pytest` **573/573 通过**（总耗时从 `204.24s` 降至 `143.89s`），`real_engine`（BLAST+/Primer3）**31/31 通过**，`ruff` / `mypy`（107 模块） / `swiftc -warnings-as-errors`（33 文件）全 0 告警，源码归档 **273 文件**校验通过；已升级 `AGENTS.md` 多 Agent 工程指南并同步更新给 Claude 的前端交接文档 [`apps/macos/FRONTEND_REFACTOR_SPEC.md`](apps/macos/FRONTEND_REFACTOR_SPEC.md)。
 
 
-## 2026-12-06 前后端高内聚低耦合模块化架构重构与全局视觉统一
+## 2026-12-06 前后端高内聚低耦合模块化架构重构与全局视觉统一（0.13.1 历史里程碑）
 
 - 根目录 `OpenMolLab 0.13.1 Dev.app`（build 21）已原子重建并替换，ad-hoc 签名 `CDHash=a4073c4f64b19ee9edc9716a8819e44e71839a59`，`codesign --verify --deep --strict` 通过。默认 CLI（`tools/openmollab-local`）与 stdio MCP（`tools/openmollab-mcp`，实测 107 工具）均使用包内 Python 3.13 运行时，schema v17，未触碰用户工作区 `~/.local/share/openmollab-dev-0.13`。
 - **后端高内聚低耦合拆解（107 个 Python 模块，0 循环依赖，0 跨模块私有访问）**：

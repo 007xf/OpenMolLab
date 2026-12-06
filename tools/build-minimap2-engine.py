@@ -31,15 +31,20 @@ def _read_bounded(stream, limit: int) -> bytes:
 
 
 def verified_archive(archive: Path | None) -> bytes:
-    if archive is None:
-        with urlopen(SOURCE, timeout=30) as response:
-            data = _read_bounded(response, SIZE + 1)
-    else:
+    if archive is not None:
         with archive.open("rb") as stream:
             data = _read_bounded(stream, SIZE + 1)
-    if len(data) != SIZE or sha256(data).hexdigest() != SHA256:
-        raise ValueError("Minimap2 source archive differs from the mappy 2.30 lock entry.")
-    return data
+        if len(data) != SIZE or sha256(data).hexdigest() != SHA256:
+            raise ValueError("Minimap2 source archive differs from the mappy 2.30 lock entry.")
+        return data
+    last_len = 0
+    for _ in range(3):
+        with urlopen(SOURCE, timeout=30) as response:
+            data = _read_bounded(response, SIZE + 1)
+        last_len = len(data)
+        if last_len == SIZE and sha256(data).hexdigest() == SHA256:
+            return data
+    raise ValueError(f"Minimap2 source archive differs from the mappy 2.30 lock entry (received {last_len} bytes).")
 
 
 def build(output: Path, archive: Path | None) -> None:
