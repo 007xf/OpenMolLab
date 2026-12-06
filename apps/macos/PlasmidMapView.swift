@@ -253,30 +253,42 @@ import SwiftUI
         .help(c.t("导出矢量图谱 (SVG / PDF)", "Export Vector Map (SVG / PDF)"))
     }
 
-    private var floatingZoomCapsule: some View {
-        HStack(spacing: 6) {
-            mapZoomControls
-            Divider().frame(height: 14)
-            Button {
-                v.showExpandedMap = true
-            } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 11.5, weight: .medium))
+    private var mapBottomControlsRow: some View {
+        HStack(spacing: 8) {
+            Text(v.hoveredInfo.isEmpty
+                 ? c.t("滚轮/双指缩放平移 · 点击特征聚焦 · 右键快捷设计", "Pinch/scroll to zoom & pan · Click feature to focus · Right-click for actions")
+                 : v.hoveredInfo)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .help(v.hoveredInfo)
+
+            HStack(spacing: 6) {
+                mapZoomControls
+                Divider().frame(height: 14)
+                Button {
+                    v.showExpandedMap = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .buttonStyle(.borderless)
+                .fixedSize()
+                .disabled(c.sid.isEmpty)
+                .help(c.t("大图窗口查看细节", "Open Enlarged Map View"))
             }
-            .buttonStyle(.borderless)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(DesignTokens.floatingCapsuleBackground, in: Capsule())
+            .overlay(Capsule().stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
             .fixedSize()
-            .disabled(c.sid.isEmpty)
-            .help(c.t("大图窗口查看细节", "Open Enlarged Map View"))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(DesignTokens.floatingCapsuleBackground, in: Capsule())
-        .overlay(Capsule().stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
-        .shadow(color: Color.black.opacity(0.14), radius: 6, y: 2)
     }
 
     private var plasmidFeatureLegend: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(DesignTokens.plasmidLegend) { entry in
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2.5)
@@ -289,8 +301,8 @@ import SwiftUI
                 }
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .padding(.horizontal, 9)
         .background(DesignTokens.cardSubtleBackground.opacity(0.65), in: RoundedRectangle(cornerRadius: DesignTokens.Radius.sm))
         .overlay(RoundedRectangle(cornerRadius: DesignTokens.Radius.sm).stroke(DesignTokens.borderHairline, lineWidth: 0.6))
     }
@@ -299,7 +311,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 6) {
             mapHeaderBar
                 .zIndex(2)
-            ZStack(alignment: .bottomTrailing) {
+            Group {
                 if isCircular {
                     GeometryReader { geo in
                         HStack(alignment: .center, spacing: 8) {
@@ -307,23 +319,21 @@ import SwiftUI
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                             if geo.size.width >= 500 {
                                 plasmidFeatureLegend
-                                    .padding(.trailing, 4)
-                                    .padding(.bottom, 32)
+                                    .padding(.trailing, 2)
                             }
                         }
                     }
-                    .frame(minHeight: 240, idealHeight: fillVerticalSpace ? 440 : 284, maxHeight: fillVerticalSpace ? .infinity : 420)
+                    .frame(minHeight: 230, idealHeight: fillVerticalSpace ? 440 : 284, maxHeight: fillVerticalSpace ? .infinity : 460)
                     .clipped()
                 } else {
                     linearMap
-                        .frame(minHeight: 180, idealHeight: fillVerticalSpace ? 320 : 204, maxHeight: fillVerticalSpace ? .infinity : 320)
+                        .frame(minHeight: 175, idealHeight: fillVerticalSpace ? 320 : 204, maxHeight: fillVerticalSpace ? .infinity : 340)
                         .clipped()
                 }
-                floatingZoomCapsule
-                    .padding(8)
-                    .zIndex(3)
             }
             .zIndex(0)
+            mapBottomControlsRow
+                .zIndex(2)
             if !ed.templateStructureRegions.isEmpty {
                 hairpinBanner
                     .zIndex(2)
@@ -1066,16 +1076,17 @@ import SwiftUI
 
     private func circularCanvas(width: CGFloat, height: CGFloat, zoom: CGFloat = 1.0) -> some View {
         let center = CGPoint(x: width / 2.0, y: height / 2.0)
-        let maxRByH = height / 2.0 - 44.0
-        let maxRByW = width * 0.25
-        let radiusCap = max(94.0 * max(1.0, zoom), height * 0.36)
-        let radius = max(50.0, min(radiusCap, min(maxRByH, maxRByW)))
         let fontScale = min(1.35, 1.0 + max(0.0, zoom - 1.0) * 0.14)
+        let safeMarginY = max(20.0, 18.0 * fontScale)
+        let maxRByH = max(44.0, height / 2.0 - 46.0)
+        let maxRByW = max(44.0, width * 0.24)
+        let radiusCap = max(84.0 * max(1.0, zoom), height * 0.32)
+        let radius = max(44.0, min(radiusCap, min(maxRByH, maxRByW)))
         let n = Double(seqLength)
         let arcPlan = layoutCircularArcs(radius: radius)
         let outerR = arcPlan.maxOuterR
-        let minCalloutGap = 13.5 * fontScale
-        let maxPerSide = max(4, min(28, Int((height - 26.0) / minCalloutGap)))
+        let minCalloutGap = 13.0 * fontScale
+        let maxPerSide = max(4, min(28, Int(max(52.0, height - 2.0 * safeMarginY) / minCalloutGap)))
         let selectedIdx = v.selectedFeatureIndex
 
         func radFor(_ bp: Int) -> Double { (Double(bp) / n) * 2.0 * .pi - .pi / 2.0 }
@@ -1140,8 +1151,8 @@ import SwiftUI
             }
         }
 
-        let rightCallouts = relaxCircularCallouts(rightRaw, minY: 14.0, maxY: height - 14.0, minGap: minCalloutGap)
-        let leftCallouts = relaxCircularCallouts(leftRaw, minY: 14.0, maxY: height - 14.0, minGap: minCalloutGap)
+        let rightCallouts = relaxCircularCallouts(rightRaw, minY: safeMarginY, maxY: height - safeMarginY, minGap: minCalloutGap)
+        let leftCallouts = relaxCircularCallouts(leftRaw, minY: safeMarginY, maxY: height - safeMarginY, minGap: minCalloutGap)
         let safeInnerW = max(56.0, (radius - 33.0) * 1.8)
         let titleLines = fitCenterLines(str(nav.sequence, "name"), maxChars: Int(safeInnerW / (6.3 * fontScale)))
         let rightLabelX = min(width - 14.0, center.x + outerR + 22.0)
@@ -1161,17 +1172,18 @@ import SwiftUI
             ctx.stroke(Path(ellipseIn: ringRect), with: .color(.secondary.opacity(0.75)), lineWidth: 2.0)
 
             // Center plasmid title + length (guaranteed clear of ticks & arcs)
+            let centerSub = "\(SequenceFormatting.formattedLength(seqLength)) bp · \(c.t("环状", "circular"))"
             if titleLines.count == 1 {
                 ctx.draw(Text(titleLines[0]).font(.system(size: 11.0 * fontScale, weight: .bold)),
                          at: CGPoint(x: center.x, y: center.y - 9.0 * fontScale))
-                ctx.draw(Text("\(seqLength) bp · circular").font(.system(size: 10.0 * fontScale)).foregroundColor(.secondary),
+                ctx.draw(Text(centerSub).font(.system(size: 10.0 * fontScale)).foregroundColor(.secondary),
                          at: CGPoint(x: center.x, y: center.y + 9.0 * fontScale))
             } else {
                 ctx.draw(Text(titleLines[0]).font(.system(size: 10.5 * fontScale, weight: .bold)),
                          at: CGPoint(x: center.x, y: center.y - 15.0 * fontScale))
                 ctx.draw(Text(titleLines[1]).font(.system(size: 10.5 * fontScale, weight: .bold)),
                          at: CGPoint(x: center.x, y: center.y - 2.0 * fontScale))
-                ctx.draw(Text("\(seqLength) bp · circular").font(.system(size: 9.8 * fontScale)).foregroundColor(.secondary),
+                ctx.draw(Text(centerSub).font(.system(size: 9.8 * fontScale)).foregroundColor(.secondary),
                          at: CGPoint(x: center.x, y: center.y + 13.0 * fontScale))
             }
 
@@ -1322,8 +1334,8 @@ import SwiftUI
 
     private var circularMap: some View {
         GeometryReader { geo in
-            let baseW = max(geo.size.width, 360)
-            let baseH = max(geo.size.height, 274)
+            let baseW = max(geo.size.width, 280)
+            let baseH = max(geo.size.height, 160)
             let dragMode = v.mapDragMode
             let n = Double(seqLength)
 
@@ -1640,8 +1652,8 @@ private final class CircularMapInteractionNSView: NSView {
     }
 
     private func clamped(_ raw: CGSize) -> CGSize {
-        let baseW = max(bounds.width, 360)
-        let baseH = max(bounds.height, 274)
+        let baseW = max(bounds.width, 280)
+        let baseH = max(bounds.height, 160)
         let z = CGFloat(max(1.0, pan?.zoom ?? 1.0))
         let maxPanX = max(0, (baseW * z - baseW) / 2.0 + 48.0)
         let maxPanY = max(0, (baseH * z - baseH) / 2.0 + 48.0)

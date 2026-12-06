@@ -68,6 +68,8 @@ DOCS = (
     "docs/adr/0010-launcher-and-archive-ssot.md",
     "docs/adr/0011-macos-swiftui-decoupling.md",
     "docs/adr/0012-ci-lint-and-architecture-enforcement.md",
+    "docs/adr/0013-local-first-two-tier-architecture-and-tech-stack.md",
+    "docs/adr/0014-lazy-cli-dispatch-and-vectorized-bio-kernels.md",
     "docs/refactor/pending-decisions.md",
     "docs/refactor/progress.md",
     "docs/refactor/task-pool.md",

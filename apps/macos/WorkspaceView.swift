@@ -608,11 +608,11 @@ import SwiftUI
                     // Default Concept Mockup "split" mode: draggable VSplitView!
                     VSplitView {
                         InteractiveSequenceMap(c: c, nav: nav, ed: ed, d: d, v: c.viewerState)
-                            .frame(minHeight: 220, idealHeight: 330, maxHeight: .infinity)
+                            .frame(minHeight: 330, idealHeight: 380, maxHeight: .infinity)
                             .padding(.horizontal, 14)
                             .padding(.bottom, 6)
                         DoubleStrandSequenceView(c: c, nav: nav, ed: ed, v: c.viewerState)
-                            .frame(minHeight: 150, idealHeight: 260, maxHeight: .infinity)
+                            .frame(minHeight: 160, idealHeight: 240, maxHeight: .infinity)
                             .padding(.horizontal, 14)
                             .padding(.top, 6)
                             .padding(.bottom, 8)

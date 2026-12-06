@@ -18,13 +18,25 @@ SHA256 = "a25448004558a28cb0d74fb1e55b6ffe9a78aa15dd6b2763630fbbabbaa97a27"
 SIZE = 143_810
 
 
+def _read_bounded(stream, limit: int) -> bytes:
+    chunks: list[bytes] = []
+    remaining = limit
+    while remaining > 0:
+        chunk = stream.read(min(65_536, remaining))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
 def verified_archive(archive: Path | None) -> bytes:
     if archive is None:
         with urlopen(SOURCE, timeout=30) as response:
-            data = response.read(SIZE + 1)
+            data = _read_bounded(response, SIZE + 1)
     else:
         with archive.open("rb") as stream:
-            data = stream.read(SIZE + 1)
+            data = _read_bounded(stream, SIZE + 1)
     if len(data) != SIZE or sha256(data).hexdigest() != SHA256:
         raise ValueError("Minimap2 source archive differs from the mappy 2.30 lock entry.")
     return data

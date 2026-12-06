@@ -5,7 +5,9 @@ import logging
 import sqlite3
 import sys
 import threading
+import weakref
 from collections.abc import Callable
+from pathlib import Path
 
 from . import __version__, schema
 from .processes import WORKER_OUTPUT_LIMIT, execute
@@ -18,6 +20,36 @@ log = logging.getLogger("openmollab")
 
 # Domain modules register specialized job finalizers here so jobs.py never imports upward.
 _PUBLISHERS: dict[str, Callable] = {}
+# In-process worker wake-up events keyed by workspace root (cross-process CLI uses the 0.1s fallback).
+_WAKEUP_LOCK = threading.Lock()
+_WAKEUP_EVENTS: dict[Path, weakref.WeakSet[threading.Event]] = {}
+
+
+def _register_wakeup(root: Path, event: threading.Event) -> None:
+    with _WAKEUP_LOCK:
+        bucket = _WAKEUP_EVENTS.get(root)
+        if bucket is None:
+            bucket = weakref.WeakSet()
+            _WAKEUP_EVENTS[root] = bucket
+        bucket.add(event)
+
+
+def _unregister_wakeup(root: Path, event: threading.Event) -> None:
+    with _WAKEUP_LOCK:
+        bucket = _WAKEUP_EVENTS.get(root)
+        if bucket is not None:
+            bucket.discard(event)
+            if not bucket:
+                _WAKEUP_EVENTS.pop(root, None)
+
+
+def notify_worker(store) -> None:
+    """Wake any in-process Worker listening on this workspace immediately."""
+    with _WAKEUP_LOCK:
+        bucket = _WAKEUP_EVENTS.get(store.root)
+        events = list(bucket) if bucket else []
+    for event in events:
+        event.set()
 
 
 def register_publisher(kind: str, handler: Callable) -> None:
@@ -115,7 +147,9 @@ def submit(store, kind, project_id, payload, key=None, *, request_identity=None,
         if key is not None:
             db.execute("INSERT INTO idempotency_records VALUES (?,?,?,?,?)",
                        (project_id or "", kind, key, request_digest, job_id))
-        return envelope(require_job(db, job_id))
+        result = envelope(require_job(db, job_id))
+    notify_worker(store)
+    return result
 
 
 def cancel(store, job_id):
@@ -199,20 +233,25 @@ class Worker:
     def __init__(self, store):
         self.store = store
         self.stopping = threading.Event()
+        self._wakeup = threading.Event()
         self.thread = threading.Thread(target=self.loop, name="openmollab-queue", daemon=True)
 
     def start(self):
         recover(self.store)
+        _register_wakeup(self.store.root, self._wakeup)
         self.thread.start()
 
     def close(self):
         self.stopping.set()
+        self._wakeup.set()
         self.thread.join(timeout=12)
+        _unregister_wakeup(self.store.root, self._wakeup)
         if self.thread.is_alive():
             raise RuntimeError("The analysis worker did not stop")
 
     def loop(self):
         while not self.stopping.is_set():
+            self._wakeup.clear()
             try:
                 job = claim(self.store)
                 if job is not None:
@@ -220,7 +259,9 @@ class Worker:
                     continue
             except sqlite3.Error:
                 log.error("Queue database operation failed")
-            self.stopping.wait(0.1)
+            if self.stopping.is_set():
+                break
+            self._wakeup.wait(0.1)
 
     def process(self, job):
         def monitor():

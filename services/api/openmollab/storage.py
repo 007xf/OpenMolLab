@@ -146,6 +146,8 @@ class Store:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA synchronous = FULL")
+        db.execute("PRAGMA temp_store = MEMORY")
+        db.execute("PRAGMA cache_size = -16384")
         return db
 
     @contextmanager
@@ -221,7 +223,7 @@ class Store:
     def put_blob(self, data: bytes) -> str:
         digest = sha256(data)
         path = self.blob_path(digest)
-        if path.is_file() and sha256(path.read_bytes()) == digest:
+        if path.is_file() and file_identity(path) == (digest, len(data)):
             return digest
         fd, pending = tempfile.mkstemp(dir=self.blobs, prefix=".pending-")
         try:
