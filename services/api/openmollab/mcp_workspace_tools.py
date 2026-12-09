@@ -24,6 +24,7 @@ from . import annotations as annotations_mod
 from .local_cli import read_bounded
 from .mcp_registry import (
     delete_orphan_project,
+    publish_new_bytes,
     register_tool,
     require_path_arg,
     resolve_or_create_project,
@@ -360,6 +361,8 @@ def _mcp_export_sequence(srv: Any, args: dict[str, Any], seq_io_mod) -> dict[str
 
 
 def _mcp_auto_annotate(srv: Any, args: dict[str, Any], ann_mod) -> dict[str, Any]:
+    if args.get("sequence") is not None and (args.get("sequence_id") is not None or args.get("revision") is not None or args.get("project_id") is not None):
+        raise ApiError(422, "INVALID_ARGUMENTS", "Choose inline input or a stored sequence reference, not both.")
     if args.get("apply") or (args.get("sequence_id") and not args.get("sequence")):
         sid = str(args.get("sequence_id") or "")
         if not sid:
@@ -368,7 +371,9 @@ def _mcp_auto_annotate(srv: Any, args: dict[str, Any], ann_mod) -> dict[str, Any
             k: v for k, v in args.items()
             if k in {"expected_revision", "apply", "min_identity", "min_coverage", "categories", "merge_mode"}
         })
-        return ann_mod.auto_annotate_project_sequence(srv.init_store(), sid, body)
+        return ann_mod.auto_annotate_project_sequence(
+            srv.init_store(), sid, body, revision=args.get("revision"), project_id=args.get("project_id"),
+        )
     if not args.get("sequence"):
         raise ApiError(422, "INVALID_ARGUMENTS", "Provide sequence or sequence_id")
     return {
@@ -447,7 +452,7 @@ def _mcp_package_crypto(args: dict[str, Any], crypto_mod, *, encrypt: bool) -> d
         doc = json.loads(raw.decode("utf-8"))
         inner_schema = str(doc.get("schema_id") or "openmollab.sequence-project/v1")
         out_bytes = crypto_mod.encrypt_package_bytes(raw, pw, inner_schema_id=inner_schema)
-        out_path.write_bytes(out_bytes)
+        publish_new_bytes(out_path, out_bytes)
         return {
             "action": "encrypted",
             "output_path": str(out_path),
@@ -458,7 +463,7 @@ def _mcp_package_crypto(args: dict[str, Any], crypto_mod, *, encrypt: bool) -> d
         }
     raw = read_bounded(in_path, 8_500_000)
     plaintext, meta = crypto_mod.decrypt_package_bytes(raw, pw)
-    out_path.write_bytes(plaintext)
+    publish_new_bytes(out_path, plaintext)
     return {
         "action": "decrypted",
         "output_path": str(out_path),
@@ -488,15 +493,14 @@ def _mcp_run_pipeline(srv: Any, args: dict[str, Any], pipe_mod) -> dict[str, Any
                 read_entries.append({"name": rname, "base64_ab1": base64.b64encode(data).decode("ascii")})
             else:
                 text = data.decode("utf-8-sig").strip()
-                if text.startswith("@"):
-                    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-                    if len(lines) < 4:
-                        raise ApiError(422, "INVALID_FASTQ", f"Malformed FASTQ read file '{fpath.name}'.")
-                    rseq = lines[1].upper()
-                    rphred = [max(0, min(93, ord(ch) - 33)) for ch in lines[3]]
+                if text.startswith("@") or fpath.suffix.lower() in {".fastq", ".fq"}:
+                    rseq, rphred = sequences.parse_single_fastq_record(text, label=f"read '{rname}'")
                     read_entries.append({"name": rname, "read": rseq, "phred": rphred})
-                elif text.startswith(">"):
-                    rec = sequences.parse_records(ImportInput(format="fasta", text=text))[0]
+                elif text.startswith((">", "LOCUS ")):
+                    rec = sequences.parse_single_record(
+                        ImportInput(format="genbank" if text.startswith("LOCUS ") else "fasta", text=text),
+                        label=f"read '{rname}'",
+                    )
                     read_entries.append({"name": rname, "read": rec["sequence"]})
                 else:
                     read_entries.append({"name": rname, "read": text})
@@ -606,7 +610,7 @@ def _mcp_export_plan(srv: Any, args: dict[str, Any], ep_mod) -> dict[str, Any]:
         if out_path.exists():
             raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.")
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_bytes(payload)
+        publish_new_bytes(out_path, payload)
         return {
             "exported": True,
             "plan_id": plan_id,
@@ -647,7 +651,7 @@ def _mcp_update_plan_todo(srv: Any, args: dict[str, Any], ep_mod) -> dict[str, A
     plan_id = str(args["plan_id"])
     action = str(args.get("action") or "toggle")
     if action == "toggle":
-        done_arg: bool | None = bool(args["done"]) if "done" in args else (None if (args.get("linked_evidence_run_id") or args.get("clear_evidence_link")) else True)
+        done_arg: bool | None = args["done"] if "done" in args else (None if (args.get("linked_evidence_run_id") or args.get("clear_evidence_link")) else True)
         return ep_mod.toggle_plan_todo(
             store,
             pid,
@@ -655,7 +659,7 @@ def _mcp_update_plan_todo(srv: Any, args: dict[str, Any], ep_mod) -> dict[str, A
             str(args.get("todo_id") or ""),
             done_arg,
             linked_evidence_run_id=str(args["linked_evidence_run_id"]) if args.get("linked_evidence_run_id") else None,
-            clear_evidence_link=bool(args.get("clear_evidence_link", False)),
+            clear_evidence_link=args.get("clear_evidence_link", False),
         )
     if action == "add":
         return ep_mod.add_plan_todo(

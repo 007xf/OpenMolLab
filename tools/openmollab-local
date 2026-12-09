@@ -4,6 +4,9 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 if [ -n "${OPENMOLLAB_PYTHON:-}" ] && [ -x "$OPENMOLLAB_PYTHON" ]; then
     runtime="$OPENMOLLAB_PYTHON"
+elif [ -x "$root/OpenMolLab 0.5.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.5.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+    export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.5}"
 elif [ -x "$root/OpenMolLab 0.5.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
     runtime="$root/OpenMolLab 0.5.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
     export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.5}"

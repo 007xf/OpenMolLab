@@ -17,20 +17,20 @@ OpenMolLab 采用**零成本开源自签名（ad-hoc signing）+ macOS 系统自
 
 ```zsh
 # 构建全新的开发/候选版 .app（绝不覆盖已有 .app）
-apps/macos/build.sh "$PWD/OpenMolLab 0.5.0 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab 0.5.1 Dev.app"
 
 # 严格校验本地 ad-hoc 签名
-codesign --verify --strict "$PWD/OpenMolLab 0.5.0 Dev.app"
+codesign --verify --strict "$PWD/OpenMolLab 0.5.1 Dev.app"
 ```
 
 ### 2.2 离线生成可分发的压缩 `.dmg`（附带 `/Applications` 快捷方式、首次打开指南与许可证声明）
 
 ```zsh
 # 使用系统自带 hdiutil 生成只读 UDZO 压缩 DMG 并自动输出校验与 SHA-256
-tools/build-dmg.sh "$PWD/OpenMolLab 0.5.0 Dev.app" "/tmp/OpenMolLab-0.5.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab 0.5.1 Dev.app" "/tmp/OpenMolLab-0.5.1-arm64.dmg"
 ```
 
-发布 GitHub Release 时，建议同时附上 `shasum -a 256` 校验值与源码归档包（`python3 tools/build-source-archive.py /tmp/OpenMolLab-0.5.0-source.zip`）。
+发布 GitHub Release 时，建议同时附上 `shasum -a 256` 校验值与源码归档包（`python3 tools/build-source-archive.py /tmp/OpenMolLab-0.5.1-source.zip`）。
 
 ---
 
@@ -40,7 +40,7 @@ tools/build-dmg.sh "$PWD/OpenMolLab 0.5.0 Dev.app" "/tmp/OpenMolLab-0.5.0-arm64.
 
 1. **方式一（推荐，终端一步放行）**：将 `OpenMolLab *.app` 拖入「应用程序（`/Applications`）」后，在终端运行一次：
    ```zsh
-   xattr -cr "/Applications/OpenMolLab 0.5.0 Dev.app"
+   xattr -cr "/Applications/OpenMolLab 0.5.1 Dev.app"
    ```
    随后即可正常双击启动。
 2. **方式二（图形界面右键放行）**：在「应用程序」文件夹中 **右键（Control + 左键）** 点击 `OpenMolLab *.app` → 选择 **「打开（Open）」** → 在弹窗中再次点击 **「打开」**；若系统版本（macOS Sequoia 15+）未弹出确认按钮，请打开 **「系统设置 → 隐私与安全性」**，滚动到底部点击 **「仍要打开（Open Anyway）」**。

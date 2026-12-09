@@ -191,7 +191,7 @@ def _column(col):
     return value
 
 
-def _read_table(archive, parts, model):
+def _workbook_metadata(archive, parts):
     types = _xml(archive, parts, "[Content_Types].xml")
     if types.tag != CT + "Types":
         raise _bad("Unsupported workbook content types.")
@@ -210,7 +210,12 @@ def _read_table(archive, parts, model):
         raise _bad("Unsupported workbook schema.")
     if book.find(SS + "externalReferences") is not None:
         raise _bad("External workbook links are not accepted.")
-    selected = [node for node in sheets if node.tag == SS + "sheet" and node.get("name") == model.sheet]
+    return sheets, rels
+
+
+def _read_table(archive, parts, sheet_name, metadata=None):
+    sheets, rels = metadata if metadata is not None else _workbook_metadata(archive, parts)
+    selected = [node for node in sheets if node.tag == SS + "sheet" and node.get("name") == sheet_name]
     if len(selected) != 1:
         raise _bad("The mapped sheet is missing or ambiguous.")
     if selected[0].get("state", "visible") != "visible":
@@ -341,7 +346,7 @@ def convert_qpcr_xlsx(data: bytes, mapping: dict) -> dict:
     try:
         with _open(data) as archive:
             parts = _catalog(archive)
-            measurement = _measurement(_read_table(archive, parts, model), model)
+            measurement = _measurement(_read_table(archive, parts, model.sheet), model)
     except ValidationError as exc:
         raise _bad("Worksheet observations do not form a valid qPCR experiment.", {
             "fields": [list(e["loc"]) for e in exc.errors(include_input=False)[:12]]
@@ -349,10 +354,12 @@ def convert_qpcr_xlsx(data: bytes, mapping: dict) -> dict:
     except (ET.ParseError, UnicodeError, zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError,
             struct.error, OverflowError, BufferError):
         raise _bad("Could not read bounded values from this .xlsx workbook.") from None
+    mapping_snapshot = model.model_dump(mode="json")
     return {"measurement": measurement, "provenance": {
         "format": "openmollab.qpcr-xlsx/v1", "source_sha256": sha256(data), "source_bytes": len(data),
         "sheet": model.sheet, "header_row": model.header_row,
-        "mapping_sha256": sha256(canonical(model.model_dump(mode="json"))),
+        "mapping_schema_version": 1, "mapping": mapping_snapshot,
+        "mapping_sha256": sha256(canonical(mapping_snapshot)),
         "measurement_sha256": sha256(canonical(measurement)), "well_count": len(measurement["wells"]),
     }}
 
@@ -366,24 +373,8 @@ def _col_letter(col_index: int) -> str:
     return "".join(reversed(letters))
 
 
-def _visible_sheets(archive, parts) -> tuple[list[tuple[str, str]], dict]:
-    types = _xml(archive, parts, "[Content_Types].xml")
-    if types.tag != CT + "Types":
-        raise _bad("Unsupported workbook content types.")
-    data_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
-    declared = [item.get("ContentType", "") for item in types]
-    workbook_types = [item.get("ContentType") for item in types if item.get("PartName") == "/xl/workbook.xml"]
-    if workbook_types != [data_type] or any(
-        any(x in t.casefold() for x in ("macroenabled", "vbaproject", "externallink", "macrosheet")) for t in declared
-    ):
-        raise _bad("Only standard non-macro .xlsx workbooks are accepted.")
-    rels = _relationships(archive, parts).get("xl/_rels/workbook.xml.rels", {})
-    book = _xml(archive, parts, "xl/workbook.xml")
-    sheets_el = book.find(SS + "sheets")
-    if book.tag != SS + "workbook" or sheets_el is None:
-        raise _bad("Unsupported workbook schema.")
-    if book.find(SS + "externalReferences") is not None:
-        raise _bad("External workbook links are not accepted.")
+def _visible_sheets(metadata) -> list[tuple[str, str]]:
+    sheets_el, rels = metadata
     visible: list[tuple[str, str]] = []
     for node in sheets_el:
         if node.tag != SS + "sheet" or node.get("state", "visible") != "visible":
@@ -395,7 +386,7 @@ def _visible_sheets(archive, parts) -> tuple[list[tuple[str, str]], dict]:
             visible.append((name, path))
     if not visible:
         raise _bad("Workbook has no supported visible worksheets.")
-    return visible, rels
+    return visible
 
 
 def _guess_header_hints(headers: list[str]) -> dict[str, str | None]:
@@ -438,14 +429,14 @@ def preview_qpcr_xlsx(
     try:
         with _open(data) as archive:
             parts = _catalog(archive)
-            visible, _ = _visible_sheets(archive, parts)
+            metadata = _workbook_metadata(archive, parts)
+            visible = _visible_sheets(metadata)
             sheet_names = [name for name, _ in visible]
             chosen_name = sheet if sheet is not None else sheet_names[0]
             if chosen_name not in sheet_names:
                 raise _bad("Selected worksheet was not found.")
-            # Reuse _read_table with a lightweight namespace to keep identical formula/merge checks.
-            dummy = type("_SheetRef", (), {"sheet": chosen_name})()
-            rows = _read_table(archive, parts, dummy)
+            # Reuse already validated package metadata; never skip selected-sheet/formula checks.
+            rows = _read_table(archive, parts, chosen_name, metadata)
     except (ET.ParseError, UnicodeError, zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError,
             struct.error, OverflowError, BufferError):
         raise _bad("Could not read bounded values from this .xlsx workbook.") from None

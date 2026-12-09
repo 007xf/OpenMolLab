@@ -421,6 +421,7 @@ def convert_rdml(
     targets = _index(root, "target")
     reactions = _index(selected, "react")
     wells = []
+    cq_origins = []
     excluded = missing = estimated_cq_count = 0
     raw_adp_points = raw_mdp_points = 0
     excluded_by_reason: dict[str, int] = {}
@@ -454,17 +455,21 @@ def convert_rdml(
                 excluded_by_reason[f"role_{role}"] = excluded_by_reason.get(f"role_{role}", 0) + 1
                 continue
             cq = _number(_one(data, "cq", optional=True), kind="Cq")
+            origin = "acquired" if cq is not None else "undetermined"
             if cq is None and estimate_cq_from_raw_adp:
                 est = _estimate_sdm_cq_from_adp(data)
                 if est is not None:
                     cq = est
+                    origin = "estimated"
                     estimated_cq_count += 1
             melt = _number(_one(data, "meltTemp", optional=True), kind="melt temperature")
             missing += cq is None
+            cq_origins.append({"well_id": mapped_well, "assay": assay, "source": origin})
             wells.append({"well_id": mapped_well, "sample_id": sample_id, "assay": assay, "kind": ROLES[role],
                           "cq": cq, "melt_peaks_c": [melt] if melt is not None else None})
             if len(wells) > 3072:
                 raise ValueError("RDML run exceeds 3072 observations.")
+    acquired = len(wells) - missing - estimated_cq_count
     if not wells or missing == len(wells):
         if raw_adp_points > 0 and not estimate_cq_from_raw_adp:
             raise ValueError(
@@ -537,7 +542,11 @@ def convert_rdml(
                 "row_label": pcr_fmt["row_label"],
                 "column_label": pcr_fmt["column_label"],
             },
-            "cq_source": "estimated_from_raw_adp_sdm_v1" if estimated_cq_count > 0 else "instrument_cq",
+            "cq_source": ("mixed" if acquired and estimated_cq_count else
+                          "estimated_from_raw_adp_sdm_v1" if estimated_cq_count else "instrument_cq"),
+            "cq_origin_schema_version": 1,
+            "cq_origin_counts": {"acquired": acquired, "estimated": estimated_cq_count, "undetermined": missing},
+            "cq_observation_origins": cq_origins,
             "estimated_cq_observations": estimated_cq_count,
             "raw_amplification_points": raw_adp_points,
             "raw_melt_points": raw_mdp_points,

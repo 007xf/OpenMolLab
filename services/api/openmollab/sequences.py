@@ -307,6 +307,56 @@ def parse_records(body: m.ImportInput):
     return records
 
 
+def parse_single_record(body: m.ImportInput, *, label: str = "sequence input") -> dict:
+    """Parse a nucleotide input and reject multi-record files instead of silently truncating."""
+    records = parse_records(body)
+    if len(records) != 1:
+        raise ApiError(
+            422,
+            "MULTIPLE_SEQUENCE_RECORDS",
+            f"Expected a single sequence record for {label}, found {len(records)}.",
+            {"record_count": len(records)},
+        )
+    return records[0]
+
+
+def parse_single_fastq_record(text: str, *, label: str = "FASTQ read") -> tuple[str, list[int]]:
+    """Parse exactly one FASTQ record (single-line or wrapped); reject multi-record or malformed files."""
+    raw_lines = [line.strip() for line in text.lstrip("\ufeff").splitlines() if line.strip()]
+    if len(raw_lines) < 4 or not raw_lines[0].startswith("@"):
+        raise ApiError(422, "INVALID_FASTQ", f"Malformed FASTQ record for {label} (expected @header and '+' separator).")
+    idx = 1
+    seq_parts: list[str] = []
+    while idx < len(raw_lines) and not raw_lines[idx].startswith("+"):
+        seq_parts.append(raw_lines[idx].upper())
+        idx += 1
+    if not seq_parts or idx >= len(raw_lines) or not raw_lines[idx].startswith("+"):
+        raise ApiError(422, "INVALID_FASTQ", f"Malformed FASTQ record for {label} (missing sequence or '+' separator).")
+    seq = "".join(seq_parts)
+    idx += 1
+    qual_parts: list[str] = []
+    qual_len = 0
+    while idx < len(raw_lines) and qual_len < len(seq):
+        qual_parts.append(raw_lines[idx])
+        qual_len += len(raw_lines[idx])
+        idx += 1
+    if qual_len != len(seq):
+        raise ApiError(422, "INVALID_FASTQ", f"FASTQ sequence and quality lengths disagree for {label}.")
+    if idx < len(raw_lines):
+        if raw_lines[idx].startswith("@"):
+            raise ApiError(
+                422,
+                "MULTIPLE_SEQUENCE_RECORDS",
+                f"Expected a single FASTQ record for {label}, found multiple records.",
+            )
+        raise ApiError(422, "INVALID_FASTQ", f"Unexpected trailing content after FASTQ record for {label}.")
+    qual_str = "".join(qual_parts)
+    if any(not 33 <= ord(ch) <= 126 for ch in qual_str):
+        raise ApiError(422, "INVALID_FASTQ", f"FASTQ quality bytes out of printable Phred+33 range for {label}.")
+    phred = [min(93, ord(ch) - 33) for ch in qual_str]
+    return seq, phred
+
+
 def add_revision(db, sequence_id, revision, record):
     db.execute("""INSERT INTO sequence_revisions(sequence_id,revision,name,sequence,sha256,length,
                   topology,features,source,warnings,archived,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",

@@ -277,3 +277,115 @@ def test_mcp_stdio_subprocess_roundtrip(tmp_path):
     created = json.loads(lines[2]["result"]["content"][0]["text"])
     listed = json.loads(lines[3]["result"]["content"][0]["text"])
     assert listed["total"] == 1 and listed["items"][0]["id"] == created["id"]
+
+
+@pytest.mark.contract
+def test_mcp_boolean_contract_preserves_todo_and_provenance(tmp_path):
+    from openmollab import experiment_plans
+
+    server = MCPServer(tmp_path / "ws")
+    pid = _call_ok(server, "create_project", {"name": "synthetic"})["id"]
+    plan = experiment_plans.create_plan(server.store, pid, experiment_plans.PlanCreateInput.model_validate({
+        "title": "Data review", "todo_list": [{"id": "t", "title": "Check numbers", "done": True,
+                                               "linked_evidence_run_id": "fixture-link"}],
+    }))
+    args = {"project_id": pid, "plan_id": plan["plan_id"], "todo_id": plan["todo_list"][0]["id"], "action": "toggle"}
+    original = experiment_plans.get_plan(server.store, pid, plan["plan_id"])
+    assert original["todo_list"][0]["linked_evidence_run_id"] == "fixture-link"
+    for invalid in ({"done": "false"}, {"clear_evidence_link": "false"}, {"done": 0}, {"misspelt": True}):
+        result = _rpc(server, "tools/call", {"name": "update_plan_todo", "arguments": {**args, **invalid}})["result"]
+        assert result["isError"] and "INVALID_ARGUMENTS" in result["content"][0]["text"]
+        assert experiment_plans.get_plan(server.store, pid, plan["plan_id"]) == original
+    invalid = _rpc(server, "tools/call", {"name": "update_plan_todo", "arguments": {"plan_id": "x"}})["result"]
+    assert invalid["isError"]
+    updated = _call_ok(server, "update_plan_todo", {**args, "done": False, "clear_evidence_link": False})["todo_list"][0]
+    assert updated["done"] is False and updated["linked_evidence_run_id"] == "fixture-link"
+    assert _rpc(server, "ping")["result"] == {}
+
+
+@pytest.mark.contract
+def test_stored_annotation_preview_honors_project_and_revision(tmp_path, monkeypatch):
+    from openmollab import annotations, sequences
+
+    server = MCPServer(tmp_path / "ws")
+    pid = _call_ok(server, "create_project", {"name": "synthetic"})["id"]
+    foreign = _call_ok(server, "create_project", {"name": "other"})["id"]
+    sid = _call_ok(server, "import_sequence", {"project_id": pid, "format": "raw", "text": "ACGTACGT"})["records"][0]["id"]
+    with server.store.tx(write=True) as db:
+        latest = sequences.get_revision(db, sid)
+        sequences.add_revision(db, sid, 2, {**latest, "topology": "circular"})
+    monkeypatch.setattr(annotations, "auto_annotate_sequence", lambda s, **kw: {"matches": [], "input_topology": kw["topology"]})
+    ref = {"project_id": pid, "sequence_id": sid}
+    for rev, topology in ((1, "linear"), (2, "circular")):
+        out = _call_ok(server, "auto_annotate_plasmid", {**ref, "revision": rev})
+        assert out["revision"] == rev and out["input_topology"] == topology
+    for wrong, code in (({"project_id": foreign}, "SEQUENCE_NOT_FOUND"),
+                        ({"revision": 1, "apply": True, "expected_revision": 1}, "REVISION_CONFLICT"),
+                        ({"revision": 1, "apply": True, "expected_revision": 2}, "REVISION_CONFLICT")):
+        error = _rpc(server, "tools/call", {"name": "auto_annotate_plasmid", "arguments": {**ref, **wrong}})["result"]
+        assert error["isError"] and code in error["content"][0]["text"]
+    assert _call_ok(server, "get_sequence", ref)["revision"] == 2
+
+
+@pytest.mark.contract
+def test_private_export_is_atomic_no_replace_and_no_partial_files(tmp_path, monkeypatch):
+    import stat
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from openmollab.mcp_registry import publish_new_bytes
+    from openmollab.storage import ApiError
+
+    target = tmp_path / "out"
+    barrier = Barrier(2)
+
+    def publish(data):
+        barrier.wait(timeout=5)
+        try:
+            publish_new_bytes(target, data)
+            return "ok", data
+        except ApiError as exc:
+            return exc.code, None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outputs = list(pool.map(publish, (b"one", b"two")))
+    assert sorted(code for code, _ in outputs) == ["OUTPUT_EXISTS", "ok"]
+    assert target.read_bytes() == next(data for code, data in outputs if code == "ok")
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    with monkeypatch.context() as patch:
+        def fail_sync(_):
+            raise OSError("simulated unfinished write")
+        patch.setattr(os, "fsync", fail_sync)
+        with pytest.raises(OSError):
+            publish_new_bytes(tmp_path / "unfinished", b"partial")
+    assert list(tmp_path.iterdir()) == [target]
+
+
+@pytest.mark.contract
+def test_resource_cursors_report_full_totals_and_page_across_ties(tmp_path):
+    server = MCPServer(tmp_path / "ws")
+    store = server.init_store()
+    with store.tx(write=True) as db:
+        db.executemany("INSERT INTO projects(id,name,description,created_at) VALUES(?,?,?,?)",
+                       [(f"p{i:03d}", "fixture", "", "equal") for i in range(205)])
+        db.executemany("INSERT INTO experiment_plans(id,project_id,title,plan_json,plan_sha256,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                       [(f"t{i:03d}", "p000", "fixture", "{}", "a" * 64, "equal", "equal") for i in range(202)])
+
+    def read(uri):
+        resp = _rpc(server, "resources/read", {"uri": uri})
+        return json.loads(resp["result"]["contents"][0]["text"])
+
+    for uri, field, key, total in (("openmollab://projects", "projects", "id", 205),
+                                  ("openmollab://projects/p000/plans", "plans", "plan_id", 202)):
+        first = read(uri)
+        assert first["total"] == total and first["returned"] == len(first[field]) == 200
+        second = read(first["next_uri"])
+        assert second["total"] == total and second["returned"] == total - 200 and second["next_uri"] is None
+        assert len({r[key] for r in first[field] + second[field]}) == total
+    page = _rpc(server, "resources/list")["result"]
+    uris = [r["uri"] for r in page["resources"]]
+    while "nextCursor" in page:
+        page = _rpc(server, "resources/list", {"cursor": page["nextCursor"]})["result"]
+        uris.extend(r["uri"] for r in page["resources"])
+    assert len(uris) == len(set(uris)) == 1 + 205 * 5
+    assert _rpc(server, "resources/list", {"cursor": "not-a-cursor"})["error"]["code"] == -32602

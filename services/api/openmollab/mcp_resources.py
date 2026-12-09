@@ -5,6 +5,8 @@ and frozen report summaries) plus structured bilingual-ready SOP prompt template
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
 from typing import Any
@@ -77,8 +79,42 @@ _URI_SEQUENCE_REV = re.compile(r"^openmollab://sequences/([A-Za-z0-9_-]{1,128})/
 _URI_REPORT = re.compile(r"^openmollab://reports/([A-Za-z0-9_-]{1,128})$")
 
 
-def list_resources(store: Store) -> list[dict[str, Any]]:
-    """Enumerate concrete read-only workspace URIs for projects, sequences, primer libraries, and reports."""
+def _encode(scope, keys):
+    payload = json.dumps([scope, keys], separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(payload).rstrip(b"=").decode("ascii")
+
+
+def _decode(scope, token):
+    if not isinstance(token, str) or len(token) > 1536 or not re.fullmatch(r"[A-Za-z0-9_-]+", token):
+        raise ApiError(422, "INVALID_CURSOR", "Invalid resource cursor.")
+    try:
+        value = json.loads(base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True))
+    except (ValueError, binascii.Error, UnicodeError, RecursionError):
+        raise ApiError(422, "INVALID_CURSOR", "Invalid resource cursor.") from None
+    if not isinstance(value, list) or len(value) != 2 or value[0] != scope or not isinstance(value[1], list):
+        raise ApiError(422, "INVALID_CURSOR", "Cursor does not belong to this resource.")
+    return value[1]
+
+
+def _valid_key(key):
+    return isinstance(key, list) and len(key) == 2 and all(isinstance(s, str) and len(s) <= 128 for s in key)
+
+
+def _recent_page(db, sql, key, limit):
+    if key is None:  # entity category was exhausted on a previous page
+        return [], None
+    clause, params = "", []
+    if key:
+        clause, params = " WHERE created_at < ? OR (created_at = ? AND id > ?)", [key[0], key[0], key[1]]
+    rows = db.execute(f"SELECT * FROM ({sql}){clause} ORDER BY created_at DESC, id LIMIT ?", [*params, limit + 1]).fetchall()
+    return rows[:limit], [rows[limit - 1]["created_at"], rows[limit - 1]["id"]] if len(rows) > limit else None
+
+
+def list_resources_page(store: Store, cursor=None) -> dict[str, Any]:
+    """Keyset-page each entity kind; a cursor never rescans finished categories."""
+    keys = [[], [], []] if cursor is None else _decode("discovery", cursor)
+    if len(keys) != 3 or (cursor is not None and any(k is not None and not _valid_key(k) for k in keys)):
+        raise ApiError(422, "INVALID_CURSOR", "Invalid discovery cursor.")
     resources: list[dict[str, Any]] = [
         {
             "uri": "openmollab://projects",
@@ -87,10 +123,12 @@ def list_resources(store: Store) -> list[dict[str, Any]]:
             "mimeType": "application/json",
         }
     ]
+    if cursor is not None:
+        resources.clear()
     with store.tx() as db:
-        proj_rows = db.execute(
-            "SELECT id, name, description FROM projects WHERE archived=0 ORDER BY created_at DESC, id LIMIT 25"
-        ).fetchall()
+        proj_rows, next_projects = _recent_page(
+            db, "SELECT id, name, description, created_at FROM projects WHERE archived=0", keys[0], 25,
+        )
         for p in proj_rows:
             pid, pname = p["id"], p["name"]
             resources.append({
@@ -124,14 +162,13 @@ def list_resources(store: Store) -> list[dict[str, Any]]:
                 "mimeType": "application/json",
             })
 
-        seq_rows = db.execute(
-            """SELECT s.id, s.current_revision AS revision, r.name, r.topology, r.length
+        seq_rows, next_sequences = _recent_page(
+            db, """SELECT s.id, s.current_revision AS revision, r.name, r.topology, r.length, r.created_at
                FROM sequences s
                JOIN sequence_revisions r ON r.sequence_id=s.id AND r.revision=s.current_revision
                JOIN projects p ON p.id=s.project_id
-               WHERE r.archived=0 AND p.archived=0
-               ORDER BY r.created_at DESC, s.id LIMIT 40"""
-        ).fetchall()
+               WHERE r.archived=0 AND p.archived=0""", keys[1], 40,
+        )
         for s in seq_rows:
             resources.append({
                 "uri": f"openmollab://sequences/{s['id']}",
@@ -140,14 +177,13 @@ def list_resources(store: Store) -> list[dict[str, Any]]:
                 "mimeType": "application/json",
             })
 
-        rep_rows = db.execute(
-            """SELECT rs.id, rs.created_at, COALESCE(sp.name, '') AS pair_name
+        rep_rows, next_reports = _recent_page(
+            db, """SELECT rs.id, rs.created_at, COALESCE(sp.name, '') AS pair_name
                FROM report_snapshots rs
                JOIN projects p ON p.id=rs.project_id
                LEFT JOIN saved_pairs sp ON sp.id=rs.saved_pair_id
-               WHERE p.archived=0
-               ORDER BY rs.created_at DESC, rs.id LIMIT 25"""
-        ).fetchall()
+               WHERE p.archived=0""", keys[2], 25,
+        )
         for r in rep_rows:
             label = r["pair_name"] or r["id"][:12]
             resources.append({
@@ -156,7 +192,38 @@ def list_resources(store: Store) -> list[dict[str, Any]]:
                 "description": f"Frozen RUO report created at {r['created_at']}",
                 "mimeType": "application/json",
             })
-    return resources
+    next_keys = [next_projects, next_sequences, next_reports]
+    return {"resources": resources, **({"nextCursor": _encode("discovery", next_keys)} if any(next_keys) else {})}
+
+
+def list_resources(store: Store) -> list[dict[str, Any]]:
+    """Legacy convenience for callers interested only in the first discovery page."""
+    return list_resources_page(store)["resources"]
+
+
+def _collection_page(db, uri, sql, args, id_col, *, chronological=True, descending_id=False, cursor=None):
+    # All SQL and column names are static call-site constants; cursor values only bind.
+    base = f" FROM ({sql}) AS records"
+    total = db.execute("SELECT count(*)" + base, args).fetchone()[0]
+    after, values = "", list(args)
+    if cursor is not None:
+        key = _decode(uri, cursor)
+        if not _valid_key(key):
+            raise ApiError(422, "INVALID_CURSOR", "Invalid collection cursor.")
+        op = "<" if descending_id else ">"
+        if chronological:
+            after = f" WHERE created_at < ? OR (created_at = ? AND {id_col} {op} ?)"
+            values.extend([key[0], key[0], key[1]])
+        else:
+            after = f" WHERE {id_col} {op} ?"
+            values.append(key[1])
+    order = ("created_at DESC, " if chronological else "") + id_col + (" DESC" if descending_id else "")
+    rows = db.execute("SELECT *" + base + after + " ORDER BY " + order + " LIMIT 201", values).fetchall()
+    has_more, rows = len(rows) > 200, rows[:200]
+    next_uri = None
+    if has_more:
+        next_uri = uri + "?cursor=" + _encode(uri, [rows[-1]["created_at"], rows[-1][id_col]])
+    return [dict(row) for row in rows], {"total": total, "returned": len(rows), "next_uri": next_uri}
 
 
 def read_resource(store: Store, uri: str) -> dict[str, Any]:
@@ -164,12 +231,19 @@ def read_resource(store: Store, uri: str) -> dict[str, Any]:
     if not isinstance(uri, str) or not uri.startswith("openmollab://"):
         raise ApiError(422, "INVALID_RESOURCE_URI", "Resource URI must start with openmollab://")
 
-    if uri == "openmollab://projects":
+    base_uri, sep, tail = uri.partition("?")
+    cursor = None
+    if sep:
+        if not tail.startswith("cursor=") or not (base_uri == "openmollab://projects" or _URI_PROJECT_SUB.fullmatch(base_uri)):
+            raise ApiError(422, "INVALID_CURSOR", "Only collection resources accept a cursor.")
+        cursor = tail[len("cursor="):]
+    if base_uri == "openmollab://projects":
         with store.tx() as db:
-            rows = db.execute(
-                "SELECT id, name, description, revision, archived, created_at FROM projects WHERE archived=0 ORDER BY created_at DESC, id LIMIT 200"
-            ).fetchall()
-            return {"resource": uri, "total": len(rows), "projects": [dict(r) for r in rows]}
+            rows, page = _collection_page(
+                db, base_uri, "SELECT id, name, description, revision, archived, created_at FROM projects WHERE archived=0",
+                (), "id", cursor=cursor,
+            )
+            return {"resource": uri, **page, "projects": rows}
 
     m = _URI_PROJECT.match(uri)
     if m:
@@ -198,50 +272,33 @@ def read_resource(store: Store, uri: str) -> dict[str, Any]:
             raise ApiError(404, "PLAN_NOT_FOUND", f"Experiment plan {plan_id} was not found in project {pid}")
         return {"resource": uri, "plan": json.loads(row["plan_json"])}
 
-    m = _URI_PROJECT_SUB.match(uri)
+    m = _URI_PROJECT_SUB.match(base_uri)
     if m:
         pid, section = m.group(1), m.group(2)
         with store.tx() as db:
             sequences.ensure_project(db, pid)
             if section == "plans":
-                rows = db.execute(
-                    """SELECT id AS plan_id, project_id, title, objective, summary, source_kind, created_by,
-                              tags_json, plan_sha256, created_at, updated_at
-                       FROM experiment_plans WHERE project_id=? ORDER BY created_at DESC, id DESC LIMIT 200""",
-                    (pid,),
-                ).fetchall()
-                plans = [{**dict(r), "tags": json.loads(r["tags_json"] or "[]")} for r in rows]
-                for item in plans:
-                    item.pop("tags_json", None)
-                return {"resource": uri, "project_id": pid, "total": len(plans), "plans": plans}
-            if section == "sequences":
-                rows = db.execute(
-                    f"SELECT {sequences.SUMMARY} {sequences.RECORDS} WHERE s.project_id=? AND r.revision=s.current_revision AND r.archived=0 ORDER BY s.id LIMIT 200",
-                    (pid,),
-                ).fetchall()
-                return {"resource": uri, "project_id": pid, "total": len(rows), "sequences": [dict(r) for r in rows]}
-            if section == "primer-pairs":
-                rows = db.execute(
-                    """SELECT sp.id AS saved_pair_id, sp.name, sp.tags, sp.revision, sp.created_at,
-                              sp.design_run_id, sp.candidate_id,
-                              pf.sequence AS forward_sequence, pr.sequence AS reverse_sequence
-                       FROM saved_pairs sp
-                       LEFT JOIN primer_entities pf ON pf.id=sp.forward_id
-                       LEFT JOIN primer_entities pr ON pr.id=sp.reverse_id
-                       WHERE sp.project_id=? ORDER BY sp.created_at DESC, sp.id LIMIT 200""",
-                    (pid,),
-                ).fetchall()
-                pairs = [{**dict(r), "tags": json.loads(r["tags"] or "[]")} for r in rows]
-                return {"resource": uri, "project_id": pid, "total": len(pairs), "primer_pairs": pairs}
-            rows = db.execute(
-                """SELECT rs.id AS report_id, rs.saved_pair_id, rs.renderer, rs.created_at,
-                          COALESCE(sp.name, '') AS pair_name
-                   FROM report_snapshots rs
-                   LEFT JOIN saved_pairs sp ON sp.id=rs.saved_pair_id
-                   WHERE rs.project_id=? ORDER BY rs.created_at DESC, rs.id LIMIT 200""",
-                (pid,),
-            ).fetchall()
-            return {"resource": uri, "project_id": pid, "total": len(rows), "reports": [dict(r) for r in rows]}
+                sql = """SELECT id AS plan_id, project_id, title, objective, summary, source_kind, created_by,
+                                tags_json, plan_sha256, created_at, updated_at FROM experiment_plans WHERE project_id=?"""
+                rows, page = _collection_page(db, base_uri, sql, (pid,), "plan_id", descending_id=True, cursor=cursor)
+                for item in rows:
+                    item["tags"] = json.loads(item.pop("tags_json") or "[]")
+            elif section == "sequences":
+                sql = f"SELECT {sequences.SUMMARY} {sequences.RECORDS} WHERE s.project_id=? AND r.revision=s.current_revision AND r.archived=0"
+                rows, page = _collection_page(db, base_uri, sql, (pid,), "id", chronological=False, cursor=cursor)
+            elif section == "primer-pairs":
+                sql = """SELECT sp.id AS saved_pair_id, sp.name, sp.tags, sp.revision, sp.created_at,
+                                sp.design_run_id, sp.candidate_id, pf.sequence AS forward_sequence, pr.sequence AS reverse_sequence
+                         FROM saved_pairs sp LEFT JOIN primer_entities pf ON pf.id=sp.forward_id
+                         LEFT JOIN primer_entities pr ON pr.id=sp.reverse_id WHERE sp.project_id=?"""
+                rows, page = _collection_page(db, base_uri, sql, (pid,), "saved_pair_id", cursor=cursor)
+                for item in rows:
+                    item["tags"] = json.loads(item["tags"] or "[]")
+            else:
+                sql = """SELECT rs.id AS report_id, rs.saved_pair_id, rs.renderer, rs.created_at, COALESCE(sp.name, '') AS pair_name
+                         FROM report_snapshots rs LEFT JOIN saved_pairs sp ON sp.id=rs.saved_pair_id WHERE rs.project_id=?"""
+                rows, page = _collection_page(db, base_uri, sql, (pid,), "report_id", cursor=cursor)
+            return {"resource": uri, "project_id": pid, **page, section.replace("-", "_"): rows}
 
     m = _URI_SEQUENCE.match(uri)
     if m:

@@ -556,7 +556,7 @@ def archive_sanger_assembly_run(store, project_id: str, body: SangerAssemblyArch
     asm_in = SangerAssemblyInput.model_validate({
         "project_id": project_id,
         "sequence_id": body.sequence_id,
-        "revision": body.revision,
+        "revision": ref["revision"],
         "start": body.start,
         "end": body.end,
         "reads": body.reads,
@@ -654,7 +654,7 @@ def archive_whole_plasmid_run(store, project_id: str, body: WholePlasmidArchiveI
     verify_in = WholePlasmidVerifyInput.model_validate({
         "project_id": project_id,
         "sequence_id": body.sequence_id,
-        "revision": body.revision,
+        "revision": ref["revision"],
         "consensus_text": body.consensus_text,
         "consensus_base64": body.consensus_base64,
         "input_format": body.input_format,

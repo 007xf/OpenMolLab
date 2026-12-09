@@ -31,6 +31,7 @@ from .mcp_registry import (
     EXTRA_TOOL_HANDLERS,
     ensure_validation_tag,
     register_tool,
+    validate_input_envelope,
 )
 from .mcp_schemas import core_tool_definitions
 from .mcp_workspace_tools import register_workspace_tools
@@ -62,6 +63,7 @@ class MCPServer:
         self.root = Path(data_dir).expanduser().resolve()
         self.store = Store(self.root)
         self.initialized = False
+        self._input_schemas = {tool["name"]: tool["inputSchema"] for tool in self.list_tools()}
 
     def init_store(self) -> Store:
         self.store.initialize()
@@ -79,6 +81,8 @@ class MCPServer:
         args = arguments if arguments is not None else {}
         if not isinstance(args, dict):
             raise ApiError(422, "INVALID_ARGUMENTS", "Tool arguments must be a JSON object")
+        if name in self._input_schemas:
+            validate_input_envelope(args, self._input_schemas[name])
         if name in EXTRA_TOOL_HANDLERS:
             return ensure_validation_tag(EXTRA_TOOL_HANDLERS[name](self, args))
         if name in CORE_TOOL_HANDLERS:
@@ -95,7 +99,7 @@ class MCPServer:
         method = msg.get("method")
         has_id = "id" in msg
         req_id = msg.get("id")
-        params = msg.get("params") or {}
+        params = msg.get("params", {})
 
         if not isinstance(method, str):
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32600, "message": "Missing method"}}
@@ -130,11 +134,13 @@ class MCPServer:
             return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": self.list_tools()}}
 
         if method == "resources/list":
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {"resources": mcp_resources.list_resources(self.init_store())},
-            }
+            try:
+                if not isinstance(params, dict):
+                    raise ApiError(422, "INVALID_ARGUMENTS", "resources/list expects a JSON object.")
+                page = mcp_resources.list_resources_page(self.init_store(), params.get("cursor"))
+                return {"jsonrpc": "2.0", "id": req_id, "result": page}
+            except ApiError as exc:
+                return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"{exc.code}: {exc.message}"}}
 
         if method == "resources/templates/list":
             return {
@@ -215,7 +221,7 @@ class MCPServer:
                     "id": req_id,
                     "result": {"content": [{"type": "text", "text": json.dumps(err_obj, ensure_ascii=False)}], "isError": True},
                 }
-            except (ValueError, KeyError, OSError, RuntimeError) as exc:
+            except (ValueError, TypeError, KeyError, OSError, RuntimeError) as exc:
                 err_obj = {"error": {"code": "TOOL_EXECUTION_ERROR", "message": str(exc)}}
                 return {
                     "jsonrpc": "2.0",

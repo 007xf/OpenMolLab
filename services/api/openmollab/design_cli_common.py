@@ -19,6 +19,8 @@ from .sequences import (
     ensure_project,
     get_revision,
     parse_records,
+    parse_single_fastq_record,
+    parse_single_record,
 )
 from .storage import ApiError, Store, now, spreadsheet_cell, uid
 
@@ -231,7 +233,7 @@ def parse_parts_arg(items: list[str] | None, spec_path: Path | None, project_id:
             fmt: Literal["raw", "fasta", "genbank"] = (
                 "genbank" if text.lstrip().startswith("LOCUS ") else "fasta" if text.lstrip().startswith(">") else "raw"
             )
-            rec = parse_records(ImportInput(format=fmt, text=text))[0]
+            rec = parse_single_record(ImportInput(format=fmt, text=text), label=f"part '{name.strip()}'")
             part_obj: dict = {"name": name.strip(), "sequence": rec["sequence"], "topology": rec.get("topology", "linear"), **slice_kwargs}
             cds_feats = [f for f in rec.get("features", []) if f.get("type") == "CDS"]
             if len(cds_feats) == 1 and not slice_kwargs:
@@ -247,15 +249,7 @@ def parse_parts_arg(items: list[str] | None, spec_path: Path | None, project_id:
 
 
 def parse_fastq(text: str) -> tuple[str, list[int]]:
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    if len(lines) < 4 or not lines[0].startswith("@") or not lines[2].startswith("+"):
-        raise ValueError("Invalid FASTQ file (expected 4-line record)")
-    seq = lines[1].upper()
-    qual_str = lines[3]
-    if len(seq) != len(qual_str):
-        raise ValueError("FASTQ sequence and quality string lengths disagree")
-    phred = [max(0, min(93, ord(ch) - 33)) for ch in qual_str]
-    return seq, phred
+    return parse_single_fastq_record(text, label="FASTQ read")
 
 
 def parse_sanger_read_arg(raw: str) -> dict:
@@ -283,7 +277,7 @@ def parse_sanger_read_arg(raw: str) -> dict:
         fmt: Literal["raw", "fasta", "genbank"] = (
             "genbank" if text.lstrip().startswith("LOCUS ") else "fasta" if text.lstrip().startswith(">") else "raw"
         )
-        rec = parse_records(ImportInput(format=fmt, text=text))[0]
+        rec = parse_single_record(ImportInput(format=fmt, text=text), label=f"read '{name.strip()}'")
         return {"name": name.strip(), "read": rec["sequence"]}
     return {"name": name.strip(), "read": val}
 

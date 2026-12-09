@@ -1,6 +1,8 @@
 """Shared MCP tool registry and common argument/project helpers (Layer 4)."""
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,50 @@ def register_tool(schema_def: dict[str, Any], handler: Any) -> None:
     """Register an additional MCP tool definition and handler."""
     EXTRA_TOOL_BUILDERS.append(lambda d=schema_def: [d])
     EXTRA_TOOL_HANDLERS[schema_def["name"]] = handler
+
+
+_JSON_TYPES: dict[str, tuple[type, ...]] = {
+    "boolean": (bool,), "integer": (int,), "number": (int, float),
+    "string": (str,), "object": (dict,), "array": (list,), "null": (type(None),),
+}
+
+
+def validate_input_envelope(args: dict[str, Any], schema: dict[str, Any]) -> None:
+    """Enforce the declared top-level contract before a handler can perform I/O.
+
+    Domain models retain responsibility for nested objects and semantic rules.
+    Never coerce a JSON string/number to a boolean for a state-changing flag.
+    """
+    props = schema.get("properties", {})
+    if any(key not in args for key in schema.get("required", ())):
+        raise ApiError(422, "INVALID_ARGUMENTS", "Missing required tool argument.")
+    if schema.get("additionalProperties") is False and any(key not in props for key in args):
+        raise ApiError(422, "INVALID_ARGUMENTS", "Unknown tool argument.")
+    for key, value in args.items():
+        rule = props.get(key, {})
+        # Published simple types (including nullable primitive unions). More
+        # elaborate schemas may contain $ref; leave those to their domain model.
+        options = rule.get("anyOf", [rule])
+        names = [option.get("type") for option in options]
+        if (names and all(isinstance(name, str) and name in _JSON_TYPES for name in names)
+                and not any(type(value) in _JSON_TYPES[name] for name in names)):
+            expected = " or ".join(names)
+            raise ApiError(422, "INVALID_ARGUMENTS", f"{key} must be a JSON {expected}.")
+        if type(value) in (float, int) and (("minimum" in rule and value < rule["minimum"])
+                                               or ("maximum" in rule and value > rule["maximum"])):
+            raise ApiError(422, "INVALID_ARGUMENTS", f"{key} is outside its declared bounds.")
+
+
+def publish_new_bytes(path: Path, payload: bytes) -> None:
+    """Publish one private file atomically, without replacing an existing name."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".openmollab-export-") as pending:
+        pending.write(payload)
+        pending.flush()
+        os.fsync(pending.fileno())
+        try:
+            os.link(pending.name, path)
+        except FileExistsError:
+            raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.") from None
 
 
 def require_path_arg(args: dict[str, Any], key: str = "file_path") -> Path:

@@ -110,3 +110,70 @@ def test_batch_partial_success_with_scope_and_targeted_retry(tmp_path):
     assert retry.returncode == 0, retry.stderr
     assert json.loads(retry.stdout)["batch_status"] == "succeeded"
     assert run("analyze-batch",manifest,"--input-dir",root,"--only","not-a-job").returncode == 2
+
+
+@pytest.mark.contract
+def test_macos_packet_catalog_round_trip_and_explicit_unsupported_operations(tmp_path):
+    from re import findall
+
+    # Take the published Swift raw values, not a hand-copied fixture list.
+    source = (ROOT / "apps/macos/Measurements.swift").read_text()
+    declarations = source.split("enum Measurement:", 1)[1].split("    var id:", 1)[0]
+    kinds = []
+    for line in declarations.splitlines():
+        if line.strip().startswith("case "):
+            parts = line.strip()[5:].split(", ")
+            kinds.extend(findall(r'"([^"]+)"', token)[0] if '"' in token else token for token in parts)
+    assert len(kinds) == len(set(kinds)) >= 16
+    records = [{"record_id": str(i), "kind": k, "data": {"test_value": i}} for i, k in enumerate(kinds)]
+    packet = tmp_path / "measurements.json"
+    packet.write_text(json.dumps({"schema": "openmollab.ai-measurements/v1", "records": records}))
+    available = {r["command"]: r for r in json.loads(run("capabilities").stdout)["tools"]}
+    for op in ("combine", "list", "read"):
+        assert set(available[op]["types"]) == set(kinds)
+    for op in ("review", "compare"):
+        assert set(available[op]["types"]) == {"qpcr", "sanger", "melt"}
+    assert json.loads(run("list", packet).stdout)["items"] == [{k: r[k] for k in ("record_id", "kind")} for r in records]
+    assert json.loads(run("combine", packet).stdout)["records"] == records
+    for rec in records:
+        assert json.loads(run("read", packet, rec["record_id"]).stdout) == rec
+    for op in ("review", "compare"):
+        rid = str(kinds.index("elisa"))
+        resp = run(op, packet, *([rid] if op == "review" else [rid, rid]))
+        assert resp.returncode == 2 and not resp.stdout
+        err = json.loads(resp.stderr)
+        assert (err["code"], err["operation"], err["kind"]) == ("UNSUPPORTED_MEASUREMENT_OPERATION", op, "elisa")
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize("versions,methods,has_delta", [
+    (("v1", "v1"), ("m", "m"), True),
+    ((None, None), ("m", "m"), False),
+    (("v1", None), ("m", "m"), False),
+    (("v1", "v1"), (None, None), False),
+    (("v1", "v1"), ("m", "other"), False),
+])
+def test_relative_packet_differences_require_explicit_provenance(tmp_path, versions, methods, has_delta):
+    records = []
+    for i in range(2):
+        row = {"sample_id": "s", "target_assay": "t", "delta_delta_cq": i, "fold_change": i + 1}
+        if methods[i] is not None:
+            row["method"] = methods[i]
+        data = {"settings": {"calibrator_sample_id": "c"}, "comparisons": [row]}
+        if versions[i] is not None:
+            data["analysis_version"] = versions[i]
+        records.append({"record_id": str(i), "kind": "qpcr", "data": data})
+    packet = tmp_path / "m.json"
+    packet.write_text(json.dumps({"schema": "openmollab.ai-measurements/v1", "records": records}))
+    r = json.loads(run("compare", packet, "0", "1").stdout)
+    comp = r["comparisons"][0]
+    assert (comp["metrics"]["delta_delta_cq"]["right_minus_left"] is not None) == has_delta
+    assert bool(comp["incompatibility_reasons"]) == (not has_delta)
+    assert bool(r["settings_match"]) == (versions == ("v1", "v1"))
+
+
+@pytest.mark.contract
+def test_combine_stops_before_opening_inputs_known_to_exceed_record_limit(tmp_path):
+    # No file exists; a file-open error would show the preflight did not happen.
+    result = run("combine", *[tmp_path / f"{n}.json" for n in range(21)])
+    assert result.returncode == 2 and "at most 20" in json.loads(result.stderr)["error"]

@@ -1,7 +1,7 @@
 # OpenMolLab Architecture Map & Governance Baseline
 
 > Baseline snapshot: OpenMolLab `0.9.0` (87 OpenAPI endpoints, 31 MCP tools, 190 passing pytest cases, 40 Python modules, 10 macOS Swift files, 4 shell/Python launcher scripts).
-> Current `0.5.0` measured inventory (155 OpenAPI 3.1 paths, 107 MCP tools + 1 static resource + 9 resource templates + 5 SOP prompts, 78 `design-contract` CLI commands, 107 Python modules, 33 macOS Swift files, SQLite `SCHEMA_VERSION = 17`, 573 passing tests) is tracked in [HANDOFF.md](../../HANDOFF.md).
+> Current `0.5.1` measured inventory (155 OpenAPI 3.1 paths, 107 MCP tools + 1 static resource + 9 resource templates + 5 SOP prompts, 78 `design-contract` CLI commands, 107 Python modules, 33 macOS Swift files, SQLite `SCHEMA_VERSION = 17`, 598 passing tests) is tracked in [HANDOFF.md](../../HANDOFF.md).
 
 ## 1. Ideal Target Layer Architecture (Acyclic DAG)
 

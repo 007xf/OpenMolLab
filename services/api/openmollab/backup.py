@@ -39,6 +39,8 @@ MANIFEST = "backup-manifest.json"
 SAFE = re.compile(r"(?:workspace\.sqlite3|blobs/[a-f0-9]{64}|references/[a-f0-9]{32}/panel\.[a-z0-9]+)")
 BACKUP_PREFIX = "openmollab-backup-"
 _BACKUP_THREAD_LOCK = threading.Lock()
+_WORKSPACE_ID_FILE = ".hot-backup-id"
+_WORKSPACE_ID = re.compile(r"[a-f0-9]{32}")
 _LABEL_SAFE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
@@ -104,10 +106,44 @@ def _file_sha256(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def _read_manifest(source: Path) -> dict[str, str]:
+def _workspace_id(source: Path, *, create: bool = False) -> str | None:
+    """A restore starts a new rotation lineage. Listing never creates a marker."""
+    path = source / _WORKSPACE_ID_FILE
+    if create and not (source / DB).is_file():
+        raise ValueError("Source workspace does not exist")
+    if not path.exists() and not path.is_symlink():
+        if not create:
+            return None
+        # Atomically publish a complete id, even with two processes and different destinations.
+        with tempfile.NamedTemporaryFile(dir=source, prefix=".hot-backup-id-", delete=False) as out:
+            pending = Path(out.name)
+            try:
+                out.write(secrets.token_hex(16).encode("ascii"))
+                out.flush()
+                os.fsync(out.fileno())
+                try:
+                    os.link(pending, path)
+                except FileExistsError:
+                    pass
+            finally:
+                pending.unlink(missing_ok=True)
+    if path.is_symlink() or not path.is_file() or path.stat().st_size != 32:
+        raise ValueError("Workspace backup identity is invalid; existing backups were not changed")
+    value = path.read_text("ascii")
+    if not _WORKSPACE_ID.fullmatch(value):
+        raise ValueError("Workspace backup identity is invalid; existing backups were not changed")
+    # Ordinary directory copies include the marker. Distinguish their physical roots
+    # too, so a copied workspace cannot rotate its sibling's history in a shared folder.
+    stat = source.stat()
+    return hashlib.sha256(f"{value}:{stat.st_dev}:{stat.st_ino}".encode("ascii")).hexdigest()[:32]
+
+
+def _read_manifest(source: Path, *, owner: str | None = None) -> dict[str, str]:
     path = source / MANIFEST
     _check_artifact_path(path)
     raw = json.loads(path.read_text("utf-8"))
+    if owner is not None and (not isinstance(raw, dict) or raw.get("workspace_id") != owner):
+        raise ValueError("Backup does not belong to this workspace")
     files = raw.get("files") if isinstance(raw, dict) and raw.get("version") == 1 else None
     if not isinstance(files, dict) or DB not in files or any(
         not SAFE.fullmatch(name) or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
@@ -117,8 +153,8 @@ def _read_manifest(source: Path) -> dict[str, str]:
     return files
 
 
-def _verify_snapshot(source: Path) -> dict[str, str]:
-    manifest = _read_manifest(source)
+def _verify_snapshot(source: Path, *, owner: str | None = None) -> dict[str, str]:
+    manifest = _read_manifest(source, owner=owner)
     if _file_sha256(source / DB) != manifest[DB]:
         raise ValueError(f"Checksum mismatch for {DB}")
     if manifest != {DB: manifest[DB], **verify_db(source / DB)}:
@@ -137,7 +173,7 @@ def copy_verified(source, target, digest):
         raise ValueError(f"Checksum mismatch for {target.name}")
 
 
-def transfer(source: Path, destination: Path, *, restoring=False):
+def transfer(source: Path, destination: Path, *, restoring=False, workspace_id: str | None = None):
     source, destination = source.expanduser().resolve(), destination.expanduser().resolve()
     if destination.exists() or destination.is_relative_to(source):
         raise ValueError("Choose a new destination outside the source")
@@ -167,7 +203,10 @@ def transfer(source: Path, destination: Path, *, restoring=False):
         for folder in ("blobs", "references"):
             (staging / folder).mkdir(mode=0o700, exist_ok=True)
         if not restoring:
-            (staging / MANIFEST).write_text(canonical({"version": 1, "files": manifest}) + "\n", encoding="utf-8")
+            document = {"version": 1, "files": manifest}
+            if workspace_id is not None:
+                document["workspace_id"] = workspace_id
+            (staging / MANIFEST).write_text(canonical(document) + "\n", encoding="utf-8")
         if destination.exists():
             raise ValueError("Destination appeared during transfer")
         staging.rename(destination)
@@ -200,15 +239,16 @@ def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[st
     """List verified timestamped local hot backups for a workspace."""
     bdir = (backup_dir.expanduser().resolve() if backup_dir is not None else default_auto_backup_dir(source))
     items: list[dict[str, Any]] = []
-    if bdir.is_dir():
+    owner = _workspace_id(source.expanduser().resolve())
+    if bdir.is_dir() and owner:
         candidates = sorted(
-            [p for p in bdir.iterdir() if p.is_dir() and not p.is_symlink() and p.name.startswith(BACKUP_PREFIX)],
+            [p for p in bdir.iterdir() if p.is_dir() and not p.is_symlink() and p.name.startswith(f"{BACKUP_PREFIX}{owner}-")],
             key=lambda p: p.name,
             reverse=True,
         )
         for entry in candidates:
             try:
-                files_map = _verify_snapshot(entry)
+                files_map = _verify_snapshot(entry, owner=owner)
                 mtime = datetime.fromtimestamp(entry.stat().st_mtime, tz=UTC).isoformat()
                 items.append({
                     "name": entry.name,
@@ -245,24 +285,28 @@ def create_hot_backup(
 
     # Serialize snapshot creation and rotation across both threads and processes (CLI + HTTP + scheduler).
     with _BACKUP_THREAD_LOCK, FileLock(str(bdir / ".backup.lock"), timeout=30):
+        owner = _workspace_id(src, create=True)
+        assert owner is not None
+        prefix = f"{BACKUP_PREFIX}{owner}-"
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S_%fZ")
         tag = _sanitize_label(label)
-        name = f"{BACKUP_PREFIX}{stamp}-{secrets.token_hex(3)}-{tag}"
+        name = f"{prefix}{stamp}-{secrets.token_hex(3)}-{tag}"
         dest = bdir / name
-        res = transfer(src, dest, restoring=False)
+        res = transfer(src, dest, workspace_id=owner)
 
         # Rotate older verified snapshots beyond keep_last (never touch unrelated directories or the just-created snapshot).
         existing_pairs: list[tuple[int, str, Path]] = []
         for p in bdir.iterdir():
-            if not (p.is_dir() and not p.is_symlink() and p.name.startswith(BACKUP_PREFIX)):
+            if not (p.is_dir() and not p.is_symlink() and p.name.startswith(prefix)):
                 continue
             try:
                 if p != dest:
-                    _verify_snapshot(p)
+                    _verify_snapshot(p, owner=owner)
                 existing_pairs.append((p.stat().st_mtime_ns, p.name, p))
             except (OSError, ValueError, TypeError, sqlite3.Error):
                 continue
-        existing_pairs.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        # Always reserve the new copy, even if the clock has moved backwards.
+        existing_pairs.sort(key=lambda item: (item[2] == dest, item[0], item[1]), reverse=True)
         existing = [item[2] for item in existing_pairs]
         pruned: list[str] = []
         for stale in existing[keep_last:]:

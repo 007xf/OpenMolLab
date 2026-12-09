@@ -433,12 +433,21 @@ def commit_batch(store, project_id, raw, digest, *, allow_duplicate: bool = Fals
             view = entry.preview
             if not allow_duplicate:
                 existing = db.execute(
-                    "SELECT id FROM evidence_runs "
+                    "SELECT id,input_size,result_sha256,result_size FROM evidence_runs "
                     "WHERE project_id=? AND kind=? AND filename=? AND label=? AND input_sha256=? AND provenance_json=? "
                     "ORDER BY created_at ASC, id ASC LIMIT 1",
                     (project_id, view.kind, view.filename, view.label, view.input_sha256, entry.provenance_json),
                 ).fetchone()
                 if existing is not None:
+                    # Verify the frozen identity before any repair. Never overwrite an archive
+                    # with a newly computed but different result, or silently create another run.
+                    if (existing["input_size"] != len(entry.input_bytes)
+                            or existing["result_size"] != len(entry.result_bytes)
+                            or existing["result_sha256"] != sha256(entry.result_bytes)):
+                        raise ApiError(409, "LAB_IMPORT_INTEGRITY_CONFLICT",
+                                       "Recomputed measurement disagrees with the archived result; no record was replaced.")
+                    store.put_blob(entry.input_bytes)
+                    store.put_blob(entry.result_bytes)
                     if entry.source_bytes is not None:
                         store.put_blob(entry.source_bytes)
                     runs.append(evidence_runs.require_evidence(db, project_id, existing["id"]))

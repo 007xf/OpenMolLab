@@ -848,3 +848,72 @@ def test_native_c99_fastq_qc_bit_identical_multiline_chunks_and_errors(
     assert rc == -7
     assert int(consumed.value) == 0
     assert int(stats[0]) == 0 and int(comp.sum()) == 0 and int(hist.sum()) == 0
+
+
+@pytest.mark.contract
+def test_single_record_fasta_fastq_adapters_reject_multi_record_consistently(tmp_path):
+    """CLI (design_cli_common) and MCP (mcp_workspace_tools) both reject multi-record FASTA/FASTQ with the same code."""
+    from openmollab import design_cli_common, mcp_server, pipelines
+
+    two_fa = tmp_path / "two_reads.fasta"
+    two_fa.write_text(">r1\nACGTACGTACGT\n>r2\nTTTTCCCCAAAA\n", encoding="utf-8")
+    two_fq = tmp_path / "two_reads.fastq"
+    two_fq.write_text("@r1\nACGTACGT\n+\nIIIIIIII\n@r2\nTTTTCCCC\n+\nHHHHHHHH\n", encoding="utf-8")
+    wrapped_fq = tmp_path / "wrapped_one.fastq"
+    wrapped_fq.write_text("@r1\nACGT\nTGCA\n+\nIIII\nHHHH\n", encoding="utf-8")
+    bad_fq = tmp_path / "bad_len.fastq"
+    bad_fq.write_text("@r1\nACGTACGT\n+\nIIII\n", encoding="utf-8")
+
+    # Single wrapped FASTQ record parses cleanly on CLI.
+    wrapped = design_cli_common.parse_sanger_read_arg(f"w1={wrapped_fq}")
+    assert wrapped["read"] == "ACGTTGCA" and len(wrapped["phred"]) == 8
+
+    # CLI rejects two-record FASTA, two-record FASTQ, and two-record --part with MULTIPLE_SEQUENCE_RECORDS.
+    for raw_arg in (f"r={two_fa}", f"r={two_fq}"):
+        with pytest.raises(ApiError) as cli_exc:
+            design_cli_common.parse_sanger_read_arg(raw_arg)
+        assert cli_exc.value.code == "MULTIPLE_SEQUENCE_RECORDS"
+
+    with pytest.raises(ApiError) as part_exc:
+        design_cli_common.parse_parts_arg([f"frag={two_fa}"], None)
+    assert part_exc.value.code == "MULTIPLE_SEQUENCE_RECORDS"
+
+    with pytest.raises(ApiError) as bad_cli_exc:
+        design_cli_common.parse_sanger_read_arg(f"bad={bad_fq}")
+    assert bad_cli_exc.value.code == "INVALID_FASTQ"
+
+    # MCP rejects the exact same two-record FASTA/FASTQ files with the exact same MULTIPLE_SEQUENCE_RECORDS code.
+    srv = mcp_server.MCPServer(tmp_path / "mcp_ws")
+    for multi_file in (two_fa, two_fq):
+        with pytest.raises(ApiError) as mcp_exc:
+            from openmollab import mcp_workspace_tools
+
+            mcp_workspace_tools._mcp_run_pipeline(
+                srv,
+                {
+                    "pipeline": "mutagenesis-to-verify",
+                    "params": {
+                        "stage": "verify",
+                        "sanger_read_files": [{"name": "r", "file_path": str(multi_file)}],
+                    },
+                },
+                pipelines,
+            )
+        assert mcp_exc.value.code == "MULTIPLE_SEQUENCE_RECORDS"
+
+    with pytest.raises(ApiError) as bad_mcp_exc:
+        from openmollab import mcp_workspace_tools
+
+        mcp_workspace_tools._mcp_run_pipeline(
+            srv,
+            {
+                "pipeline": "mutagenesis-to-verify",
+                "params": {
+                    "stage": "verify",
+                    "sanger_read_files": [{"name": "bad", "file_path": str(bad_fq)}],
+                },
+            },
+            pipelines,
+        )
+    assert bad_mcp_exc.value.code == "INVALID_FASTQ"
+

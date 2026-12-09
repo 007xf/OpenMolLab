@@ -11,7 +11,19 @@ from pathlib import Path
 SCHEMA = "openmollab.ai-measurements/v1"
 CONTEXT = "openmollab.project-context/v1"
 CHANGE = "openmollab.project-change/v1"
-KINDS = {"sanger", "qpcr", "melt"}
+# The macOS exporter supports more data kinds than our typed analyses.
+ANALYZABLE_KINDS = {"sanger", "qpcr", "melt"}
+READABLE_KINDS = ANALYZABLE_KINDS | {
+    "elisa", "dpcr", "gel", "fastq_qc", "single_cell_qc", "fastq_alignment",
+    "single_cell_downstream", "rna_seq", "rna_transcript_quant", "rna_count_merge",
+    "bulk_rna_de", "single_cell_expression", "single_cell_umi",
+}
+
+
+class UnsupportedMeasurement(ValueError):
+    def __init__(self, operation, kind):
+        self.operation, self.kind = operation, kind
+        super().__init__(f"{operation} is not implemented for {kind}; use read to inspect the exported record.")
 
 
 def emit(value):
@@ -50,7 +62,7 @@ def packet(path):
         raise ValueError("Expected a v1 measurement packet with 1–20 records")
     by_id = {}
     for rec in records:
-        if not isinstance(rec, dict) or rec.get("kind") not in KINDS or not isinstance(rec.get("data"), dict):
+        if not isinstance(rec, dict) or not isinstance(rec.get("kind"), str) or rec["kind"] not in READABLE_KINDS or not isinstance(rec.get("data"), dict):
             raise ValueError("Invalid measurement record")
         rid = rec.get("record_id")
         if not isinstance(rid, str) or not rid or rid in by_id:
@@ -85,6 +97,8 @@ def alerts(record):
 
 
 def review(record):
+    if record["kind"] not in ANALYZABLE_KINDS:
+        raise UnsupportedMeasurement("review", record["kind"])
     data = record["data"]
     findings = []
     for field, keys, columns in (
@@ -105,6 +119,8 @@ def compare(left, right):
     k = left["kind"]
     if k != right["kind"]:
         raise ValueError("Compare two records of the same kind")
+    if k not in ANALYZABLE_KINDS:
+        raise UnsupportedMeasurement("compare", k)
     a, b = left["data"], right["data"]
     result = {"left_record_id": left["record_id"], "right_record_id": right["record_id"],
               "kind": k, "method": "descriptive_right_minus_left_v1",
@@ -115,7 +131,13 @@ def compare(left, right):
             result["warnings"].append("Parser versions or base-call sets differ; interpret as descriptive only.")
         result["metrics"] = {key:metric(a,b,key) for key in ("read_length", "q20_fraction", "sample_count")}
     elif k == "qpcr":
-        compatible = bool(a.get("settings")) and a.get("settings") == b.get("settings") and a.get("analysis_version") == b.get("analysis_version")
+        reasons = []
+        if not isinstance(a.get("settings"), dict) or not a["settings"] or a["settings"] != b.get("settings"):
+            reasons.append("MISSING_OR_DIFFERENT_SETTINGS")
+        if not isinstance(a.get("analysis_version"), str) or not a["analysis_version"].strip() or a["analysis_version"] != b.get("analysis_version"):
+            reasons.append("MISSING_OR_DIFFERENT_ANALYSIS_VERSION")
+        compatible = not reasons
+        result["incompatibility_reasons"] = reasons
         result["settings_match"] = compatible
         if not compatible:
             result["warnings"].append("Analysis settings or versions differ or are missing; relative pairwise deltas are suppressed.")
@@ -128,14 +150,21 @@ def compare(left, right):
             for key in sorted(x.keys() | y.keys()):
                 l, r = x.get(key, {}), y.get(key, {})
                 values = {name:metric(l,r,name) for name in metrics}
-                if field == "comparisons" and (not compatible or l.get("blocking_reasons") or r.get("blocking_reasons") or l.get("method") != r.get("method")):
-                    for cell in values.values():
-                        cell["right_minus_left"] = None
-                rows.append({**dict(zip(keys,key)), "metrics":values})
+                row_reasons = []
+                if field == "comparisons":
+                    row_reasons.extend(reasons)
+                    if not isinstance(l.get("method"), str) or not l["method"].strip() or l["method"] != r.get("method"):
+                        row_reasons.append("MISSING_OR_DIFFERENT_METHOD")
+                    if l.get("blocking_reasons") or r.get("blocking_reasons"):
+                        row_reasons.append("BLOCKED_SOURCE_RESULT")
+                    if row_reasons:
+                        for cell in values.values():
+                            cell["right_minus_left"] = None
+                rows.append({**dict(zip(keys,key)), "metrics":values, **({"incompatibility_reasons": row_reasons} if field == "comparisons" else {})})
             result[field] = rows
-    else:
+    elif k == "melt":
         x, y = indexed(a,"curves",("well_id",)), indexed(b,"curves",("well_id",))
-        result["settings_match"] = bool(a.get("method")) and a.get("method") == b.get("method") and a.get("min_height") == b.get("min_height")
+        result["settings_match"] = bool(a.get("method")) and a.get("method") == b.get("method") and type(a.get("min_height")) in (int, float) and type(b.get("min_height")) in (int, float) and a["min_height"] == b["min_height"]
         if not result["settings_match"]:
             result["warnings"].append("Melt method or peak threshold differs or is missing.")
         result["peaks_by_well"] = [{"well_id":key[0], "left": [p.get("temperature_c") for p in x[key].get("observed_local_peaks", [])] if key in x else None,
@@ -185,12 +214,17 @@ def analyze(kind, path, record_id):
 
 
 def combine(paths):
-    records = [r for path in paths for r in packet(path).values()]
-    if len(records) > 20 or len({r["record_id"] for r in records}) != len(records):
+    if not 1 <= len(paths) <= 20:  # every packet must contain at least one record
         raise ValueError("Combine at most 20 distinct record IDs; use --record-id while analyzing")
-    if any(set(r) != {"record_id","kind","data"} for r in records):
-        raise ValueError("Expected standard measurement records")
-    return {"schema":SCHEMA,"scope":"measured_data_review_only","records":records}
+    records = {}
+    for path in paths:
+        incoming = packet(path)
+        if len(records) + len(incoming) > 20 or records.keys() & incoming.keys():
+            raise ValueError("Combine at most 20 distinct record IDs; use --record-id while analyzing")
+        if any(set(r) != {"record_id", "kind", "data"} for r in incoming.values()):
+            raise ValueError("Expected standard measurement records")
+        records.update(incoming)
+    return {"schema":SCHEMA,"scope":"measured_data_review_only","records":list(records.values())}
 
 
 def batch(path, folder, only):
@@ -203,7 +237,7 @@ def batch(path, folder, only):
     for row in jobs:
         if not isinstance(row,dict) or set(row) != {"id","kind","file"} or not isinstance(row["id"],str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}",row["id"]):
             raise ValueError("Every job needs an id, kind and relative file path")
-        if row["id"] in by_id or not isinstance(row["kind"],str) or row["kind"] not in KINDS or not isinstance(row["file"],str):
+        if row["id"] in by_id or not isinstance(row["kind"],str) or row["kind"] not in ANALYZABLE_KINDS or not isinstance(row["file"],str):
             raise ValueError("Duplicate job ID, unsupported kind or invalid path")
         by_id[row["id"]] = row
     chosen = list(dict.fromkeys(only)) if only else list(by_id)
@@ -426,7 +460,7 @@ def main():
     p.add_argument("--cds", help="Optional CDS span START:END")
 
     p = sub.add_parser("analyze", help="Process already measured AB1 or JSON data without starting a server")
-    p.add_argument("kind", choices=sorted(KINDS))
+    p.add_argument("kind", choices=sorted(ANALYZABLE_KINDS))
     p.add_argument("input")
     p.add_argument("--record-id", default="M1")
     p = sub.add_parser("combine",help="Join up to 20 records from explicitly supplied packets")
@@ -460,11 +494,11 @@ def main():
                 {"command":"inspect-project-package","argv":["input"],"input":"A locally selected .omlp",
                  "output":"Verified metadata and counts; no sequences or project writes"},
                 {"command":"standard-curve","argv":["input"],"input":"Measured concentration/Cq JSON","output":"openmollab.standard-curve/v1"},
-                {"command":"combine","argv":["packet1","packet2"],"output":SCHEMA},
-                {"command":"list","argv":["packet"],"output":"record IDs and types"},
-                {"command":"read","argv":["packet","record_id"],"output":"selected measurement record"},
-                {"command":"review","argv":["packet","record_id"],"output":"reported flags and limitations"},
-                {"command":"compare","argv":["packet","left_id","right_id"],"output":"descriptive differences and compatibility warnings"},
+                {"command":"combine","argv":["packet1","packet2"],"types":sorted(READABLE_KINDS),"output":SCHEMA},
+                {"command":"list","argv":["packet"],"types":sorted(READABLE_KINDS),"output":"record IDs and types"},
+                {"command":"read","argv":["packet","record_id"],"types":sorted(READABLE_KINDS),"output":"selected measurement record"},
+                {"command":"review","argv":["packet","record_id"],"types":sorted(ANALYZABLE_KINDS),"output":"reported flags and limitations"},
+                {"command":"compare","argv":["packet","left_id","right_id"],"types":sorted(ANALYZABLE_KINDS),"output":"descriptive differences and compatibility warnings"},
                 {"command":"draft-project","argv":["context","--name","new","--description","new"],"input":CONTEXT,"output":CHANGE,"requires_confirmation_in_app":True},
                 {"command":"design-reviewed","argv":[],"input":None,"output":"openmollab.reviewed-design/v1","target":"non-pathogenic S. cerevisiae ACT1, fixed accession and parameters"}]})
         elif args.cmd in {"design","thermo","pcr","orfs","restriction","codon-optimize","synthesis-check","crispr","pcr-mix","gibson","golden-gate","mutagenesis"}:
@@ -536,6 +570,9 @@ def main():
                 emit(review(records[args.record]))
             else:
                 emit(compare(records[args.record], records[args.other]))
+    except UnsupportedMeasurement as e:
+        print(json.dumps({"error": str(e), "code": "UNSUPPORTED_MEASUREMENT_OPERATION", "kind": e.kind, "operation": e.operation}), file=sys.stderr)
+        return 2
     except Exception as e:
         if getattr(e, "code", None) or isinstance(e, (KeyError, ValueError, TypeError, RecursionError, OSError)):
             print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)

@@ -1,6 +1,6 @@
 # OpenMolLab
 
-**OpenMolLab 0.5.0** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`，155 条 OpenAPI 3.1 路径），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
+**OpenMolLab 0.5.1** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`，155 条 OpenAPI 3.1 路径），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
 
 ## 核心能力一览
 
@@ -16,13 +16,13 @@
 
 ## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
 
-当前项目目录中的现行开发版为 **`OpenMolLab 0.5.0 Dev.app`**（build `22`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。
+当前项目目录中的现行开发版为 **`OpenMolLab 0.5.1 Dev.app`**（build `23`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。
 
 本应用采用**零成本开源本地 ad-hoc 签名**（不使用付费 Apple Developer ID 签名与 Apple 公证）。在新 Mac 上通过 `.dmg` 或 `.app` 首次打开时，如遇 macOS Gatekeeper 提示“无法验证开发者”或“已损坏”，请按以下任一方式放行：
 
 1. **终端放行（推荐）**：将应用拖入 `/Applications` 后运行一次：
    ```zsh
-   xattr -cr "/Applications/OpenMolLab 0.5.0 Dev.app"
+   xattr -cr "/Applications/OpenMolLab 0.5.1 Dev.app"
    ```
 2. **图形界面放行**：右键点击应用图标 → 选择 **「打开（Open）」**，或在 **「系统设置 → 隐私与安全性」** 底部点击 **「仍要打开（Open Anyway）」**。
 
@@ -34,11 +34,11 @@
 
 ```zsh
 # 1. 构建独立 ad-hoc 签名 .app（内嵌 Apple Silicon Python 3.13 运行时）
-apps/macos/build.sh "$PWD/OpenMolLab 0.5.0 Dev.app"
-codesign --verify --strict "$PWD/OpenMolLab 0.5.0 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab 0.5.1 Dev.app"
+codesign --verify --strict "$PWD/OpenMolLab 0.5.1 Dev.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 .dmg（无需付费签名或联网）
-tools/build-dmg.sh "$PWD/OpenMolLab 0.5.0 Dev.app" "/tmp/OpenMolLab-0.5.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab 0.5.1 Dev.app" "/tmp/OpenMolLab-0.5.1-arm64.dmg"
 ```
 
 ## 测试与接手开发

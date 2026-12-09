@@ -338,11 +338,16 @@ def delete_feature_from_sequence(store, sequence_id: str, feature_index: int, ex
         return get_revision(db, sequence_id)
 
 
-def auto_annotate_project_sequence(store, sequence_id: str, body: AutoAnnotateInput) -> dict:
+def auto_annotate_project_sequence(
+    store, sequence_id: str, body: AutoAnnotateInput, *, revision: int | None = None, project_id: str | None = None,
+) -> dict:
     with store.tx() as db:
-        rec = get_revision(db, sequence_id)
+        rec = get_revision(db, sequence_id, revision, project_id)
         if body.apply:
             ensure_active_project(db, rec["project_id"])
+            if body.expected_revision is None:
+                raise invalid("expected_revision is required when apply=true.")
+            check_version(body.expected_revision, rec["revision"])
     scan = auto_annotate_sequence(
         rec["sequence"],
         topology=rec["topology"],
@@ -353,12 +358,11 @@ def auto_annotate_project_sequence(store, sequence_id: str, body: AutoAnnotateIn
     if not body.apply:
         return {**scan, "sequence_id": sequence_id, "revision": rec["revision"], "applied": False}
 
-    if body.expected_revision is None:
-        raise invalid("expected_revision is required when apply=true.")
     with store.tx(write=True) as db:
-        current = get_revision(db, sequence_id)
+        current = get_revision(db, sequence_id, project_id=project_id)
         ensure_active_project(db, current["project_id"])
-        check_version(body.expected_revision, current["revision"])
+        # Never apply observations from an older revision to the current one.
+        check_version(rec["revision"], current["revision"])
         if current["source"].get("molecule_type") == "mRNA":
             raise invalid("Imported mRNA annotations are read-only.")
         merged = list(current["features"])
