@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import json
+import math
 import os
 import re
 import sqlite3
@@ -15,6 +17,7 @@ from pathlib import Path
 from threading import local
 from time import monotonic, sleep
 from typing import TYPE_CHECKING, BinaryIO
+from urllib.parse import quote
 from uuid import uuid4
 
 from .schema import MIGRATIONS, SCHEMA_VERSION
@@ -65,9 +68,20 @@ def _refuse_json_constant(_value: str):
     raise ValueError("non-finite JSON constant")
 
 
+def _finite_json_float(raw: str) -> float:
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
+
+
 def load_strict_json(raw: str | bytes):
     """Parse JSON while rejecting duplicate object keys and NaN/Infinity constants."""
-    return json.loads(raw, object_pairs_hook=_unique_json_pairs, parse_constant=_refuse_json_constant)
+    try:
+        return json.loads(raw, object_pairs_hook=_unique_json_pairs,
+                          parse_constant=_refuse_json_constant, parse_float=_finite_json_float)
+    except RecursionError:
+        raise ValueError("JSON nesting exceeds the supported depth") from None
 
 
 def spreadsheet_cell(value) -> str:
@@ -79,8 +93,15 @@ def spreadsheet_cell(value) -> str:
 
 
 def _attachment_headers(filename: str, digest: str) -> dict[str, str]:
+    # Starlette encodes headers as latin-1. Keep safe ASCII names unchanged,
+    # and carry Unicode in the standard UTF-8 filename* parameter.
+    name = re.sub(r'[\x00-\x1f\x7f/\\]', "_", filename)
+    fallback = re.sub(r'[^ -~]|"', "_", name)
+    disposition = f'attachment; filename="{fallback}"'
+    if name != fallback:
+        disposition += "; filename*=UTF-8''" + quote(name, safe="")
     return {
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": disposition,
             "ETag": f'"{digest}"',
             "X-Content-SHA256": digest,
             "Content-Digest": "sha-256=:" + base64.b64encode(bytes.fromhex(digest)).decode() + ":",
@@ -99,6 +120,25 @@ def attachment_file_response(path: Path, media_type: str, filename: str, digest:
     from fastapi.responses import FileResponse
 
     return FileResponse(path, media_type=media_type, headers=_attachment_headers(filename, digest))
+
+
+@contextmanager
+def new_private_output(path: Path, *, probe_link: bool = False):
+    """Stage beside the target. Publish complete, synced bytes without replacing any name."""
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".openmollab-export-") as pending:
+        if probe_link:
+            # Test the actual volume before a state-changing request. Never link
+            # to the user's destination until all data is verified and synced.
+            probe = pending.name + ".probe"
+            os.link(pending.name, probe)
+            os.unlink(probe)
+        yield pending
+        pending.flush()
+        os.fsync(pending.fileno())
+        # The preflight is not a lock; another writer may have won since then.
+        os.link(pending.name, path)
 
 
 def file_identity(path: Path, output: BinaryIO | None = None) -> tuple[str, int]:

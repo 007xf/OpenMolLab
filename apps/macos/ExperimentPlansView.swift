@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
     @Published var selectedPlanID: String = ""
     @Published var activePlan: Object = [:]
     @Published var loading: Bool = false
+    @Published var editing = false
+    fileprivate var listVersion: UInt64 = 0
+    fileprivate var detailVersion: UInt64 = 0
     @Published var exporting: Bool = false
     @Published var feedback: String = ""
     @Published var feedbackIsError: Bool = false
@@ -18,6 +21,9 @@ import UniformTypeIdentifiers
     @Published var newTodoPhase: String = "custom"
 
     func reset() {
+        listVersion &+= 1
+        detailVersion &+= 1
+        editing = false
         plans = []
         projectEvidenceRuns = []
         selectedPlanID = ""
@@ -39,16 +45,23 @@ extension Client {
             plansState.reset()
             return
         }
+        guard !plansState.editing else { return }
+        let projectID = pid
+        plansState.listVersion &+= 1
+        let version = plansState.listVersion
         plansState.loading = true
-        defer { plansState.loading = false }
-        async let plansReq = api("/projects/" + pid + "/plans")
-        async let evReq = api("/projects/" + pid + "/evidence-runs?limit=100")
-        let res = try await plansReq
-        if let evRes = try? await evReq {
-            plansState.projectEvidenceRuns = items(evRes)
-        } else {
-            plansState.projectEvidenceRuns = []
+        defer { if version == plansState.listVersion { plansState.loading = false } }
+        async let plansReq = api("/projects/" + projectID + "/plans")
+        async let evReq = api("/projects/" + projectID + "/evidence-runs?limit=100")
+        let res: Object
+        do { res = try await plansReq }
+        catch {
+            guard version == plansState.listVersion, projectID == pid else { return }
+            throw error
         }
+        let evidence = try? await evReq
+        guard version == plansState.listVersion, projectID == pid else { return }
+        plansState.projectEvidenceRuns = items(evidence ?? [:])
         let list = items(res)
         plansState.plans = list
         if !plansState.selectedPlanID.isEmpty,
@@ -57,20 +70,59 @@ extension Client {
         } else if selectFirstIfEmpty, let first = list.first {
             try await openExperimentPlan(id: str(first, "plan_id"))
         } else {
+            plansState.detailVersion &+= 1
             plansState.selectedPlanID = ""
             plansState.activePlan = [:]
         }
     }
 
     func openExperimentPlan(id: String) async throws {
-        guard !pid.isEmpty, !id.isEmpty else { return }
+        guard !pid.isEmpty, !id.isEmpty, !plansState.editing else { return }
+        let projectID = pid
+        plansState.detailVersion &+= 1
+        let version = plansState.detailVersion
+        if id != plansState.selectedPlanID {
+            plansState.activePlan = [:]
+            plansState.newTodoTitle = ""
+        }
         plansState.selectedPlanID = id
-        plansState.activePlan = try await api("/projects/" + pid + "/plans/" + id)
+        do {
+            let plan = try await api("/projects/" + projectID + "/plans/" + id)
+            guard version == plansState.detailVersion, projectID == pid else { return }
+            guard str(plan, "plan_id") == id else {
+                throw AppError(text: t("返回的方案与所选方案不符。", "The returned plan does not match the selection."))
+            }
+            plansState.activePlan = plan
+        } catch {
+            guard version == plansState.detailVersion, projectID == pid else { return }
+            throw error
+        }
+    }
+
+    // Serialize edits: each response is a full snapshot, not a delta to apply out of order.
+    private func editPlan(_ id: String, path: String, method: String, body: Object? = nil) async throws -> Object? {
+        guard !pid.isEmpty, !id.isEmpty, plansState.selectedPlanID == id, str(plansState.activePlan, "plan_id") == id,
+              !plansState.editing, !plansState.loading else { return nil }
+        // A same-row refresh can still be in flight; its older snapshot must not undo this edit.
+        plansState.detailVersion &+= 1
+        let projectID = pid, version = plansState.detailVersion
+        plansState.editing = true
+        defer { if version == plansState.detailVersion { plansState.editing = false } }
+        do {
+            let updated = try await api("/projects/" + projectID + "/plans/" + id + path, method, body)
+            guard version == plansState.detailVersion, projectID == pid else { return nil }
+            if !path.isEmpty && str(updated, "plan_id") != id {
+                throw AppError(text: t("返回的方案与所选方案不符。", "The returned plan does not match the selection."))
+            }
+            return updated
+        } catch {
+            guard version == plansState.detailVersion, projectID == pid else { return nil }
+            throw error
+        }
     }
 
     func deleteExperimentPlan(id: String) async throws {
-        guard !pid.isEmpty, !id.isEmpty else { return }
-        _ = try await api("/projects/" + pid + "/plans/" + id, "DELETE")
+        guard try await editPlan(id, path: "", method: "DELETE") != nil else { return }
         plansState.feedbackIsError = false
         plansState.feedback = t("已删除实验方案。", "Deleted experiment plan.")
         if plansState.selectedPlanID == id {
@@ -84,7 +136,7 @@ extension Client {
         guard !pid.isEmpty, !id.isEmpty else { return }
         plansState.exporting = true
         defer { plansState.exporting = false }
-        try await save("/projects/" + pid + "/plans/" + id + "/export?format=" + format, suggested: suggested)
+        guard try await save("/projects/" + pid + "/plans/" + id + "/export?format=" + format, suggested: suggested) else { return }
         plansState.feedbackIsError = false
         plansState.feedback = t("已导出分发文件（\(format)）。", "Exported protocol (\(format)).")
     }
@@ -110,7 +162,9 @@ extension Client {
         let suffix = format == "todo_html" ? "todo" : "plan"
         let fileURL = tempDir.appendingPathComponent("openmollab-\(suffix)-\(id.prefix(12)).html")
         try data.write(to: fileURL, options: .atomic)
-        NSWorkspace.shared.open(fileURL)
+        guard NSWorkspace.shared.open(fileURL) else {
+            throw AppError(text: t("无法打开打印预览。", "Could not open print preview."))
+        }
         plansState.feedbackIsError = false
         plansState.feedback = format == "todo_html"
             ? t("已在系统浏览器打开可打印实验待办清单。", "Opened printable To-Do checklist in browser.")
@@ -198,7 +252,7 @@ extension Client {
 
     func togglePlanTodo(planID: String, todoID: String, done: Bool) async throws {
         guard !pid.isEmpty, !planID.isEmpty, !todoID.isEmpty else { return }
-        let updated = try await api("/projects/" + pid + "/plans/" + planID + "/todos/" + todoID, "PATCH", ["done": done])
+        guard let updated = try await editPlan(planID, path: "/todos/" + todoID, method: "PATCH", body: ["done": done]) else { return }
         syncActivePlanSummary(updated)
         plansState.feedbackIsError = false
         plansState.feedback = done ? t("已勾选完成 ✓", "Marked completed ✓") : t("已恢复待办", "Marked pending")
@@ -213,7 +267,7 @@ extension Client {
             body["linked_evidence_run_id"] = evID
             body["done"] = true
         }
-        let updated = try await api("/projects/" + pid + "/plans/" + planID + "/todos/" + todoID, "PATCH", body)
+        guard let updated = try await editPlan(planID, path: "/todos/" + todoID, method: "PATCH", body: body) else { return }
         syncActivePlanSummary(updated)
         plansState.feedbackIsError = false
         plansState.feedback = clearLink
@@ -224,10 +278,10 @@ extension Client {
     func addPlanTodo(planID: String, title: String, phase: String) async throws {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pid.isEmpty, !planID.isEmpty, !trimmed.isEmpty else { return }
-        let updated = try await api("/projects/" + pid + "/plans/" + planID + "/todos", "POST", [
+        guard let updated = try await editPlan(planID, path: "/todos", method: "POST", body: [
             "title": trimmed,
             "phase": phase,
-        ])
+        ]) else { return }
         syncActivePlanSummary(updated)
         plansState.newTodoTitle = ""
         plansState.feedbackIsError = false
@@ -236,7 +290,7 @@ extension Client {
 
     func deletePlanTodo(planID: String, todoID: String) async throws {
         guard !pid.isEmpty, !planID.isEmpty, !todoID.isEmpty else { return }
-        let updated = try await api("/projects/" + pid + "/plans/" + planID + "/todos/" + todoID, "DELETE")
+        guard let updated = try await editPlan(planID, path: "/todos/" + todoID, method: "DELETE") else { return }
         syncActivePlanSummary(updated)
         plansState.feedbackIsError = false
         plansState.feedback = t("已删除该待办事项。", "Deleted to-do item.")
@@ -280,6 +334,7 @@ extension Client {
                         .clipped()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .disabled(s.editing || s.loading || s.exporting)
             }
             footerStatusBar
         }
@@ -318,7 +373,7 @@ extension Client {
             } label: {
                 Label(c.t("刷新", "Refresh"), systemImage: "arrow.clockwise")
             }
-            .disabled(nav.pid.isEmpty || s.loading)
+            .disabled(nav.pid.isEmpty || s.loading || s.editing || s.exporting)
 
             Button(c.t("关闭", "Close")) { nav.showExperimentPlans = false }
                 .keyboardShortcut(.cancelAction)
@@ -426,7 +481,7 @@ extension Client {
                             HStack(spacing: 6) {
                                 Text(c.t(
                                     "\(num(row, "step_count")) 步 · \(num(row, "oligo_count")) 引物 · \(num(row, "reagent_table_count")) 配液",
-                                    "\(num(row, "step_count")) steps · \(num(row, "oligo_count")) oligos"
+                                    "\(num(row, "step_count")) steps · \(num(row, "oligo_count")) oligos · \(num(row, "reagent_table_count")) mixes"
                                 ))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -695,6 +750,7 @@ extension Client {
                 } label: {
                     Image(systemName: "trash")
                 }
+                .accessibilityLabel(c.t("删除当前实验方案", "Delete this experiment plan"))
                 .help(c.t("删除当前实验方案", "Delete this experiment plan"))
             }
             .padding(.vertical, 2)
@@ -884,7 +940,7 @@ extension Client {
                         let warns = st["warnings"] as? [String] ?? []
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
-                                Text("Step \(num(st, "index"))")
+                                Text(c.t("步骤 \(num(st, "index"))", "Step \(num(st, "index"))"))
                                     .font(.system(.subheadline, design: .monospaced).bold())
                                     .padding(.horizontal, 7).padding(.vertical, 1.5)
                                     .background(Color.accentColor.opacity(0.16), in: Capsule())
@@ -1304,6 +1360,7 @@ extension Client {
                     .padding(5)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(c.t("删除该待办项", "Delete to-do item"))
             .help(c.t("删除该待办项", "Delete to-do item"))
         }
         .padding(.vertical, 4)
@@ -1323,7 +1380,7 @@ extension Client {
                         catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
                     }
                 }
-            Picker("", selection: $s.newTodoPhase) {
+            Picker(c.t("待办阶段", "Task phase"), selection: $s.newTodoPhase) {
                 Text(c.t("准备", "Prep")).tag("prep")
                 Text(c.t("配液", "Mix")).tag("wetlab")
                 Text(c.t("扩增", "Run")).tag("reaction")

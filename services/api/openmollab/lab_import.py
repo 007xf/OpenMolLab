@@ -375,17 +375,22 @@ def preflight_instrument_batch(files: list[tuple[str, bytes]]) -> dict[str, Any]
             except ApiError as exc:
                 entry.update({"detected_format": "rdml", "status": "invalid", "error_code": exc.code, "error": exc.message})
                 invalid_count += 1
-        elif ext == ".xlsx":
-            entry.update({
-                "detected_format": "xlsx",
-                "status": "needs_mapping" if raw[:4] == b"PK\x03\x04" else "invalid",
-                "requires_mapping": raw[:4] == b"PK\x03\x04",
-            })
-            if raw[:4] == b"PK\x03\x04":
-                needs_mapping_count += 1
-            else:
-                entry["error"] = "File is not a valid ZIP-backed XLSX workbook."
+            except ValueError as exc:
+                entry.update({"detected_format": "rdml", "status": "invalid", "error_code": "INVALID_RDML",
+                              "error": str(exc), "requires_mapping": False})
                 invalid_count += 1
+        elif ext == ".xlsx":
+            from .lab_excel import check_xlsx_container
+
+            try:
+                check_xlsx_container(raw)
+            except ApiError as exc:
+                entry.update({"detected_format": "xlsx", "status": "invalid", "error_code": exc.code,
+                              "error": exc.message, "requires_mapping": False})
+                invalid_count += 1
+            else:
+                entry.update({"detected_format": "xlsx", "status": "needs_mapping", "requires_mapping": True})
+                needs_mapping_count += 1
         else:
             entry.update({
                 "detected_format": "unsupported",

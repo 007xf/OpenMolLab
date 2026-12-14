@@ -127,6 +127,8 @@ import SwiftUI
             } catch is CancellationError {
                 return
             } catch {
+                // URLSession may surface cancellation as URLError.cancelled instead.
+                guard !Task.isCancelled else { return }
                 status = error.localizedDescription
             }
         }
@@ -180,7 +182,12 @@ import SwiftUI
     }
 
     func selectProject(_ p: Object) async throws {
+        inspectTask?.cancel()
         if str(p,"id") != pid {
+            nav.sequences = []; design.reports = []
+            sangerAssemblyState.selectedArchivedIDs = []; sangerAssemblyState.localAB1Files = []
+            sangerAssemblyState.archiveLabel = ""; sangerAssemblyState.linkSelectedPair = false
+            crisprEditState.controlURL = nil; crisprEditState.editedURL = nil; crisprEditState.guideSequence = ""
             referenceState.reset(); pluginState.reset(); studioState.reset(); workflowState.reset(); diffState.reset(); proposalState.reset()
             wholePlasmidState.reset(); universalPrimerState.reset(); isoformState.reset(); m7State.reset(); m8State.reset(); pipelinesState.reset(); plansState.reset()
         }
@@ -207,8 +214,13 @@ import SwiftUI
     func selectSequence(_ row: Object, rev: Int? = nil) async throws {
         let id = str(row,"id")
         let uri = "/sequences/" + id
-        nav.sequence = try await api(uri + (rev.map { "?revision=\($0)" } ?? ""))
-        nav.revisions = items(try await api(uri + "/revisions"))
+        let projectID = pid
+        let selected = try await api(uri + (rev.map { "?revision=\($0)" } ?? ""))
+        let revisions = items(try await api(uri + "/revisions"))
+        guard pid == projectID else { throw CancellationError() }
+        inspectTask?.cancel()
+        nav.sequence = selected
+        nav.revisions = revisions
         nav.sequenceLineage = [:]
         ed.resetForSequence(length: num(nav.sequence,"length"))
         design.clearDesign()
@@ -231,8 +243,12 @@ import SwiftUI
         guard !sid.isEmpty, let a = Int(ed.start), let b = Int(ed.end) else {
             throw AppError(text: t("请打开序列并输入整数坐标。", "Open a sequence and enter integer coordinates."))
         }
-        let result = try await api("/sequences/" + sid + "/inspect","POST",
-                                   ["revision":num(nav.sequence,"revision"),"start":a,"end":b,"strand":ed.reverse ? -1 : 1,"translate":ed.translate])
+        let sequenceID = sid, revision = num(nav.sequence, "revision")
+        let reverse = ed.reverse, translate = ed.translate
+        let result = try await api("/sequences/" + sequenceID + "/inspect","POST",
+                                   ["revision":revision,"start":a,"end":b,"strand":reverse ? -1 : 1,"translate":translate])
+        guard !Task.isCancelled, sid == sequenceID, num(nav.sequence, "revision") == revision,
+              Int(ed.start) == a, Int(ed.end) == b, ed.reverse == reverse, ed.translate == translate else { return }
         ed.display = str(result,"sequence")
         let gc = (result["gc_percent_known_acgt"] as? Double).map { String(format:"%.2f%%", $0) } ?? t("不适用", "N/A")
         ed.metrics = t(
@@ -506,15 +522,25 @@ import SwiftUI
     }
 
     func review(_ kind: String, _ endpoint: String) async throws {
+        let selectionVersion = design.selectionVersion
         var body = try chosen()
         if kind == "specificity" {
             guard !design.refRelease.isEmpty else { throw AppError(text: t("请先建立参考面板。", "Please prepare or select a BLAST reference panel first.")) }
             body["reference_release_id"] = design.refRelease
         }
         let id = str(try await job(endpoint,body),"run_id")
+        guard var obj = (try await api("/runs/" + id))["result"] as? Object else {
+            throw AppError(text: t("检查结果格式无效。", "Invalid review result."))
+        }
+        var productTotal: Int?
+        if kind != "thermo" {
+            let page = try await api("/runs/" + id + "/products")
+            obj["products"] = items(page)
+            productTotal = page["total"] as? Int
+        }
+        guard design.selectionVersion == selectionVersion else { return }
         design.reviews[kind] = id
-        var obj = (try await api("/runs/" + id))["result"] as? Object ?? [:]
-        if kind != "thermo" { obj["products"] = items(try await api("/runs/" + id + "/products")) }
+        design.reviewProductTotals[kind] = productTotal
         design.reviewResults[kind] = obj
         design.output = pretty(obj)
     }
@@ -552,24 +578,36 @@ import SwiftUI
     }
 
     func report(includeEvidence: Bool = false) async throws {
+        let selectionVersion = design.selectionVersion
+        let reviews = design.reviews
+        let projectID = pid
         let id = try await savePair()
+        guard pid == projectID else { return }
         var body: Object = ["saved_pair_id":id]
         if includeEvidence {
             let rows = items(try await api("/projects/" + pid + "/evidence-runs?saved_pair_id=" + id + "&limit=20"))
             body["evidence_run_ids"] = rows.map { str($0,"id") }
         }
         for (kind, key) in ["thermo":"thermo_run_id","pcr":"simulation_run_id","specificity":"specificity_run_id"] {
-            if let chosen = design.reviews[kind] { body[key] = chosen }
+            if let chosen = reviews[kind] { body[key] = chosen }
         }
-        design.activeReport = str(try await job("/projects/" + pid + "/reports",body),"report_id")
-        design.reports = items(try await api("/projects/" + pid + "/reports"))
+        guard pid == projectID else { return }
+        let reportID = str(try await job("/projects/" + projectID + "/reports",body),"report_id")
+        let reports = items(try await api("/projects/" + projectID + "/reports"))
+        guard pid == projectID else { return }
+        design.reports = reports
+        guard design.selectionVersion == selectionVersion else { return }
+        design.activeReport = reportID
         design.output = t("报告已保存：", "Report saved: ") + design.activeReport
     }
 
-    func save(_ uri: String, suggested: String) async throws {
+    @discardableResult
+    func save(_ uri: String, suggested: String) async throws -> Bool {
         let data = try await raw("/api/v1" + uri)
         let panel = NSSavePanel(); panel.nameFieldStringValue = suggested
-        if panel.runModal() == .OK, let url = panel.url { try data.write(to:url,options:.atomic) }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        try data.write(to: url, options: .atomic)
+        return true
     }
 
     func saveArchivedFile(_ uri: String, suggested: String) async throws {

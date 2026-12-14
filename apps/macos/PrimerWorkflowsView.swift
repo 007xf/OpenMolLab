@@ -509,12 +509,12 @@ struct ManualPrimerSnapshot: Equatable {
                     .foregroundStyle(dTm <= 3.0 ? DesignTokens.statusPass : DesignTokens.statusWarn)
             }
             if let hetDg {
-                Text(String(format: "异二聚体 %.1f kcal", hetDg))
+                Text(String(format: c.t("异二聚体 %.1f kcal/mol", "Heterodimer %.1f kcal/mol"), hetDg))
                     .font(.system(.callout, design: .monospaced).bold())
                     .foregroundStyle(hetDg <= -6.0 ? DesignTokens.statusError : DesignTokens.statusPass)
             }
             if let recTa {
-                Text(String(format: "推荐 Ta %.1f°C", recTa))
+                Text(String(format: c.t("推荐 Ta %.1f°C", "Suggested Ta %.1f°C"), recTa))
                     .font(.system(.callout, design: .monospaced))
                     .foregroundStyle(DesignTokens.statusInfo)
             }

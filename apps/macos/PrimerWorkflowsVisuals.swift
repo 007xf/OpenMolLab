@@ -210,7 +210,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 Text("#\(idx)").font(.callout.bold()).foregroundStyle(severe ? DesignTokens.statusError : DesignTokens.statusWarn)
                 Text("[\(s)–\(e))").font(.system(.callout, design: .monospaced).bold())
                 Text("\(num(r, "length_bp")) bp").font(.callout).foregroundStyle(.secondary)
-                Text(String(format: "最差 ΔG %.2f kcal/mol", dg))
+                Text(String(format: c.t("最差 ΔG %.2f kcal/mol", "Worst ΔG %.2f kcal/mol"), dg))
                     .font(.system(.callout, design: .monospaced).bold())
                     .foregroundStyle(severe ? DesignTokens.statusError : DesignTokens.statusWarn)
                 Text("Tm \(tm)°C").font(.callout).foregroundStyle(.secondary)
@@ -606,7 +606,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                     .font(.headline).foregroundStyle(DesignTokens.statusInfo)
                 Text(c.t("外扩增 \(oLen) bp ⊃ 内扩增 \(iLen) bp", "Outer \(oLen) bp ⊃ Inner \(iLen) bp"))
                     .font(.callout.bold())
-                Text(String(format: "跨对最差 ΔG %.2f kcal/mol", crossDg))
+                Text(String(format: c.t("跨对最差 ΔG %.2f kcal/mol", "Worst cross-pair ΔG %.2f kcal/mol"), crossDg))
                     .font(.callout)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background((crossDg <= -6.0 ? DesignTokens.statusWarn : DesignTokens.statusPass).opacity(0.14), in: Capsule())
@@ -780,7 +780,7 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.blue.opacity(0.14), in: Capsule())
                         .fixedSize()
-                    Text(String(format: "热力学区分 ΔΔG %+.2f kcal/mol", ddg))
+                    Text(String(format: c.t("热力学区分 ΔΔG %+.2f kcal/mol", "Discrimination ΔΔG %+.2f kcal/mol"), ddg))
                         .font(.callout.bold())
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background((ddg >= 1.5 ? DesignTokens.statusPass : DesignTokens.statusWarn).opacity(0.14), in: Capsule())
@@ -793,14 +793,22 @@ private func pwFmt(_ val: Any?, _ fmt: String = "%.1f") -> String {
                 }
             }
             armsPrimerLine(badge: c.t("野生型 (\(refBase))", "WT (\(refBase))"), tint: .blue, seq: str(refP, "sequence"),
-                           meta: "Tm \(pwFmt(refP["tm_c"], "%.1f"))°C · 匹配3′ΔG \(pwFmt(refP["matched_3p_dg_kcal_mol"], "%.2f")) / 错配 \(pwFmt(refP["mismatched_3p_dg_kcal_mol"], "%.2f"))")
+                           meta: armsPrimerMeta(refP))
             armsPrimerLine(badge: c.t("突变型 (\(altBase))", "MUT (\(altBase))"), tint: DesignTokens.statusWarn, seq: str(altP, "sequence"),
-                           meta: "Tm \(pwFmt(altP["tm_c"], "%.1f"))°C · 匹配3′ΔG \(pwFmt(altP["matched_3p_dg_kcal_mol"], "%.2f")) / 错配 \(pwFmt(altP["mismatched_3p_dg_kcal_mol"], "%.2f"))")
+                           meta: armsPrimerMeta(altP))
             armsPrimerLine(badge: c.t("通用配对", "Common"), tint: DesignTokens.brandTeal, seq: str(comP, "sequence"),
                            meta: "Tm \(pwFmt(comP["tm_c"], "%.1f"))°C · GC \(pwFmt(comP["gc_percent"], "%.0f"))% · [\(num(comP, "start"))–\(num(comP, "end")))")
         }
         .padding(8)
         .background(.background.opacity(0.7), in: RoundedRectangle(cornerRadius: 7))
+    }
+
+    private func armsPrimerMeta(_ primer: Object) -> String {
+        let tm = pwFmt(primer["tm_c"])
+        let matched = pwFmt(primer["matched_3p_dg_kcal_mol"], "%.2f")
+        let mismatched = pwFmt(primer["mismatched_3p_dg_kcal_mol"], "%.2f")
+        return c.t("Tm \(tm)°C · 匹配 3′ ΔG \(matched) / 错配 \(mismatched)",
+                   "Tm \(tm)°C · Matched 3′ ΔG \(matched) / Mismatched \(mismatched)")
     }
 
     private func armsPrimerLine(badge: String, tint: Color, seq: String, meta: String) -> some View {

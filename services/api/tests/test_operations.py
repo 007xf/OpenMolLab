@@ -98,3 +98,71 @@ def test_queue_capacity_has_explicit_retry_code(tmp_path, monkeypatch):
     assert (error.value.status, error.value.code) == (429, "QUEUE_FULL")
     jobs.cancel(store, a["job_id"])
     assert jobs.submit(store, "dummy", None, {}, "c")["state"] == "queued"
+
+
+@pytest.mark.recovery
+def test_queue_stage_tracks_cancellation_and_recovery(tmp_path):
+    store = Store(tmp_path)
+    store.initialize()
+    queued = jobs.submit(store, "dummy", None, {})
+    cancelled = jobs.cancel(store, queued["job_id"])
+    assert cancelled["state"] == cancelled["stage"] == "cancelled"
+
+    for cancel_first, terminal in ((False, "interrupted"), (True, "cancelled")):
+        job_id = jobs.submit(store, "dummy", None, {})["job_id"]
+        claimed = jobs.claim(store)
+        assert (claimed["state"], claimed["stage"], claimed["progress_percent"]) == ("running", "starting", 10)
+        jobs.update_progress(store, job_id, 35, "reading")
+        if cancel_first:
+            cancelling = jobs.cancel(store, job_id)
+            assert cancelling["state"] == cancelling["stage"] == "cancelling"
+            jobs.update_progress(store, job_id, 90, "late")
+            with store.tx() as db:
+                row = jobs.require_job(db, job_id)
+                assert (row["stage"], row["progress_percent"]) == ("cancelling", 35)
+        jobs.recover(store)
+        jobs.finalize(store, claimed, result={})
+        with store.tx() as db:
+            row = jobs.require_job(db, job_id)
+            assert row["state"] == row["stage"] == jobs.envelope(row)["stage"] == terminal
+            attempt = db.execute("SELECT outcome FROM job_attempts WHERE job_id=?", (job_id,)).fetchone()
+            assert attempt["outcome"] == terminal
+            assert db.execute("SELECT count(*) FROM analysis_runs").fetchone()[0] == 0
+
+
+@pytest.mark.recovery
+@pytest.mark.parametrize("damaged", ["{", "[]", '{"template":"invalid"}', '{"x":1,"x":2}', '{"parameters":1e400}'])
+def test_queue_skips_corrupt_snapshot_without_rewriting_it(tmp_path, damaged):
+    store = Store(tmp_path)
+    store.initialize()
+    bad = jobs.submit(store, "dummy", None, {})["job_id"]
+    good = jobs.submit(store, "dummy", None, {"ok": True})["job_id"]
+    with store.tx(write=True) as db:
+        db.execute("UPDATE jobs SET payload_json=?,created_at='0' WHERE id=?", (damaged, bad))
+
+    claimed = jobs.claim(store)
+    assert claimed["id"] == good and claimed["payload"] == {"ok": True}
+    with store.tx() as db:
+        row = jobs.require_job(db, bad)
+        status = jobs.envelope(row)
+        assert row["payload_json"] == damaged
+        assert status["state"] == status["stage"] == "failed"
+        assert status["error"]["code"] == "JOB_PAYLOAD_CORRUPT"
+        assert status["parameters_snapshot_id"] is None
+        assert db.execute("SELECT count(*) FROM job_attempts WHERE job_id=?", (bad,)).fetchone()[0] == 0
+
+
+@pytest.mark.recovery
+def test_queue_retry_rejects_corrupt_snapshot(tmp_path):
+    with client(tmp_path, False) as c:
+        store = Store(tmp_path)
+        bad = jobs.submit(store, "dummy", None, {})["job_id"]
+        jobs.cancel(store, bad)
+        with store.tx(write=True) as db:
+            db.execute("UPDATE jobs SET payload_json='{' WHERE id=?", (bad,))
+        response = c.post(f"{BASE}/jobs/{bad}/retry")
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "JOB_PAYLOAD_CORRUPT"
+        with store.tx() as db:
+            assert db.execute("SELECT count(*) FROM jobs").fetchone()[0] == 1
+            assert db.execute("SELECT count(*) FROM job_attempts").fetchone()[0] == 0

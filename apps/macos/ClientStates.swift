@@ -78,6 +78,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     }
 
     func resetForSequence(length: Int) {
+        display = ""; metrics = ""
         start = "0"; end = String(length)
         mapRestrictionSites = []; templateStructureRegions = []
         findMatches = []; findCurrentIndex = 0
@@ -102,7 +103,10 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var tailReverse = ""
 
     @Published var candidates: [Object] = []
-    @Published var selection: Object = [:]
+    private(set) var selectionVersion: UInt64 = 0
+    @Published var selection: Object = [:] {
+        didSet { selectionVersion &+= 1; reviewProductTotals = [:] }
+    }
     @Published var reviewResults: [String: Object] = [:]
     @Published var output = ""
     @Published var reports: [Object] = []
@@ -123,6 +127,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
 
     var designRun = ""
     var reviews: [String: String] = [:]
+    var reviewProductTotals: [String: Int] = [:]
 
     var isArchivedReport: Bool {
         reports.contains { str($0, "report_id") == activeReport && num($0, "archived_import") == 1 }
@@ -170,8 +175,32 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var exportCurrent = false
     @Published var exportMessage = ""
 
+    var activeEvidenceKind: Measurement? { Measurement(rawValue: str(activeEvidence, "kind")) }
+    var hasLocalResult: Bool { activeEvidence.isEmpty && !measurementResult.isEmpty }
+
+    // Publish a coherent selection only after the file or archive was validated successfully.
+    func displayResult(_ result: Object, kind: Measurement?, archive: Object = [:], raw: Data? = nil) {
+        if raw == nil || raw != lastSangerRawData { traceOffset = 0; traceHighlightSample = nil }
+        if raw == nil || raw != lastMeltRawData { meltWell = 0 }
+        selectedQpcrWellID = ""
+        alignmentResult = [:]
+        activeEvidence = archive
+        lastSangerRawData = kind == .sanger ? raw : nil
+        lastMeltRawData = kind == .melt ? raw : nil
+        viewingAssemblyArchive = str(archive, "kind") == "sanger_assembly"
+        viewingWholePlasmidArchive = str(archive, "kind") == "whole_plasmid"
+        if viewingAssemblyArchive { sangerAssemblyResult = result }
+        if viewingWholePlasmidArchive { wholePlasmidResult = result }
+        if let kind { measurementKind = kind }
+        measurementResult = result
+        exportCurrent = false
+        exportMessage = ""
+    }
+
     func resetForProject() {
         evidence = []; activeEvidence = [:]; measurementResult = [:]; alignmentResult = [:]
+        traceOffset = 0; meltWell = 0
+        exportIDs = []; exportCurrent = false; exportMessage = ""
         sangerAssemblyResult = [:]; viewingAssemblyArchive = false; traceHighlightSample = nil
         wholePlasmidResult = [:]; viewingWholePlasmidArchive = false
         lastSangerRawData = nil; lastMeltRawData = nil; selectedQpcrWellID = ""; crisprEditResult = [:]

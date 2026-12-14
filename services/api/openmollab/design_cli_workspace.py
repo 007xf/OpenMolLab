@@ -25,6 +25,7 @@ from .design_cli_common import (
     parse_sanger_read_arg,
     pipeline_output_dir,
     preflight_new_out_dir,
+    preflight_new_out_file,
     read_import_from_args,
     resolve_target_project,
     write_new,
@@ -42,7 +43,7 @@ from .sequences import (
     invalid,
     validate_features,
 )
-from .storage import ApiError, Store, now, sha256, uid
+from .storage import ApiError, Store, load_strict_json, now, sha256, uid
 from .worker import run_engine
 
 
@@ -266,9 +267,12 @@ def dispatch_workspace(
     if cmd == "package-crypto":
         from . import package_crypto
 
+        preflight_new_out_file(args.out)
         if args.encrypt is not None:
             raw = read_bounded(args.encrypt, 6 * 1024 * 1024)
-            doc = json.loads(raw.decode("utf-8"))
+            doc = load_strict_json(raw.decode("utf-8"))
+            if not isinstance(doc, dict):
+                raise ApiError(422, "INVALID_PROJECT_PACKAGE", "Expected a JSON package object.")
             inner_schema = str(doc.get("schema_id") or "openmollab.sequence-project/v1")
             encrypted = package_crypto.encrypt_package_bytes(raw, args.passphrase, inner_schema_id=inner_schema)
             write_new(args.out, encrypted)
@@ -415,6 +419,8 @@ def dispatch_workspace(
         if args.action in {"list", "get", "export", "delete", "todo-toggle", "todo-add"}:
             if not args.project:
                 raise ValueError(f"plan {args.action} requires --project <PROJECT_ID>")
+            if args.action == "export":
+                preflight_new_out_file(args.out, overwrite=args.overwrite)
             store = Store(root)
             store.initialize()
             if args.action == "list":

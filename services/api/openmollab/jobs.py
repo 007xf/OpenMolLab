@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__, schema
 from .processes import WORKER_OUTPUT_LIMIT, execute
-from .storage import ApiError, canonical, now, sha256, uid
+from .storage import ApiError, canonical, load_strict_json, now, sha256, uid
 
 MAX_PENDING = 64
 TERMINAL = {"succeeded", "failed", "cancelled", "timed_out", "interrupted"}
@@ -57,14 +57,31 @@ def register_publisher(kind: str, handler: Callable) -> None:
     _PUBLISHERS[kind] = handler
 
 
+def read_payload(row) -> dict:
+    """Decode the frozen request identically for claims, status and retry."""
+    try:
+        payload = load_strict_json(row["payload_json"])
+        if not isinstance(payload, dict):
+            raise TypeError
+        if payload.get("template") is not None and not isinstance(payload["template"], dict):
+            raise TypeError
+        return payload
+    except (ValueError, TypeError, RecursionError):
+        raise ApiError(409, "JOB_PAYLOAD_CORRUPT", "The stored job request is invalid.") from None
+
+
 def envelope(row):
-    payload = json.loads(row["payload_json"])
+    error = json.loads(row["error_json"]) if row["error_json"] else None
+    corrupt = row["state"] == "failed" and isinstance(error, dict) and error.get("code") == "JOB_PAYLOAD_CORRUPT"
+    payload = {} if corrupt else read_payload(row)
     template = payload.get("template") or {}
     keys = row.keys()
     raw_pct = int(row["progress_percent"]) if "progress_percent" in keys and row["progress_percent"] is not None else 0
     raw_stage = str(row["stage"]) if "stage" in keys and row["stage"] else ""
     pct = 100 if row["state"] == "succeeded" else max(0, min(100, raw_pct))
-    stage = raw_stage or ("completed" if row["state"] == "succeeded" else row["state"])
+    stage = "completed" if row["state"] == "succeeded" else row["state"]
+    if row["state"] == "running" and raw_stage:
+        stage = raw_stage
     return {
         "job_id": row["id"], "project_id": row["project_id"], "kind": row["kind"],
         "state": row["state"], "phase": row["state"],
@@ -72,9 +89,10 @@ def envelope(row):
         "progress_percent": pct,
         "stage": stage,
         "status_url": f"/api/v1/jobs/{row['id']}", "run_id": row["run_id"], "report_id": row["report_id"],
-        "input_revision": template.get("revision"), "reference_release_id": payload.get("release_id"), "parameters_snapshot_id": sha256(canonical(payload.get("parameters", {}))),
+        "input_revision": template.get("revision"), "reference_release_id": payload.get("release_id"),
+        "parameters_snapshot_id": None if corrupt else sha256(canonical(payload.get("parameters", {}))),
         "created_at": row["created_at"], "updated_at": row["updated_at"], "retry_of": row["retry_of"],
-        "error": json.loads(row["error_json"]) if row["error_json"] else None,
+        "error": error,
     }
 
 
@@ -84,7 +102,7 @@ def update_progress(store, job_id: str, percent: int, stage: str = "") -> None:
     clean_stage = str(stage).strip()[:80]
     with store.tx(write=True) as db:
         db.execute(
-            "UPDATE jobs SET progress_percent=?, stage=?, updated_at=? WHERE id=? AND state IN ('queued','running','cancelling')",
+            "UPDATE jobs SET progress_percent=?, stage=?, updated_at=? WHERE id=? AND state='running'",
             (clamped, clean_stage, now(), job_id),
         )
 
@@ -157,7 +175,7 @@ def cancel(store, job_id):
         state = require_job(db, job_id)["state"]
         if state in {"queued", "running"}:
             next_state = "cancelled" if state == "queued" else "cancelling"
-            db.execute("UPDATE jobs SET state=?,updated_at=? WHERE id=?", (next_state, now(), job_id))
+            db.execute("UPDATE jobs SET state=?,stage=?,updated_at=? WHERE id=?", (next_state, next_state, now(), job_id))
         return envelope(require_job(db, job_id))
 
 
@@ -170,23 +188,35 @@ def recover(store):
             FROM jobs WHERE id=job_id) WHERE finished_at IS NULL""", (stamp,),
         )
         db.execute(
-            "UPDATE jobs SET state='interrupted',updated_at=?,error_json=? WHERE state='running'",
+            "UPDATE jobs SET state='interrupted',stage='interrupted',updated_at=?,error_json=? WHERE state='running'",
             (stamp, canonical({"code": "SERVICE_INTERRUPTED", "message": "The prior worker exited"})),
         )
-        db.execute("UPDATE jobs SET state='cancelled',updated_at=? WHERE state='cancelling'", (stamp,))
+        db.execute("UPDATE jobs SET state='cancelled',stage='cancelled',updated_at=? WHERE state='cancelling'", (stamp,))
 
 
 def claim(store):
     with store.tx(write=True) as db:
-        row = db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1").fetchone()
-        if row is None:
-            return None
+        while True:
+            row = db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1").fetchone()
+            if row is None:
+                return None
+            try:
+                payload = read_payload(row)
+                break
+            except ApiError as exc:
+                # Do not start an attempt or rewrite the damaged input. A bad row must
+                # not terminate the single worker or block all later requests.
+                db.execute(
+                    "UPDATE jobs SET state='failed',stage='failed',updated_at=?,error_json=? WHERE id=?",
+                    (now(), canonical({"code": exc.code, "message": exc.message}), row["id"]),
+                )
         ticket, stamp = uid(), now()
         db.execute("UPDATE jobs SET state='running',claim=?,updated_at=?,progress_percent=10,stage='starting' WHERE id=?",
                    (ticket, stamp, row["id"]))
         db.execute("INSERT INTO job_attempts(job_id,claim,started_at) VALUES (?,?,?)",
                    (row["id"], ticket, stamp))
-        return {**dict(row), "claim": ticket, "payload": json.loads(row["payload_json"])}
+        return {**dict(row), "state": "running", "stage": "starting", "progress_percent": 10,
+                "updated_at": stamp, "claim": ticket, "payload": payload}
 
 
 def finalize(store, job, result=None, error=None):

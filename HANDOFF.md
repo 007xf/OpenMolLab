@@ -1,8 +1,19 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.5.1（build `23`，schema `v17`），2026-12-09（延续 `0.5.x` 预发布阶段与共享工作区 `~/.local/share/openmollab-dev-0.5`，待正式发布后再规划 `1.0.0`）。** 当前开发工作目录在本地 **`~/Developer/OpenMolLab`**（仅本地 Git 仓库，无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.5.1 Dev.app`**（build `23`，`298 MiB`，`CDHash=0978538096f1a3079f67413cdcf5f34dc78dda2e`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`；旧版 `OpenMolLab 0.5.0 Dev.app` 已在 `0.5.1` 全链路实包验收通过后清理）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**接手基线：0.5.1（build `24`，schema `v17`），2026-12-14（延续 `0.5.x` 预发布阶段与共享工作区 `~/.local/share/openmollab-dev-0.5`，待正式发布后再规划 `1.0.0`）。** 当前开发工作目录在本地 **`~/Developer/OpenMolLab`**（仅本地 Git 仓库，无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.5.1 Dev.app`**（build `24`，`298 MiB`，`CDHash=72157064fcd092c3d44913a5962215faaa816525`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
 
-## 2026-12-09 Astra 后端审查修复整合、CLI/MCP 单记录防吞记录校验与 0.5.1 实包发布
+## 2026-12-14 ChatGPT Dot（4× `gpt-6.3-astra[persistent]`）深度审查与全栈加固（0.5.1 build 24 最新实包）
+
+- **最新实包与全链路验收**：根目录现行唯一应用为 **`OpenMolLab 0.5.1 Dev.app`**（build `24`，`298 MiB`，`CDHash=72157064fcd092c3d44913a5962215faaa816525`，`codesign --verify --deep --strict` 通过），`Contents/Resources/Tools/` 内嵌原生 `minimap2 2.30`（`269 KiB`）与 `libopenmollab_kernels.dylib`（`33 KiB`，ABI v1，实测无环境变量自动加载）。全仓 `ruff check --no-cache` 0 错误、`mypy openmollab`（107 模块）0 问题、OpenAPI 155 路径一致、源码归档 **276 文件**通过、`swiftc -swift-version 5 -typecheck -warnings-as-errors`（33 文件）0 告警、全库 `pytest` **639/639 通过（0 跳过、23 subtests，较 build 23 净增 41 项回归测试）**；隔离 `/tmp` 默认 CLI `tools/openmollab-local doctor --json`（`0.5.1`，Python `3.13.5`）、`tools/openmollab-mcp`（`0.5.1`，`107` 工具）及中英/浅色原生 `--smoke` 全通过。
+- **后端持久化、CLI 流式发布、热备与任务队列加固（16 个后端模块 + 5 个测试文件，含新增 `services/api/tests/test_storage_cli_integrity.py`）**：
+  - **写前预检与流式原子发布（`local_cli.py`, `storage.py`, `conversion_cli.py`）**：输出已存在或目标不支持原子发布时在发写请求前即报错；部分响应、长度或 SHA-256 摘要不符时拒绝发布；保留 LIMS 字符串输出路径兼容；16 MiB 合成导出 Python 峰值内存分配从 `~16.0 MiB` 降至 `~2.0 MiB`。
+  - **热备轮换安全与任务队列韧性（`backup.py`, `jobs.py`, `analysis.py`, `app.py`）**：热备清单改用 `load_strict_json` 与闭合快照目录校验，轮换仅删除清单内受控文件不再递归误删用户附加文件，拒绝目标符号链接；队列隔离损坏的 `payload_json` 记录、修正取消/恢复与 `stage` 状态，损坏任务重试返回 `409 JOB_PAYLOAD_CORRUPT`。
+  - **实验方案待办、批量导入与输入边界（`experiment_plans.py`, `experiment_plan_exports.py`, `lab_excel.py`, `lab_import.py`, `sequences.py`, `design_cli_*`, `mcp_*`）**：更新/删空待办清单时同步保存摘要且不再被重新生成；约束 Excel 预览展开并在同批多文件导入中隔离单个坏文件，不阻断同批其他文件。
+- **macOS 原生客户端状态一致性、英文漏译与矢量导出修复（18 个 Swift 文件）**：
+  - 彻底清除英文模式（`--lang en`）漏译（`WorkspaceView.swift` 引物热力学卡与 qPCR 标准曲线、`Localization.swift` 非法语言回退等）；修复 `WorkspaceView.swift` 中 PCR 模拟产物长度漏读 `length_bp`（原显示 `Sizes: 0 bp`）与 BLAST 特异性计数漏读分页 `total`。
+  - 修复跨项目/跨序列快速切换导致的旧异步响应覆盖新选择（`Client.swift`, `ClientStates.swift`, `ExperimentPlansView.swift`, `PipelinesView.swift`）、实测归档预览与临时结果串用（`Measurements.swift`）、查看历史版本时导出漏传 `&revision=`（`APIServices.swift`）以及 `VectorExporter.swift` 中非有限/异常坐标与取消保存提示。
+
+## 2026-12-09 Astra 后端审查修复整合、CLI/MCP 单记录防吞记录校验与 0.5.1 实包发布（build 23 历史实包）
 
 - **最新实包与全链路验收**：根目录现行唯一应用为 **`OpenMolLab 0.5.1 Dev.app`**（build `23`，`298 MiB`，`CDHash=0978538096f1a3079f67413cdcf5f34dc78dda2e`，`codesign --verify --deep --strict` 通过），`Contents/Resources/Tools/` 同时内嵌原生编译 `minimap2 2.30`（`269 KiB`）与 **`libopenmollab_kernels.dylib`**（`33 KiB`，ABI v1，实测包内 Python 无环境变量覆盖自动发现并加载）。`ruff check --no-cache` 0 错误、`mypy openmollab`（107 文件）0 问题、源码归档 **275 文件**通过；全量 `pytest` **598/598 通过**（含 `test_rna_seq.py` 原生 `minimap2` 与 `test_engineering_resilience.py` 新增契约测试，定向 94 项绑定包内双引擎 0 跳过）；隔离 `/tmp` 默认 CLI `tools/openmollab-local doctor --json`（`0.5.1`，Python `3.13.5`）、`tools/openmollab-mcp`（`0.5.1`，`107` 工具）、中英文及浅色模式原生 `--smoke --lang zh/en/--appearance light` 全部通过；已清理临时文件并删除 `astra_handoff.md` 与旧版 `OpenMolLab 0.5.0 Dev.app`。
 - **整合 Astra（GPT）15 文件后端/CLI/MCP 审查修复**：覆盖跨工作区热备归属隔离与清单校验（`backup.py`）、`openmollab-ai` 全量 16+ macOS 实测导出种类支持与不支持操作显式返回退出码 `2` / `UNSUPPORTED_MEASUREMENT_OPERATION` 及相对比较溯源校验（`tools/openmollab-ai`）、MCP 工具资源与注册表契约收紧（`mcp_registry.py`/`mcp_resources.py`/`mcp_server.py`/`mcp_workspace_tools.py`）、实验归档与仪器导入边界加固（`annotations.py`/`evidence_runs.py`/`lab_excel.py`/`lab_import.py`/`lab_instruments.py`）及对应回归测试（`test_ai_cli.py`/`test_backend_measurements_review.py`/`test_mcp_server.py`），并完成混合 `qPCR + ELISA` `openmollab-ai` 与隔离热备/恢复实包 E2E 复验。

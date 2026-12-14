@@ -44,7 +44,11 @@ enum Measurement: String, CaseIterable, Identifiable {
 
 @MainActor extension Client {
     func loadEvidence() async throws {
-        meas.evidence = pid.isEmpty ? [] : items(try await api("/projects/" + pid + "/evidence-runs?limit=200"))
+        let projectID = pid
+        let records: [Object] = projectID.isEmpty ? [] : items(try await api("/projects/" + projectID + "/evidence-runs?limit=200"))
+        guard pid == projectID else { return }
+        meas.evidence = records
+        meas.exportIDs.formIntersection(records.map { str($0, "id") })
     }
 
     func measurementJSON(_ data: Data) throws -> Object {
@@ -73,31 +77,31 @@ enum Measurement: String, CaseIterable, Identifiable {
         guard !data.isEmpty, data.count <= kind.bound else {
             throw AppError(text: t("文件为空或超过大小限制。", "File is empty or exceeds the size limit."))
         }
-        meas.alignmentResult = [:]
+        let projectID = pid
         if persist {
             guard !pid.isEmpty, kind != .melt else {
                 throw AppError(text: t("请先选择项目，仅 AB1 和 qPCR 实验可归档。", "Select a project first; only AB1 and qPCR experiments can be archived."))
             }
             var fields = ["kind":kind.rawValue, "label":String(label.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 }.prefix(200))]
             if linkPair { fields["saved_pair_id"] = try await savePair() }
-            let record = try await evidenceUpload("/projects/" + pid + "/evidence-runs",data,kind,fields:fields)
+            guard pid == projectID else { return }
+            let record = try await evidenceUpload("/projects/" + projectID + "/evidence-runs",data,kind,fields:fields)
+            guard pid == projectID else { return }
             try await loadEvidence()
+            guard pid == projectID else { return }
             try await openEvidence(record)
         } else {
             let result: Object
             switch kind {
             case .sanger:
-                meas.lastSangerRawData = data
                 let ratio = min(0.95, max(0.05, Double(meas.sangerHetThreshold) ?? 0.20))
                 result = try await evidenceUpload(String(format: "/quality/sanger/trace?secondary_peak_ratio=%.2f", ratio), data, kind)
             case .qpcr:
-                meas.selectedQpcrWellID = ""
                 result = try await api("/quality/qpcr/experiment","POST",measurementJSON(data))
             case .elisa, .dpcr, .gel, .fastqQC, .singleCellQC, .fastqAlignment, .singleCellDownstream, .rnaSeq,
                  .rnaTranscriptQuant, .rnaCountMerge, .bulkRNADE, .singleCellExpression, .singleCellUMI:
                 throw AppError(text: t("请通过 CLI 或 MCP 分析该文件。", "Analyze this file with CLI or MCP."))
             case .melt:
-                meas.lastMeltRawData = data
                 var req = try measurementJSON(data)
                 req["enable_smoothing"] = meas.meltEnableSmooth
                 req["baseline_correction"] = meas.meltBaseline
@@ -105,10 +109,8 @@ enum Measurement: String, CaseIterable, Identifiable {
                 if !cleanAmp.isEmpty { req["expected_amplicon_sequence"] = cleanAmp }
                 result = try await api("/quality/qpcr/melt","POST",req)
             }
-            meas.viewingAssemblyArchive = false
-            meas.viewingWholePlasmidArchive = false
-            meas.measurementKind = kind
-            meas.measurementResult = result
+            guard pid == projectID else { return }
+            meas.displayResult(result, kind: kind, raw: data)
         }
     }
 
@@ -161,35 +163,17 @@ enum Measurement: String, CaseIterable, Identifiable {
     }
 
     func openEvidence(_ record: Object) async throws {
-        let full = try await api("/projects/" + pid + "/evidence-runs/" + str(record,"id"))
+        let projectID = pid, recordID = str(record, "id")
+        let full = try await api("/projects/" + projectID + "/evidence-runs/" + recordID)
+        guard projectID == pid else { return }
         let rawKind = str(full, "kind")
-        guard let result = full["result"] as? Object, let analysis = result["analysis"] as? Object else {
+        let kind = Measurement(rawValue: rawKind)
+        guard !recordID.isEmpty, str(full, "id") == recordID,
+              kind != nil || rawKind == "sanger_assembly" || rawKind == "whole_plasmid",
+              let result = full["result"] as? Object, let analysis = result["analysis"] as? Object else {
             throw AppError(text: t("归档结果格式无效。", "Invalid archived result format."))
         }
-        meas.activeEvidence = full
-        meas.alignmentResult = [:]
-        meas.traceHighlightSample = nil
-        if rawKind == "sanger_assembly" {
-            meas.viewingAssemblyArchive = true
-            meas.viewingWholePlasmidArchive = false
-            meas.sangerAssemblyResult = analysis
-            meas.measurementResult = analysis
-            return
-        }
-        if rawKind == "whole_plasmid" {
-            meas.viewingAssemblyArchive = false
-            meas.viewingWholePlasmidArchive = true
-            meas.wholePlasmidResult = analysis
-            meas.measurementResult = analysis
-            return
-        }
-        guard let kind = Measurement(rawValue: rawKind) else {
-            throw AppError(text: t("归档结果格式无效。", "Invalid archived result format."))
-        }
-        meas.viewingAssemblyArchive = false
-        meas.viewingWholePlasmidArchive = false
-        meas.measurementKind = kind
-        meas.measurementResult = analysis
+        meas.displayResult(analysis, kind: kind, archive: full)
     }
 
     func compareRead() async throws {
@@ -210,11 +194,13 @@ enum Measurement: String, CaseIterable, Identifiable {
         let id = str(meas.activeEvidence, "id")
         guard !id.isEmpty else { throw AppError(text: t("请先打开一条归档。", "Open an archived record first.")) }
         let media = str(meas.activeEvidence, "input_media_type")
-        let matrix = [.singleCellQC, .singleCellDownstream, .singleCellExpression].contains(meas.measurementKind)
+        let archiveKind = meas.activeEvidenceKind
+        let matrixKinds: Set<Measurement> = [.singleCellQC, .singleCellDownstream, .singleCellExpression]
+        let matrix = archiveKind.map { matrixKinds.contains($0) } ?? false
         let measuredExtension = ["application/xml": "xml", "application/zip": matrix ? "zip" : "rdml",
                                  "text/plain": "mtx", "application/gzip": "mtx.gz", "image/png": "png",
                                  "image/jpeg": "jpg", "image/tiff": "tiff"][media]
-        let ext = artifact == "result" ? "json" : measuredExtension ?? meas.measurementKind.ext
+        let ext = artifact == "result" ? "json" : measuredExtension ?? archiveKind?.ext ?? "json"
         let alignmentNames = ["bam": "alignments.bam", "bam_index": "alignments.bam.csi", "matrix": "matrix.zip",
                               "droplet_analysis": "droplet-analysis.zip"]
         let suggested = alignmentNames[artifact] ?? "openmollab-" + artifact + "." + ext
@@ -312,7 +298,6 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Button(c.t("选择 .\(m.measurementChoice.ext) 文件…", "Choose .\(m.measurementChoice.ext) File…")) {
                     let k = m.measurementChoice, save = m.archiveChoice && m.measurementChoice != .melt && !nav.pid.isEmpty, pair = m.pairChoice && !d.selection.isEmpty
                     c.work(c.t("读取测量文件", "Read measurement")) {
-                        m.activeEvidence = [:]
                         try await c.chooseMeasurement(k,save,pair)
                     }
                 }.disabled(c.busy)
@@ -356,10 +341,10 @@ enum Measurement: String, CaseIterable, Identifiable {
                         }
                     }
                     HStack {
-                        Button(m.measurementKind.storesSourceManifest ? c.t("导出来源清单", "Export Source Manifest") : c.t("导出原件", "Export Raw")) { c.work(c.t("导出原件", "Export raw")) { try await c.exportEvidence("input") } }
+                        Button(m.activeEvidenceKind?.storesSourceManifest == true ? c.t("导出来源清单", "Export Source Manifest") : c.t("导出原件", "Export Raw")) { c.work(c.t("导出原件", "Export raw")) { try await c.exportEvidence("input") } }
                         Button(c.t("导出分析", "Export Analysis")) { c.work(c.t("导出分析", "Export analysis")) { try await c.exportEvidence("result") } }
                     }.disabled(m.activeEvidence.isEmpty || c.busy)
-                    if m.measurementKind == .rnaSeq && !m.activeEvidence.isEmpty {
+                    if m.activeEvidenceKind == .rnaSeq {
                         Button(c.t("导出 BAM", "Export BAM")) {
                             c.work(c.t("导出 BAM", "Export BAM")) { try await c.exportEvidence("bam") }
                         }.disabled(c.busy)
@@ -369,7 +354,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                             }.disabled(c.busy)
                         }
                     }
-                    if m.measurementKind == .singleCellUMI && !m.activeEvidence.isEmpty {
+                    if m.activeEvidenceKind == .singleCellUMI {
                         Button(c.t("导出计数矩阵", "Export Count Matrix")) {
                             c.work(c.t("导出计数矩阵", "Export count matrix")) { try await c.exportEvidence("matrix") }
                         }.disabled(c.busy)
@@ -386,10 +371,10 @@ enum Measurement: String, CaseIterable, Identifiable {
                             Text(c.t("打开文件或选择一条归档。", "Open a file or select an archive.")).foregroundStyle(.secondary)
                         } else if m.viewingAssemblyArchive {
                             Text(c.t("已归档 Sanger 多读段拼接核验", "Archived Sanger Multi-Read Assembly")).font(.headline)
-                            SangerAssemblySummaryView(c: c, res: m.sangerAssemblyResult)
+                            SangerAssemblySummaryView(c: c, res: m.measurementResult)
                         } else if m.viewingWholePlasmidArchive {
                             Text(c.t("已归档全质粒长读长核验 (Nanopore)", "Archived Whole-Plasmid Verification (Nanopore)")).font(.headline)
-                            WholePlasmidSummaryView(c: c, res: m.wholePlasmidResult)
+                            WholePlasmidSummaryView(c: c, res: m.measurementResult)
                         } else {
                             Text(m.measurementKind.title(c.lang)).font(.headline)
                             switch m.measurementKind {
@@ -431,7 +416,6 @@ enum Measurement: String, CaseIterable, Identifiable {
             .sheet(isPresented:$m.showSangerAssembly) { SangerAssemblyView(c:c, nav:nav, d:d, m:m, s:c.sangerAssemblyState) }
             .sheet(isPresented:$m.showCrisprEdit) { CrisprEditView(c:c, m:m, s:c.crisprEditState) }
             .sheet(isPresented:$m.showMeasurementsWholePlasmid) { WholePlasmidVerifySheet(c:c, nav:nav, d:d, m:m, wp:c.wholePlasmidState) }
-            .onChange(of:str(m.measurementResult,"source_sha256") + str(m.measurementResult,"input_sha256")) { _,_ in m.traceOffset=0; m.meltWell=0; m.traceHighlightSample=nil; m.selectedQpcrWellID="" }
     }
 
     func omicsSummary(_ values: Object, fields: [(String, String)]) -> some View {
@@ -566,20 +550,22 @@ enum Measurement: String, CaseIterable, Identifiable {
     }
 
     var trace: some View {
-        let r = m.measurementResult, total = num(r,"sample_count")
+        let r = m.measurementResult
         let channels = r["channels"] as? [String:[Int]] ?? [:]
+        let available = ["A","C","G","T"].compactMap { channels[$0]?.count }.max() ?? 0
+        let total = min(available, max(0, num(r, "sample_count")))
         let peaks = r["peak_locations"] as? [Int] ?? []
         let calls = Array(str(r,"base_calls"))
         let hetPeaks = r["heterozygous_peaks"] as? [Object] ?? []
         let colors: [String:Color] = ["A": DesignTokens.statusPass, "C": .blue, "G": .secondary, "T": DesignTokens.statusError]
-        let a = min(m.traceOffset,max(0,total-1)), b = min(total,a+500)
+        let a = min(max(0, m.traceOffset), max(0, total - 1)), b = min(total, a + 500)
         let lines: [SignalLine] = ["A","C","G","T"].compactMap { base in
-            guard let samples = channels[base], a < b, b <= samples.count else { return nil }
-            return SignalLine(color:colors[base] ?? .primary, points:(a..<b).map { CGPoint(x:$0,y:samples[$0]) })
+            guard let samples = channels[base], a < min(b, samples.count) else { return nil }
+            return SignalLine(color:colors[base] ?? .primary, points:(a..<min(b, samples.count)).map { CGPoint(x:$0,y:samples[$0]) })
         }
         let labels = zip(peaks,calls).filter { $0.0 >= a && $0.0 < b }.map { ($0.0,String($0.1)) }
         let mixedClone = r["mixed_clone_detected"] as? Bool == true
-        let traceLabel = str(m.activeEvidence, "label").isEmpty ? "Sanger Chromatogram" : str(m.activeEvidence, "label")
+        let traceLabel = str(m.activeEvidence, "label").isEmpty ? c.t("Sanger 峰图", "Sanger Chromatogram") : str(m.activeEvidence, "label")
         return VStack(alignment:.leading,spacing:8) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -629,7 +615,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                     }.fixedSize().disabled(lines.isEmpty)
                     Button(c.t("峰图 PDF…", "PDF…")) {
                         let pdfView = VStack(alignment: .leading, spacing: 6) {
-                            Text("\(traceLabel) · Samples \(a)–\(max(a, b - 1))").font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
+                            Text(traceLabel + c.t(" · 样点 ", " · Samples ") + "\(a)–\(max(a, b - 1))").font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
                             SignalPlot(lines: lines, labels: labels, highlightSample: m.traceHighlightSample).frame(width: 820, height: 220)
                         }.padding(16).background(Color.white).environment(\.colorScheme, .light)
                         if let pdf = VectorExporter.renderVectorPDF(pdfView, width: 860, height: 280) {
@@ -649,7 +635,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                             let baseIdx = num(hp, "base_index")
                             let ratioStr = (hp["secondary_ratio"] as? Double).map { String(format: "%.0f%%", $0 * 100) } ?? ""
                             Button("#\(baseIdx) \(str(hp, "iupac_code")) (\(str(hp, "primary_base"))/\(str(hp, "secondary_base")) \(ratioStr))") {
-                                m.traceOffset = max(0, min(max(0, total - 500), pkLoc - 220))
+                                m.traceOffset = min(max(0, total - 500), max(220, pkLoc) - 220)
                                 m.traceHighlightSample = pkLoc
                             }.buttonStyle(.bordered).controlSize(.small).tint(DesignTokens.statusWarn)
                         }
@@ -681,7 +667,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                         Button {
                             if peaks.indices.contains(origReadIdx) {
                                 let pkLoc = peaks[origReadIdx]
-                                m.traceOffset = max(0, min(max(0, total - 500), pkLoc - 220))
+                                m.traceOffset = min(max(0, total - 500), max(220, pkLoc) - 220)
                                 m.traceHighlightSample = pkLoc
                             }
                         } label: {
@@ -874,7 +860,9 @@ private struct SignalPlot: View {
             let padBot: CGFloat = xAxisUnit.isEmpty ? 12 : 22
             let w = max(1,size.width-24), h = max(1,size.height - padTop - padBot)
             let flatY = abs(ymax - ymin) < 1e-6
-            func x(_ v:CGFloat)->CGFloat { 12 + w*(v-xmin)/max(0.000001,xmax-xmin) }
+            func x(_ v: CGFloat) -> CGFloat {
+                xmax > xmin ? 12 + w * (v - xmin) / (xmax - xmin) : 12 + w * 0.5
+            }
             func y(_ v:CGFloat)->CGFloat {
                 flatY ? (padTop + h * 0.5) : (padTop + h*(ymax-v)/(ymax-ymin))
             }
@@ -907,6 +895,11 @@ private struct SignalPlot: View {
             }
             for line in lines {
                 guard let pt = line.points.first else { continue }
+                if line.points.count == 1 {
+                    let dot = CGRect(x: x(pt.x) - 1.6, y: y(pt.y) - 1.6, width: 3.2, height: 3.2)
+                    ctx.fill(Path(ellipseIn: dot), with: .color(line.color))
+                    continue
+                }
                 var path = Path(); path.move(to:CGPoint(x:x(pt.x),y:y(pt.y)))
                 for pt in line.points.dropFirst() { path.addLine(to:CGPoint(x:x(pt.x),y:y(pt.y))) }
                 ctx.stroke(path,with:.color(line.color),lineWidth:1.4)
@@ -1205,6 +1198,7 @@ private struct SignalPlot: View {
                                 let cqVal = cell?["cq"] as? Double
                                 let isFlagged = (status == "flagged" || status == "warning")
                                 let isSelected = (m.selectedQpcrWellID == wid)
+                                let wellDescription = cell.map { "\(wid): \(str($0, "sample_id")) / \(str($0, "assay")) · Cq \(decimal($0["cq"], c.lang)) · \(status)" } ?? wid
                                 Button {
                                     if cell != nil { m.selectedQpcrWellID = wid }
                                 } label: {
@@ -1226,7 +1220,11 @@ private struct SignalPlot: View {
                                     .frame(width: cellSize, height: cellSize)
                                 }
                                 .buttonStyle(.plain)
-                                .help(cell.map { "\(wid): \(str($0, "sample_id")) / \(str($0, "assay")) · Cq \(decimal($0["cq"], c.lang))" } ?? wid)
+                                .disabled(cell == nil)
+                                .accessibilityHidden(cell == nil)
+                                .accessibilityLabel(wellDescription)
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                                .help(wellDescription)
                             }
                         }
                     }

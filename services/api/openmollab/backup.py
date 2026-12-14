@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import os
 import re
@@ -28,6 +27,7 @@ from .storage import (
     ApiError,
     Store,
     canonical,
+    load_strict_json,
     store_for,
 )
 
@@ -42,9 +42,17 @@ _BACKUP_THREAD_LOCK = threading.Lock()
 _WORKSPACE_ID_FILE = ".hot-backup-id"
 _WORKSPACE_ID = re.compile(r"[a-f0-9]{32}")
 _LABEL_SAFE = re.compile(r"[^A-Za-z0-9_-]+")
+_SNAPSHOT_SUFFIX = re.compile(r"[0-9]{8}T[0-9]{6}_[0-9]{6}Z-[a-f0-9]{6}-[A-Za-z0-9_][A-Za-z0-9_-]{0,23}")
 
 
 def verify_db(path):
+    try:
+        return _verify_db(path)
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError("Invalid backup database metadata") from exc
+
+
+def _verify_db(path):
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if not 1 <= version <= SCHEMA_VERSION:
@@ -55,17 +63,17 @@ def verify_db(path):
         for query, field in (("SELECT files FROM report_snapshots", "reports"),
                              ("SELECT attachments FROM validations", "attachments")):
             for (entry,) in db.execute(query):
-                parsed = json.loads(entry)
+                parsed = load_strict_json(entry)
                 values = parsed.values() if field == "reports" else parsed
                 blob_hashes.update(item["sha256"] for item in values)
         for (entry,) in db.execute("SELECT result_json FROM analysis_runs"):
-            blob_hashes.update(item["sha256"] for item in json.loads(entry).get("artifacts", {}).values())
+            blob_hashes.update(item["sha256"] for item in load_strict_json(entry).get("artifacts", {}).values())
         if version >= 2:
             blob_hashes.update(row[0] for row in db.execute(
                 "SELECT input_sha256 FROM evidence_runs UNION SELECT result_sha256 FROM evidence_runs"
             ))
             for kind, entry in db.execute("SELECT kind,provenance_json FROM evidence_runs"):
-                provenance = json.loads(entry)
+                provenance = load_strict_json(entry)
                 # A size indicates a retained auxiliary file, such as instrument data or BAM.
                 if isinstance(provenance, dict) and provenance.get("source_size"):
                     digest = provenance.get("source_sha256")
@@ -85,7 +93,7 @@ def verify_db(path):
             blob_hashes.update(row[0] for row in db.execute("SELECT source_sha256 FROM imported_reports"))
         if version >= 4:
             blob_hashes.update(row[0] for row in db.execute("SELECT original_sha256 FROM library_versions"))
-        refs = {rid: json.loads(info)["files"] for rid, info in db.execute("SELECT id,manifest_json FROM reference_releases")}
+        refs = {rid: load_strict_json(info)["files"] for rid, info in db.execute("SELECT id,manifest_json FROM reference_releases")}
     expected = {f"blobs/{d}": d for d in blob_hashes}
     expected.update({f"references/{rid}/{name}": d for rid, files in refs.items() for name, d in files.items()})
     if any(not SAFE.fullmatch(name) or not DIGEST.fullmatch(d) for name, d in expected.items()):
@@ -141,10 +149,14 @@ def _workspace_id(source: Path, *, create: bool = False) -> str | None:
 def _read_manifest(source: Path, *, owner: str | None = None) -> dict[str, str]:
     path = source / MANIFEST
     _check_artifact_path(path)
-    raw = json.loads(path.read_text("utf-8"))
+    raw = load_strict_json(path.read_text("utf-8"))
     if owner is not None and (not isinstance(raw, dict) or raw.get("workspace_id") != owner):
         raise ValueError("Backup does not belong to this workspace")
-    files = raw.get("files") if isinstance(raw, dict) and raw.get("version") == 1 else None
+    if not isinstance(raw, dict) or type(raw.get("version")) is not int or raw["version"] != 1:
+        raise ValueError("Invalid backup manifest")
+    if owner is not None and set(raw) != {"version", "workspace_id", "files"}:
+        raise ValueError("Unrecognized hot backup metadata")
+    files = raw.get("files")
     if not isinstance(files, dict) or DB not in files or any(
         not SAFE.fullmatch(name) or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
         for name, digest in files.items()
@@ -174,6 +186,8 @@ def copy_verified(source, target, digest):
 
 
 def transfer(source: Path, destination: Path, *, restoring=False, workspace_id: str | None = None):
+    if destination.expanduser().is_symlink():
+        raise ValueError("Choose a new destination outside the source")
     source, destination = source.expanduser().resolve(), destination.expanduser().resolve()
     if destination.exists() or destination.is_relative_to(source):
         raise ValueError("Choose a new destination outside the source")
@@ -207,7 +221,7 @@ def transfer(source: Path, destination: Path, *, restoring=False, workspace_id: 
             if workspace_id is not None:
                 document["workspace_id"] = workspace_id
             (staging / MANIFEST).write_text(canonical(document) + "\n", encoding="utf-8")
-        if destination.exists():
+        if destination.exists() or destination.is_symlink():
             raise ValueError("Destination appeared during transfer")
         staging.rename(destination)
     return {"status": "ok", "files": len(manifest)}
@@ -267,6 +281,20 @@ def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[st
     }
 
 
+def _rotation_layout(snapshot: Path, manifest: dict[str, str]) -> tuple[set[Path], set[Path]]:
+    """Only a closed, original snapshot tree may be pruned, never adjacent user files."""
+    files = {snapshot / MANIFEST, *(snapshot / name for name in manifest)}
+    dirs = {snapshot, snapshot / "blobs", snapshot / "references", *(p.parent for p in files)}
+    allowed = files | dirs
+    for directory in sorted(dirs, key=lambda p: len(p.parts)):
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Unexpected backup directory")
+        for child in directory.iterdir():
+            if child not in allowed or child.is_symlink():
+                raise ValueError("Backup contains additional files")
+    return files, dirs
+
+
 def create_hot_backup(
     source: Path,
     *,
@@ -297,11 +325,12 @@ def create_hot_backup(
         # Rotate older verified snapshots beyond keep_last (never touch unrelated directories or the just-created snapshot).
         existing_pairs: list[tuple[int, str, Path]] = []
         for p in bdir.iterdir():
-            if not (p.is_dir() and not p.is_symlink() and p.name.startswith(prefix)):
+            if (not p.name.startswith(prefix) or not _SNAPSHOT_SUFFIX.fullmatch(p.name[len(prefix):])
+                    or p.is_symlink() or not p.is_dir()):
                 continue
             try:
                 if p != dest:
-                    _verify_snapshot(p, owner=owner)
+                    _rotation_layout(p, _verify_snapshot(p, owner=owner))
                 existing_pairs.append((p.stat().st_mtime_ns, p.name, p))
             except (OSError, ValueError, TypeError, sqlite3.Error):
                 continue
@@ -314,10 +343,15 @@ def create_hot_backup(
                 continue
             if stale.resolve().parent == bdir and not stale.is_symlink():
                 try:
-                    shutil.rmtree(stale)
+                    files, dirs = _rotation_layout(stale, _read_manifest(stale, owner=owner))
+                    # Do not recursively delete a note added after verification.
+                    for item in files:
+                        item.unlink()
+                    for directory in sorted(dirs, key=lambda p: len(p.parts), reverse=True):
+                        directory.rmdir()
                     pruned.append(stale.name)
-                except FileNotFoundError:
-                    continue
+                except (OSError, ValueError) as exc:
+                    LOG.warning("Skipped pruning hot backup %s: %s", stale.name, exc)
 
         return {
             "status": "ok",
@@ -327,7 +361,7 @@ def create_hot_backup(
             "created_at": datetime.now(UTC).isoformat(),
             "files": res["files"],
             "keep_last": keep_last,
-            "kept_count": min(len(existing), keep_last),
+            "kept_count": len(existing) - len(pruned),
             "pruned_count": len(pruned),
             "pruned_names": pruned,
         }
@@ -336,6 +370,23 @@ def create_hot_backup(
 def restore_hot_backup(backup_path: Path, destination: Path) -> dict[str, Any]:
     """Restore a verified hot backup strictly into a new non-existent workspace directory."""
     return transfer(backup_path, destination, restoring=True)
+
+
+def _bounded_interval(minutes: int) -> int:
+    return minutes if 0 <= minutes <= int(threading.TIMEOUT_MAX) // 60 else 0
+
+
+def auto_backup_settings() -> tuple[int, int]:
+    """Use the same safe settings at startup and in the status endpoint."""
+    try:
+        interval = _bounded_interval(int(os.environ.get("OPENMOLLAB_AUTO_BACKUP_INTERVAL_MIN", "0")))
+    except ValueError:
+        interval = 0
+    try:
+        keep = max(1, min(50, int(os.environ.get("OPENMOLLAB_AUTO_BACKUP_KEEP", "5"))))
+    except ValueError:
+        keep = 5
+    return interval, keep
 
 
 class AutoBackupScheduler:
@@ -351,7 +402,7 @@ class AutoBackupScheduler:
         backup_dir: Path | None = None,
     ) -> None:
         self.workspace_root = workspace_root
-        self.interval_minutes = max(0, interval_minutes)
+        self.interval_minutes = _bounded_interval(interval_minutes)
         self.keep_last = max(1, min(50, keep_last))
         self.run_on_start = run_on_start
         self.backup_dir = backup_dir
@@ -401,16 +452,7 @@ def api_list_backups(request: Request) -> dict[str, Any]:
     """List verified local hot backups stored alongside the active workspace."""
     store = store_for(request)
     info = list_hot_backups(store.root)
-    interval_raw = os.environ.get("OPENMOLLAB_AUTO_BACKUP_INTERVAL_MIN", "0")
-    keep_raw = os.environ.get("OPENMOLLAB_AUTO_BACKUP_KEEP", "5")
-    try:
-        interval_min = max(0, int(interval_raw))
-    except ValueError:
-        interval_min = 0
-    try:
-        keep_n = max(1, min(50, int(keep_raw)))
-    except ValueError:
-        keep_n = 5
+    interval_min, keep_n = auto_backup_settings()
     return {
         **info,
         "auto_backup_interval_min": interval_min,

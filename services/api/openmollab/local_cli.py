@@ -1,19 +1,21 @@
 """Owner-operated CLI for the same private loopback API used by the macOS client."""
+import base64
 import hashlib
+import io
 import json
 import os
 import re
 import stat
-import tempfile
 import time
 import uuid
+from contextlib import nullcontext
 from http.client import IncompleteRead
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from .storage import read_bounded
+from .storage import DIGEST, load_strict_json, new_private_output, read_bounded
 
 BASE = "/api/v1"
 MAX_FILE = 8 * 1024 * 1024
@@ -73,7 +75,8 @@ class LocalClient:
     def __init__(self, root):
         root = root.expanduser()
         try:
-            port = json.loads(read_private(root / "session-endpoint.json", 128))["port"]
+            endpoint = load_strict_json(read_private(root / "session-endpoint.json", 128))
+            port = endpoint.get("port") if isinstance(endpoint, dict) else None
             token = read_private(root / "session-token", 128).decode().strip()
         except FileNotFoundError:
             raise ValueError("Open the macOS app for this workspace or run 'serve' first.") from None
@@ -91,13 +94,16 @@ class LocalClient:
             header["Content-Type"] = content_type or "application/json"
         request = Request(self.base + guarded, data=body, headers=header, method=method.upper())
         try:
-            with self.opener.open(request, timeout=45) as response:
-                if output is not None:
-                    return _archive_download(response, Path(output))
-                raw = response.read(MAX_RESPONSE + 1)
-                if len(raw) > MAX_RESPONSE:
-                    raise ValueError("Local response exceeds the CLI size limit.")
-                return raw
+            # Reserve a private staging file before a POST or PATCH can change the workspace.
+            staging = (new_private_output(Path(output), probe_link=method.upper() != "GET")
+                       if output is not None else nullcontext())
+            with staging as pending, self.opener.open(request, timeout=45) as response:
+                archive = method.upper() == "GET" and FILE_EXPORT.fullmatch(urlsplit(guarded).path) is not None
+                if pending is not None:
+                    return _receive_response(response, pending, archive=archive)
+                with io.BytesIO() as buffer:
+                    _receive_response(response, buffer, archive=archive, limit=MAX_RESPONSE)
+                    return buffer.getvalue()
         except HTTPError as exc:
             try:
                 error = json.loads(exc.read(8192))["error"]
@@ -126,28 +132,50 @@ class LocalClient:
         raise ValueError("Local job is still running; inspect it with GET " + path)
 
 
-def _archive_download(response, target: Path) -> dict:
-    expected = response.headers.get("X-Content-SHA256", "")
-    length = response.headers.get("Content-Length", "")
-    if not re.fullmatch(r"[a-f0-9]{64}", expected) or not re.fullmatch(r"[0-9]{1,20}", length):
+def _receive_response(response, output, *, archive=False, limit=None):
+    """Check all advertised integrity fields before a local response can be published."""
+    headers = {}
+    for name, value in response.headers.items():
+        key = name.lower()
+        if key in {"content-length", "x-content-sha256", "content-range", "transfer-encoding",
+                   "content-disposition", "content-digest"}:
+            if key in headers:
+                raise ValueError("Local response has duplicate integrity headers.")
+            headers[key] = value
+    if response.status == 206 or "content-range" in headers or (archive and response.status != 200):
+        raise ValueError("Partial file responses cannot be exported.")
+    length = headers.get("content-length")
+    expected = headers.get("x-content-sha256")
+    if (archive or "content-disposition" in headers) and (length is None or expected is None):
         raise ValueError("Archived file response is missing its checksum or size.")
-    size = int(length)
-    if target.exists() or target.is_symlink():
-        raise ValueError("Choose a new output file.")
-    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".openmollab-download-") as pending:
-        actual = hashlib.sha256()
-        written = 0
-        for block in iter(lambda: response.read(1024 * 1024), b""):
-            written += len(block)
-            if written > size:
-                raise ValueError("Archived file response exceeds its declared size.")
-            actual.update(block)
-            pending.write(block)
-        if written != size or actual.hexdigest() != expected:
-            raise ValueError("Archived file response failed its checksum or size check.")
-        pending.flush()
-        os.link(pending.name, target)
-    return {"bytes": size, "exported": True}
+    if length is not None and ("transfer-encoding" in headers or not re.fullmatch(r"[0-9]{1,20}", length)):
+        raise ValueError("Invalid local response length.")
+    if expected is not None and not DIGEST.fullmatch(expected):
+        raise ValueError("Invalid local response checksum.")
+    # The local service emits only sha-256, alongside X-Content-SHA256.
+    if "content-digest" in headers and (
+        expected is None or headers["content-digest"] != "sha-256=:" + base64.b64encode(bytes.fromhex(expected)).decode() + ":"
+    ):
+        raise ValueError("Inconsistent local response digests.")
+    size = int(length) if length is not None else None
+    if not archive and limit is None:
+        limit = MAX_RESPONSE
+    if limit is not None and size is not None and size > limit:
+        raise ValueError("Local response exceeds the CLI size limit.")
+    digest = hashlib.sha256() if expected is not None else None
+    written = 0
+    for block in iter(lambda: response.read(1024 * 1024), b""):
+        written += len(block)
+        if limit is not None and written > limit:
+            raise ValueError("Local response exceeds the CLI size limit.")
+        if size is not None and written > size:
+            raise ValueError("Local response exceeds its declared size.")
+        if digest is not None:
+            digest.update(block)
+        output.write(block)
+    if (size is not None and written != size) or (digest is not None and digest.hexdigest() != expected):
+        raise ValueError("Local response failed its checksum or size check.")
+    return {"bytes": written, "exported": True}
 
 
 def pairs(values, *, allow=None):
@@ -208,6 +236,8 @@ def launch(root, args):
                                 "input": list(spec.get("requestBody", {}).get("content", {})),
                                 "operation_id": spec.get("operationId", "")}
                                for path, entries in operations().items() for method, spec in entries.items()]}
+    if args.out is not None and (args.out.exists() or args.out.is_symlink() or not args.out.parent.is_dir()):
+        raise ValueError("Choose a new output file in an existing directory.")
     if args.method == "GET" and (args.json_file or args.body_file or args.file):
         raise ValueError("GET does not accept an input file.")
     if args.field and args.file is None:
@@ -218,23 +248,26 @@ def launch(root, args):
         data, media = multipart(args.file, pairs(args.field))
     elif args.json_file:
         data, media = read_bounded(args.json_file), "application/json"
-        json.loads(data)
+        load_strict_json(data)
     elif args.body_file:
         data, media = read_bounded(args.body_file), args.media
     if args.wait is not None and not 1 <= args.wait <= 300:
         raise ValueError("Use --wait between 1 and 300 seconds.")
     client = LocalClient(root)
-    if args.out and args.method == "GET" and args.wait is None and FILE_EXPORT.fullmatch(checked_url(args.method, args.path, client.known)):
-        return client.request(args.method, args.path, headers=pairs(args.header, allow=HEADER_NAMES), output=args.out)
-    raw = client.request(args.method, args.path, body=data, content_type=media,
-                         headers=pairs(args.header, allow=HEADER_NAMES))
-    if args.wait is not None:
-        raw = client.wait(raw, args.wait)
-    if args.out:
-        fd = os.open(args.out, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(raw)
-        return {"bytes": len(raw), "exported": True}
+    headers = pairs(args.header, allow=HEADER_NAMES)
+    if args.wait is None:
+        raw = client.request(args.method, args.path, body=data, content_type=media, headers=headers, output=args.out)
+        if args.out is not None:
+            return raw
+    else:
+        staging = (new_private_output(args.out, probe_link=args.method != "GET")
+                   if args.out is not None else nullcontext())
+        with staging as pending:
+            job = client.request(args.method, args.path, body=data, content_type=media, headers=headers)
+            raw = client.wait(job, args.wait)
+            if pending is not None:
+                pending.write(raw)
+                return {"bytes": len(raw), "exported": True}
     import sys
     sys.stdout.buffer.write(raw)
     return None

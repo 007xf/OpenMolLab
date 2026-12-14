@@ -74,14 +74,9 @@ import SwiftUI
             }
             let record = try await api("/projects/" + pid + "/evidence-runs/whole-plasmid", "POST", body)
             try await loadEvidence()
-            let full = try await api("/projects/" + pid + "/evidence-runs/" + str(record, "id"))
-            if let wrapped = full["result"] as? Object, let analysis = wrapped["analysis"] as? Object {
-                wp.result = analysis
-                meas.wholePlasmidResult = analysis
-                meas.activeEvidence = full
-                meas.viewingWholePlasmidArchive = true
-                meas.viewingAssemblyArchive = false
-                meas.measurementResult = analysis
+            try await openEvidence(record)
+            if meas.viewingWholePlasmidArchive, str(meas.activeEvidence, "id") == str(record, "id") {
+                wp.result = meas.wholePlasmidResult
             }
         } else {
             var body: Object = [

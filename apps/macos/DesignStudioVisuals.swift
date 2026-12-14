@@ -132,7 +132,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                             KpiCard(title: c.t("Tm 模型", "Tm Model"), value: tmInfo.short, subtitle: tmInfo.detail, tint: DesignTokens.statusInfo, helpText: rawModel.isEmpty ? tmInfo.detail : rawModel)
                             if let dtm = thermo["delta_tm_c"] as? Double {
                                 KpiCard(
-                                    title: "Pair ΔTm",
+                                    title: c.t("引物对 ΔTm", "Pair ΔTm"),
                                     value: String(format: "%.2f °C", dtm),
                                     subtitle: dtm <= 3.0 ? c.t("匹配良好 (≤3°C)", "Matched (≤3°C)") : c.t("偏大 (>3°C)", "Wide (>3°C)"),
                                     tint: dtm <= 3.0 ? DesignTokens.statusPass : DesignTokens.statusWarn
@@ -621,11 +621,13 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
         let cands = primersObj?["candidates"] as? [Object] ?? []
         let hasData = !alignedSeqs.isEmpty || alnLen > 0 || !blocks.isEmpty || !cands.isEmpty
 
-        let consFlags = buildConservedFlags(blocks: blocks, alnLen: alnLen)
-        let consChars = Array(consStr)
-        let rowChars = alignedSeqs.map { (name: str($0, "name"), chars: Array(str($0, "aligned_sequence"))) }
+        // The preview renders only this prefix. Do not materialize the entire alignment as Characters.
+        let previewLength = min(1200, max(0, alnLen))
+        let consFlags = buildConservedFlags(blocks: blocks, alnLen: previewLength)
+        let consChars = Array(consStr.prefix(previewLength))
+        let rowChars = alignedSeqs.map { (name: str($0, "name"), chars: Array(str($0, "aligned_sequence").prefix(previewLength))) }
         let blockWidth = 60
-        let blockOffsets = Array(stride(from: 0, to: min(alnLen, 1200), by: blockWidth))
+        let blockOffsets = Array(stride(from: 0, to: previewLength, by: blockWidth))
 
         VStack(alignment: .leading, spacing: 4) {
             ScrollView {
@@ -665,7 +667,7 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     }
                                 }
                                 ForEach(blockOffsets, id: \.self) { offset in
-                                    let end = min(offset + blockWidth, alnLen)
+                                    let end = min(offset + blockWidth, previewLength)
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(String(repeating: " ", count: 14) + "\(offset)–\(end)").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
@@ -843,6 +845,9 @@ private func fmtDimerTm(_ val: Any?, _ lang: AppLang) -> String {
                                     .font(.system(size: 10.5, design: .monospaced))
                             }
                             .frame(width: 54, height: 26)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(rowKey) × \(colKey)")
+                            .accessibilityValue(rowKey == colKey ? "—" : (val.map { String(format: "%.1f kcal/mol", $0) } ?? c.t("未计算", "Not calculated")))
                         }
                     }
                 }

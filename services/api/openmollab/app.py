@@ -87,8 +87,7 @@ def create_app(root: Path, token: str, *, start_worker: bool = True, origins=())
             worker = jobs.Worker(store) if start_worker else None
             if worker:
                 worker.start()
-            interval_min = int(os.environ.get("OPENMOLLAB_AUTO_BACKUP_INTERVAL_MIN", "0") or "0")
-            keep_last = int(os.environ.get("OPENMOLLAB_AUTO_BACKUP_KEEP", "5") or "5")
+            interval_min, keep_last = backup.auto_backup_settings()
             on_start = os.environ.get("OPENMOLLAB_AUTO_BACKUP_ON_START", "0") == "1"
             auto_backup = backup.AutoBackupScheduler(
                 store.root,
@@ -96,8 +95,8 @@ def create_app(root: Path, token: str, *, start_worker: bool = True, origins=())
                 keep_last=keep_last,
                 run_on_start=on_start,
             )
-            auto_backup.start()
             try:
+                auto_backup.start()
                 yield
             finally:
                 auto_backup.close()

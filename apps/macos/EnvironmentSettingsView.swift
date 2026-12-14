@@ -176,7 +176,7 @@ import SwiftUI
                             }
                             Text(c.t(
                                 "首次启动自动检测系统语言（检测到：\(detectedSys == .zh ? "中文" : "非中文 → English")）。中文系统默认使用中文，非中文系统全部默认使用 English；可随时在此切换并实时生效。",
-                                "Auto-detects macOS language on first launch (detected: \(detectedSys == .zh ? "Chinese → 中文" : "Non-Chinese → English")). Chinese macOS defaults to 中文; all other languages default to English. Switch anytime here with instant update."
+                                "Auto-detects macOS language on first launch (detected: \(detectedSys == .zh ? "Chinese" : "Non-Chinese → English")). Chinese macOS defaults to Chinese; all other languages default to English. Switch anytime here with instant update."
                             ))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

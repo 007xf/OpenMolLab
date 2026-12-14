@@ -121,6 +121,22 @@ def _catalog(archive):
     return parts
 
 
+def check_xlsx_container(data: bytes) -> None:
+    """Validate only the bounded ZIP index. Mapping still checks worksheet XML."""
+    if len(data) > MAX_WORKBOOK_BYTES:
+        raise _limit("Input .xlsx exceeds 8 MiB.")
+    try:
+        with _open(data) as archive:
+            parts = _catalog(archive)
+            required = {"[Content_Types].xml", "xl/workbook.xml", "xl/_rels/workbook.xml.rels"}
+            if not required.issubset(parts) or not any(
+                re.fullmatch(r"xl/worksheets/[^/]+\.xml", name) for name in parts
+            ):
+                raise _bad("Workbook is missing required package entries.")
+    except (UnicodeError, zipfile.BadZipFile, EOFError, NotImplementedError, RuntimeError, struct.error, OverflowError):
+        raise _bad("Could not read the .xlsx workbook directory.") from None
+
+
 class _BoundedTree(ET.TreeBuilder):
     def __init__(self):
         super().__init__()
@@ -240,6 +256,7 @@ def _read_table(archive, parts, sheet_name, metadata=None):
         raise _bad("The selected sheet contains formulas. Export a values-only copy first.")
     rows = {}
     total_cells = 0
+    remaining_text = MAX_TOTAL_EXPANSION
     sheet_data = sheet.findall(SS + "sheetData")
     if len(sheet_data) != 1:
         raise _bad("Worksheet must contain exactly one table of cells.")
@@ -262,15 +279,23 @@ def _read_table(archive, parts, sheet_name, metadata=None):
             if col in cells:
                 raise _bad("Duplicate Excel cell coordinate.")
             kind = cell.get("t", "n")
-            val = cell.findtext(SS + "v")
+            values = cell.findall(SS + "v")
+            inlines = cell.findall(SS + "is")
+            if len(values) + len(inlines) > 1 or (inlines and kind != "inlineStr") or (values and kind == "inlineStr"):
+                raise _bad("An Excel cell contains ambiguous value elements.")
+            val = (values[0].text or "") if values else None
             if kind == "inlineStr":
-                inline = cell.find(SS + "is")
-                val = _values_text(inline) if inline is not None else None
+                val = _values_text(inlines[0]) if inlines else None
             elif kind == "s" and val is not None:
                 if not re.fullmatch(r"[0-9]{1,7}", val) or int(val) >= len(strings):
                     raise _bad("Invalid Excel shared string reference.")
                 val = strings[int(val)]
             if val is not None:
+                # ZIP size does not count repeated references to shared text. Charge
+                # each occurrence before stripping or materializing the preview.
+                remaining_text -= len(val.encode("utf-8"))
+                if remaining_text < 0:
+                    raise _limit("Expanded worksheet text exceeds the safe import limit.")
                 val = val.strip()
             cells[col] = (val or None, kind)
         rows[row_no] = cells
@@ -469,9 +494,11 @@ def preview_qpcr_xlsx(
     if sorted_row_nums:
         hdr_idx = next((idx for idx, rno in enumerate(sorted_row_nums) if rno >= effective_hdr), len(sorted_row_nums) - 1)
         if effective_hdr not in preview_nums or hdr_idx + 3 > len(preview_nums):
-            start_idx = max(0, hdr_idx - 2)
+            start_idx = max(0, hdr_idx - min(2, max_rows - 1))
             preview_nums = sorted_row_nums[start_idx : start_idx + max_rows]
     col_indices = sorted({c for rno in (*preview_nums, effective_hdr) for c in rows.get(rno, {})})
+    if len(preview_nums) * len(col_indices) > MAX_CELLS:
+        raise _limit("The rectangular worksheet preview exceeds the cell limit.")
     header_cells = rows.get(effective_hdr, {})
     columns = []
     text_headers: list[str] = []

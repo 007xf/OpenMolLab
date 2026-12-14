@@ -124,7 +124,7 @@ import SwiftUI
             return
         }
         client.work(client.t("导出序列", "Export sequence")) {
-            try await self.client.save("/sequences/" + self.client.sid + "/export?format=genbank", suggested: "sequence.gb")
+            try await self.client.exportSequence(id: self.client.sid, format: .genbank)
         }
     }
 

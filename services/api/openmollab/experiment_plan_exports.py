@@ -182,7 +182,8 @@ def todo_summary(todos: list[dict[str, Any]]) -> dict[str, Any]:
 
 def ensure_plan_todos(plan: dict[str, Any]) -> dict[str, Any]:
     raw_todos = plan.get("todo_list")
-    if isinstance(raw_todos, list) and raw_todos:
+    # An explicitly empty checklist is distinct from a legacy plan with no checklist.
+    if isinstance(raw_todos, list):
         todos = normalize_todo_list(raw_todos)
     else:
         todos = build_default_todo_list(

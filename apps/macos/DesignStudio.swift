@@ -466,7 +466,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                     Text(s.digestSummary).font(.callout.bold()).lineLimit(2)
                     Spacer()
                     Button("SVG") {
-                        let svg = VectorExporter.virtualGelSVG(sizes: gelSizes, title: str(c.nav.sequence, "name") + " Digest")
+                        let svg = VectorExporter.virtualGelSVG(sizes: gelSizes, title: str(c.nav.sequence, "name") + c.t(" 酶切", " Digest"))
                         do { try c.saveTextToDisk(svg, suggested: "openmollab-gel.svg") } catch { c.status = error.localizedDescription }
                     }.controlSize(.small)
                     Button("PDF") {
@@ -573,6 +573,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
     private func runORFScan() async throws {
         let body: Object = ["project_id": c.pid, "sequence_id": c.sid, "revision": num(c.nav.sequence, "revision"), "min_aa": Int(s.orfMinAA) ?? 30]
         s.orfs = (try await c.api("/tools/orfs", "POST", body))["orfs"] as? [Object] ?? []
+        s.proteinProps = [:]
         s.sdsBands = s.orfs.prefix(12).enumerated().compactMap { idx, row in
             guard let kda = row["molecular_weight_kda"] as? Double else { return nil }
             return (label: "ORF\(idx + 1)", kda: kda)
@@ -886,15 +887,16 @@ struct VirtualSDSPageView: View {
                     ctx.stroke(lp, with: .color(bandInk.opacity(0.55)), lineWidth: 0.95)
                 }
 
+                let mass = GelLabelLayout.kdaLabel(band.kda)
                 let lbl: String
                 if w >= 280 {
                     let shortName = band.label.count > 8 ? String(band.label.prefix(7)) + "…" : band.label
-                    lbl = String(format: "%@ (%.1f kDa)", shortName, band.kda)
+                    lbl = "\(shortName) (\(mass) kDa)"
                 } else if totalBands <= 1 {
-                    lbl = String(format: "%.1f kDa", band.kda)
+                    lbl = "\(mass) kDa"
                 } else {
                     let shortName = band.label.count > 5 ? String(band.label.prefix(5)) : band.label
-                    lbl = String(format: "%@ %.1f", shortName, band.kda)
+                    lbl = "\(shortName) \(mass)"
                 }
                 ctx.draw(Text(lbl).font(.system(size: 9.0, weight: .semibold, design: .monospaced)).foregroundColor(Color(red: 0.10, green: 0.21, blue: 0.52)),
                          at: CGPoint(x: sampleLabelX, y: ly), anchor: .leading)
@@ -938,9 +940,8 @@ struct VirtualSDSPageView: View {
                         ctx.stroke(lp, with: .color(bandInk.opacity(0.55)), lineWidth: 0.95)
                     }
                     let shortName = band.label.count > 5 ? String(band.label.prefix(5)) : band.label
-                    let lbl = w >= 280
-                        ? String(format: "%@ (%.1f <10)", shortName, band.kda)
-                        : String(format: "%@ %.1f*", shortName, band.kda)
+                    let mass = GelLabelLayout.kdaLabel(band.kda)
+                    let lbl = w >= 280 ? "\(shortName) (\(mass) <10)" : "\(shortName) \(mass)*"
                     ctx.draw(Text(lbl).font(.system(size: 8.8, weight: .semibold, design: .monospaced)).foregroundColor(bandInk),
                              at: CGPoint(x: sampleLabelX, y: ly), anchor: .leading)
                 }

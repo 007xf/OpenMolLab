@@ -110,3 +110,45 @@ def test_deep_xml_is_bounded():
             fixture(sheet_extra="<nest>" * 80 + "</nest>" * 80), MAPPING
         )
     assert err.value.status == 413
+
+
+def test_xlsx_preview_bounds_reused_text_by_decoded_bytes(monkeypatch):
+    text = "载" * 400
+    source = fixture(
+        header=[c(f"{col}2", "0", "s") for col in "ABCDEF"],
+        extra_parts={"xl/sharedStrings.xml": f'<sst xmlns="{SS}"><si><t>{text}</t></si></sst>'},
+    )
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        assert sum(member.file_size for member in archive.infolist()) < 6000
+    monkeypatch.setattr(lab_excel, "MAX_TOTAL_EXPANSION", 6000)
+    with pytest.raises(ApiError) as caught:
+        lab_excel.preview_qpcr_xlsx(source)
+    assert caught.value.status == 413
+
+
+def test_xlsx_preview_bounds_sparse_rectangular_output(monkeypatch):
+    source = fixture(header=[c("F2", "Date"), c("G2", "Notes")])
+    # Twelve actual cells span a 3-by-7 preview.
+    monkeypatch.setattr(lab_excel, "MAX_CELLS", 20)
+    with pytest.raises(ApiError) as caught:
+        lab_excel.preview_qpcr_xlsx(source)
+    assert caught.value.status == 413
+    monkeypatch.setattr(lab_excel, "MAX_CELLS", 21)
+    assert len(lab_excel.preview_qpcr_xlsx(source)["columns"]) == 7
+
+
+@pytest.mark.parametrize("cell", [
+    '<c r="A2"><v>1</v><v>2</v></c>',
+    '<c r="A2" t="inlineStr"><is><t>A</t></is><is><t>B</t></is></c>',
+    '<c r="A2" t="inlineStr"><is><t>A</t></is><v>1</v></c>',
+])
+def test_xlsx_preview_rejects_ambiguous_cell_contents(cell):
+    with pytest.raises(ApiError) as caught:
+        lab_excel.preview_qpcr_xlsx(fixture(header=[cell]))
+    assert caught.value.status == 422
+
+
+@pytest.mark.parametrize("window", [1, 2])
+def test_xlsx_preview_small_window_includes_explicit_row(window):
+    preview = lab_excel.preview_qpcr_xlsx(fixture(), header_row=4, max_rows=window)
+    assert 4 in [row["row_number"] for row in preview["rows"]]

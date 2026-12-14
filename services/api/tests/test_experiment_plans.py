@@ -581,3 +581,37 @@ def test_full_cli_and_mcp_experiment_plans_and_gap_commands(tmp_path, monkeypatc
 
         r_del = _ok(http_c.delete(f"{BASE}/projects/{pid}/plans/{plan_id}/todos/{new_tid}"))
         assert r_del["todo_summary"]["done"] == 1
+
+
+def test_checklist_mutations_refresh_digest_and_preserve_empty_list(tmp_path: Path):
+    from openmollab import experiment_plans as plans
+    from openmollab.storage import ApiError, canonical, sha256
+
+    store = Store(tmp_path)
+    store.initialize()
+    with store.tx(write=True) as db:
+        db.execute("INSERT INTO projects(id,name,description,created_at) VALUES('p','Test','','0')")
+    created = plans.create_plan(store, "p", plans.PlanCreateInput.model_validate({
+        "title": "Review notes", "qc_checklist": [{"item": "Check title"}],
+        "todo_list": [{"id": "first", "title": "Proofread", "phase": "custom"}],
+    }))
+    plan_id = created["plan_id"]
+
+    def check(snapshot, expected_count):
+        digest = sha256(canonical({key: val for key, val in snapshot.items() if key != "plan_sha256"}))
+        assert snapshot["plan_sha256"] == digest
+        assert snapshot["todo_summary"]["total"] == len(snapshot["todo_list"]) == expected_count
+        assert plans.get_plan(store, "p", plan_id) == snapshot
+        summary = plans.list_plans(store, "p")["items"][0]
+        assert summary["plan_sha256"] == digest and summary["todo_summary"] == snapshot["todo_summary"]
+        assert json.loads(plans.export_plan_bytes(store, "p", plan_id, "json")[0]) == snapshot
+
+    check(created, 1)
+    check(plans.toggle_plan_todo(store, "p", plan_id, "first", True), 1)
+    empty = plans.delete_plan_todo(store, "p", plan_id, "first")
+    check(empty, 0)
+    with pytest.raises(ApiError) as caught:
+        plans.add_plan_todo(store, "p", plan_id, plans.TodoAddInput(title="   "))
+    assert caught.value.code == "INVALID_TODO_TITLE"
+    check(empty, 0)
+    check(plans.add_plan_todo(store, "p", plan_id, plans.TodoAddInput(title="Archive notes")), 1)

@@ -31,7 +31,7 @@ from .mcp_registry import (
 )
 from .mcp_schemas import make_schema
 from .sequence_models import ImportInput
-from .storage import ApiError, sha256
+from .storage import ApiError, load_strict_json, sha256
 
 
 def register_workspace_tools() -> None:
@@ -445,11 +445,13 @@ def _mcp_package_crypto(args: dict[str, Any], crypto_mod, *, encrypt: bool) -> d
     in_path = require_path_arg(args, "input_path")
     out_path = require_path_arg(args, "output_path")
     pw = str(args.get("passphrase") or "")
-    if out_path.exists():
+    if out_path.exists() or out_path.is_symlink():
         raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.")
     if encrypt:
         raw = read_bounded(in_path, 6 * 1024 * 1024)
-        doc = json.loads(raw.decode("utf-8"))
+        doc = load_strict_json(raw.decode("utf-8"))
+        if not isinstance(doc, dict):
+            raise ApiError(422, "INVALID_PROJECT_PACKAGE", "Expected a JSON package object.")
         inner_schema = str(doc.get("schema_id") or "openmollab.sequence-project/v1")
         out_bytes = crypto_mod.encrypt_package_bytes(raw, pw, inner_schema_id=inner_schema)
         publish_new_bytes(out_path, out_bytes)
@@ -599,16 +601,15 @@ def _mcp_save_pipeline_as_plan(srv: Any, args: dict[str, Any], ep_mod) -> dict[s
 
 
 def _mcp_export_plan(srv: Any, args: dict[str, Any], ep_mod) -> dict[str, Any]:
+    out_path = require_path_arg(args, "output_path") if "output_path" in args else None
+    if out_path is not None and (out_path.exists() or out_path.is_symlink()):
+        raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.")
     store = srv.init_store()
     pid = str(args["project_id"])
     plan_id = str(args["plan_id"])
     fmt = str(args.get("format") or "zip")
     payload, media_type, suggested = ep_mod.export_plan_bytes(store, pid, plan_id, fmt)
-    out_raw = args.get("output_path")
-    if out_raw:
-        out_path = Path(str(out_raw))
-        if out_path.exists():
-            raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.")
+    if out_path is not None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         publish_new_bytes(out_path, payload)
         return {

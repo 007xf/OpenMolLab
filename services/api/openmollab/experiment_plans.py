@@ -835,10 +835,12 @@ def _save_updated_plan_todos(store: Store, project_id: str, plan_id: str, mutato
         plan["todo_list"] = todos
         plan["todo_summary"] = todo_summary(todos)
         plan["updated_at"] = stamp
+        plan.pop("plan_sha256", None)
+        plan["plan_sha256"] = sha256(canonical(plan))
         raw_json = json.dumps(plan, ensure_ascii=False, separators=(",", ":"))
         db.execute(
-            "UPDATE experiment_plans SET plan_json=?, updated_at=? WHERE id=? AND project_id=?",
-            (raw_json, stamp, plan_id, project_id),
+            "UPDATE experiment_plans SET plan_json=?, plan_sha256=?, updated_at=? WHERE id=? AND project_id=?",
+            (raw_json, plan["plan_sha256"], stamp, plan_id, project_id),
         )
     return plan
 
@@ -884,6 +886,8 @@ def toggle_plan_todo(
 
 def add_plan_todo(store: Store, project_id: str, plan_id: str, body: TodoAddInput) -> dict[str, Any]:
     def _mutate(todos: list[dict[str, Any]], _db) -> None:
+        if not body.title.strip():
+            raise ApiError(422, "INVALID_TODO_TITLE", "A checklist item needs a nonblank title.")
         if len(todos) >= 120:
             raise ApiError(422, "TODO_LIMIT_REACHED", "Maximum 120 to-do items per experiment plan.")
         todos.append({

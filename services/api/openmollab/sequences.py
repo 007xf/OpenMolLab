@@ -19,7 +19,7 @@ from starlette.datastructures import UploadFile
 
 from . import formats, schema
 from . import sequence_models as m
-from .storage import ApiError, canonical, now, sha256, store_for, uid
+from .storage import ApiError, canonical, load_strict_json, now, sha256, store_for, uid
 
 router = APIRouter(tags=["Projects and DNA"])
 SCHEMA = schema.SEQUENCES_SCHEMA
@@ -392,7 +392,7 @@ IMPORT_BODY = {"requestBody": {"required": True, "content": {
 async def read_import(request):
     content_type = request.headers.get("content-type", "").partition(";")[0].lower()
     if content_type == "application/json":
-        body = m.ImportInput.model_validate(await request.json())
+        body = m.ImportInput.model_validate(load_strict_json(await request.body()))
         if body.format == "snapgene":
             raw = formats.decode_base64_import(body.base64_data or "")
         else:
@@ -400,6 +400,8 @@ async def read_import(request):
     elif content_type == "multipart/form-data":
         async with request.form(max_files=1, max_fields=5) as form:
             fields = dict(form)
+            if len(fields) != len(form.multi_items()) or "text" in fields or "base64_data" in fields:
+                raise invalid("Ambiguous multipart fields.")
             file = fields.pop("file", None)
             if not isinstance(file, UploadFile):
                 raise invalid("Expected a file field named file.")
@@ -407,7 +409,7 @@ async def read_import(request):
             if len(raw) > MAX_FILE:
                 raise ApiError(413, "IMPORT_TOO_LARGE", "Import exceeds 4 MB.")
             if "source" in fields:
-                fields["source"] = json.loads(fields["source"])
+                fields["source"] = load_strict_json(fields["source"])
             if fields.get("format") == "snapgene":
                 fields["base64_data"] = base64.b64encode(raw).decode("ascii")
                 fields.pop("text", None)

@@ -287,6 +287,7 @@ TESTS = (
     "test_r6_baseline",
     "test_safe_plugins",
     "test_sanger",
+    "test_storage_cli_integrity",
     "test_v010_upgrades",
     "test_workflow_regressions",
 )

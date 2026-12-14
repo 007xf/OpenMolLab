@@ -162,13 +162,16 @@ enum AIPacket {
     @ObservedObject var c: Client
     @ObservedObject var m: MeasurementSessionState
     var body: some View {
+        let addCurrent = m.hasLocalResult && m.exportCurrent
+        let records = m.evidence.filter { m.exportIDs.contains(str($0, "id")) && Measurement(rawValue: str($0, "kind")) != nil }
+        let count = records.count + (addCurrent ? 1 : 0)
         VStack(alignment:.leading,spacing:12) {
             Text(c.t("导出给 AI", "Export for AI")).font(.title2.bold())
             Text(c.t(
                 "只导出选中的测量摘要。不含原始序列或 AB1。样本名、测定项和孔号仍可能包含识别信息。",
                 "Exports only selected measurement summaries without raw sequences or AB1 files. Sample names, assays, and well IDs may still be identifying."
             )).foregroundStyle(.secondary)
-            if !m.measurementResult.isEmpty, m.activeEvidence.isEmpty {
+            if m.hasLocalResult {
                 Toggle(c.t("加入当前未归档结果", "Include current unarchived result"), isOn:$m.exportCurrent)
             }
             ScrollView {
@@ -179,12 +182,13 @@ enum AIPacket {
                             get:{ m.exportIDs.contains(id) },
                             set:{ if $0 { m.exportIDs.insert(id) } else { m.exportIDs.remove(id) } }
                         ))
+                        .disabled(Measurement(rawValue: str(row, "kind")) == nil)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
             }.frame(minHeight:155,maxHeight:240)
             Text(c.t(
-                "已选 \(m.exportIDs.count + (m.exportCurrent ? 1 : 0)) 条 · 最多 20 条",
-                "Selected \(m.exportIDs.count + (m.exportCurrent ? 1 : 0)) · Max 20"
+                "已选 \(count) 条 · 最多 20 条",
+                "Selected \(count) · Max 20"
             )).font(.callout)
             Text(c.busy ? c.status : (m.exportMessage.isEmpty ? c.status : m.exportMessage)).font(.callout).textSelection(.enabled)
             HStack {
@@ -200,14 +204,15 @@ enum AIPacket {
                     panel.nameFieldStringValue = "OpenMolLab-AI-" + String(UUID().uuidString.prefix(8))
                     panel.message = c.t("创建一个新文件夹，包含 Markdown、JSON 和 CSV。", "Create a new folder containing Markdown, JSON, and CSV.")
                     guard panel.runModal() == .OK, let url = panel.url else { return }
-                    let records = m.evidence.filter { m.exportIDs.contains(str($0,"id")) }, add = m.exportCurrent
+                    let projectID = c.pid
+                    let current = addCurrent ? AIPacket.record(m.measurementKind, m.measurementResult, "M1") : nil
                     m.exportMessage = ""
                     c.work(c.t("导出 AI 交接包", "Export AI bundle")) {
                         var bundle: [Object] = []
-                        if add { bundle.append(AIPacket.record(m.measurementKind,m.measurementResult,"M1")) }
+                        if let current { bundle.append(current) }
                         for row in records {
-                            let full = try await c.api("/projects/" + c.pid + "/evidence-runs/" + str(row,"id"))
-                            guard let kind = Measurement(rawValue:str(full,"kind")),
+                            let full = try await c.api("/projects/" + projectID + "/evidence-runs/" + str(row,"id"))
+                            guard str(full, "id") == str(row, "id"), let kind = Measurement(rawValue:str(full,"kind")),
                                   let payload = full["result"] as? Object,
                                   let analysis = payload["analysis"] as? Object else {
                                 throw AppError(text: c.t("测量记录无效。", "Invalid measurement record."))
@@ -216,7 +221,7 @@ enum AIPacket {
                         }
                         try AIPacket.write(bundle,to:url)
                     }
-                }.disabled(c.busy || m.exportIDs.count + (m.exportCurrent ? 1 : 0) == 0 || m.exportIDs.count + (m.exportCurrent ? 1 : 0) > 20)
+                }.disabled(c.busy || count == 0 || count > 20)
             }
         }.padding(18).frame(width: 600, alignment: .topLeading)
             .background(DesignTokens.windowBackground)

@@ -49,18 +49,24 @@ enum GelLabelLayout {
     static func relaxVertical(_ idealYs: [Double], minY: Double, maxY: Double, minGap: Double) -> [Double] {
         let n = idealYs.count
         guard n > 0 else { return [] }
+        guard minY.isFinite, maxY.isFinite else {
+            let fallback = minY.isFinite ? minY : (maxY.isFinite ? maxY : 0)
+            return Array(repeating: fallback, count: n)
+        }
         let lo = min(minY, maxY)
         let hi = max(minY, maxY)
+        let midpoint = lo * 0.5 + hi * 0.5
+        let targets = idealYs.map { $0.isFinite ? $0 : midpoint }
         if n == 1 {
-            return [min(max(idealYs[0], lo), hi)]
+            return [min(max(targets[0], lo), hi)]
         }
 
-        let order = idealYs.indices.sorted {
-            if idealYs[$0] != idealYs[$1] { return idealYs[$0] < idealYs[$1] }
+        let order = targets.indices.sorted {
+            if targets[$0] != targets[$1] { return targets[$0] < targets[$1] }
             return $0 < $1
         }
         let maxPossibleGap = (hi - lo) / Double(n - 1)
-        let gap = min(minGap, max(0.0, maxPossibleGap))
+        let gap = min(minGap.isFinite ? max(0, minGap) : 0, maxPossibleGap)
 
         struct Block {
             var start: Int
@@ -72,7 +78,7 @@ enum GelLabelLayout {
         var blocks: [Block] = []
         blocks.reserveCapacity(n)
         for (pos, origIdx) in order.enumerated() {
-            let shifted = idealYs[origIdx] - Double(pos) * gap
+            let shifted = targets[origIdx] - Double(pos) * gap
             blocks.append(Block(start: pos, count: 1, sum: shifted))
             while blocks.count >= 2 && blocks[blocks.count - 2].mean > blocks[blocks.count - 1].mean {
                 let last = blocks.removeLast()
@@ -118,12 +124,14 @@ enum GelLabelLayout {
         let refBands: Set<Int>
         let scaleMax: Double
         if maxResolving > 10500 {
-            scaleMax = max(15000.0, Double(maxResolving) * 1.18)
-            var rungs = [20000, 10000, 5000, 3000, 2000, 1000, 500, 250, 100].filter { Double($0) <= scaleMax }
+            let upper = max(15000.0, Double(maxResolving) * 1.18)
+            var rungs = [20000, 10000, 5000, 3000, 2000, 1000, 500, 250, 100].filter { Double($0) <= upper }
             if maxResolving > 20000 {
-                let topRung = ((maxResolving + 4999) / 5000) * 5000
-                if !rungs.contains(topRung) { rungs.insert(topRung, at: 0) }
+                let increment = (5000 - maxResolving % 5000) % 5000
+                let topRung = maxResolving <= Int.max - increment ? maxResolving + increment : maxResolving
+                rungs.insert(topRung, at: 0)
             }
+            scaleMax = max(upper, Double(rungs.first ?? 0))
             ladder = rungs
             refBands = [3000, 1000]
         } else if maxResolving > 4500 || (resolving.isEmpty && offScaleLow.isEmpty) {
@@ -151,7 +159,7 @@ enum GelLabelLayout {
     }
 
     static func sdsPlan(for bands: [(label: String, kda: Double)]) -> SDSPlan {
-        let valid = bands.filter { $0.kda > 0 }.sorted { $0.kda > $1.kda }
+        let valid = bands.filter { $0.kda.isFinite && $0.kda > 0 }.sorted { $0.kda > $1.kda }
         let resolving = valid.filter { $0.kda >= 10.0 }.map {
             SDSBandItem(label: $0.label, kda: $0.kda, isOffScaleLow: false)
         }
@@ -159,7 +167,7 @@ enum GelLabelLayout {
             SDSBandItem(label: $0.label, kda: $0.kda, isOffScaleLow: true)
         }
         let maxKda = resolving.first?.kda ?? 250.0
-        let scaleMax = maxKda > 250.0 ? max(300.0, maxKda * 1.15) : 275.0
+        let scaleMax = maxKda > 250.0 ? min(Double.greatestFiniteMagnitude, max(300.0, maxKda * 1.15)) : 275.0
         let ladder: [Double] = [250, 150, 100, 75, 50, 37, 25, 20, 15, 10]
         return SDSPlan(
             ladder: ladder,
@@ -172,22 +180,30 @@ enum GelLabelLayout {
     }
 
     static func logY(_ value: Double, scaleMin: Double, scaleMax: Double, topY: Double, bottomY: Double) -> Double {
-        let minLog = log10(max(1e-6, scaleMin))
-        let maxLog = log10(max(scaleMin * 1.01, scaleMax))
-        let v = min(max(log10(max(value, scaleMin)), minLog), maxLog)
+        let midpoint = topY * 0.5 + bottomY * 0.5
+        guard scaleMin > 0, scaleMax.isFinite, scaleMax > scaleMin, value.isFinite else { return midpoint }
+        let minLog = log10(scaleMin)
+        let maxLog = log10(scaleMax)
+        guard maxLog > minLog else { return midpoint }
+        let v = log10(min(max(value, scaleMin), scaleMax))
         let frac = (maxLog - v) / (maxLog - minLog)
         return topY + frac * (bottomY - topY)
     }
 
     static func offScaleLowY(_ value: Double, minVal: Double, maxVal: Double, zoneTop: Double, zoneBottom: Double) -> Double {
         guard zoneBottom > zoneTop + 1.0, maxVal > minVal * 1.001 else {
-            return (zoneTop + zoneBottom) * 0.5
+            return zoneTop * 0.5 + zoneBottom * 0.5
         }
-        let lo = log10(max(0.1, minVal))
-        let hi = log10(max(0.1, maxVal))
-        let v = min(max(log10(max(0.1, value)), lo), hi)
-        let frac = (hi - v) / (hi - lo)
-        return zoneTop + frac * (zoneBottom - zoneTop)
+        // Distinct positive values below 0.1 must not collapse onto a zero-width log range.
+        return logY(value, scaleMin: minVal, scaleMax: maxVal, topY: zoneTop, bottomY: zoneBottom)
+    }
+
+    static func kdaLabel(_ value: Double) -> String {
+        guard value.isFinite, value > 0 else { return "—" }
+        // Never turn a positive band into 0.0 or label an off-scale band "10.0 <10".
+        if value < 0.1 || value >= 10000 { return String(format: "%.3g", value) }
+        if value < 10 && value >= 9.95 { return String(value) }
+        return String(format: "%.1f", value)
     }
 
     static func minNeighborDistances(_ ys: [Double]) -> [Double] {
@@ -203,7 +219,14 @@ enum GelLabelLayout {
 
 enum VectorExporter {
     static func xmlEscape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;")
+        // A text node containing a forbidden XML 1.0 control invalidates the entire SVG.
+        let valid = s.unicodeScalars.filter { scalar in
+            switch scalar.value {
+            case 0x9, 0xA, 0xD, 0x20...0xD7FF, 0xE000...0xFFFD, 0x10000...0x10FFFF: return true
+            default: return false
+            }
+        }
+        return String(valid).replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\"", with: "&quot;")
@@ -219,12 +242,13 @@ enum VectorExporter {
         case "exon": return "#0d9488"
         default:
             let palette = ["#0d9488", "#2563eb", "#4f46e5", "#d97706", "#db2777", "#059669"]
-            return palette[index % palette.count]
+            return palette[(index % palette.count + palette.count) % palette.count]
         }
     }
 
     @MainActor
     static func renderVectorPDF<V: View>(_ view: V, width: CGFloat, height: CGFloat) -> Data? {
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
         let content = view.frame(width: width, height: height).background(Color.white)
         let renderer = ImageRenderer(content: content)
         renderer.proposedSize = ProposedViewSize(width: width, height: height)
@@ -256,7 +280,7 @@ enum VectorExporter {
         func xFor(_ bp: Int) -> Double { pad + (Double(bp) / n) * usable }
 
         // 1) Assign genomic-coordinate arrow tracks (decoupled from label width)
-        let sortedFeatures = features.sorted { ($0.start, -($0.end - $0.start)) < ($1.start, -($1.end - $1.start)) }
+        let sortedFeatures = features.sorted { $0.start == $1.start ? $0.end > $1.end : $0.start < $1.start }
         let arrowTopY = backboneY + 34.0
         let arrowPitch = 22.0
         let arrowHalfH = 7.0
@@ -267,7 +291,7 @@ enum VectorExporter {
         for f in sortedFeatures {
             var chosen = -1
             for t in 0..<4 {
-                if f.start >= trackEndBp[t] + bpGap {
+                if trackEndBp[t] <= Int.max - bpGap, f.start >= trackEndBp[t] + bpGap {
                     chosen = t
                     break
                 }
@@ -330,12 +354,14 @@ enum VectorExporter {
         }
 
         parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#334155\" stroke-width=\"2\"/>", pad, backboneY, w - pad, backboneY))
-        let ticks = 10
+        let span = max(0, length)
+        let ticks = min(10, span)
         for i in 0...ticks {
-            let bp = Int((Double(i) / Double(ticks)) * n)
+            let divisor = max(1, ticks)
+            let bp = (span / divisor) * i + ((span % divisor) * i) / divisor
             let x = xFor(bp)
             parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#64748b\" stroke-width=\"1\"/>", x, backboneY - 5, x, backboneY + 5))
-            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#475569\">%d</text>", x, backboneY + 18, bp))
+            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#475569\">%ld</text>", x, backboneY + 18, bp))
         }
 
         let siteRowYs = [backboneY - 34.0, backboneY - 50.0, backboneY - 66.0]
@@ -442,7 +468,13 @@ enum VectorExporter {
             let large = span > .pi ? 1 : 0
             let (x1, y1) = ptA(a1, rad)
             let (x2, y2) = ptA(a2, rad)
-            return String(format: "M %.2f %.2f A %.2f %.2f 0 %d 1 %.2f %.2f", x1, y1, rad, rad, large, x2, y2)
+            // SVG omits a single arc with coincident endpoints. Use two arcs for a full turn.
+            if span >= 2.0 * Double.pi - 1e-10 {
+                let (mx, my) = ptA(a1 + .pi, rad)
+                return String(format: "M %.2f %.2f A %.2f %.2f 0 0 1 %.2f %.2f A %.2f %.2f 0 0 1 %.2f %.2f",
+                              x1, y1, rad, rad, mx, my, rad, rad, x1, y1)
+            }
+            return String(format: "M %.2f %.2f A %.2f %.2f 0 %ld 1 %.2f %.2f", x1, y1, rad, rad, large, x2, y2)
         }
         func arcPath(_ s: Int, _ e: Int, _ rad: Double) -> String {
             arcPathA(angle(s), angle(e), rad)
@@ -454,7 +486,7 @@ enum VectorExporter {
             "<rect x=\"0\" y=\"0\" width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>",
             String(format: "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%.1f\" fill=\"none\" stroke=\"#334155\" stroke-width=\"2.2\"/>", cx, cy, r),
             String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,Arial,sans-serif\" font-size=\"15.5\" font-weight=\"700\" fill=\"#0f172a\">%@</text>", cx, cy - 6, xmlEscape(displayName)),
-            String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"11.5\" fill=\"#475569\">%d bp · circular</text>", cx, cy + 14, length),
+            String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"11.5\" fill=\"#475569\">%ld bp · circular</text>", cx, cy + 14, length),
         ]
 
         // Clean inner quadrant ticks with inward-safe anchors
@@ -464,9 +496,9 @@ enum VectorExporter {
             parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#64748b\" stroke-width=\"1.2\"/>", x1, y1, x2, y2))
         }
         parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">0</text>", cx, cy - r + 18))
-        parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">%d</text>", cx + r - 11, cy + 3.5, q1))
-        parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">%d</text>", cx, cy + r - 11, q2))
-        parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"start\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">%d</text>", cx - r + 11, cy + 3.5, q3))
+        parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">%ld</text>", cx + r - 11, cy + 3.5, q1))
+        parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">%ld</text>", cx, cy + r - 11, q2))
+        parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"start\" font-family=\"Menlo,monospace\" font-size=\"10\" fill=\"#64748b\">%ld</text>", cx - r + 11, cy + 3.5, q3))
 
         for reg in hairpins {
             let rs = num(reg, "start"), re = num(reg, "end")
@@ -491,9 +523,9 @@ enum VectorExporter {
         var trackEnds = [-1.0, -1.0, -1.0]
         var maxTrack = 0
         var arcRecords: [(f: ExportFeatureItem, rad: Double, midA: Double)] = []
-        for f in features.sorted(by: { ($0.start, -($0.end - $0.start)) < ($1.start, -($1.end - $1.start)) }) {
+        for f in features.sorted(by: { $0.start == $1.start ? $0.end > $1.end : $0.start < $1.start }) {
             let sA = (Double(f.start) / n) * 2.0 * .pi
-            let span = max(0.045, (Double(max(1, f.end - f.start)) / n) * 2.0 * .pi)
+            let span = max(0.045, (max(1, Double(f.end) - Double(f.start)) / n) * 2.0 * .pi)
             let eA = sA + span
             var chosen = 0
             var found = false
@@ -513,7 +545,9 @@ enum VectorExporter {
 
         var rightList: [SvgCallout] = []
         var leftList: [SvgCallout] = []
-        for rec in arcRecords.sorted(by: { ($0.f.end - $0.f.start) > ($1.f.end - $1.f.start) }) {
+        for rec in arcRecords.sorted(by: {
+            Double($0.f.end) - Double($0.f.start) > Double($1.f.end) - Double($1.f.start)
+        }) {
             let isRight = cos(rec.midA) >= 0
             if isRight && rightList.count >= 18 { continue }
             if !isRight && leftList.count >= 18 { continue }
@@ -541,7 +575,7 @@ enum VectorExporter {
 
         func relax(_ raw: [SvgCallout], isRight: Bool) -> [SvgCallout] {
             var arr = raw.sorted {
-                if abs($0.idealY - $1.idealY) > 0.01 { return $0.idealY < $1.idealY }
+                if $0.idealY != $1.idealY { return $0.idealY < $1.idealY }
                 return isRight ? ($0.midA < $1.midA) : ($0.midA > $1.midA)
             }
             let ys = GelLabelLayout.relaxVertical(arr.map(\.idealY), minY: 26.0, maxY: h - 26.0, minGap: 18.0)
@@ -630,7 +664,7 @@ enum VectorExporter {
                 parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#94a3b8\" stroke-opacity=\"0.45\" stroke-width=\"0.9\"/>",
                                     ladLabelX + 2.0, ly, ladX1 - 2.0, y))
             }
-            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"9.5\" font-weight=\"%@\" fill=\"%@\">%d</text>",
+            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"9.5\" font-weight=\"%@\" fill=\"%@\">%ld</text>",
                                 ladLabelX, ly + 3.2, isRef ? "700" : "400", isRef ? "#f1f5f9" : "#cbd5e1", bp))
         }
 
@@ -750,7 +784,7 @@ enum VectorExporter {
                 parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#64748b\" stroke-opacity=\"0.45\" stroke-width=\"0.9\"/>",
                                     ladLabelX + 2.0, ly, ladX1 - 2.0, y))
             }
-            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"9.5\" font-weight=\"%@\" fill=\"%@\">%d</text>",
+            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"9.5\" font-weight=\"%@\" fill=\"%@\">%ld</text>",
                                 ladLabelX, ly + 3.2, isRef ? "700" : "400", isRef ? "#9d174d" : "#334155", Int(kda)))
         }
 
@@ -771,7 +805,7 @@ enum VectorExporter {
                                     leaderStartX, y, leaderMid1X, y, leaderMid2X, ly, leaderEndX, ly))
             }
             let shortLabel = band.label.count > 9 ? String(band.label.prefix(8)) + "…" : band.label
-            let txt = String(format: "%@ (%.1f kDa)", shortLabel, band.kda)
+            let txt = "\(shortLabel) (\(GelLabelLayout.kdaLabel(band.kda)) kDa)"
             parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" font-family=\"Menlo,monospace\" font-size=\"9.2\" font-weight=\"600\" fill=\"#1e3a8a\">%@</text>",
                                 sampleLabelX, ly + 3.2, xmlEscape(txt)))
         }
@@ -803,7 +837,7 @@ enum VectorExporter {
                                         leaderStartX, y, leaderMid1X, y, leaderMid2X, ly, leaderEndX, ly))
                 }
                 let shortLabel = band.label.count > 8 ? String(band.label.prefix(7)) + "…" : band.label
-                let txt = String(format: "%@ (%.1f <10)", shortLabel, band.kda)
+                let txt = "\(shortLabel) (\(GelLabelLayout.kdaLabel(band.kda)) <10)"
                 parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" font-family=\"Menlo,monospace\" font-size=\"9.0\" font-weight=\"600\" fill=\"#1e40af\">%@</text>",
                                     sampleLabelX, ly + 3.2, xmlEscape(txt)))
             }
@@ -824,14 +858,21 @@ enum VectorExporter {
     ) -> String {
         let w = 960.0, h = 260.0, padL = 36.0, padR = 20.0, padT = 46.0, padB = 30.0
         let plotW = w - padL - padR, plotH = h - padT - padB
-        let a = max(0, startSample), b = max(a + 1, endSample)
+        let legendBases = ["A", "C", "G", "T"]
+        let total = legendBases.compactMap { channels[$0]?.count }.max() ?? 0
+        let a = min(max(0, startSample), total)
+        let b = min(max(a, endSample), total)
+        let window = "(samples " + (b > a ? "\(a)–\(b - 1)" : "—") + ")"
         var ymax = 10.0
-        for base in ["A", "C", "G", "T"] {
-            if let arr = channels[base], b <= arr.count {
-                if let m = arr[a..<b].max() { ymax = max(ymax, Double(m)) }
+        for base in legendBases {
+            if let arr = channels[base], a < arr.count, let m = arr[a..<min(b, arr.count)].max() {
+                ymax = max(ymax, Double(m))
             }
         }
-        func xFor(_ sample: Int) -> Double { padL + (Double(sample - a) / Double(max(1, b - a - 1))) * plotW }
+        func xFor(_ sample: Int) -> Double {
+            guard b - a > 1 else { return padL + plotW * 0.5 }
+            return padL + (Double(sample - a) / Double(b - a - 1)) * plotW
+        }
         func yFor(_ val: Int) -> Double { padT + plotH * (1.0 - Double(max(0, val)) / ymax) }
 
         let colors: [String: String] = ["A": "#16a34a", "C": "#2563eb", "G": "#334155", "T": "#dc2626"]
@@ -839,9 +880,8 @@ enum VectorExporter {
         var parts = [
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(Int(w))\" height=\"\(Int(h))\" viewBox=\"0 0 \(Int(w)) \(Int(h))\">",
             "<rect x=\"0\" y=\"0\" width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>",
-            "<text x=\"\(Int(padL))\" y=\"22\" font-family=\"Helvetica Neue,Arial,sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#0f172a\">\(xmlEscape(displayTitle)) (samples \(a)–\(b - 1))</text>",
+            "<text x=\"\(Int(padL))\" y=\"22\" font-family=\"Helvetica Neue,Arial,sans-serif\" font-size=\"13\" font-weight=\"700\" fill=\"#0f172a\">\(xmlEscape(displayTitle)) \(window)</text>",
         ]
-        let legendBases = ["A", "C", "G", "T"]
         for (idx, base) in legendBases.enumerated() {
             let lx = w - padR - Double(legendBases.count - 1 - idx) * 26.0
             parts.append(String(format: "<text x=\"%.1f\" y=\"22\" text-anchor=\"end\" font-family=\"Menlo,monospace\" font-size=\"10.5\" font-weight=\"700\" fill=\"%@\">%@</text>",
@@ -851,21 +891,27 @@ enum VectorExporter {
             let y = padT + plotH * Double(i) / 4.0
             parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>", padL, y, w - padR, y))
         }
-        let xTicks = 8
-        for i in 0...xTicks {
-            let sample = a + Int((Double(i) / Double(xTicks)) * Double(max(1, b - a - 1)))
+        let tickCount = min(9, b - a)
+        for i in 0..<tickCount {
+            let sample = a + Int((Double(i) / Double(max(1, tickCount - 1))) * Double(b - a - 1))
             let xt = xFor(sample)
             parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#cbd5e1\" stroke-width=\"1\"/>", xt, padT + plotH, xt, padT + plotH + 4.0))
-            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"9.5\" fill=\"#64748b\">%d</text>", xt, padT + plotH + 16.0, sample))
+            parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Menlo,monospace\" font-size=\"9.5\" fill=\"#64748b\">%ld</text>", xt, padT + plotH + 16.0, sample))
         }
         if let hl = highlightSample, hl >= a, hl < b {
             let xh = xFor(hl)
             parts.append(String(format: "<rect x=\"%.1f\" y=\"%.1f\" width=\"10\" height=\"%.1f\" fill=\"#f97316\" fill-opacity=\"0.22\"/>", xh - 5, padT - 12, plotH + 12))
             parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#ea580c\" stroke-width=\"1.8\" stroke-dasharray=\"4,2\"/>", xh, padT - 12, xh, padT + plotH))
         }
-        for base in ["A", "C", "G", "T"] {
-            guard let arr = channels[base], b <= arr.count else { continue }
-            let pts = (a..<b).map { String(format: "%.1f,%.1f", xFor($0), yFor(arr[$0])) }.joined(separator: " ")
+        for base in legendBases {
+            guard let arr = channels[base], a < min(b, arr.count) else { continue }
+            let end = min(b, arr.count)
+            if end - a == 1 {
+                parts.append(String(format: "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"1.6\" fill=\"%@\"/>",
+                                    xFor(a), yFor(arr[a]), colors[base] ?? "#000000"))
+                continue
+            }
+            let pts = (a..<end).map { String(format: "%.1f,%.1f", xFor($0), yFor(arr[$0])) }.joined(separator: " ")
             parts.append("<polyline fill=\"none\" stroke=\"\(colors[base] ?? "#000000")\" stroke-width=\"1.4\" points=\"\(pts)\"/>")
         }
         var lastX = -100.0

@@ -1538,13 +1538,14 @@ import SwiftUI
         let oligos = th["oligos"] as? Object ?? [:]
         let f = oligos["forward"] as? Object ?? [:]
         let r = oligos["reverse"] as? Object ?? [:]
-        let fHp = ((f["hairpin"] as? Object)?["delta_g_kcal_mol"] as? Double) ?? 0
-        let rHp = ((r["hairpin"] as? Object)?["delta_g_kcal_mol"] as? Double) ?? 0
-        let het = ((th["heterodimer"] as? Object)?["delta_g_kcal_mol"] as? Double) ?? 0
+        let fHp = fmt((f["hairpin"] as? Object)?["delta_g_kcal_mol"])
+        let rHp = fmt((r["hairpin"] as? Object)?["delta_g_kcal_mol"])
+        let het = fmt((th["heterodimer"] as? Object)?["delta_g_kcal_mol"])
         return VStack(alignment: .leading, spacing: 2) {
-            Label(c.t("热力学检查已通过", "Thermodynamics Checked"), systemImage: "thermometer.medium")
+            Label(c.t("热力学检查结果", "Thermodynamics Results"), systemImage: "thermometer.medium")
                 .font(.caption.bold()).foregroundStyle(DesignTokens.statusInfo)
-            Text(String(format: "F 发夹 %.1f · R 发夹 %.1f · 异二聚体 %.1f kcal/mol", fHp, rHp, het))
+            Text(c.t("F 发夹 \(fHp) · R 发夹 \(rHp) · 异二聚体 \(het) kcal/mol",
+                     "F hairpin \(fHp) · R hairpin \(rHp) · Heterodimer \(het) kcal/mol"))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(7).frame(maxWidth: .infinity, alignment: .leading)
@@ -1553,10 +1554,14 @@ import SwiftUI
 
     private func pcrReviewCard(_ pcr: Object) -> some View {
         let prods = pcr["products"] as? [Object] ?? []
-        let sizes = prods.prefix(4).map { "\(num($0, "length")) bp" }.joined(separator: ", ")
-        let tone = prods.count == 1 ? DesignTokens.statusPass : DesignTokens.statusWarn
+        let total = d.reviewProductTotals["pcr"] ?? prods.count
+        let sizes = prods.prefix(4).map { item -> String in
+            guard let size = (item["length"] as? Int) ?? (item["length_bp"] as? Int) else { return "—" }
+            return "\(size) bp"
+        }.joined(separator: ", ")
+        let tone = total == 1 ? DesignTokens.statusPass : DesignTokens.statusWarn
         return VStack(alignment: .leading, spacing: 2) {
-            Label(c.t("模板 PCR 模拟：共 \(prods.count) 条扩增产物", "In-Silico PCR: \(prods.count) Amplicon(s)"), systemImage: "waveform.path")
+            Label(c.t("模板 PCR 模拟：共 \(total) 条扩增产物", "In-Silico PCR: \(total) Amplicon(s)"), systemImage: "waveform.path")
                 .font(.caption.bold()).foregroundStyle(tone)
             Text(sizes.isEmpty ? c.t("未检出预期产物", "No products detected") : c.t("扩增子大小：", "Sizes: ") + sizes)
                 .font(.caption).foregroundStyle(.secondary)
@@ -1566,12 +1571,12 @@ import SwiftUI
     }
 
     private func specificityReviewCard(_ sp: Object) -> some View {
-        let pairs = sp["amplicons"] as? [Object] ?? (sp["hits"] as? [Object] ?? [])
+        let total = d.reviewProductTotals["specificity"].map { String($0) } ?? "—"
         let statusStr = str(sp, "status").isEmpty ? c.t("已完成", "Done") : str(sp, "status")
         return VStack(alignment: .leading, spacing: 2) {
             Label(c.t("BLAST 特异性检查：\(statusStr)", "BLAST Specificity: \(statusStr)"), systemImage: "scope")
                 .font(.caption.bold()).foregroundStyle(DesignTokens.brandTeal)
-            Text(c.t("检出匹配 / 潜在扩增条目：\(pairs.count) 处", "Matched hits/amplicons: \(pairs.count)"))
+            Text(c.t("潜在扩增产物：\(total)", "Potential amplicons: \(total)"))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(7).frame(maxWidth: .infinity, alignment: .leading)
@@ -1584,7 +1589,10 @@ import SwiftUI
             if let eff = obj["efficiency_percent"] as? Double {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(c.t("qPCR 标准曲线结果", "qPCR Standard Curve")).font(.callout.bold()).foregroundStyle(DesignTokens.brandTeal)
-                    Text(String(format: "效率 %.1f%% · 斜率 %.3f · R² %.4f", eff, obj["slope"] as? Double ?? 0, obj["r_squared"] as? Double ?? 0))
+                    let slope = fmt(obj["slope"], "%.3f")
+                    let rSquared = fmt(obj["r_squared"], "%.4f")
+                    Text(c.t("效率 \(fmt(eff))% · 斜率 \(slope) · R² \(rSquared)",
+                             "Efficiency \(fmt(eff))% · Slope \(slope) · R² \(rSquared)"))
                         .font(.callout)
                 }
                 .padding(7).frame(maxWidth: .infinity, alignment: .leading)

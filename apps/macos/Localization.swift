@@ -115,11 +115,13 @@ enum AppLangPreference: String, CaseIterable, Identifiable {
 
 func trAny(_ zh: String, _ en: String) -> String {
     if let argIdx = CommandLine.arguments.firstIndex(of: "--lang"),
-       argIdx + 1 < CommandLine.arguments.count {
-        return CommandLine.arguments[argIdx + 1].lowercased() == "en" ? en : zh
+       argIdx + 1 < CommandLine.arguments.count,
+       let parsed = AppLang(rawValue: CommandLine.arguments[argIdx + 1].lowercased()) {
+        return parsed == .en ? en : zh
     }
-    if let env = ProcessInfo.processInfo.environment["OPENMOLLAB_LANG"]?.lowercased() {
-        return env == "en" ? en : zh
+    if let env = ProcessInfo.processInfo.environment["OPENMOLLAB_LANG"]?.lowercased(),
+       let parsed = AppLang(rawValue: env) {
+        return parsed == .en ? en : zh
     }
     if let saved = UserDefaults.standard.string(forKey: AppLocale.defaultsKey),
        let pref = AppLangPreference(rawValue: saved) {

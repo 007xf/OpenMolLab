@@ -126,8 +126,10 @@ enum SequenceFormatting {
             .replacingOccurrences(of: "/", with: "_")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = baseName.isEmpty ? "sequence" : String(baseName.prefix(48))
+        let revision = sequenceID == sid ? num(nav.sequence, "revision") : 0
+        let revisionQuery = revision > 0 ? "&revision=\(revision)" : ""
         try await save(
-            "/sequences/" + sequenceID + "/export?format=" + format.rawValue,
+            "/sequences/" + sequenceID + "/export?format=" + format.rawValue + revisionQuery,
             suggested: "\(prefix).\(format.fileExtension)"
         )
     }

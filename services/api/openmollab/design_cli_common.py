@@ -5,7 +5,6 @@ import base64
 import csv
 import io
 import json
-import os
 import re
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
@@ -22,21 +21,15 @@ from .sequences import (
     parse_single_fastq_record,
     parse_single_record,
 )
-from .storage import ApiError, Store, now, spreadsheet_cell, uid
+from .storage import ApiError, Store, new_private_output, now, spreadsheet_cell, uid
 
 SCHEMA = "openmollab.design-cli/v1"
 MAX_TEXT_FILE = 4 * 1024 * 1024
 
 
 def write_new(path: Path, data: bytes) -> None:
-    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-    except BaseException:
-        with suppress(OSError):
-            path.unlink()
-        raise
+    with new_private_output(path) as handle:
+        handle.write(data)
 
 
 def parse_span(text: str) -> engines.Segment:
@@ -124,12 +117,12 @@ def delete_orphan_project(store: Store | None, project_id: str | None) -> None:
 
 
 def preflight_new_out_dir(out_dir: Path | None) -> None:
-    if out_dir is not None and out_dir.exists():
+    if out_dir is not None and (out_dir.exists() or out_dir.is_symlink()):
         raise ApiError(409, "OUTPUT_EXISTS", f"Output directory already exists: {out_dir}")
 
 
 def preflight_new_out_file(out_file: Path | None, *, overwrite: bool = False) -> None:
-    if out_file is not None and not overwrite and out_file.exists():
+    if out_file is not None and not overwrite and (out_file.exists() or out_file.is_symlink()):
         raise ApiError(409, "OUTPUT_EXISTS", f"Output file already exists: {out_file}")
 
 

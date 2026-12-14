@@ -151,3 +151,34 @@ def test_lab_commit_failure_rolls_back_database(tmp_path, monkeypatch):
             assert res.status_code == 409 and res.json()["error"]["code"] == "SYNTHETIC_TEST_FAILURE"
         assert calls == 2 and evidence(c, pid)["total"] == 0
         assert ok(c.post(URL(pid, "commit"), content=batch, headers={**ZIP, lab_import.HEADER: sha256(batch)}), 201)["count"] == 2
+
+
+def test_preflight_isolates_malformed_xml_and_preserves_following_rows():
+    report = lab_import.preflight_instrument_batch([
+        ("broken.rdml", b"<unfinished"), ("broken.rdm", b"not XML"), ("notes.txt", b"notes"),
+    ])
+    assert report["total"] == report["invalid_count"] == 3
+    assert [row["status"] for row in report["files"]] == ["invalid", "invalid", "unsupported"]
+    assert all(row["error_code"] == "INVALID_RDML" for row in report["files"][:2])
+    assert not report["batch_valid_with_mapping"]
+
+
+def test_preflight_checks_xlsx_index_without_reading_members(monkeypatch):
+    unrelated = archive([("notes.txt", b"notes")])
+    workbook = archive([
+        ("[Content_Types].xml", b"<Types/>"),
+        ("xl/workbook.xml", b"<workbook/>"),
+        ("xl/_rels/workbook.xml.rels", b"<Relationships/>"),
+        ("xl/worksheets/sheet1.xml", b"<worksheet/>"),
+    ])
+
+    def no_member_read(*args, **kwargs):
+        pytest.fail("Index-only preflight should not decompress entries.")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", no_member_read)
+    report = lab_import.preflight_instrument_batch([
+        ("short.xlsx", b"PK\x03\x04"), ("notes.xlsx", unrelated), ("index.xlsx", workbook),
+    ])
+    assert [row["status"] for row in report["files"]] == ["invalid", "invalid", "needs_mapping"]
+    assert report["invalid_count"] == 2 and report["needs_mapping_count"] == 1
+    assert not report["batch_valid_with_mapping"]

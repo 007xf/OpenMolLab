@@ -1,12 +1,10 @@
 """Shared MCP tool registry and common argument/project helpers (Layer 4)."""
 from __future__ import annotations
 
-import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
-from .storage import ApiError, Store, now, uid
+from .storage import ApiError, Store, new_private_output, now, uid
 
 CORE_TOOL_HANDLERS: dict[str, Any] = {}
 EXTRA_TOOL_BUILDERS: list[Any] = []
@@ -66,14 +64,11 @@ def validate_input_envelope(args: dict[str, Any], schema: dict[str, Any]) -> Non
 
 def publish_new_bytes(path: Path, payload: bytes) -> None:
     """Publish one private file atomically, without replacing an existing name."""
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".openmollab-export-") as pending:
-        pending.write(payload)
-        pending.flush()
-        os.fsync(pending.fileno())
-        try:
-            os.link(pending.name, path)
-        except FileExistsError:
-            raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.") from None
+    try:
+        with new_private_output(path) as pending:
+            pending.write(payload)
+    except FileExistsError:
+        raise ApiError(409, "OUTPUT_EXISTS", "Choose a new output_path that does not already exist.") from None
 
 
 def require_path_arg(args: dict[str, Any], key: str = "file_path") -> Path:

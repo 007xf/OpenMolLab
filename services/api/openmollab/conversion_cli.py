@@ -2,7 +2,6 @@
 import hmac
 import io
 import json
-import os
 import re
 import zipfile
 from pathlib import Path
@@ -10,7 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .local_cli import LocalClient, read_bounded
-from .storage import canonical, load_strict_json, sha256
+from .storage import canonical, load_strict_json, new_private_output, sha256
 
 DRAFT = "openmollab.measurement-conversion/v1"
 MAX_SOURCE = 24 * 1024 * 1024
@@ -70,8 +69,7 @@ def preview_conversion(project, source, converted):
 
 
 def write_new(path, raw):
-    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, "wb") as output:
+    with new_private_output(Path(path)) as output:
         output.write(raw)
 
 

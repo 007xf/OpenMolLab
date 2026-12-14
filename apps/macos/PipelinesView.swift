@@ -3,7 +3,12 @@ import Foundation
 import SwiftUI
 
 @MainActor final class PipelinesState: ObservableObject {
-    @Published var activePipeline = "gene-to-plasmid"
+    private(set) var generation: UInt64 = 0
+    @Published var activePipeline = "gene-to-plasmid" {
+        didSet {
+            if activePipeline != oldValue { clearOutput() }
+        }
+    }
     @Published var running = false
     @Published var errorText = ""
     @Published var exportNotice = ""
@@ -68,6 +73,19 @@ import SwiftUI
     @Published var q2qSortMeltByTemp = false
 
     func reset() {
+        generation &+= 1
+        running = false
+        clearOutput()
+        // Files and reference IDs selected in a different project must not be resubmitted here.
+        m2vSangerReads = []; m2vSangerSummary = ""
+        m2vWholePlasmidText = ""; m2vWholePlasmidName = ""
+        q2qReleaseId = ""
+        q2qXlsxBase64 = ""; q2qXlsxFilename = ""; q2qXlsxMappingJSON = ""
+        q2qRdmlBase64 = ""; q2qRdmlFilename = ""; q2qRdmlSelectionJSON = ""
+        q2qPlateJSON = ""; q2qMeltCurvesJSON = ""
+    }
+
+    func clearOutput() {
         errorText = ""
         exportNotice = ""
         showRawJSON = false
@@ -91,6 +109,8 @@ import SwiftUI
                 loaded.append(["name": name, "base64_ab1": raw.base64EncodedString()])
             } else if let text = String(data: raw, encoding: .utf8) {
                 loaded.append(["name": name, "read": text.trimmingCharacters(in: .whitespacesAndNewlines)])
+            } else {
+                throw AppError(text: t("文件不是 AB1 或 UTF-8 文本：", "Not an AB1 or UTF-8 file: ") + url.lastPathComponent)
             }
             names.append(url.lastPathComponent)
         }
@@ -123,7 +143,10 @@ import SwiftUI
         } else if kind == "rdml" {
             st.q2qRdmlBase64 = raw.base64EncodedString()
             st.q2qRdmlFilename = url.lastPathComponent
-        } else if kind == "melt", let text = String(data: raw, encoding: .utf8) {
+        } else if kind == "melt" {
+            guard let text = String(data: raw, encoding: .utf8) else {
+                throw AppError(text: t("熔解曲线文件必须为 UTF-8 文本。", "The melt curve file must be UTF-8 text."))
+            }
             st.q2qMeltCurvesJSON = text
         }
     }
@@ -154,10 +177,15 @@ import SwiftUI
     }
 
     func runActivePipeline(_ st: PipelinesState) async throws {
+        guard !st.running else { return }
+        let generation = st.generation
+        let projectID = pid, pipeline = st.activePipeline
+        func isCurrent() -> Bool {
+            st.generation == generation && projectID == pid && pipeline == st.activePipeline
+        }
         st.running = true
-        st.errorText = ""
-        st.exportNotice = ""
-        defer { st.running = false }
+        st.clearOutput()
+        defer { if st.generation == generation { st.running = false } }
 
         if st.activePipeline == "gene-to-plasmid" {
             var body: Object = [
@@ -192,9 +220,12 @@ import SwiftUI
             if !cname.isEmpty { body["construct_name"] = cname }
 
             let res = try await api("/pipelines/gene-to-plasmid", "POST", body)
+            guard isCurrent() else { return }
             st.result = res
-            if st.g2pSaveToProject && !pid.isEmpty {
-                nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+            if body["save_to_project_id"] != nil {
+                let sequences = items(try await api("/projects/" + projectID + "/sequences"))
+                guard isCurrent() else { return }
+                nav.sequences = sequences
             }
             return
         }
@@ -248,9 +279,12 @@ import SwiftUI
                 }
             }
             let res = try await api("/pipelines/mutagenesis-to-verify", "POST", body)
+            guard isCurrent() else { return }
             st.result = res
-            if !pid.isEmpty {
-                nav.sequences = items(try await api("/projects/" + pid + "/sequences"))
+            if !projectID.isEmpty {
+                let sequences = items(try await api("/projects/" + projectID + "/sequences"))
+                guard isCurrent() else { return }
+                nav.sequences = sequences
                 try await loadEvidence()
             }
             return
@@ -321,10 +355,14 @@ import SwiftUI
         }
 
         let res = try await api("/pipelines/qpcr-assay-to-qc", "POST", body)
+        guard isCurrent() else { return }
         st.result = res
-        if !pid.isEmpty {
+        if !projectID.isEmpty {
             try await loadEvidence()
-            design.reports = items(try await api("/projects/" + pid + "/reports"))
+            guard isCurrent() else { return }
+            let reports = items(try await api("/projects/" + projectID + "/reports"))
+            guard isCurrent() else { return }
+            design.reports = reports
         }
     }
 }
@@ -354,6 +392,7 @@ import SwiftUI
                 ("mutagenesis-to-verify", c.t("2. 定点突变 → 测序验收", "2. Mutagenesis → Verify")),
                 ("qpcr-assay-to-qc", c.t("3. qPCR 设计 → 实测质控", "3. qPCR → Plate QC")),
             ], selection: $st.activePipeline)
+            .disabled(st.running)
 
             Divider()
 
@@ -374,6 +413,7 @@ import SwiftUI
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .disabled(st.running)
 
                     Divider()
 
@@ -386,9 +426,14 @@ import SwiftUI
                                 .textSelection(.enabled)
                         }
                         Button {
+                            let generation = st.generation
                             Task {
+                                guard generation == st.generation else { return }
                                 do { try await c.runActivePipeline(st) }
-                                catch { st.errorText = error.localizedDescription }
+                                catch {
+                                    guard generation == st.generation else { return }
+                                    st.errorText = error.localizedDescription
+                                }
                             }
                         } label: {
                             HStack(spacing: 7) {
@@ -526,9 +571,9 @@ import SwiftUI
                 fieldGroup(c.t("表达宿主", "Expression Host")) {
                     Picker("", selection: $st.g2pHost) {
                         Text("E. coli (BL21 / K-12)").tag("ecoli")
-                        Text("Yeast (S. cerevisiae)").tag("yeast")
-                        Text("Human (HEK293)").tag("human")
-                        Text("Mouse (Mus musculus)").tag("mouse")
+                        Text(c.t("酵母 (S. cerevisiae)", "Yeast (S. cerevisiae)")).tag("yeast")
+                        Text(c.t("人 (HEK293)", "Human (HEK293)")).tag("human")
+                        Text(c.t("小鼠 (Mus musculus)", "Mouse (Mus musculus)")).tag("mouse")
                         Text("CHO (C. griseus)").tag("cho")
                     }
                     .labelsHidden()
@@ -1019,7 +1064,7 @@ import SwiftUI
                     .clipShape(Capsule())
                 Text(str(st.result, "pipeline")).font(.headline)
                 Spacer()
-                Text("RUO · validation: " + str(st.result, "validation"))
+                Text(c.t("仅供研究 · 验证状态：", "RUO · Validation: ") + str(st.result, "validation"))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
 

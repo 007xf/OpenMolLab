@@ -97,7 +97,12 @@ extension DesignStudioView {
                             ForEach(Array(s.cloneParts.enumerated()), id: \.offset) { i, part in
                                 HStack(spacing: 3) {
                                     Text("\(i + 1). \(part.name)").font(.callout.bold())
-                                    Button("×") { s.cloneParts.remove(at: i) }.buttonStyle(.borderless)
+                                    Button("×") {
+                                        guard s.cloneParts.indices.contains(i), s.cloneParts[i] == part else { return }
+                                        s.cloneParts.remove(at: i)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(c.t("移除部件 \(part.name)", "Remove part \(part.name)"))
                                 }.padding(.horizontal, 6).padding(.vertical, 2).background(.regularMaterial, in: Capsule())
                             }
                         }
@@ -157,9 +162,9 @@ extension DesignStudioView {
                     }.frame(width: 236)
                     Picker(c.t("宿主", "Host"), selection: $s.codonHost) {
                         Text("E. coli").tag("ecoli")
-                        Text("Yeast").tag("yeast")
-                        Text("Human").tag("human")
-                        Text("Mouse").tag("mouse")
+                        Text(c.t("酵母", "Yeast")).tag("yeast")
+                        Text(c.t("人", "Human")).tag("human")
+                        Text(c.t("小鼠", "Mouse")).tag("mouse")
                         Text("CHO").tag("cho")
                     }.frame(width: 145)
                     Picker(c.t("求解器", "Solver"), selection: $s.codonSolver) {

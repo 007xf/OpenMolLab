@@ -234,13 +234,12 @@ def cancel(job_id: str, request: Request):
 
 @router.post("/jobs/{job_id}/retry", status_code=202)
 def retry(job_id: str, request: Request, response: Response, key: Key = None):
-    import json
     store = store_for(request)
     with store.tx() as db:
         original = jobs.require_job(db, job_id)
         if original["state"] not in jobs.TERMINAL - {"succeeded"}:
             raise ApiError(409, "JOB_NOT_RETRYABLE", "Only unsuccessful terminal jobs can be retried")
-        payload = json.loads(original["payload_json"])
+        payload = jobs.read_payload(original)
         if original["kind"] == "reference_index":
             payload["release_id"] = uid()
     return accept(response, jobs.submit(store, original["kind"], original["project_id"], payload,
