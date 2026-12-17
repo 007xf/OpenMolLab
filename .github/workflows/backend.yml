@@ -100,6 +100,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           ver="${TAG#v}"
@@ -107,5 +108,5 @@ jobs:
             "release-assets/OpenMolLab-${ver}-arm64.dmg" \
             "release-assets/OpenMolLab-${ver}-source.zip" \
             "release-assets/SHA256SUMS.txt" \
-            --clobber
-          gh release edit "$TAG" --draft=false --latest
+            --repo "$REPO" --clobber
+          gh release edit "$TAG" --repo "$REPO" --draft=false --latest
