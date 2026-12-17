@@ -229,7 +229,7 @@ OpenMolLab 的诞生离不开开源生物信息学、科学 Python 与 macOS 开
   - Ruijter, J. M. et al. (2009). *Nucleic Acids Research*, 37(6):e45（LinRegPCR）
   - Ng, N. G. et al. (2022). *Nature Communications*（SADDLE 多重 PCR 二聚体优化）
 - **核心运行时与界面生态：** [FastAPI](https://fastapi.tiangolo.com/)、[Starlette](https://www.starlette.io/)、[Uvicorn](https://www.uvicorn.org/)、[Pydantic](https://docs.pydantic.dev/)、[NumPy](https://numpy.org/)、[SciPy](https://scipy.org/)、[Matplotlib](https://matplotlib.org/)、[Pillow](https://python-pillow.org/)、[cryptography](https://cryptography.io/)、[SQLite](https://www.sqlite.org/)、[Model Context Protocol (MCP)](https://modelcontextprotocol.io/)、[`uv`](https://docs.astral.sh/uv/) 及 Apple SwiftUI / AppKit。
-- **开发说明：** 本项目由 **Wenfeng Gao（`007xf`）** 在 AI 编程与代码审查工具（包括 Claude、GPT/Codex/Dot 与 Gemini）的协助下创建与维护。软件运行时的全部科学计算均在用户本机离线、确定性地执行。
+- **开发说明：** 本项目由 **`007xf`** 在 AI 编程与代码审查工具（包括 Claude、GPT/Codex/Dot 与 Gemini）的协助下创建与维护。软件运行时的全部科学计算均在用户本机离线、确定性地执行。
 
 全部 54 项锁定依赖的逐项许可证核查与上游声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md)。
 
