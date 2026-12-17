@@ -1,11 +1,20 @@
 name: OpenMolLab macOS
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag (e.g. v0.5.1) to build and upload DMG + source archive"
+        required: false
+        default: ""
+permissions:
+  contents: read
 jobs:
   macos:
     runs-on: macos-latest
     env:
       UV_PYTHON_PREFERENCE: only-managed
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/openmollab-venv
       ARCHFLAGS: -arch arm64
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     defaults:
@@ -15,8 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - name: Configure isolated uv venv outside repo
+        run: echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/openmollab-venv" >> "$GITHUB_ENV"
       - run: uv sync --locked --python 3.13 --extra engines
-      - run: uv run --no-sync ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/build-bio-kernels.py ../../tools/openmollab-ai
+      - run: uv run ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/build-bio-kernels.py ../../tools/openmollab-ai
       - run: uv run mypy openmollab
       - run: uv run pytest -m 'contract or recovery'
       - name: Install official pinned BLAST+
@@ -54,3 +65,47 @@ jobs:
           node scripts/smoke_ui.mjs "http://127.0.0.1:$port" "$ui_dir/session-token"
       - run: ../../apps/macos/build.sh "$RUNNER_TEMP/OpenMolLab.app"
       - run: codesign --verify --strict "$RUNNER_TEMP/OpenMolLab.app"
+      - name: Package DMG when dispatching release
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        run: |
+          set -euo pipefail
+          ver="${{ inputs.release_tag }}"
+          ver="${ver#v}"
+          out="$RUNNER_TEMP/release-assets"
+          mkdir -p "$out"
+          ../../tools/build-dmg.sh "$RUNNER_TEMP/OpenMolLab.app" "$out/OpenMolLab-${ver}-arm64.dmg"
+          "$RUNNER_TEMP/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13" -IB \
+            ../../tools/build-source-archive.py "$out/OpenMolLab-${ver}-source.zip"
+          (cd "$out" && shasum -a 256 "OpenMolLab-${ver}-arm64.dmg" "OpenMolLab-${ver}-source.zip" > SHA256SUMS.txt)
+      - name: Upload release bundle artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: openmollab-release-assets
+          path: ${{ runner.temp }}/release-assets/*
+          retention-days: 1
+
+  publish-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    needs: macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: openmollab-release-assets
+          path: release-assets
+      - name: Upload assets and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          gh release upload "$TAG" \
+            "release-assets/OpenMolLab-${ver}-arm64.dmg" \
+            "release-assets/OpenMolLab-${ver}-source.zip" \
+            "release-assets/SHA256SUMS.txt" \
+            --clobber
+          gh release edit "$TAG" --draft=false --latest
