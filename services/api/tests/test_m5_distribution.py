@@ -91,8 +91,12 @@ def test_mit_source_license_third_party_notices_and_gpl3_dmg_compliance():
         assert dmg_term in dmg_src, f"tools/build-dmg.sh must include {dmg_term}"
 
     readme = (REPO_ROOT / "README.md").read_text("utf-8")
-    for readme_term in ("## 许可证 / License", "MIT", "primer3-py", "GPL-3.0-or-later", "THIRD_PARTY_NOTICES.md"):
+    for readme_term in ("## License", "MIT", "primer3-py", "GPL-3.0-or-later", "THIRD_PARTY_NOTICES.md", "README.zh-CN.md"):
         assert readme_term in readme, f"README.md must document {readme_term}"
+
+    readme_zh = (REPO_ROOT / "README.zh-CN.md").read_text("utf-8")
+    for readme_term in ("## 许可证", "MIT", "primer3-py", "GPL-3.0-or-later", "THIRD_PARTY_NOTICES.md", "README.md"):
+        assert readme_term in readme_zh, f"README.zh-CN.md must document {readme_term}"
 
     archive_src = (REPO_ROOT / "tools" / "build-source-archive.py").read_text("utf-8")
     for archived in ('"LICENSE"', '"THIRD_PARTY_NOTICES.md"', '"docs/licenses/GPL-3.0.txt"'):
@@ -189,7 +193,8 @@ def test_zero_cost_dmg_script_and_release_guides():
 
     releasing = (REPO_ROOT / "docs" / "RELEASING.md").read_text("utf-8")
     readme = (REPO_ROOT / "README.md").read_text("utf-8")
-    for doc_name, text in (("docs/RELEASING.md", releasing), ("README.md", readme)):
+    readme_zh = (REPO_ROOT / "README.zh-CN.md").read_text("utf-8")
+    for doc_name, text in (("docs/RELEASING.md", releasing), ("README.md", readme), ("README.zh-CN.md", readme_zh)):
         assert "xattr -cr" in text, f"{doc_name} must document xattr -cr first-open guidance"
         assert "tools/build-dmg.sh" in text, f"{doc_name} must reference tools/build-dmg.sh"
 

@@ -1,7 +1,7 @@
 # OpenMolLab 0.13.1 独立黑盒验收报告
 
 - **验收时间**：2026-11-29 18:12:32
-- **验收目标**：`/Users/sh/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app`（OneDrive 外干净构建，不触碰项目自带测试）
+- **验收目标**：`$HOME/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app`（OneDrive 外干净构建，不触碰项目自带测试）
 - **总耗时**：123.2 s
 - **检查总数**：47 项（通过 **47** / 失败 **0** / 未测 **0**）
 - **发现问题数**：0 项（算错或崩溃：**0**，功能不可用：**0**，体验问题：**0**，文档不符：**0**）
@@ -13,8 +13,8 @@
 
 | 编号 | 类别 | 检查项 | 命令/入口 | 结果 | 关键输出 |
 |---|---|---|---|---|---|
-| A1 | A. 启动 | 直接启动新 .app 并确认版本号为 0.13.1 | `PlistBuddy + "/Users/sh/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app/Contents/MacOS/OpenMolLab" --smoke --lang zh + GET /api/v1/environment` | **通过** | Info.plist=0.13.1 (build 18), API=0.13.1, --smoke rc=0 |
-| A2 | A. 启动 | 全新空数据目录首次启动无报错 | `OPENMOLLAB_DATA_DIR=<fresh> "/Users/sh/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app/Contents/MacOS/OpenMolLab" --smoke --lang en + 空目录 serve 初始化` | **通过** | smoke_rc=0, empty_dir_serve=True, db=True, integrity=ok, user_version=9, token_mode=0o600 |
+| A1 | A. 启动 | 直接启动新 .app 并确认版本号为 0.13.1 | `PlistBuddy + "$HOME/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app/Contents/MacOS/OpenMolLab" --smoke --lang zh + GET /api/v1/environment` | **通过** | Info.plist=0.13.1 (build 18), API=0.13.1, --smoke rc=0 |
+| A2 | A. 启动 | 全新空数据目录首次启动无报错 | `OPENMOLLAB_DATA_DIR=<fresh> "$HOME/Developer/OpenMolLab-build/OpenMolLab 0.13.1 Dev.app/Contents/MacOS/OpenMolLab" --smoke --lang en + 空目录 serve 初始化` | **通过** | smoke_rc=0, empty_dir_serve=True, db=True, integrity=ok, user_version=9, token_mode=0o600 |
 | A3 | A. 启动 | 断网（OS 级 sandbox-exec 阻断外网）启动并完成核心设计 | `sandbox-exec (deny remote ip, allow 127.0.0.1) + 启动后端 + 建项目/导序列/Primer3设计/热力学/ORF` | **通过** | outbound_blocked=True, steps={'outbound_blocked': True, 'project': 201, 'import': 201, 'design': 200, 'design_candidates': 5, 'thermo': 200, 'orfs': 200} |
 | B4 | B. 计算正确性 | 10 条公开经典引物 Tm / GC% / 二级结构 ΔG 与 primer3-py 直接计算核对 | `POST /api/v1/tools/thermo vs primer3.calc_tm (同盐条件 50mM Na+/1.5mM Mg2+/0.6mM dNTP/50nM oligo 及 primer3-py 2.4.0 默认参数)` | **通过** | 10/10 条：同盐条件最大 \|ΔTm\|=0.0005°C，最大 \|ΔGC%\|=0.0044%；对比 primer3-py 默认参数最大 \|ΔTm\|=0.0005°C（0 条超过 0.5 °C） |
 | B5 | B. 计算正确性 | 同一输入经 HTTP API / CLI / MCP 三入口调用结果完全一致 | `同输入分别调用 HTTP API、tools/openmollab-local、tools/openmollab-mcp（thermo / orfs / restriction / pcr / gibson / bench-solution）` | **通过** | 6/6 项三入口逐字段完全一致；Tris 配液=3.0285 g（理论 3.0285 g） |

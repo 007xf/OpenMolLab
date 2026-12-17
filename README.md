@@ -1,75 +1,268 @@
-# OpenMolLab
+<div align="center">
 
-**OpenMolLab 0.5.1** —— 本地优先、开源、中英双语、人机共用的 macOS 原生分子生物学工作台。SwiftUI 与 AppKit 提供原生界面，Python 后端仅监听本机回环地址（`127.0.0.1`，155 条 OpenAPI 3.1 路径），默认 100% 离线确定性计算，预测结果与湿实验验证严格区分（`validation: "untested"`）。
+<h1>OpenMolLab</h1>
 
-## 核心能力一览
+<p><strong>Local-first, offline macOS molecular biology &amp; bioinformatics workbench built for human–AI co-design.</strong></p>
 
-- **现代生信引擎与 8 项专业引物工作流**：支持界面一键实时切换 **中文 / English**；覆盖 >60 bp 长寡核苷酸全链 Zuker MFE 折叠、SADDLE 大规模多重 PCR 优化与平铺面板、7 种聚合酶缓冲液表观 Tm 与动力学、Pryor 2020 256×256 Golden Gate 实测保真度矩阵、CRISPR Rule Set 2/3 + CFD 脱靶、DNA Chisel 风格 DP+SA 密码子优化、MAFFT/MUSCLE/UPGMA 多序列比对，以及 8 项专业引物工作流（`primer_workflows.py` 7 项：模板发夹避让、简并引物、测序步行、巢式 PCR、SNP/ARMS 分型、BLAST+ 同源区屏蔽、Primer Premier 6 风格单/双侧联动手工微调与本地智能体调优；加 `isoform_pcr.py` 异构体特异 RT-PCR）。可选引擎 `primer3-py`（`--extra engines`）缺失时，非 Primer3 核心功能与 >60 bp 全链 Zuker 折叠仍可正常运行，调用依赖 Primer3 的接口会返回清晰的 `503 PRIMER3_UNAVAILABLE` 提示。
-- **3 条端到端分子生物学自动流水线（Pipelines）与实验方案中心（Experiment Plans）**：一键从起点跑到终点并输出可持久化、可导出的 RUO 实验方案（支持 41 个可编排动作、分阶段可勾选持久化 To-Do 清单与实测归档关联、App 内原生分页打印/PDF 与 11 种分发导出格式，带执行前预检与失败不污染工作区保障）：
-  1. `gene-to-plasmid`：目标基因/蛋白 + 载体（项目/内置演示载体，明确标注 `is_canonical_reference` 溯源与 Golden Gate 内部 Type IIS 位点 `execution_readiness` 门控）→ 密码子优化驯化 → Gibson/Golden Gate/双酶切组装 → 扩增引物订购表 + PCR/组装配液单 → 通用+步行全长测序验证计划；
-  2. `mutagenesis-to-verify`：定点突变设计 → 测序回传（支持 Sanger `.ab1` 含次峰混菌检测与全质粒 `.fastq`/`.fasta` 环状起点归位联合验收、严格校验目标编辑位点覆盖）一键归档 `evidence_runs`、生成冻结报告并导出完整方案 ZIP；
-  3. `qpcr-assay-to-qc`：跨外显子/TaqMan/异构体 qPCR 引物设计 + 本地 BLAST+ 特异性 + 理论 Tm → `.xlsx`/`.rdml`（含期刊单 XML `.zip`、未压缩 RDML `.xml` 与原始扩增荧光 `adp` SDM 估算 Cq）/JSON 实测板分析（支持单/多内参几何平均 `reference_assays`、孔板图与 CSV 导出、非 qPCR 模态拦截、实测熔解峰与理论 Tm 比对、标准曲线效率与冻结报告生成）。
-- **原生实验工具、质控与数据安全**：支持 120 fps Metal 缓存缩放平移与缩放不变折线标注的交互式线性/环状质粒图谱、字节级缓存加速的平滑双链 6 框拖拽框选序列视图与特征编辑器、内置质粒元件自动注释与通用载体/引物库、SnapGene `.dna`/EMBL/GFF3（支持环状与跨原点特征往返）/GenBank（含 mRNA 与病毒 `ss-RNA` 按 cDNA 导入并显式告警）/FASTA 导入导出、全质粒长读长核验、Sanger 四通道峰图与 CRISPR 编辑效率反卷积（ICE/TIDE，兼容 DNA/RNA `U` 记法 sgRNA）、表观遗传 BSP/MSP、等温扩增 LAMP/RPA、RNA 表达调控（RBS/Kozak/IVT/siRNA）、真实凝胶照片条带测算（含预期条带缺失检测）、5 大日常实验台计算器、在线 SQLite 轮转热备、`scrypt` + `AES-256-GCM` 口令加密 `.omlp` 项目包，以及 **设置 (`⌘,`)** 内置环境自检（一键检测 Python/Primer3/BLAST+ 并持久化本地 BLAST+ 目录，绝不自动联网下载）。
-- **数字 PCR 与凝胶原图**：RDML 预分类分区的泊松定量与 95% 区间，PNG、JPEG、TIFF 凝胶图的泳道及条带识别和梯度内大小估算，支持本地 CLI/MCP 和项目原件归档。
-- **FASTQ 和单细胞分析**：从普通或 gzip FASTQ 流式计算读段与碱基质量，用内置 minimap2 将短读段比对到本地 FASTA，并按 contig 或 BED 注释计数。RNA-seq 支持复用全参考索引、BAM／CSI、转录本定量、多样本合并以及带批次协变量的负二项模型。单细胞可从双端 FASTQ 生成 UMI 矩阵，进行条码纠错、自动细胞识别、无需手工标记的环境 RNA 估计及双细胞候选评分，随后进行质控、聚类和表达统计。报告、计数表和矩阵可导出并从项目归档恢复。
-- **本地标准 MCP Server & CLI**：零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，实测 **107 个工具 + 1 个静态 Resource + 9 个 Resource 模板 + 5 套 SOP Prompts**）与本地 CLI（`tools/openmollab-local`，实测 `design-contract` **78 个契约命令**、含提案审阅共 80 个设计命令），Claude Code、Codex、Cursor、AGY 与原生客户端共享同一本地 SQLite 工作区（Schema v1–v17）。前后端均采用高内聚低耦合模块化架构（107 个 Python 模块 + 33 个 macOS SwiftUI 模块与统一 `DesignTokens` 浅/深双色设计系统），已通过 **573 项自动化测试**（含差分、模糊、并发与故障注入测试）、**47 项独立黑盒验收**及 **10 篇已发表论文 41 项端到端真实数据复现验证**。详见 [AI CLI 与 MCP 指南](docs/AI-CLI.md)、[终端工作流](docs/AGENT-WORKFLOW.md) 与 [架构地图](docs/architecture/ARCHITECTURE_MAP.md)。
+<p>
+  <strong>English</strong> &nbsp;|&nbsp; <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-## 当前本机开发版与新 Mac 首次打开指引（零成本开源自签名）
+<p>
+  <a href="https://github.com/007xf/OpenMolLab/releases/latest"><img src="https://img.shields.io/badge/release-v0.5.1-0F766E?style=flat-square" alt="Release v0.5.1"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/source%20license-MIT-0284C7?style=flat-square" alt="Source License MIT"></a>
+  <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/bundled%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="Bundled DMG GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/tests-639%20passed-16A34A?style=flat-square" alt="639 tests passed">
+  <img src="https://img.shields.io/badge/privacy-100%25%20offline-0D9488?style=flat-square" alt="100% Offline">
+</p>
 
-当前项目目录中的现行开发版为 **`OpenMolLab 0.5.1 Dev.app`**（build `23`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。
+<p>
+  <a href="#screenshots">Screenshots</a> &bull;
+  <a href="#key-capabilities">Capabilities</a> &bull;
+  <a href="#installation">Install DMG</a> &bull;
+  <a href="#ai-agent--mcp-integration">MCP &amp; CLI</a> &bull;
+  <a href="#build-from-source">Build</a> &bull;
+  <a href="#acknowledgments">Acknowledgments</a> &bull;
+  <a href="#license">License</a>
+</p>
 
-本应用采用**零成本开源本地 ad-hoc 签名**（不使用付费 Apple Developer ID 签名与 Apple 公证）。在新 Mac 上通过 `.dmg` 或 `.app` 首次打开时，如遇 macOS Gatekeeper 提示“无法验证开发者”或“已损坏”，请按以下任一方式放行：
+</div>
 
-1. **终端放行（推荐）**：将应用拖入 `/Applications` 后运行一次：
+---
+
+**OpenMolLab** pairs a native macOS **SwiftUI / AppKit** desktop client with a local loopback **Python / FastAPI + SQLite WAL** engine (`127.0.0.1`), **zero-dependency ISO C99 compute kernels**, and a standard **stdio MCP server & CLI**. Scientists and AI agents (such as Claude Code, Codex, Cursor, or Antigravity) work directly on the **exact same local SQLite workspace**—running deterministic cloning, primer verification, and wet-lab QC without uploading sequences or assay data to the cloud.
+
+All computational outputs are explicitly tagged `validation: "untested"` (**Research Use Only**) until linked to archived wet-lab experimental evidence.
+
+> **Status:** `v0.5.1` (build `24`, SQLite schema `v17`) — active pre-release desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
+
+---
+
+## Screenshots
+
+| Interactive Plasmid Workbench & Primer Verification | ORF Biophysics, Virtual SDS-PAGE & Digest Gels |
+| :---: | :---: |
+| ![Interactive Plasmid Workbench](docs/images/en/01-workbench.jpg) | ![ORF Biophysics and Virtual Gels](docs/images/en/02-design-studio.jpg) |
+| Circular/linear plasmid map (`pET28a_His_eGFP`), 6-frame dsDNA viewer, Primer3 candidates, SantaLucia thermodynamics, in-silico PCR & local BLAST+ specificity. | 6-frame ORF scan (MW, pI, &epsilon;<sub>280</sub>, GRAVY), REBASE restriction digests, and collision-free virtual SDS-PAGE &amp; agarose gels with SVG/PDF export. |
+
+| Automated End-to-End Pipelines (`Gene → Plasmid`) | Multi-Sequence Alignment & 10-Module Studio |
+| :---: | :---: |
+| ![Automated Gene-to-Plasmid Pipeline](docs/images/en/03-pipeline.jpg) | ![Multi-Sequence Alignment](docs/images/en/04-msa.jpg) |
+| `eGFP → pET-28a` Golden Gate (`BsaI`) + Q5 run: codon optimization, assembly, master mixes, 100%-coverage walking primers &amp; bench-ready reports. | Color-coded DNA/protein MSA (MAFFT or C99-accelerated UPGMA) with conserved-block extraction straight into Primer3. |
+
+---
+
+## Human–AI Co-Design Highlights
+
+Unlike "chatbot wrappers" that ask an LLM to guess primer sequences or Tm values, OpenMolLab treats AI agents as **first-class co-pilots operating deterministic laboratory engines on your own machine**:
+
+```mermaid
+flowchart LR
+    H["Scientist<br/>macOS SwiftUI GUI"] <-->|Live read/write| DB[("Shared Local SQLite WAL<br/>Projects · Sequences · Plans · Evidence")]
+    A["AI Agent<br/>Claude Code · Codex · Cursor · AGY"] <-->|stdio MCP / CLI<br/>Zero cloud relay| DB
+    DB --> E["Deterministic Local Engines<br/>Primer3 · BLAST+ · Minimap2 · ISO C99"]
+    DB --> G["Audit & Safety Gates<br/>Revision Locks · Proposal Review · SHA-256"]
+```
+
+- **Zero-Hallucination Deterministic Grounding:** Agents never fabricate sequences, Tm, off-target hits, or digest fragments. Every scientific step executes locally through `Primer3`, `NCBI BLAST+`, `Minimap2`, `REBASE`, or the C99 kernels, and every prediction stays explicitly tagged `validation: "untested"` until archived wet-lab data is linked.
+- **One Shared Workspace, Zero Copy-Paste:** Ask your agent to import a construct, screen primers against a local genome, run `gene-to-plasmid`, generate Q5 master mixes, or triage a qPCR/Sanger file—then immediately inspect the exact plasmid map, candidates, and checkable To-Do list in the native macOS app.
+- **Full-Lifecycle MCP + CLI Surface:** Zero-dependency JSON-RPC 2.0 `stdio` MCP server (`tools/openmollab-mcp`, **107 domain-grouped tools**, 1 static resource, 9 resource templates, 5 reusable SOP prompts) plus **78 CLI contract commands** (`tools/openmollab-local`) and `tools/openmollab-ai` for offline, privacy-preserving AI handoff packets (omitting raw sequences/archive labels when requested).
+- **Safe, Auditable Autonomy:** Transactional writes, optimistic revision checks, human proposal-review sheets for metadata/project edits, and isolated read-only vs. workspace-scoped execution boundaries ensure agents can accelerate workflows without silently corrupting lab records.
+- **Multi-Agent AI Engineering Discipline:** OpenMolLab itself demonstrates disciplined AI-assisted development—every AI-authored change is verified against automated AST architecture guards (107 acyclic Python modules, 0 circular imports, 0 cross-module private accesses), `ruff`, `mypy`, `swiftc -warnings-as-errors`, and **639 passing tests** (including C99 differential, WAL concurrency, and fault-injection suites).
+
+<details>
+<summary><strong>Example prompts you can run once connected via MCP</strong></summary>
+
+1. *"Codon-optimize this protein for E. coli with an N-terminal 6xHis tag, run the `gene-to-plasmid` Golden Gate (`BsaI`) pipeline into `pET-28a`, save the construct and bench experiment plan into my active project, and flag any synthesis risks."*
+2. *"Design exon-spanning qPCR primers for `NM_001101.5`, check local BLAST+ specificity against my indexed reference, and verify the top pair's thermodynamics under NEB Q5 conditions."*
+3. *"Import `plate_run.rdml` into the project, compute multi-reference ΔΔCq with melt-curve checks, archive the raw input, and link the archived evidence run to the final To-Do step of my current plan."*
+
+</details>
+
+---
+
+## Key Capabilities
+
+OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** from **bench-scale local omics workflows**:
+
+### 1. Human + AI Agent Full-Lifecycle Co-Design
+- **Shared Local State:** The native macOS GUI, local CLI (`tools/openmollab-local`), and zero-dependency JSON-RPC 2.0 stdio MCP server (`tools/openmollab-mcp`, **107 tools**, 1 static resource, 9 resource templates, 5 SOP prompts) read and write the exact same SQLite WAL workspace.
+- **Auditable Collaboration:** AI agents can participate end-to-end—sequence import, primer/BLAST verification, pipeline execution, experiment plan & bench To-Do composition, and measured evidence triage—backed by transactional writes, revision checks, and human proposal review gates.
+
+### 2. Core Molecular & Primer Design
+- **Standard Engines & Biophysics:** Embedded `Primer3` (`primer3-py 2.4.0` / `primer3_core 2.6.1`, optional via `--extra engines`), full-chain **>60 bp Zuker DNA MFE folding** (SantaLucia 2004), 7 polymerase buffer apparent-Tm models, **Pryor et al. (2020) 256×256 Golden Gate fidelity matrix**, **Doench et al. (2016) CFD & Rule Set 2/3 CRISPR scoring** (SpCas9 / SaCas9 / Cas12a), DP+SA codon optimization, SADDLE multiplex PCR, and optional local **NCBI BLAST+ 2.17+**.
+- **8 Specialized Primer Workflows:** Dual-strand manual F+R primer tuning with deterministic local optimizer, template hairpin avoidance, degenerate primers, sequencing walking, nested PCR, SNP/ARMS genotyping, BLAST+ homology masking, and isoform-specific RT-PCR.
+- **Specialized Lab Modules:** Epigenetics (BSP/MSP), isothermal amplification (LAMP/RPA), RNA regulation (RBS/Kozak/IVT/siRNA), and 5 everyday wet-lab bench calculators.
+- **Rich Sequence I/O:** SnapGene `.dna`, GenBank (including mRNA / ss-RNA handling), EMBL, GFF3 (circular & origin-spanning round-trip), FASTA, and FASTQ with byte-exact original retention and built-in plasmid feature auto-annotation.
+
+### 3. Automated End-to-End Pipelines & Experiment Plans
+1. **`gene-to-plasmid`**: Gene/protein + vector → codon optimization & synthesis check → Gibson / Golden Gate / restriction-ligation assembly → oligo order table & Q5/PCR/assembly master mixes → universal + primer-walking sequencing verification plan.
+2. **`mutagenesis-to-verify`**: Site-directed mutagenesis design → Sanger `.ab1` (with secondary-peak detection) and/or whole-plasmid `.fastq`/`.fasta` circular-origin-aligned verification → archived `evidence_runs` & frozen report.
+3. **`qpcr-assay-to-qc`**: Exon-junction / TaqMan / isoform qPCR design → `.xlsx` / `.rdml` (including raw `adp` fluorescence SDM Cq estimation) / JSON plate analysis (single/multi-reference geometric mean, melt-curve vs. theoretical Tm comparison, standard curve efficiency, and plate QC).
+- **Experiment Plan Hub:** Compose multi-step plans (41 composable actions), persistent phased To-Do checklists linked directly to archived wet-lab runs, native macOS print/PDF, and 11 export formats (ZIP, HTML, Markdown, JSON, CSV, Opentrons).
+
+### 4. Wet-Lab Evidence QC & Data Security
+- **Direct Instrument Analysis:** Sanger AB1 four-channel traces & CRISPR ICE/TIDE deconvolution, whole-plasmid long-read verification (`minimap2 2.30`), qPCR ($\Delta\Delta C_q$, LinRegPCR via `rdmlpython`, melt curves), dPCR (RDML Poisson quantification with 95% CI), ELISA 4PL calibration, and direct gel-image (PNG/JPEG/TIFF) lane/band sizing.
+- **Integrity & Privacy:** Immutable SHA-256 evidence archives, strict single-record FASTA/FASTQ guardrails, atomic write-preflight & streaming CLI exports, workspace-scoped online SQLite hot backups (safe rotation that preserves extra user files), and **`scrypt` + `AES-256-GCM` password-encrypted `.omlp`** project packages.
+
+### 5. Bench-Scale Local Omics Workflows
+- **Single-Machine Offline Triage:** Streaming FASTQ/gzip QC, short-read alignment (`minimap2 2.30` / `mappy`), spliced RNA-seq (chunked whole-reference index reuse, coordinate-sorted BAM/CSI via `pysam`, GTF exon counts, transcript EM quantification, sample merging, and batch-adjusted negative-binomial DE with confounding rejection), and single-cell UMI/10x MEX generation (barcode correction, droplet thresholding, marker-free ambient RNA estimation, and doublet scoring).
+- **Scope Note:** These statistical modules are validated against controlled synthetic fixtures and designed for fast, offline bench-scale exploration; they have not yet been formally benchmarked on large public cohorts against `DESeq2`, `edgeR`, `Salmon`, `SoupX`, or `Scrublet`. Standard **BAM/CSI, count CSV, and 10x MEX** outputs export cleanly for publication-grade analysis in R/Bioconductor or Python ecosystems.
+
+### 6. Interactive Local Latency (ISO C99 Kernels)
+`services/api/openmollab/csrc/bio_kernels.c` compiles with `/usr/bin/clang -O3 -std=c99 -Wall -Wextra -Werror` into `libopenmollab_kernels.dylib` (ABI v1) with a **bit-exact Python/NumPy fallback** (`OPENMOLLAB_NATIVE_KERNELS=0`):
+
+| Workload (Apple Silicon) | Native ISO C99 | Speedup vs. NumPy | Notes |
+| :--- | ---: | ---: | :--- |
+| Zuker DNA MFE (`130 bp`) | **1.41 ms** | 23.6× | Bit-exact vs. reference |
+| Zuker DNA MFE (`200 bp`) | **3.71 ms** | 23.0× | Bit-exact (`ΔG = -15469.58`) |
+| Streaming FASTQ QC (`50k × 150 bp`) | **21.71 ms** | 6.9× | Peak Python RAM `2.40 → 1.03 MiB` (**2.3× lower**) |
+| Progressive UPGMA MSA (`6 × 720 bp`) | **25.33 ms** | 11.3× | >2,100× vs. original pure Python |
+| Codon Optimization (`eGFP 239 aa`) | **97.37 ms** | 11.2× | Accelerated via MFE kernel |
+
+---
+
+## Installation
+
+### Download macOS DMG (Recommended · Apple Silicon)
+
+1. Download **`OpenMolLab-0.5.1-arm64.dmg`** from [GitHub Releases](https://github.com/007xf/OpenMolLab/releases/latest) (verify with `SHA256SUMS.txt` if desired).
+2. Open the `.dmg` and drag **`OpenMolLab.app`** into **`Applications`**.
+3. **First-Open Gatekeeper Note (Zero-Cost Ad-Hoc Signed):** Because OpenMolLab is distributed with a free local ad-hoc signature (not signed with a paid Apple Developer ID or notarized by Apple), macOS may warn *"cannot be verified"* or *"is damaged"* on first launch. Clear the download quarantine flag once in Terminal:
    ```zsh
-   xattr -cr "/Applications/OpenMolLab 0.5.1 Dev.app"
+   xattr -cr "/Applications/OpenMolLab.app"
    ```
-2. **图形界面放行**：右键点击应用图标 → 选择 **「打开（Open）」**，或在 **「系统设置 → 隐私与安全性」** 底部点击 **「仍要打开（Open Anyway）」**。
+   *(Or right-click `OpenMolLab.app` → **Open**, or allow it under **System Settings → Privacy & Security → Open Anyway**.)*
+4. Launch OpenMolLab and open **Settings (`⌘,`)** to check Python, Primer3, and optional local **NCBI BLAST+ 2.17+** paths (never auto-downloaded).
 
-启动后可打开 **设置 (`⌘,`)** 检查本地 Python、Primer3、BLAST+ 状态，并选择您本机安装的 NCBI BLAST+ `bin` 目录。详见 [开源发布与分发说明](docs/RELEASING.md) 与 [依赖与许可证审计](services/api/DEPENDENCIES.md)。
+> **Requirements:** macOS 14.0+ on Apple Silicon (`arm64`). Optional external binaries (`NCBI BLAST+`, `MAFFT`) are user-installed and never bundled or downloaded automatically.
 
-## 本地构建与离线 DMG 打包
+---
 
-需要 Apple Silicon macOS、Xcode Command Line Tools（无需完整 Xcode）、Python 3.13 和 `uv`。NCBI BLAST+（推荐 2.17.0+）由用户单独安装，不随包分发。
+## AI Agent & MCP Integration
+
+OpenMolLab exposes its local workspace to AI coding agents without any cloud relay:
+
+- **MCP Server (stdio, JSON-RPC 2.0):** `tools/openmollab-mcp`
+- **Local CLI:** `tools/openmollab-local` (78 `design-contract` commands)
+- **Offline AI Packet Tool:** `tools/openmollab-ai`
+
+Example MCP client configuration (Claude Code / Cursor / Codex):
+
+```json
+{
+  "mcpServers": {
+    "openmollab": {
+      "command": "/path/to/OpenMolLab/tools/openmollab-mcp"
+    }
+  }
+}
+```
+
+Quick CLI health check (using an isolated temporary workspace):
 
 ```zsh
-# 1. 构建独立 ad-hoc 签名 .app（内嵌 Apple Silicon Python 3.13 运行时）
+qa=$(mktemp -d /tmp/openmollab-check.XXXXXX)
+OPENMOLLAB_DATA_DIR="$qa" tools/openmollab-local doctor --json
+rm -rf "$qa"
+```
+
+See [docs/AI-CLI.md](docs/AI-CLI.md) and [docs/AGENT-WORKFLOW.md](docs/AGENT-WORKFLOW.md) for full MCP & CLI documentation.
+
+---
+
+## Build from Source
+
+Prerequisites: Apple Silicon macOS, Xcode Command Line Tools (full Xcode not required), Python 3.13, and [`uv`](https://docs.astral.sh/uv/).
+
+```zsh
+# 1. Build standalone ad-hoc signed .app (embeds Python 3.13, Minimap2 2.30 & C99 kernels)
 apps/macos/build.sh "$PWD/OpenMolLab 0.5.1 Dev.app"
 codesign --verify --strict "$PWD/OpenMolLab 0.5.1 Dev.app"
 
-# 2. 使用系统自带 hdiutil 离线打包压缩 .dmg（无需付费签名或联网）
+# 2. Package offline compressed DMG using built-in hdiutil (includes GPL-3.0 + MIT notices)
 tools/build-dmg.sh "$PWD/OpenMolLab 0.5.1 Dev.app" "/tmp/OpenMolLab-0.5.1-arm64.dmg"
 ```
 
-## 测试与接手开发
+### Run Tests & Static Checks
 
-开发者或 AI 代理请先阅读 [HANDOFF.md](HANDOFF.md)、[AGENTS.md](AGENTS.md) 与 [架构地图](docs/architecture/ARCHITECTURE_MAP.md)。
+Use an isolated temporary virtual environment outside `services/api/`:
 
 ```zsh
+qa=$(mktemp -d /tmp/openmollab-venv.XXXXXX)
+export UV_PROJECT_ENVIRONMENT="$qa/venv"
 cd services/api
-# 完整环境（含可选 GPL-2.0-or-later 的 primer3-py 引擎）
+
+# Full environment (including optional GPL-2.0-or-later primer3-py)
 uv sync --locked --python 3.13 --extra engines
-# 若只需无 primer3-py 的核心环境（纯宽松依赖）：
+# Or permissive-only core (without primer3-py):
 # uv sync --locked --python 3.13
-uv run ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/openmollab-ai
-uv run mypy openmollab
-uv run pytest -q
+
+uv run --no-sync ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/build-bio-kernels.py ../../tools/openmollab-ai
+uv run --no-sync mypy openmollab
+uv run --no-sync pytest -q
+
+unset UV_PROJECT_ENVIRONMENT
+rm -rf "$qa"
 ```
 
-仅支持 macOS（Apple Silicon）；示例均采用合成数据。切勿将实验原件、项目数据库、报告、会话令牌、构建 `.app`/`.dmg` 或本机日志提交至公开代码库。
+---
 
-## 许可证 / License
+## Architecture & Repository Layout
 
-### 中文说明
+```text
+OpenMolLab/
+├── apps/macos/                 # Native macOS client (33 SwiftUI/AppKit files, DesignTokens, build.sh)
+├── services/api/
+│   ├── openmollab/             # 107 acyclic layered Python modules (FastAPI, SQLite WAL, MCP, CLI)
+│   │   ├── csrc/bio_kernels.c  # Zero-dependency ISO C99 compute kernels (ABI v1)
+│   │   └── data/               # Reference matrices, presets, universal primers & fallback UI
+│   ├── tests/                  # 639 automated tests (unit, contract, concurrency, C99 diff, fault injection)
+│   ├── openapi.json            # Frozen OpenAPI 3.1 contract (155 paths)
+│   └── DEPENDENCIES.md         # Locked dependency & license audit
+├── tools/                      # Launchers (openmollab-local/mcp/ai), build-dmg.sh, source archive builder
+├── docs/                       # ADRs, architecture map, AI/CLI guides, releasing guide & GPL-3.0 text
+├── examples/                   # Synthetic example datasets
+└── THIRD_PARTY_NOTICES.md      # Full 54-entry license compatibility & upstream notices
+```
 
-- **OpenMolLab 源码（MIT 许可证）**：本仓库中的 OpenMolLab 源代码按 **MIT License** 开源，详见根目录 [`LICENSE`](LICENSE)。
-- **可选引擎 `primer3-py`（`GPL-2.0-or-later`）**：`primer3-py` 仅为可选计算引擎（`[project.optional-dependencies.engines]` / `--extra engines`），其全部导入与调用严格收敛于单文件 [`services/api/openmollab/thermo.py`](services/api/openmollab/thermo.py)。不安装 `--extra engines` 时（`uv sync --locked --python 3.13`），核心环境仅包含宽松许可依赖，非 Primer3 功能与 >60 bp 全链 Zuker 折叠均可正常运行，调用 Primer3 相关功能会返回友好提示。
-- **包含 `primer3-py` 的打包发行版（`GPL-3.0-or-later`）**：通过 `apps/macos/build.sh` 与 `tools/build-dmg.sh` 构建并打包了 `primer3-py` 的独立 macOS `.app` / `.dmg` 发行版，因同时包含 `Apache-2.0` 运行时依赖与 `GPL-2.0-or-later` 的 `primer3-py`，**整体按 GNU GPL-3.0-or-later 许可证分发**。DMG 镜像内随附完整的 [`LICENSE-GPL-3.0.txt`](docs/licenses/GPL-3.0.txt)、双语分发说明 `LICENSE-DISTRIBUTION-NOTICE.txt`、`primer3-py` 源码获取地址（<https://github.com/libnano/primer3-py>）及 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-- 全部 54 项 `uv.lock` 依赖的逐项许可证核查与兼容说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md)。
+For contributors, see [docs/architecture/ARCHITECTURE_MAP.md](docs/architecture/ARCHITECTURE_MAP.md), [AGENTS.md](AGENTS.md), and [docs/RELEASING.md](docs/RELEASING.md).
 
-### English
+---
 
-- **OpenMolLab Source Code (MIT License)**: OpenMolLab's own source code in this repository is licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
-- **Optional Engine `primer3-py` (`GPL-2.0-or-later`)**: `primer3-py` is strictly an optional extra (`[project.optional-dependencies.engines]` / `--extra engines`), with all imports and calls isolated in [`services/api/openmollab/thermo.py`](services/api/openmollab/thermo.py). Installing without `--extra engines` (`uv sync --locked --python 3.13`) uses only permissive dependencies; core features and >60 bp full-chain Zuker folding continue to work while Primer3-dependent features return clear `PRIMER3_UNAVAILABLE` guidance.
-- **Bundled macOS Distributions Including `primer3-py` (`GPL-3.0-or-later`)**: Standalone macOS `.app` / `.dmg` distributions that bundle `primer3-py` (`GPL-2.0-or-later`) alongside `Apache-2.0` runtime dependencies are **distributed as a whole under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**. Every DMG built by `tools/build-dmg.sh` includes the full GNU GPL-3.0 text ([`docs/licenses/GPL-3.0.txt`](docs/licenses/GPL-3.0.txt)), a bilingual `LICENSE-DISTRIBUTION-NOTICE.txt` with `primer3-py` source links (<https://github.com/libnano/primer3-py>), and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-- For the complete 54-entry `uv.lock` license compatibility audit, see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md).
+## Acknowledgments
+
+OpenMolLab stands on the shoulders of the open-source bioinformatics, scientific Python, and macOS developer communities:
+
+- **Bioinformatics Engines & Tools:**
+  - [Primer3](https://github.com/primer3-org/primer3) & [`primer3-py`](https://github.com/libnano/primer3-py) — primer selection & nearest-neighbor thermodynamics (`GPL-2.0-or-later`, optional extra)
+  - [Minimap2](https://github.com/lh3/minimap2) & `mappy` (Heng Li) — fast sequence and spliced RNA-seq alignment (`MIT`)
+  - [`pysam`](https://github.com/pysam-developers/pysam) & [HTSlib](https://github.com/samtools/htslib) — BAM/CSI handling and coordinate sorting (`MIT`)
+  - [Biopython](https://biopython.org/) — sequence I/O, annotations, and molecular biology utilities
+  - [REBASE](http://rebase.neb.com/) — restriction enzyme recognition data
+  - [`rdmlpython`](https://github.com/RDML-consortium/rdmlpython) & the RDML Consortium — RDML parsing and LinRegPCR amplification analysis (`MIT`)
+  - [NCBI BLAST+](https://blast.ncbi.nlm.nih.gov/) & [MAFFT](https://mafft.cbrc.jp/alignment/software/) — optional user-installed local specificity search and alignment
+- **Scientific Methods & Reference Data:**
+  - SantaLucia, J., Jr. & Hicks, D. (2004). *Annual Review of Biophysics and Biomolecular Structure*, 33, 415–440 (nearest-neighbor DNA thermodynamics)
+  - Zuker, M. & Stiegler, P. (1981). *Nucleic Acids Research*, 9(1), 133–148 (minimum free energy folding)
+  - Pryor, J. M. et al. (2020). *PLOS ONE*, 15(9):e0238592 (256×256 T4 DNA ligase fidelity matrices, CC-BY-4.0)
+  - Doench, J. G. et al. (2016). *Nature Biotechnology*, 34, 184–191 (CRISPR sgRNA scoring & CFD off-target model)
+  - Ruijter, J. M. et al. (2009). *Nucleic Acids Research*, 37(6):e45 (LinRegPCR)
+  - Ng, N. G. et al. (2022). *Nature Communications* (SADDLE multiplex PCR primer-dimer minimization)
+- **Core Runtime & UI Ecosystem:** [FastAPI](https://fastapi.tiangolo.com/), [Starlette](https://www.starlette.io/), [Uvicorn](https://www.uvicorn.org/), [Pydantic](https://docs.pydantic.dev/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/), [Matplotlib](https://matplotlib.org/), [Pillow](https://python-pillow.org/), [cryptography](https://cryptography.io/), [SQLite](https://www.sqlite.org/), [Model Context Protocol (MCP)](https://modelcontextprotocol.io/), [`uv`](https://docs.astral.sh/uv/), and Apple SwiftUI / AppKit.
+- **Development Note:** Created and maintained by **Wenfeng Gao (`007xf`)** with the assistance of AI coding and code-review tools (including Claude, GPT/Codex/Dot, and Gemini). All runtime scientific calculations inside OpenMolLab are executed deterministically and offline on the user's machine.
+
+Full per-package license texts and upstream notices are maintained in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md).
+
+---
+
+## License
+
+- **OpenMolLab Source Code (`MIT`):** OpenMolLab's own source code in this repository is licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
+- **Optional Engine `primer3-py` (`GPL-2.0-or-later`):** `primer3-py` is strictly an optional extra (`[project.optional-dependencies.engines]` / `--extra engines`), isolated exclusively inside [`services/api/openmollab/thermo.py`](services/api/openmollab/thermo.py). Installing without `--extra engines` (`uv sync --locked --python 3.13`) uses only permissive dependencies; core features and >60 bp full-chain Zuker folding continue to work while Primer3-dependent features return a structured `503 PRIMER3_UNAVAILABLE` message.
+- **Bundled macOS Distributions Containing `primer3-py` (`GPL-3.0-or-later`):** Standalone macOS `.app` / `.dmg` distributions that bundle `primer3-py` (`GPL-2.0-or-later`) alongside `Apache-2.0` runtime dependencies are distributed **as a whole under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**. Every DMG produced by `tools/build-dmg.sh` includes the full GPL-3.0 text ([`docs/licenses/GPL-3.0.txt`](docs/licenses/GPL-3.0.txt)), `LICENSE-MIT-SOURCE.txt`, a bilingual `LICENSE-DISTRIBUTION-NOTICE.txt` with `primer3-py` source links (<https://github.com/libnano/primer3-py>), and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## Research Use Only Disclaimer
+
+OpenMolLab is intended strictly for **research use only (RUO)**—not for clinical, diagnostic, or therapeutic decision-making. Do not commit experimental originals, workspace databases, reports, session tokens, or built `.app`/`.dmg` artifacts to public repositories.

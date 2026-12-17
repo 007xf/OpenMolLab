@@ -199,7 +199,7 @@
 
 ## 从这里开始
 
-1. 先读本文件、[项目代理约定](AGENTS.md)、[架构地图与治理基线](docs/architecture/ARCHITECTURE_MAP.md)、[依赖与许可审计说明](services/api/DEPENDENCIES.md)、[零成本发布与 Gatekeeper 指引](docs/RELEASING.md)、[架构决策记录（ADR 0001–0012）](docs/adr/)、[0.12.0 验收记录](15%20OpenMolLab%200.12.0%20端到端流水线、开源合规与零成本分发验收.md)、[终端工作流](docs/AGENT-WORKFLOW.md) 与 [AI CLI 与 MCP 指南](docs/AI-CLI.md)。
+1. 先读本文件、[项目代理约定](AGENTS.md)、[架构地图与治理基线](docs/architecture/ARCHITECTURE_MAP.md)、[依赖与许可审计说明](services/api/DEPENDENCIES.md)、[零成本发布与 Gatekeeper 指引](docs/RELEASING.md)、[架构决策记录（ADR 0001–0012）](docs/adr/)、[终端工作流](docs/AGENT-WORKFLOW.md) 与 [AI CLI 与 MCP 指南](docs/AI-CLI.md)。
 2. 当前主入口：
    - **原生客户端**：`OpenMolLab 0.13.1 Dev.app`（build `18`，`28` 个 Swift 文件）：
      - 首次启动自动检测系统语言（中文系统用中文、非中文全用 English），中英切换与本地 BLAST+ 离线配置收敛在 **设置 / Settings (`⌘,`)**；亦支持 `--lang zh|en` 与 `OPENMOLLAB_LANG=zh|en`。

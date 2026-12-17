@@ -65,7 +65,7 @@ OpenMolLab ${version} — Bundled Distribution License Notice (GPL-3.0-or-later)
    OpenMolLab 项目自身源码按 MIT 许可证开源（见同目录 LICENSE-MIT-SOURCE.txt）。
    primer3-py 仅为可选依赖（[project.optional-dependencies.engines]），其全部调用收敛
    在 services/api/openmollab/thermo.py 单一模块中；不包含 primer3-py 的核心安装仅使用
-   宽松许可依赖。全部 38 项锁定依赖及第三方声明见同目录 THIRD_PARTY_NOTICES.md。
+   宽松许可依赖。全部 54 项锁定依赖及第三方声明见同目录 THIRD_PARTY_NOTICES.md。
 
 3. 对应源码获取地址（Corresponding Source）：
    - primer3-py 2.4.0（GPL-2.0-or-later）：
@@ -92,7 +92,7 @@ OpenMolLab ${version} — Bundled Distribution License Notice (GPL-3.0-or-later)
    LICENSE-MIT-SOURCE.txt). primer3-py is strictly an optional extra
    ([project.optional-dependencies.engines]) isolated in services/api/openmollab/thermo.py;
    core source installations without primer3-py use only permissive dependencies.
-   See THIRD_PARTY_NOTICES.md for the full 38-package audit and notices.
+   See THIRD_PARTY_NOTICES.md for the full 54-package audit and notices.
 
 3. Corresponding Source Code Locations:
    - primer3-py 2.4.0 (GPL-2.0-or-later):
