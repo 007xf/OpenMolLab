@@ -293,7 +293,7 @@ rm -rf "$qa"
 ## 发布前最后两项待办（所有者决策与实机验收）
 
 1. **开源许可证（已落地 MIT 源码 + GPL-3.0-or-later 发行版方案）**：
-   - 已落地根目录 `LICENSE`（标准 MIT，`Copyright (c) 2026 Wenfeng Gao`）、`THIRD_PARTY_NOTICES.md`（全量 38 项 `uv.lock` 依赖逐项核查：0 项不兼容，并明确 `Apache-2.0` + `primer3-py` `GPL-2.0-or-later` 组合须按 `GPL-3.0-or-later` 分发）、`docs/licenses/GPL-3.0.txt`（官方 GPL-3.0 全文）及 `tools/build-dmg.sh` 自动打入 GPL-3.0 全文与中英双语分发说明；
+   - 已落地根目录 `LICENSE`（标准 MIT，`Copyright (c) 2026 KBH`）、`THIRD_PARTY_NOTICES.md`（全量 38 项 `uv.lock` 依赖逐项核查：0 项不兼容，并明确 `Apache-2.0` + `primer3-py` `GPL-2.0-or-later` 组合须按 `GPL-3.0-or-later` 分发）、`docs/licenses/GPL-3.0.txt`（官方 GPL-3.0 全文）及 `tools/build-dmg.sh` 自动打入 GPL-3.0 全文与中英双语分发说明；
    - 建立公开仓库后，可按需在 `tools/build-dmg.sh` 的 `LICENSE-DISTRIBUTION-NOTICE.txt` 中补充正式公开源码仓库 URL。
 2. **第二台干净 Apple Silicon Mac 实机验收与公开发布（仅在用户明确同意后执行）**：
    - 使用 `tools/build-dmg.sh` 生成发布版 DMG，在无开发环境的 Apple Silicon Mac 上按 `README-FIRST-OPEN.txt` / `docs/RELEASING.md` 验证 Gatekeeper 首次打开（`xattr -cr` / 右键打开 / 隐私与安全性 → 仍要打开）；

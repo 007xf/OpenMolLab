@@ -251,7 +251,7 @@ OpenMolLab stands on the shoulders of the open-source bioinformatics, scientific
   - Ruijter, J. M. et al. (2009). *Nucleic Acids Research*, 37(6):e45 (LinRegPCR)
   - Ng, N. G. et al. (2022). *Nature Communications* (SADDLE multiplex PCR primer-dimer minimization)
 - **Core Runtime & UI Ecosystem:** [FastAPI](https://fastapi.tiangolo.com/), [Starlette](https://www.starlette.io/), [Uvicorn](https://www.uvicorn.org/), [Pydantic](https://docs.pydantic.dev/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/), [Matplotlib](https://matplotlib.org/), [Pillow](https://python-pillow.org/), [cryptography](https://cryptography.io/), [SQLite](https://www.sqlite.org/), [Model Context Protocol (MCP)](https://modelcontextprotocol.io/), [`uv`](https://docs.astral.sh/uv/), and Apple SwiftUI / AppKit.
-- **Development Note:** Created and maintained by **`007xf`** with the assistance of AI coding and code-review tools (including Claude, GPT/Codex/Dot, and Gemini). All runtime scientific calculations inside OpenMolLab are executed deterministically and offline on the user's machine.
+- **Development Note:** Created and maintained by **KBH** with the assistance of AI coding and code-review tools (including Claude, GPT/Codex/Dot, and Gemini). All runtime scientific calculations inside OpenMolLab are executed deterministically and offline on the user's machine.
 
 Full per-package license texts and upstream notices are maintained in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`services/api/DEPENDENCIES.md`](services/api/DEPENDENCIES.md).
 
