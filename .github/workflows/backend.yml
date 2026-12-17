@@ -3,6 +3,11 @@ on: [push, pull_request]
 jobs:
   macos:
     runs-on: macos-latest
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
+      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/openmollab-venv
+      ARCHFLAGS: -arch arm64
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     defaults:
       run:
         shell: bash
@@ -11,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --python 3.13 --extra engines
-      - run: uv run ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/openmollab-ai
+      - run: uv run --no-sync ruff check --no-cache openmollab tests scripts ../../tools/build-source-archive.py ../../tools/build-bio-kernels.py ../../tools/openmollab-ai
       - run: uv run mypy openmollab
       - run: uv run pytest -m 'contract or recovery'
       - name: Install official pinned BLAST+
