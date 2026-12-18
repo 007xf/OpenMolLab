@@ -9,11 +9,11 @@
 </p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/latest"><img src="https://img.shields.io/badge/release-v0.5.1-0F766E?style=flat-square" alt="Release v0.5.1"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/latest"><img src="https://img.shields.io/badge/release-v0.5.2-0F766E?style=flat-square" alt="Release v0.5.2"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/源码许可-MIT-0284C7?style=flat-square" alt="MIT License"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/打包%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/测试-639%20通过-16A34A?style=flat-square" alt="639 tests passed">
+  <img src="https://img.shields.io/badge/测试-641%20通过-16A34A?style=flat-square" alt="641 tests passed">
   <img src="https://img.shields.io/badge/隐私-100%25%20离线-0D9488?style=flat-square" alt="100% Offline">
 </p>
 
@@ -35,7 +35,7 @@
 
 所有计算预测结果均显式标注 `validation: "untested"`（**仅限科研使用 / RUO**），直至与归档的湿实验实测证据关联。
 
-> **当前状态：** `v0.5.1`（build `24`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的活跃预发布版本。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
+> **当前状态：** `v0.5.2`（build `25`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的活跃预发布版本。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
 
 ---
 
@@ -69,7 +69,7 @@ flowchart LR
 - **共享同一工作区，告别复制粘贴：** 你可以让 AI Agent 导入序列、跑完本地 BLAST+ 特异性核验、执行 `gene-to-plasmid` 流水线、生成 Q5 配液单并复核 qPCR/Sanger 实测文件——随后打开 macOS 原生客户端，立刻就能看到同一份质粒图谱、候选引物与可勾选的实验待办清单。
 - **全生命周期 MCP + CLI 接口：** 零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，按领域分组的 **107 项工具**、1 个静态资源、9 个资源模板、5 套 SOP Prompts）、**78 个 CLI 契约命令**（`tools/openmollab-local`），以及面向隐私脱敏交接的离线数据包工具 `tools/openmollab-ai`（支持剥离原始序列与归档标签）。
 - **安全可审计的自主协作：** 全部写入受 SQLite 事务、乐观版本锁与人类提案审阅门禁保护，避免 AI 静默覆盖实验记录；默认 100% 离线，序列与实测原件绝不外传。
-- **多 Agent AI 工程实践范本：** OpenMolLab 本身即由多 Agent AI 协作构建与交叉审计，每次改动都必须通过自动 AST 架构守卫（107 个无环 Python 模块、0 循环依赖、0 跨模块私有访问）、`ruff`、`mypy`、`swiftc -warnings-as-errors` 以及 **639 项自动化测试**（含 C99 差分、WAL 并发与故障注入）。
+- **多 Agent AI 工程实践范本：** OpenMolLab 本身即由多 Agent AI 协作构建与交叉审计，每次改动都必须通过自动 AST 架构守卫（107 个无环 Python 模块、0 循环依赖、0 跨模块私有访问）、`ruff`、`mypy`、`swiftc -warnings-as-errors` 以及 **641 项自动化测试**（含 C99 差分、WAL 并发与故障注入）。
 
 <details>
 <summary><strong>接入 MCP 后可直接使用的自然语言示例</strong></summary>
@@ -127,7 +127,7 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 
 ### 下载 macOS DMG 安装包（推荐 · Apple Silicon）
 
-1. 前往 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases/latest) 下载 **`OpenMolLab-0.5.1-arm64.dmg`**（可配合 `SHA256SUMS.txt` 校验）。
+1. 前往 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases/latest) 下载 **`OpenMolLab-0.5.2-arm64.dmg`**（可配合 `SHA256SUMS.txt` 校验）。
 2. 双击打开 `.dmg`，将 **`OpenMolLab.app`** 拖入 **`Applications`（应用程序）** 文件夹。
 3. **首次打开 Gatekeeper 提示说明（零成本开源自签名）：** 本应用采用免费的本地 ad-hoc 签名（未使用付费 Apple Developer ID 签名与公证）。首次启动如遇 macOS 提示“无法验证开发者”或“已损坏”，在终端运行一次以下命令清除下载隔离属性即可：
    ```zsh
@@ -178,11 +178,11 @@ rm -rf "$qa"
 
 ```zsh
 # 1. 构建独立 ad-hoc 签名 .app（内嵌 Python 3.13、Minimap2 2.30 与 C99 内核）
-apps/macos/build.sh "$PWD/OpenMolLab 0.5.1 Dev.app"
-codesign --verify --strict "$PWD/OpenMolLab 0.5.1 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab.app"
+codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 DMG（自动附带 GPL-3.0 与 MIT 声明）
-tools/build-dmg.sh "$PWD/OpenMolLab 0.5.1 Dev.app" "/tmp/OpenMolLab-0.5.1-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.2-arm64.dmg"
 ```
 
 ### 运行测试与静态检查

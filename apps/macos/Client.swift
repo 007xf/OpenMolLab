@@ -3,6 +3,18 @@ import CryptoKit
 import Foundation
 import SwiftUI
 
+enum ViewerExample: String, CaseIterable {
+    case dna = "linear-dna"
+    case mrna = "linear-mrna"
+
+    func title(_ language: AppLang) -> String {
+        switch self {
+        case .dna: return language == .zh ? "线性 DNA · 720 bp" : "Linear DNA · 720 bp"
+        case .mrna: return "mRNA · 480 nt"
+        }
+    }
+}
+
 @MainActor final class Client: ObservableObject {
     @Published var lang: AppLang = AppLocale.shared.lang {
         didSet {
@@ -192,6 +204,7 @@ import SwiftUI
             wholePlasmidState.reset(); universalPrimerState.reset(); isoformState.reset(); m7State.reset(); m8State.reset(); pipelinesState.reset(); plansState.reset()
         }
         nav.project = p; nav.sequence = [:]; nav.revisions = []; nav.sequenceLineage = [:]
+        viewerState.resetSequence()
         ed.resetForProject()
         design.clearDesign()
         meas.resetForProject()
@@ -220,6 +233,7 @@ import SwiftUI
         guard pid == projectID else { throw CancellationError() }
         inspectTask?.cancel()
         nav.sequence = selected
+        viewerState.resetSequence()
         nav.revisions = revisions
         nav.sequenceLineage = [:]
         ed.resetForSequence(length: num(nav.sequence,"length"))
@@ -232,10 +246,12 @@ import SwiftUI
 
     func loadUniqueCuttersForMap() async throws {
         guard !pid.isEmpty, !sid.isEmpty else { return }
+        let project = pid, sequence = sid, revision = num(nav.sequence, "revision")
         let res = try await api("/tools/restriction", "POST", [
-            "project_id": pid, "sequence_id": sid, "revision": num(nav.sequence, "revision"),
+            "project_id": project, "sequence_id": sequence, "revision": revision,
             "unique_only": true, "min_recognition_length": 6,
         ])
+        guard !Task.isCancelled, pid == project, sid == sequence, num(nav.sequence, "revision") == revision else { return }
         ed.mapRestrictionSites = res["sites"] as? [Object] ?? []
     }
 
@@ -285,6 +301,14 @@ import SwiftUI
             return
         }
         try await newProject(targetName)
+    }
+
+    func importViewerExample(_ example: ViewerExample) async throws {
+        guard let url = Bundle.main.url(forResource: example.rawValue, withExtension: "gb", subdirectory: "Examples") else {
+            throw AppError(text: t("应用中缺少示例文件。", "The bundled example file is missing."))
+        }
+        let text = try String(contentsOf: url, encoding: .utf8)
+        try await importText(text, "genbank", defaultProjectName: t("图谱示例", "Map examples"))
     }
 
     func importDemo() async throws {

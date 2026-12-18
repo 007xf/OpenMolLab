@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openmollab"
-version = "0.5.1"
+version = "0.5.2"
 description = "Local research sequence records and reproducible analysis"
 requires-python = ">=3.11"
 dependencies = [

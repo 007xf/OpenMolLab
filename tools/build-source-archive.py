@@ -34,6 +34,8 @@ FILES = (
     "tools/build-minimap2-engine.py",
     "tools/build-bio-kernels.py",
     "examples/lab-manifest.csv",
+    "examples/linear-dna.gb",
+    "examples/linear-mrna.gb",
     "examples/measurement-batch.json",
     "examples/melt-synthetic.json",
     "examples/plugin-table.json",

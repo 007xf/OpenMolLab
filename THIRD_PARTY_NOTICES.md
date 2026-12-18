@@ -1,4 +1,4 @@
-# Third-Party Notices & License Compatibility Audit (`OpenMolLab 0.5.1`)
+# Third-Party Notices & License Compatibility Audit (`OpenMolLab 0.5.2`)
 
 ## 1. Licensing Architecture Summary / 许可证结构说明
 
@@ -93,7 +93,7 @@ Every entry in [`services/api/uv.lock`](services/api/uv.lock) (54 lock entries, 
 
 | # | Package | Version | License | Notes |
 |---:|---|---:|---|---|
-| 38 | `openmollab` | `0.5.1` | `MIT` (source) / `GPL-3.0-or-later` (bundled DMG with `primer3-py`) | Build backend `setuptools` (`MIT`) is used at build time only. |
+| 38 | `openmollab` | `0.5.2` | `MIT` (source) / `GPL-3.0-or-later` (bundled DMG with `primer3-py`) | Build backend `setuptools` (`MIT`) is used at build time only. |
 
 ---
 

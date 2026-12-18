@@ -85,6 +85,38 @@ struct MapFeatureSpan: Identifiable {
     let inkColor: Color
 }
 
+// Two labels at the same position are distinct ribbon choices.
+struct MapSite: Hashable {
+    let enzyme: String
+    let pos: Int
+    var label: String { "\(enzyme) (\(pos))" }
+
+    func displayRange(length: Int) -> Range<Int> {
+        let center = min(max(0, pos), length)
+        return max(0, center - 3)..<min(length, center + 3)
+    }
+}
+
+enum MapFocus: Equatable {
+    case feature(Int)
+    case site(MapSite)
+}
+
+// Each request has its own identity so a second click can reveal the same row
+// after the user scrolls away. Rows always start relative to their page.
+struct SequenceJump: Equatable {
+    static let pageSize = 2400
+    let id = UUID()
+    let position: Int
+    let highlight: Bool
+
+    var pageStart: Int { position / Self.pageSize * Self.pageSize }
+
+    func rowStart(width: Int) -> Int {
+        pageStart + (position - pageStart) / width * width
+    }
+}
+
 @MainActor final class MapRenderState: ObservableObject {
     @Published var renderedZoom: Double = 1.0
 }
@@ -163,8 +195,41 @@ struct MapFeatureSpan: Identifiable {
     @Published var dragAnchor: Int?
     @Published var hoveredInfo = ""
     @Published var basesPerRow = 60
-    @Published var pageStart = 0
-    @Published var selectedFeatureIndex: Int?
+    @Published private(set) var pageStart = 0
+    @Published private(set) var pendingJump: SequenceJump?
+
+    func revealBase(_ position: Int, highlight: Bool = true) {
+        let jump = SequenceJump(position: max(0, position), highlight: highlight)
+        pageStart = jump.pageStart
+        pendingJump = jump
+    }
+
+    func finishJump(_ jump: SequenceJump) {
+        if pendingJump == jump { pendingJump = nil }
+    }
+
+    func resetSequence() {
+        clearMapFocus()
+        revealBase(0, highlight: false)
+    }
+
+    @Published var mapFocus: MapFocus? {
+        didSet { focusChange &+= 1 }
+    }
+    private(set) var focusChange = 0
+    var selectedFeatureIndex: Int? {
+        if case .feature(let index) = mapFocus { return index }
+        return nil
+    }
+    var selectedSite: MapSite? {
+        if case .site(let site) = mapFocus { return site }
+        return nil
+    }
+
+    func clearMapFocus() {
+        mapFocus = nil
+        hoveredInfo = ""
+    }
     @Published var showExpandedMap = false
     @Published var mapDragMode: String = "pan" // "pan" (default when zoomed) or "select"
     let mapPan = MapPanState()
@@ -291,10 +356,11 @@ enum SequenceSearchEngine {
     }
 
     private func jumpTo(_ hit: SequenceSearchMatch) {
+        v.clearMapFocus()
         ed.start = String(hit.start)
         ed.end = String(hit.end)
         ed.reverse = (hit.strand == -1)
-        v.pageStart = (hit.start / 2400) * 2400
+        v.revealBase(hit.start)
         let frameTag = hit.frame != 0 ? " (F\(hit.frame > 0 ? "+\(hit.frame)" : "\(hit.frame)"))" : (hit.strand < 0 ? " (−)" : " (+)")
         v.hoveredInfo = c.t("匹配 [\(hit.start), \(hit.end))\(frameTag)", "Match [\(hit.start), \(hit.end))\(frameTag)")
     }
@@ -639,12 +705,14 @@ private struct DoubleStrandRowView: View, Equatable {
 // MARK: - Interactive Plasmid & Linear Map (Context Menus + Vector SVG/PDF Export)
 
 @MainActor struct DoubleStrandSequenceView: View {
+    private struct RowID: Hashable { let start: Int }
+
     @ObservedObject var c: Client
     @ObservedObject var nav: NavigationState
     @ObservedObject var ed: SequenceEditorState
     @ObservedObject var v: SequenceViewerState
     @StateObject private var seqCache = DoubleStrandSeqCache()
-    private let pageSize = 2400
+    private let pageSize = SequenceJump.pageSize
 
     private static let monoCharWidth: CGFloat = {
         let font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .medium)
@@ -692,6 +760,15 @@ private struct DoubleStrandRowView: View, Equatable {
         }.frame(width: 120)
     }
 
+    private func jumpButton(start: Int, length: Int) -> some View {
+        Button(c.t("跳转到选区", "Jump to Selection")) {
+            v.revealBase(min(start, length - 1))
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .disabled(length == 0)
+        .help(c.t("滚动到选区起点并短暂标出所在行", "Scroll to the selection start and briefly highlight its row"))
+    }
+
     var body: some View {
         let seqBytes = seqCache.resolve(
             sid: nav.sid,
@@ -708,9 +785,12 @@ private struct DoubleStrandRowView: View, Equatable {
             return 0
         }()
         let hasSubSelection = selectedSpanLength > 0 && selectedSpanLength < seqLen
-        let clampedStart = min(v.pageStart, max(0, seqLen - 1))
+        let clampedStart = min(v.pageStart, max(0, seqLen - 1) / pageSize * pageSize)
         let pageEnd = min(seqLen, clampedStart + pageSize)
-        let rowStarts = Array(stride(from: clampedStart, to: pageEnd, by: v.basesPerRow))
+        let width = v.basesPerRow
+        let rows = stride(from: clampedStart, to: pageEnd, by: width).map(RowID.init)
+        let jump = v.pendingJump
+        let highlightedRow = jump?.highlight == true ? jump?.rowStart(width: width) : nil
         let framesMode = ed.translationFrames
         let findMatches = ed.findMatches
 
@@ -721,11 +801,7 @@ private struct DoubleStrandRowView: View, Equatable {
                     framesPicker
                     rowWidthPicker
                     Spacer(minLength: 4)
-                    Button(c.t("跳转到选区", "Jump to Selection")) {
-                        v.pageStart = (selStart / pageSize) * pageSize
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .disabled(seqLen == 0)
+                    jumpButton(start: selStart, length: seqLen)
                 }
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 8) {
@@ -733,11 +809,7 @@ private struct DoubleStrandRowView: View, Equatable {
                         rowWidthPicker
                         Spacer(minLength: 0)
                     }
-                    Button(c.t("跳转到选区", "Jump to Selection")) {
-                        v.pageStart = (selStart / pageSize) * pageSize
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .disabled(seqLen == 0)
+                    jumpButton(start: selStart, length: seqLen)
                 }
             }
 
@@ -750,9 +822,9 @@ private struct DoubleStrandRowView: View, Equatable {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
-                    Button(c.t("上页", "Prev")) { v.pageStart = max(0, clampedStart - pageSize) }
+                    Button(c.t("上页", "Prev")) { v.revealBase(clampedStart - pageSize, highlight: false) }
                         .fixedSize().disabled(clampedStart == 0)
-                    Button(c.t("下页", "Next")) { v.pageStart = min(max(0, seqLen - pageSize), clampedStart + pageSize) }
+                    Button(c.t("下页", "Next")) { v.revealBase(pageEnd, highlight: false) }
                         .fixedSize().disabled(pageEnd >= seqLen)
                 }
             }
@@ -825,89 +897,113 @@ private struct DoubleStrandRowView: View, Equatable {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.brandTealBorder, lineWidth: 0.75))
             }
 
-            ScrollView([.vertical, .horizontal]) {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    let rowPitch: CGFloat = {
-                        let extraLines = framesMode == 0 ? 0 : (framesMode == 1 ? 1 : (framesMode == 3 ? 3 : 6))
-                        return CGFloat(2 + extraLines) * 15.0 + 10.0
-                    }()
-                    ForEach(rowStarts, id: \.self) { rowStart in
-                        let rowEnd = min(rowStart + v.basesPerRow, seqLen)
-                        let rowCount = max(1, rowEnd - rowStart)
-                        let topBytes = Array(seqBytes[rowStart..<rowEnd])
-                        let botBytes = FastSeqCodec.complementSlice(bytes: seqBytes, start: rowStart, end: rowEnd)
-                        let headerCoord = String(format: "%6d ", rowStart)
-                        let topStyled = FastSeqCodec.styledStrand(
-                            prefix: headerCoord, strandBytes: topBytes, rowStart: rowStart,
-                            selStart: selStart, selEnd: selEnd, matches: findMatches
-                        )
-                        let botStyled = FastSeqCodec.styledStrand(
-                            prefix: "   3'  ", strandBytes: botBytes, rowStart: rowStart,
-                            selStart: selStart, selEnd: selEnd, matches: findMatches
-                        )
-                        let fwdLines: [String] = {
-                            if framesMode == 1 {
-                                return [FastSeqCodec.forwardFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: 0)]
-                            } else if framesMode >= 3 {
-                                return [0, 1, 2].map { FastSeqCodec.forwardFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: $0) }
-                            }
-                            return []
+            ScrollViewReader { reader in
+                ScrollView([.vertical, .horizontal]) {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        let rowPitch: CGFloat = {
+                            let extraLines = framesMode == 0 ? 0 : (framesMode == 1 ? 1 : (framesMode == 3 ? 3 : 6))
+                            return CGFloat(2 + extraLines) * 15.0 + 10.0
                         }()
-                        let revLines: [String] = framesMode == 6
-                            ? [0, 1, 2].map { FastSeqCodec.reverseFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: $0) }
-                            : []
+                        ForEach(rows, id: \.self) { rowID in
+                            let rowStart = rowID.start
+                            let rowEnd = min(rowStart + width, pageEnd)
+                            let rowCount = max(1, rowEnd - rowStart)
+                            let topBytes = Array(seqBytes[rowStart..<rowEnd])
+                            let botBytes = FastSeqCodec.complementSlice(bytes: seqBytes, start: rowStart, end: rowEnd)
+                            let headerCoord = String(format: "%6d ", rowStart)
+                            let topStyled = FastSeqCodec.styledStrand(
+                                prefix: headerCoord, strandBytes: topBytes, rowStart: rowStart,
+                                selStart: selStart, selEnd: selEnd, matches: findMatches
+                            )
+                            let botStyled = FastSeqCodec.styledStrand(
+                                prefix: "   3'  ", strandBytes: botBytes, rowStart: rowStart,
+                                selStart: selStart, selEnd: selEnd, matches: findMatches
+                            )
+                            let fwdLines: [String] = {
+                                if framesMode == 1 {
+                                    return [FastSeqCodec.forwardFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: 0)]
+                                } else if framesMode >= 3 {
+                                    return [0, 1, 2].map { FastSeqCodec.forwardFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: $0) }
+                                }
+                                return []
+                            }()
+                            let revLines: [String] = framesMode == 6
+                                ? [0, 1, 2].map { FastSeqCodec.reverseFrameLine(bytes: seqBytes, blockStart: rowStart, blockEnd: rowEnd, frameOffset: $0) }
+                                : []
 
-                        DoubleStrandRowView(
-                            rowStart: rowStart,
-                            rowEnd: rowEnd,
-                            topText: topStyled,
-                            botText: botStyled,
-                            fwdFrames: fwdLines,
-                            revFrames: revLines,
-                            onDragChanged: { startLoc, curLoc in
-                                if v.seqDragAnchor == nil {
-                                    v.seqDragAnchor = baseIndexForDrag(
-                                        location: startLoc, rowStart: rowStart, rowCount: rowCount, seqLen: seqLen, estimatedRowHeight: rowPitch
+                            DoubleStrandRowView(
+                                rowStart: rowStart,
+                                rowEnd: rowEnd,
+                                topText: topStyled,
+                                botText: botStyled,
+                                fwdFrames: fwdLines,
+                                revFrames: revLines,
+                                onDragChanged: { startLoc, curLoc in
+                                    if v.seqDragAnchor == nil {
+                                        v.seqDragAnchor = baseIndexForDrag(
+                                            location: startLoc, rowStart: rowStart, rowCount: rowCount, seqLen: seqLen, estimatedRowHeight: rowPitch
+                                        )
+                                    }
+                                    let anchor = v.seqDragAnchor ?? rowStart
+                                    let cur = baseIndexForDrag(
+                                        location: curLoc, rowStart: rowStart, rowCount: rowCount, seqLen: seqLen, estimatedRowHeight: rowPitch
                                     )
+                                    let lo = min(anchor, cur)
+                                    let hi = min(seqLen, max(anchor, cur) + 1)
+                                    let loStr = String(lo)
+                                    let hiStr = String(hi)
+                                    if ed.start != loStr || ed.end != hiStr {
+                                        ed.start = loStr
+                                        ed.end = hiStr
+                                    }
+                                },
+                                onDragEnded: {
+                                    v.seqDragAnchor = nil
+                                    let curLo = min(max(0, Int(ed.start) ?? 0), seqLen)
+                                    let curHi = min(max(0, Int(ed.end) ?? seqLen), seqLen)
+                                    let span = curHi > curLo ? (curHi - curLo) : (curLo > curHi ? (seqLen - curLo + curHi) : 0)
+                                    c.status = c.t("已框选序列 [\(ed.start), \(ed.end)) · \(span) bp",
+                                                   "Drag-selected [\(ed.start), \(ed.end)) · \(span) bp")
+                                },
+                                onTap: {
+                                    ed.start = String(rowStart)
+                                    ed.end = String(rowEnd)
+                                    c.status = c.t("已选中双链块 [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)",
+                                                   "Selected dsDNA block [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)")
                                 }
-                                let anchor = v.seqDragAnchor ?? rowStart
-                                let cur = baseIndexForDrag(
-                                    location: curLoc, rowStart: rowStart, rowCount: rowCount, seqLen: seqLen, estimatedRowHeight: rowPitch
-                                )
-                                let lo = min(anchor, cur)
-                                let hi = min(seqLen, max(anchor, cur) + 1)
-                                let loStr = String(lo)
-                                let hiStr = String(hi)
-                                if ed.start != loStr || ed.end != hiStr {
-                                    ed.start = loStr
-                                    ed.end = hiStr
+                            )
+                            .equatable()
+                            .background {
+                                if highlightedRow == rowStart {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(DesignTokens.brandTeal.opacity(0.08))
+                                        .stroke(DesignTokens.brandTeal, lineWidth: 1)
+                                        .padding(-3)
                                 }
-                            },
-                            onDragEnded: {
-                                v.seqDragAnchor = nil
-                                let curLo = min(max(0, Int(ed.start) ?? 0), seqLen)
-                                let curHi = min(max(0, Int(ed.end) ?? seqLen), seqLen)
-                                let span = curHi > curLo ? (curHi - curLo) : (curLo > curHi ? (seqLen - curLo + curHi) : 0)
-                                c.status = c.t("已框选序列 [\(ed.start), \(ed.end)) · \(span) bp",
-                                               "Drag-selected [\(ed.start), \(ed.end)) · \(span) bp")
-                            },
-                            onTap: {
-                                ed.start = String(rowStart)
-                                ed.end = String(rowEnd)
-                                c.status = c.t("已选中双链块 [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)",
-                                               "Selected dsDNA block [\(rowStart), \(rowEnd)) (\(rowEnd - rowStart) bp)")
                             }
-                        )
-                        .equatable()
+                            .id(rowID)
+                        }
                     }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DesignTokens.canvasBackground, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
+                .task(id: jump?.id) { @MainActor in
+                    guard let jump, jump.pageStart == clampedStart, jump.position < pageEnd else { return }
+                    // The destination page may have been mounted by this very request.
+                    await Task.yield()
+                    guard !Task.isCancelled, v.pendingJump == jump else { return }
+                    let row = jump.rowStart(width: width)
+                    let columns = min(width, pageEnd - row)
+                    let x = (7.5 + CGFloat(jump.position - row)) / CGFloat(7 + columns)
+                    let anchor = jump.highlight ? UnitPoint(x: x, y: 0.5) : .topLeading
+                    reader.scrollTo(RowID(start: row), anchor: anchor)
+                    if jump.highlight { try? await Task.sleep(nanoseconds: 1_250_000_000) }
+                    if !Task.isCancelled { v.finishJump(jump) }
+                }
             }
-            .background(DesignTokens.canvasBackground, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
         }
-        .onChange(of: nav.sid) { _, _ in v.pageStart = 0 }
     }
 }
 

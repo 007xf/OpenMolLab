@@ -277,6 +277,50 @@ import SwiftUI
 
 // MARK: - ④⑤ Minimalist Source List Sidebar
 
+@MainActor private struct ViewerExampleButton: View {
+    @ObservedObject var c: Client
+    let example: ViewerExample
+
+    var body: some View {
+        Button {
+            c.work(c.t("载入图谱示例", "Load map example")) { try await c.importViewerExample(example) }
+        } label: {
+            Label(example.title(c.lang), systemImage: example == .dna ? "arrow.left.and.right" : "waveform.path")
+                .lineLimit(1)
+        }
+        .help(example == .dna
+              ? c.t("合成示例，展示重叠标注和反向区段。", "Synthetic example with overlapping and reverse annotations.")
+              : c.t("只读的合成 mRNA 示例，展示分段标注。", "Read-only synthetic mRNA example with labelled segments."))
+    }
+}
+
+@MainActor private struct BundledImportMenus: View {
+    @ObservedObject var c: Client
+    @ObservedObject var nav: NavigationState
+
+    var body: some View {
+        Menu(c.t("示例模板", "Example Templates")) {
+            ForEach(ViewerExample.allCases, id: \.self) { example in
+                ViewerExampleButton(c: c, example: example)
+            }
+        }
+        Menu(c.t("内置参考转录本", "Built-in Transcripts")) {
+            ForEach(Array(nav.catalog.enumerated()), id: \.offset) { _, row in
+                Button(str(row, "name") + " · " + str(row, "accession")) {
+                    c.work(c.t("导入内置参考", "Import reference")) { try await c.importCatalog(row) }
+                }
+            }
+        }.disabled(nav.catalog.isEmpty)
+        Menu(c.t("经典基础载体", "Classic Vectors")) {
+            ForEach(Array(nav.presetVectors.enumerated()), id: \.offset) { _, row in
+                Button(c.shortVectorLabel(row) + " (\(SequenceFormatting.formattedLength(num(row, "length_bp"))) bp)") {
+                    c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(row) }
+                }
+            }
+        }.disabled(nav.presetVectors.isEmpty)
+    }
+}
+
 @MainActor private struct NavigationPane: View {
     @ObservedObject var c: Client
     @ObservedObject var nav: NavigationState
@@ -428,20 +472,7 @@ import SwiftUI
                         c.openSheet(.paste)
                     }
                     Divider()
-                    Menu(c.t("内置参考转录本", "Built-in Transcripts")) {
-                        ForEach(Array(nav.catalog.enumerated()), id: \.offset) { _, row in
-                            Button(str(row, "name") + " · " + str(row, "accession")) {
-                                c.work(c.t("导入内置参考", "Import reference")) { try await c.importCatalog(row) }
-                            }
-                        }
-                    }.disabled(nav.catalog.isEmpty)
-                    Menu(c.t("经典基础载体", "Classic Vectors")) {
-                        ForEach(Array(nav.presetVectors.enumerated()), id: \.offset) { _, row in
-                            Button(c.shortVectorLabel(row) + " (\(SequenceFormatting.formattedLength(num(row, "length_bp"))) bp)") {
-                                c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(row) }
-                            }
-                        }
-                    }.disabled(nav.presetVectors.isEmpty)
+                    BundledImportMenus(c: c, nav: nav)
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "plus").font(.system(size: 11.5, weight: .bold))
@@ -677,8 +708,8 @@ import SwiftUI
                 icon: "circle.hexagongrid",
                 title: c.t("工作区准备就绪", "Workspace Ready"),
                 message: c.t(
-                    "在左侧选择序列，或点击左下角「+ 导入」载入质粒、转录本或内置经典载体（pUC19 / pET-28a / pcDNA3.1 / pU6-CRISPR）。",
-                    "Pick a sequence on the left, or use + Import to load a plasmid, transcript, or bundled classic vector."
+                    "从左侧选择序列，或载入下方的示例查看图谱和标注。",
+                    "Select a sequence on the left or open an example to explore its map and annotations."
                 ),
                 minHeight: 130
             )
@@ -710,20 +741,7 @@ import SwiftUI
                         c.openSheet(.paste)
                     }
                     Divider()
-                    Menu(c.t("内置参考转录本", "Built-in Transcripts")) {
-                        ForEach(Array(nav.catalog.enumerated()), id: \.offset) { _, row in
-                            Button(str(row, "name") + " · " + str(row, "accession")) {
-                                c.work(c.t("导入内置参考", "Import reference")) { try await c.importCatalog(row) }
-                            }
-                        }
-                    }.disabled(nav.catalog.isEmpty)
-                    Menu(c.t("经典基础载体", "Classic Vectors")) {
-                        ForEach(Array(nav.presetVectors.enumerated()), id: \.offset) { _, row in
-                            Button(c.shortVectorLabel(row) + " (\(SequenceFormatting.formattedLength(num(row, "length_bp"))) bp)") {
-                                c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(row) }
-                            }
-                        }
-                    }.disabled(nav.presetVectors.isEmpty)
+                    BundledImportMenus(c: c, nav: nav)
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "plus").font(.system(size: 11.5, weight: .bold))
@@ -739,31 +757,54 @@ import SwiftUI
                 .help(c.t("导入序列文件或粘贴序列（无项目时自动创建默认项目）", "Import a sequence file or paste sequence text (auto-creates a project if needed)"))
             }
 
-            // One-click bundled classic vectors quick-start pills
-            if !quickStartVectors.isEmpty {
-                VStack(spacing: 8) {
-                    Text(c.t("或一键载入内置经典载体", "Or quick-load a bundled classic vector"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack(spacing: 8) {
-                        ForEach(Array(quickStartVectors.enumerated()), id: \.offset) { _, vec in
-                            let label = c.shortVectorLabel(vec)
-                            Button {
-                                c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(vec) }
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "circle.dashed").font(.system(size: 11.5, weight: .semibold))
-                                    Text(c.t("载入 \(label)", "Load \(label)")).lineLimit(1)
+            VStack(spacing: 10) {
+                Text(c.t("示例模板", "Example Templates")).font(.callout.bold())
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 9) {
+                    GridRow {
+                        Text(c.t("线性示例", "Linear demos"))
+                        HStack(spacing: 6) {
+                            ForEach(ViewerExample.allCases, id: \.self) { example in
+                                ViewerExampleButton(c: c, example: example)
+                            }
+                        }
+                    }
+                    if !nav.catalog.isEmpty {
+                        GridRow {
+                            Text(c.t("参考转录本", "Transcripts"))
+                            HStack(spacing: 6) {
+                                ForEach(Array(nav.catalog.prefix(3).enumerated()), id: \.offset) { _, row in
+                                    let name = str(row, "name")
+                                    Button(name.split(separator: " ").last.map(String.init) ?? name) {
+                                        c.work(c.t("导入内置参考", "Import reference")) { try await c.importCatalog(row) }
+                                    }
+                                    .help(name + " · " + str(row, "accession"))
                                 }
                             }
-                            .buttonStyle(TealTintedButtonStyle(horizontalPadding: 10, verticalPadding: 5))
-                            .disabled(!c.ready)
-                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    if !quickStartVectors.isEmpty {
+                        GridRow {
+                            Text(c.t("环状质粒", "Plasmids"))
+                            HStack(spacing: 6) {
+                                ForEach(Array(quickStartVectors.enumerated()), id: \.offset) { _, vec in
+                                    Button {
+                                        c.work(c.t("导入经典载体", "Import preset vector")) { try await c.importPresetVector(vec) }
+                                    } label: {
+                                        Label(c.shortVectorLabel(vec), systemImage: "circle.dashed")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                .padding(.top, 2)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .buttonStyle(TealTintedButtonStyle(horizontalPadding: 8, verticalPadding: 5))
+                .disabled(!c.ready)
+                Text(c.t("线性示例使用合成占位序列，仅供查看标注。", "Linear demos use synthetic placeholders for viewing annotations."))
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
+            .padding(.top, 2)
 
             Spacer(minLength: 16)
         }
@@ -1456,7 +1497,8 @@ import SwiftUI
         return Button {
             ed.start = String(fStart)
             ed.end = String(fEnd)
-            c.viewerState.selectedFeatureIndex = idx
+            c.viewerState.mapFocus = .feature(idx)
+            c.viewerState.hoveredInfo = c.t("已选特征 \(fLabel) (\(fEnd - fStart) bp)", "Feature \(fLabel) (\(fEnd - fStart) bp)")
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(featColor).frame(width: 7, height: 7)

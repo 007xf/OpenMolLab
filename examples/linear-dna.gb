@@ -1,0 +1,35 @@
+LOCUS       Demo_linear_DNA          720 bp    DNA     linear   SYN 18-DEC-2026
+DEFINITION  Synthetic linear DNA display example with placeholder bases.
+ACCESSION   Demo_linear_DNA
+VERSION     Demo_linear_DNA
+KEYWORDS    .
+SOURCE      .
+  ORGANISM  synthetic construct
+            .
+COMMENT     Illustrative coordinates and repeated placeholder text for testing
+            the viewer only. No biological function is implied.
+FEATURES             Location/Qualifiers
+     misc_feature    31..205
+                     /label="Block A"
+     misc_feature    complement(169..288)
+                     /label="Reverse"
+     misc_feature    325..458
+                     /label="Block B"
+     misc_feature    421..624
+                     /label="Overlap"
+     misc_feature    649..708
+                     /label="End"
+ORIGIN
+        1 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+       61 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      121 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      181 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      241 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      301 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      361 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      421 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      481 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      541 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      601 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+      661 acgtnngtac nnacgtnngt acnnacgtnn gtacnnacgt nngtacnnac gtnngtacnn
+//

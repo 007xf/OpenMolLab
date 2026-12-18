@@ -9,11 +9,11 @@
 </p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/latest"><img src="https://img.shields.io/badge/release-v0.5.1-0F766E?style=flat-square" alt="Release v0.5.1"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/latest"><img src="https://img.shields.io/badge/release-v0.5.2-0F766E?style=flat-square" alt="Release v0.5.2"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/source%20license-MIT-0284C7?style=flat-square" alt="Source License MIT"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/bundled%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="Bundled DMG GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/tests-639%20passed-16A34A?style=flat-square" alt="639 tests passed">
+  <img src="https://img.shields.io/badge/tests-641%20passed-16A34A?style=flat-square" alt="641 tests passed">
   <img src="https://img.shields.io/badge/privacy-100%25%20offline-0D9488?style=flat-square" alt="100% Offline">
 </p>
 
@@ -35,7 +35,7 @@
 
 All computational outputs are explicitly tagged `validation: "untested"` (**Research Use Only**) until linked to archived wet-lab experimental evidence.
 
-> **Status:** `v0.5.1` (build `24`, SQLite schema `v17`) — active pre-release desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
+> **Status:** `v0.5.2` (build `25`, SQLite schema `v17`) — active pre-release desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
 
 ---
 
@@ -69,7 +69,7 @@ flowchart LR
 - **One Shared Workspace, Zero Copy-Paste:** Ask your agent to import a construct, screen primers against a local genome, run `gene-to-plasmid`, generate Q5 master mixes, or triage a qPCR/Sanger file—then immediately inspect the exact plasmid map, candidates, and checkable To-Do list in the native macOS app.
 - **Full-Lifecycle MCP + CLI Surface:** Zero-dependency JSON-RPC 2.0 `stdio` MCP server (`tools/openmollab-mcp`, **107 domain-grouped tools**, 1 static resource, 9 resource templates, 5 reusable SOP prompts) plus **78 CLI contract commands** (`tools/openmollab-local`) and `tools/openmollab-ai` for offline, privacy-preserving AI handoff packets (omitting raw sequences/archive labels when requested).
 - **Safe, Auditable Autonomy:** Transactional writes, optimistic revision checks, human proposal-review sheets for metadata/project edits, and isolated read-only vs. workspace-scoped execution boundaries ensure agents can accelerate workflows without silently corrupting lab records.
-- **Multi-Agent AI Engineering Discipline:** OpenMolLab itself demonstrates disciplined AI-assisted development—every AI-authored change is verified against automated AST architecture guards (107 acyclic Python modules, 0 circular imports, 0 cross-module private accesses), `ruff`, `mypy`, `swiftc -warnings-as-errors`, and **639 passing tests** (including C99 differential, WAL concurrency, and fault-injection suites).
+- **Multi-Agent AI Engineering Discipline:** OpenMolLab itself demonstrates disciplined AI-assisted development—every AI-authored change is verified against automated AST architecture guards (107 acyclic Python modules, 0 circular imports, 0 cross-module private accesses), `ruff`, `mypy`, `swiftc -warnings-as-errors`, and **641 passing tests** (including C99 differential, WAL concurrency, and fault-injection suites).
 
 <details>
 <summary><strong>Example prompts you can run once connected via MCP</strong></summary>
@@ -127,7 +127,7 @@ OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** 
 
 ### Download macOS DMG (Recommended · Apple Silicon)
 
-1. Download **`OpenMolLab-0.5.1-arm64.dmg`** from [GitHub Releases](https://github.com/007xf/OpenMolLab/releases/latest) (verify with `SHA256SUMS.txt` if desired).
+1. Download **`OpenMolLab-0.5.2-arm64.dmg`** from [GitHub Releases](https://github.com/007xf/OpenMolLab/releases/latest) (verify with `SHA256SUMS.txt` if desired).
 2. Open the `.dmg` and drag **`OpenMolLab.app`** into **`Applications`**.
 3. **First-Open Gatekeeper Note (Zero-Cost Ad-Hoc Signed):** Because OpenMolLab is distributed with a free local ad-hoc signature (not signed with a paid Apple Developer ID or notarized by Apple), macOS may warn *"cannot be verified"* or *"is damaged"* on first launch. Clear the download quarantine flag once in Terminal:
    ```zsh
@@ -178,11 +178,11 @@ Prerequisites: Apple Silicon macOS, Xcode Command Line Tools (full Xcode not req
 
 ```zsh
 # 1. Build standalone ad-hoc signed .app (embeds Python 3.13, Minimap2 2.30 & C99 kernels)
-apps/macos/build.sh "$PWD/OpenMolLab 0.5.1 Dev.app"
-codesign --verify --strict "$PWD/OpenMolLab 0.5.1 Dev.app"
+apps/macos/build.sh "$PWD/OpenMolLab.app"
+codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. Package offline compressed DMG using built-in hdiutil (includes GPL-3.0 + MIT notices)
-tools/build-dmg.sh "$PWD/OpenMolLab 0.5.1 Dev.app" "/tmp/OpenMolLab-0.5.1-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.2-arm64.dmg"
 ```
 
 ### Run Tests & Static Checks
@@ -218,7 +218,7 @@ OpenMolLab/
 │   ├── openmollab/             # 107 acyclic layered Python modules (FastAPI, SQLite WAL, MCP, CLI)
 │   │   ├── csrc/bio_kernels.c  # Zero-dependency ISO C99 compute kernels (ABI v1)
 │   │   └── data/               # Reference matrices, presets, universal primers & fallback UI
-│   ├── tests/                  # 639 automated tests (unit, contract, concurrency, C99 diff, fault injection)
+│   ├── tests/                  # 641 automated tests (unit, contract, concurrency, C99 diff, fault injection)
 │   ├── openapi.json            # Frozen OpenAPI 3.1 contract (155 paths)
 │   └── DEPENDENCIES.md         # Locked dependency & license audit
 ├── tools/                      # Launchers (openmollab-local/mcp/ai), build-dmg.sh, source archive builder

@@ -271,6 +271,7 @@ def test_rna_native_cached_multipart_aligns_across_global_parts(tmp_path, monkey
 
     repo_root = Path(__file__).resolve().parents[3]
     candidates = (
+        repo_root / "OpenMolLab.app/Contents/Resources/Tools/minimap2",
         repo_root / f"OpenMolLab {__version__} Dev.app/Contents/Resources/Tools/minimap2",
         repo_root / "OpenMolLab 0.13.1 Dev.app/Contents/Resources/Tools/minimap2",
     )

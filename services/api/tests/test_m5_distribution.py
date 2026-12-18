@@ -9,12 +9,33 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from openmollab import __version__, references
+from openmollab import __version__, references, sequences
 from openmollab.app import create_app
+from openmollab.sequence_models import ImportInput
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 API_ROOT = REPO_ROOT / "services" / "api"
 AUTH_HEADERS = {"Authorization": "Bearer m5-test-token"}
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize(("stem", "length", "count", "mrna"), [
+    ("linear-dna", 720, 5, False),
+    ("linear-mrna", 480, 4, True),
+])
+def test_native_viewer_examples_are_bundled_and_loadable(stem, length, count, mrna):
+    """The quick-start examples must use the normal annotated record importer."""
+    filename = f"examples/{stem}.gb"
+    assert filename in (REPO_ROOT / "apps/macos/build.sh").read_text("utf-8")
+    assert filename in (REPO_ROOT / "tools/build-source-archive.py").read_text("utf-8")
+    assert f'"{stem}"' in (REPO_ROOT / "apps/macos/Client.swift").read_text("utf-8")
+    text = (REPO_ROOT / filename).read_text("utf-8")
+    record, = sequences.parse_records(ImportInput(format="genbank", text=text))
+    assert record["topology"] == "linear" and record["length"] == length
+    assert len(record["features"]) == count and not record["warnings"]
+    assert (record["source"].get("molecule_type") == "mRNA") is mrna
+    assert "placeholder" in record["source"]["description"]
+    assert all(feature["qualifiers"]["label"] for feature in record["features"])
 
 
 @pytest.mark.contract
@@ -199,6 +220,8 @@ def test_zero_cost_dmg_script_and_release_guides():
         assert "tools/build-dmg.sh" in text, f"{doc_name} must reference tools/build-dmg.sh"
 
     launcher = (REPO_ROOT / "tools" / "openmollab-local").read_text("utf-8")
+    assert "$root/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13" in launcher
+    assert "/Applications/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13" in launcher
     idx_new = launcher.find(f"OpenMolLab {__version__} Dev.app")
     idx_prev = launcher.find("OpenMolLab 0.11.0 Dev.app")
     assert idx_new != -1 and idx_prev != -1 and idx_new < idx_prev, (

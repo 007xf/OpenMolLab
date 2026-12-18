@@ -3,7 +3,37 @@ import Foundation
 /// Automated end-to-end native macOS smoke test suite decoupled from app lifecycle (`main.swift`),
 /// project exchange (`ProjectExchange.swift`), and reference library (`Advanced.swift`).
 @MainActor extension Desktop {
+    private func checkViewerNavigation() throws {
+        let viewer = SequenceViewerState()
+        let first = MapSite(enzyme: "A", pos: 44)
+        let second = MapSite(enzyme: "B", pos: 44)
+        viewer.mapFocus = .feature(0)
+        viewer.mapFocus = .site(second)
+        guard viewer.selectedSite == second, viewer.selectedSite != first, viewer.selectedFeatureIndex == nil,
+              second.displayRange(length: 3366) == 41..<47 else {
+            throw AppError(text: "Map selection lost the chosen label at a shared position.")
+        }
+        viewer.revealBase(342)
+        guard let initial = viewer.pendingJump, initial.rowStart(width: 60) == 300 else {
+            throw AppError(text: "Selection did not resolve to its row.")
+        }
+        viewer.revealBase(342)
+        viewer.finishJump(initial)
+        guard let repeated = viewer.pendingJump, repeated.id != initial.id else {
+            throw AppError(text: "Repeated jump was ignored or cancelled by the previous request.")
+        }
+        viewer.revealBase(3365)
+        guard viewer.pageStart == 2400, viewer.pendingJump?.rowStart(width: 90) == 3300 else {
+            throw AppError(text: "Last-page jumps must use page-relative row numbers.")
+        }
+        viewer.resetSequence()
+        guard viewer.pageStart == 0, viewer.mapFocus == nil else {
+            throw AppError(text: "Sequence switch retained stale viewer state.")
+        }
+    }
+
     func runFreeDesignSmoke() async throws {
+        try checkViewerNavigation()
         // Verify language auto-detection rules (Chinese -> zh, all non-Chinese -> en).
         guard AppLocale.detectSystemLanguage(preferredLanguages: ["zh-Hans-CN", "en-US"]) == .zh,
               AppLocale.detectSystemLanguage(preferredLanguages: ["zh-Hant-TW"]) == .zh,

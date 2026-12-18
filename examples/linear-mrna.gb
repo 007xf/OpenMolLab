@@ -1,0 +1,29 @@
+LOCUS       Demo_mRNA                480 bp    mRNA    linear   SYN 18-DEC-2026
+DEFINITION  Synthetic linear mRNA display example with placeholder bases.
+ACCESSION   Demo_mRNA
+VERSION     Demo_mRNA
+KEYWORDS    .
+SOURCE      .
+  ORGANISM  synthetic construct
+            .
+COMMENT     Illustrative coordinates and repeated placeholder text for testing
+            the viewer only. No biological function is implied.
+FEATURES             Location/Qualifiers
+     5'UTR           1..70
+                     /label="5' UTR"
+     exon            71..208
+                     /label="Exon A"
+     exon            209..384
+                     /label="Exon B"
+     3'UTR           385..480
+                     /label="3' UTR"
+ORIGIN
+        1 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+       61 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+      121 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+      181 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+      241 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+      301 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+      361 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+      421 acgunnguac nnacgunngu acnnacgunn guacnnacgu nnguacnnac gunnguacnn
+//

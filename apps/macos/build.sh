@@ -16,6 +16,8 @@ stage=$(mktemp -d "${dest:h}/.openmollab-bundle.XXXXXX")
 trap '[[ ! -d "$stage" ]] || rm -rf -- "$stage"' EXIT
 bundle="$stage/OpenMolLab.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+mkdir -p "$bundle/Contents/Resources/Examples"
+cp "$root/examples/linear-dna.gb" "$root/examples/linear-mrna.gb" "$bundle/Contents/Resources/Examples/"
 if [[ -f "$script/AppIcon.icns" ]]; then
   cp -f "$script/AppIcon.icns" "$bundle/Contents/Resources/AppIcon.icns"
 fi
@@ -55,7 +57,7 @@ bundle, launch, embed = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 metadata = {"CFBundleIdentifier":"org.openmollab.desktop","CFBundleExecutable":"OpenMolLab",
     "CFBundleDisplayName":"OpenMolLab","CFBundleName":"OpenMolLab","CFBundlePackageType":"APPL",
     "CFBundleIconFile":"AppIcon",
-    "CFBundleShortVersionString":"0.5.1","CFBundleVersion":"24",
+    "CFBundleShortVersionString":"0.5.2","CFBundleVersion":"25",
     "OpenMolLabWorkspace":".local/share/openmollab-dev-0.5","NSHighResolutionCapable":True}
 if embed == "1":
     metadata["OpenMolLabBundledPython"] = "PythonRuntime/bin/python3.13"

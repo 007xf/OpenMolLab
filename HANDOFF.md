@@ -1,8 +1,15 @@
 # OpenMolLab 开发交接
 
-**接手基线：0.5.1（build `24`，schema `v17`），2026-12-14（延续 `0.5.x` 预发布阶段与共享工作区 `~/.local/share/openmollab-dev-0.5`，待正式发布后再规划 `1.0.0`）。** 当前开发工作目录在本地 **`~/Developer/OpenMolLab`**（仅本地 Git 仓库，无 remote，不推送 GitHub）。当前唯一现行应用是 **`OpenMolLab 0.5.1 Dev.app`**（build `24`，`298 MiB`，`CDHash=72157064fcd092c3d44913a5962215faaa816525`，独立开发工作区 `~/.local/share/openmollab-dev-0.5`）。不要把 `.app` 当源码修改；未经用户验收和明确同意，不发布 GitHub、不上传数据、不触碰生产 LIMS。
+**当前版本为 0.5.2（build `25`，schema `v17`）。** macOS 应用名为 `OpenMolLab.app`，沿用 `~/.local/share/openmollab-dev-0.5`，无需移动数据库。旧版记录中的 `Dev.app` 文件名仅适用于对应历史版本。
 
-## 2026-12-14 ChatGPT Dot（4× `gpt-6.3-astra[persistent]`）深度审查与全栈加固（0.5.1 build 24 最新实包）
+## 2026-12-18 图谱选中反馈与示例模板
+
+- 环状图和放大窗口共享焦点。选中某个位点时，位点栏、标签、引线与标记同步高亮，按名称和位置共同区分同坐标标签。切换序列或修订会清空焦点。
+- “跳转到选区”会滚动双链视图并短暂标出起点所在行。选中图谱标注、单切酶位点或搜索结果时自动定位。按每页 2400 bp 计算行号，支持每行 60 或 90 bp 及重复定位。
+- 空工作区增加线性 DNA 和只读 mRNA 合成示例，以及三个已有参考转录本的快捷入口。两个占位示例通过标准 GenBank 导入，仅用于查看图谱，随应用和源码包分发。
+- 使用临时目录和内置原生工具运行本地测试，641 项通过，另有 23 个子测试通过。Swift 类型检查开启警告视为错误，Ruff 与 mypy 均通过。当前打包方式见 [发布说明](docs/RELEASING.md)。
+
+## 2026-12-14 ChatGPT Dot（4× `gpt-6.3-astra[persistent]`）深度审查与全栈加固（0.5.1 build 24 历史实包）
 
 - **最新实包与全链路验收**：根目录现行唯一应用为 **`OpenMolLab 0.5.1 Dev.app`**（build `24`，`298 MiB`，`CDHash=72157064fcd092c3d44913a5962215faaa816525`，`codesign --verify --deep --strict` 通过），`Contents/Resources/Tools/` 内嵌原生 `minimap2 2.30`（`269 KiB`）与 `libopenmollab_kernels.dylib`（`33 KiB`，ABI v1，实测无环境变量自动加载）。全仓 `ruff check --no-cache` 0 错误、`mypy openmollab`（107 模块）0 问题、OpenAPI 155 路径一致、源码归档 **276 文件**通过、`swiftc -swift-version 5 -typecheck -warnings-as-errors`（33 文件）0 告警、全库 `pytest` **639/639 通过（0 跳过、23 subtests，较 build 23 净增 41 项回归测试）**；隔离 `/tmp` 默认 CLI `tools/openmollab-local doctor --json`（`0.5.1`，Python `3.13.5`）、`tools/openmollab-mcp`（`0.5.1`，`107` 工具）及中英/浅色原生 `--smoke` 全通过。
 - **后端持久化、CLI 流式发布、热备与任务队列加固（16 个后端模块 + 5 个测试文件，含新增 `services/api/tests/test_storage_cli_integrity.py`）**：
