@@ -1,8 +1,14 @@
 # OpenMolLab macOS 原生客户端
 
-当前版本为 **OpenMolLab 0.5.2**（build `25`，应用名 `OpenMolLab.app`，沿用工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
+当前版本为 **OpenMolLab 0.5.3**（build `26`，应用名 `OpenMolLab.app`，沿用工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
 
 普通图和大图共享当前选择。同一位置可按名称切换标签，位点行的左右按钮可逐个浏览。点击「跳转到选区」会把下方双链序列滚到选区起点，并短暂标出所在行。空工作区和「导入 → 示例模板」提供线性 DNA 和只读 mRNA 占位示例，供浏览图谱与标注。
+
+## 论文导读 / Literature reader
+
+按 **⌘6** 打开「AI 论文助手」，从「猜想目录」导入内置包，或在 Finder 双击 `.omlpapers`。在「论文阅读」中可打开自行取得的 PDF。应用不随附原文，主动点「从 Anthropic 下载论文」等原文下载入口才会联网。PDF 副本与笔记按项目或阅读收件箱分别存于 `paper-reader-v1/<项目哈希或 inbox>/documents` 和 `notes`。目录包由工作区共享（`paper-reader-v1/genome-gazing.omlpapers`）。通用导读提示词只供预览与复制到本机剪贴板。用户自行粘贴，应用不发送且不需要 Dot Bridge、AI 账号或 API 密钥。
+
+Press **⌘6** to open **AI Paper Assistant** and import the bundled catalog under **Conjectures**, or double-click an `.omlpapers` file in Finder. Open a separately obtained PDF in **PDF reader**. The app does not bundle the paper; only an explicit source-PDF download needs a network connection. Local PDF copies and notes are separated by project or reader inbox under `paper-reader-v1/<project hash or inbox>/documents` and `notes`. The catalog is shared in `paper-reader-v1/genome-gazing.omlpapers`. Preview and copy a provider-neutral prompt to this Mac’s clipboard and paste it yourself. The app does not submit the prompt or require Dot Bridge, an AI account, or an API key.
 
 ## 构建、离线 DMG 打包与首次打开
 

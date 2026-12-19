@@ -2,19 +2,19 @@
 
 <h1>OpenMolLab</h1>
 
-<p><strong>本地优先、100% 离线、面向人机协同设计的 macOS 原生分子生物学与生信工作台。</strong></p>
+<p><strong>本地优先、默认离线、面向人机协同设计的 macOS 原生分子生物学与生信工作台。</strong></p>
 
 <p>
   <a href="README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong>
 </p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/latest"><img src="https://img.shields.io/badge/release-v0.5.2-0F766E?style=flat-square" alt="Release v0.5.2"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3"><img src="https://img.shields.io/badge/version-v0.5.3-0F766E?style=flat-square" alt="Version v0.5.3"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/源码许可-MIT-0284C7?style=flat-square" alt="MIT License"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/打包%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/测试-641%20通过-16A34A?style=flat-square" alt="641 tests passed">
-  <img src="https://img.shields.io/badge/隐私-100%25%20离线-0D9488?style=flat-square" alt="100% Offline">
+  <img src="https://img.shields.io/badge/tests-645%20passed-16A34A?style=flat-square" alt="645 项测试通过">
+  <img src="https://img.shields.io/badge/隐私-默认离线-0D9488?style=flat-square" alt="默认离线">
 </p>
 
 <p>
@@ -35,7 +35,7 @@
 
 所有计算预测结果均显式标注 `validation: "untested"`（**仅限科研使用 / RUO**），直至与归档的湿实验实测证据关联。
 
-> **当前状态：** `v0.5.2`（build `25`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的活跃预发布版本。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
+> **当前状态：** `v0.5.3`（build `26`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的桌面应用。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
 
 ---
 
@@ -68,8 +68,8 @@ flowchart LR
 - **零幻觉的确定性科学底座：** AI 绝不凭空编造引物序列、Tm 值、脱靶结果或酶切条带；每一步科学计算均在本地通过 `Primer3`、`NCBI BLAST+`、`Minimap2`、`REBASE` 或 ISO C99 内核确定性执行，所有计算结果在关联归档湿实验证据前均显式标注 `validation: "untested"`。
 - **共享同一工作区，告别复制粘贴：** 你可以让 AI Agent 导入序列、跑完本地 BLAST+ 特异性核验、执行 `gene-to-plasmid` 流水线、生成 Q5 配液单并复核 qPCR/Sanger 实测文件——随后打开 macOS 原生客户端，立刻就能看到同一份质粒图谱、候选引物与可勾选的实验待办清单。
 - **全生命周期 MCP + CLI 接口：** 零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，按领域分组的 **107 项工具**、1 个静态资源、9 个资源模板、5 套 SOP Prompts）、**78 个 CLI 契约命令**（`tools/openmollab-local`），以及面向隐私脱敏交接的离线数据包工具 `tools/openmollab-ai`（支持剥离原始序列与归档标签）。
-- **安全可审计的自主协作：** 全部写入受 SQLite 事务、乐观版本锁与人类提案审阅门禁保护，避免 AI 静默覆盖实验记录；默认 100% 离线，序列与实测原件绝不外传。
-- **多 Agent AI 工程实践范本：** OpenMolLab 本身即由多 Agent AI 协作构建与交叉审计，每次改动都必须通过自动 AST 架构守卫（107 个无环 Python 模块、0 循环依赖、0 跨模块私有访问）、`ruff`、`mypy`、`swiftc -warnings-as-errors` 以及 **641 项自动化测试**（含 C99 差分、WAL 并发与故障注入）。
+- **安全可审计的自主协作：** 全部写入受 SQLite 事务、乐观版本锁与人类提案审阅门禁保护，避免 AI 静默覆盖实验记录；默认离线，序列与实测原件绝不外传。
+- 验证覆盖 645 项 pytest 用例、23 个子测试、Swift 零警告类型检查和原生论文阅读器冒烟测试。
 
 <details>
 <summary><strong>接入 MCP 后可直接使用的自然语言示例</strong></summary>
@@ -127,7 +127,7 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 
 ### 下载 macOS DMG 安装包（推荐 · Apple Silicon）
 
-1. 前往 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases/latest) 下载 **`OpenMolLab-0.5.2-arm64.dmg`**（可配合 `SHA256SUMS.txt` 校验）。
+1. 从 [v0.5.3](https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3) 下载 [`OpenMolLab-0.5.3-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg)，用 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/SHA256SUMS.txt) 校验。旧版见 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases)。
 2. 双击打开 `.dmg`，将 **`OpenMolLab.app`** 拖入 **`Applications`（应用程序）** 文件夹。
 3. **首次打开 Gatekeeper 提示说明（零成本开源自签名）：** 本应用采用免费的本地 ad-hoc 签名（未使用付费 Apple Developer ID 签名与公证）。首次启动如遇 macOS 提示“无法验证开发者”或“已损坏”，在终端运行一次以下命令清除下载隔离属性即可：
    ```zsh
@@ -139,6 +139,14 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 > **运行要求：** macOS 14.0+（Apple Silicon `arm64`）。可选外部工具（`NCBI BLAST+`、`MAFFT`）由用户自行安装，不随包分发。
 
 ---
+
+## 论文导读
+
+按 **⌘6** 打开「AI 论文助手」，选择「猜想目录 → 导入内置猜想包」，也可在 Finder 双击 `.omlpapers` 文件。共享双语目录含 266 条待验证猜想与 4 条已有发现，其中 269 条关联数据类型，1 条仅供阅读。导入自行取得的 PDF 后可在本机搜索，并对照官方 53 页版本核查已关联图示。PDF 副本与阅读笔记按项目或阅读收件箱隔离，保存在本机。不随项目分发论文全文。
+
+导读默认离线。可预览并复制包含所选摘录的通用提示词，再自行粘贴到任意 AI。OpenMolLab 不会发送提示词、PDF 或私人批注。App 内无需 Dot Bridge、AI 账号或 API 密钥。主动请求下载原文 PDF 则需要联网。
+
+参见[独立示例](<examples/01 Claude Conjectures/README.md>)。也可单独下载 [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers)。
 
 ## AI Agent 与 MCP 接入
 
@@ -182,7 +190,7 @@ apps/macos/build.sh "$PWD/OpenMolLab.app"
 codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 DMG（自动附带 GPL-3.0 与 MIT 声明）
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.2-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.3-arm64.dmg"
 ```
 
 ### 运行测试与静态检查

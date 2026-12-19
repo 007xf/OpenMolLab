@@ -24,7 +24,7 @@ Other free sequence design commands: `thermo`, `pcr`, `orfs`, `restriction`, `go
 
 Ask the agent: “Use OpenMolLab CLI in this project to run a complete QC and archive workflow for this local file, then give me the result to review. Do not use Computer Use or send the source anywhere.”
 
-With OpenMolLab 0.5.2 installed as `/Applications/OpenMolLab.app` or built as `OpenMolLab.app` in the project folder:
+With OpenMolLab 0.5.3 installed as `/Applications/OpenMolLab.app` or built as `OpenMolLab.app` in the project folder:
 
 ```sh
 tools/openmollab-local workflow-contract

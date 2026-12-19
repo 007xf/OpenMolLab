@@ -1,4 +1,6 @@
-# OpenMolLab 0.5.2 macOS 原生前端全量功能、按钮与交接契约清单
+# OpenMolLab 0.5.3 macOS 原生前端全量功能、按钮与交接契约清单
+
+> **0.5.3 / build 26 当前源码**：40 个 Swift 源文件、24 个 `WorkspaceSheet` 路由。保留以下历史基线。新增 `.paperAssistant` 使用现有单一 sheet 路由，包含猜想目录、PDF 阅读和本地笔记。默认离线；只预览并复制所选摘录的通用提示词，无 Dot Bridge、模型绑定或主动发送。全量及最终构建以候选快照实测为准。
 
 > **状态更新（2026-12-07 `OpenMolLab 0.5.0` / build 22 已完成架构解耦、外观模式切换、电泳/图谱/空工作区体验升级与全应用浅色模式巡检修复）**：
 > - **已完成落地并锁定**：本清单规划的 5 个新模块化文件（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，总计 **33 个 Swift 文件**）、概念图 ①–⑩ 全局视觉统一、build 20/21 新增前端对接（MSA `DNA/蛋白`、qPCR 严格定量与熔解排序开关、SnapGene `.dna` 导出、16 类实测/组学 `StudioKpiCard` 摘要）、以及 **`0.5.0` 最新一轮体验与视觉精修**已全部落地并通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）：
@@ -32,7 +34,7 @@
 4. **扁平目录与 `build.sh` 单行编译守卫**：
    - 全部前端 `.swift` 文件必须直接放在 `apps/macos/` 根目录（**不可建子目录放 `.swift`**，正则要求 `^[A-Za-z0-9_]+\.swift$`）。
    - `apps/macos/build.sh` 中只能有 **1 条** 活跃 `xcrun swiftc` 命令，且每个文件必须写作双引号 `"$script/Foo.swift"`（不能用 `${script}`），与 `apps/macos/*.swift` 100% 一一对应、无遗漏、无重复。
-   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.5.2"`、`CFBundleVersion = "25"`、`OpenMolLabWorkspace = ".local/share/openmollab-dev-0.5"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
+   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.5.3"`、`CFBundleVersion = "26"`、`OpenMolLabWorkspace = ".local/share/openmollab-dev-0.5"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
 5. **零告警编译**：`MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors` 必须 **0 error、0 warning**。
 6. **`Client.swift` 瘦身守卫**：`Client.swift` 中的 `@Published var` 数量必须 **`<= 15`**（当前为 13；精细状态放在 `ClientStates.swift` 或各功能独立 `ObservableObject` Store 中）。
 7. **自动化测试锁定的精确文件名与符号名（`test_m3_extensions.py`）**：
@@ -152,7 +154,7 @@
 ## 3. 主工作区与全应用弹窗注册表（`WorkspaceView.swift` & `WorkspaceToolsView.swift`）
 
 ### 3.1 全应用全部 28 个 `.sheet` 注册与归属（严禁重复绑定同一开关！）
-1. **主窗口 `Workspace` 经 `AppRouter.swift` 单一 `.sheet(item: c.workspaceSheetBinding)` 统一挂载的 23 个弹窗**（`WorkspaceSheet` 枚举 + `WorkspaceSheetRouterView`，严禁在 `WorkspaceView.swift` 新增第二处 `.sheet(`）：
+1. **主窗口 `Workspace` 经 `AppRouter.swift` 单一 `.sheet(item: c.workspaceSheetBinding)` 统一挂载的弹窗（以下沿用原 23 项说明；当前 WorkspaceSheet 共 24 个路由）**（`WorkspaceSheet` 枚举 + `WorkspaceSheetRouterView`，严禁在 `WorkspaceView.swift` 新增第二处 `.sheet(`）：
    - `$nav.showNewProject`：新建项目表单（`TextField` + `取消` + `创建`）
    - `$nav.showPaste`：粘贴导入序列（`TextEditor` 520×220 + `取消` + `导入`）
    - `$nav.showEdit`：编辑当前序列（名称 `TextField` + mRNA 只读说明或 `TextEditor` + `取消` + `保存`）

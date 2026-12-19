@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing release tag (e.g. v0.5.1) to build and upload DMG + source archive"
+        description: "Existing release tag (e.g. v0.5.3) for the DMG, source archive and reading catalog"
         required: false
         default: ""
 permissions:
@@ -65,18 +65,26 @@ jobs:
           node scripts/smoke_ui.mjs "http://127.0.0.1:$port" "$ui_dir/session-token"
       - run: ../../apps/macos/build.sh "$RUNNER_TEMP/OpenMolLab.app"
       - run: codesign --verify --strict "$RUNNER_TEMP/OpenMolLab.app"
+      - name: Verify local reading, catalog import and offline consent boundaries
+        run: |
+          OPENMOLLAB_DATA_DIR="$RUNNER_TEMP/openmollab-paper-check" \
+            "$RUNNER_TEMP/OpenMolLab.app/Contents/MacOS/OpenMolLab" --smoke-papers --lang en
       - name: Package DMG when dispatching release
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          ver="${{ inputs.release_tag }}"
-          ver="${ver#v}"
+          test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG"
+          ver="${RELEASE_TAG#v}"
+          test "$ver" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/OpenMolLab.app/Contents/Info.plist")"
           out="$RUNNER_TEMP/release-assets"
           mkdir -p "$out"
           ../../tools/build-dmg.sh "$RUNNER_TEMP/OpenMolLab.app" "$out/OpenMolLab-${ver}-arm64.dmg"
           "$RUNNER_TEMP/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13" -IB \
             ../../tools/build-source-archive.py "$out/OpenMolLab-${ver}-source.zip"
-          (cd "$out" && shasum -a 256 "OpenMolLab-${ver}-arm64.dmg" "OpenMolLab-${ver}-source.zip" > SHA256SUMS.txt)
+          cp "$RUNNER_TEMP/OpenMolLab.app/Contents/Resources/Claude-Conjectures.omlpapers" "$out/Claude-Conjectures.omlpapers"
+          (cd "$out" && shasum -a 256 "OpenMolLab-${ver}-arm64.dmg" "OpenMolLab-${ver}-source.zip" Claude-Conjectures.omlpapers > SHA256SUMS.txt)
       - name: Upload release bundle artifact
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         uses: actions/upload-artifact@v4
@@ -107,6 +115,7 @@ jobs:
           gh release upload "$TAG" \
             "release-assets/OpenMolLab-${ver}-arm64.dmg" \
             "release-assets/OpenMolLab-${ver}-source.zip" \
+            "release-assets/Claude-Conjectures.omlpapers" \
             "release-assets/SHA256SUMS.txt" \
             --repo "$REPO" --clobber
           gh release edit "$TAG" --repo "$REPO" --draft=false --latest

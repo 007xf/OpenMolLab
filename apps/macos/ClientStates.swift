@@ -27,6 +27,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var showHotBackups = false
     @Published var showPipelines = false
     @Published var showExperimentPlans = false
+    @Published var showPaperAssistant = false
     @Published var showEnvironmentSettings = false
     @Published var showNewProject = false
     @Published var newProjectModalName = ""

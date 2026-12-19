@@ -40,7 +40,7 @@ import SwiftUI
         }
         .background(DesignTokens.windowBackground)
         .tint(DesignTokens.brandTeal)
-        .sheet(item: c.workspaceSheetBinding) { sheet in
+        .sheet(item: c.workspaceSheetBinding, onDismiss: { c.receivePendingCatalogs() }) { sheet in
             WorkspaceSheetRouterView(sheet: sheet, c: c, nav: nav, d: d, m: m)
         }
     }
@@ -115,6 +115,7 @@ import SwiftUI
                     Button(c.t("设计工作台… (⌘1)", "Design Studio… (⌘1)")) { c.openSheet(.designStudio) }
                     Button(c.t("自动流水线… (⌘2)", "Automated Pipelines… (⌘2)")) { c.openSheet(.pipelines) }
                     Button(c.t("实验方案中心… (⌘5)", "Experiment Plans… (⌘5)")) { c.openSheet(.experimentPlans) }.disabled(nav.pid.isEmpty)
+                    Button(c.t("AI 论文助手… (⌘6)", "AI Paper Assistant… (⌘6)")) { c.showPaperReader() }
                     Button(c.t("序列对比… (⌘3)", "Sequence Diff… (⌘3)")) { c.openSheet(.diff) }.disabled(nav.pid.isEmpty)
                     Button(c.t("实验记录与质控… (⌘4)", "Measurements & QC… (⌘4)")) { c.openSheet(.measurements) }.disabled(nav.pid.isEmpty)
                 } label: {
@@ -142,6 +143,12 @@ import SwiftUI
                     }
                     .disabled(!c.ready)
                     .help(c.t("端到端分子生物学自动流水线 (⌘2)", "End-to-End Automated Pipelines (⌘2)"))
+
+                    toolbarButton(c.t("论文", "Papers"), icon: "doc.text.magnifyingglass", active: nav.showPaperAssistant) {
+                        c.showPaperReader()
+                    }
+                    .disabled(!c.ready)
+                    .help(c.t("AI 论文助手与猜想目录 (⌘6)", "AI Paper Assistant and conjectures (⌘6)"))
 
                     toolbarButton(c.t("方案", "Plans"), icon: "checklist", active: nav.showExperimentPlans) {
                         c.openSheet(.experimentPlans)
@@ -299,6 +306,10 @@ import SwiftUI
     @ObservedObject var nav: NavigationState
 
     var body: some View {
+        Button(c.t("论文 PDF 或猜想包…", "Paper PDF or Conjecture Pack…")) {
+            c.showPaperReader()
+            if nav.showPaperAssistant { c.paperState.choose() }
+        }
         Menu(c.t("示例模板", "Example Templates")) {
             ForEach(ViewerExample.allCases, id: \.self) { example in
                 ViewerExampleButton(c: c, example: example)

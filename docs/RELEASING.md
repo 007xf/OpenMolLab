@@ -27,10 +27,21 @@ codesign --verify --strict "$PWD/OpenMolLab.app"
 
 ```zsh
 # 使用系统自带 hdiutil 生成只读 UDZO 压缩 DMG 并自动输出校验与 SHA-256
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.2-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.3-arm64.dmg"
 ```
 
-发布 GitHub Release 时，建议同时附上 `shasum -a 256` 校验值与源码归档包（`python3 tools/build-source-archive.py /tmp/OpenMolLab-0.5.2-source.zip`）。
+0.5.3（build 26）的 GitHub 工作流为 `.github/workflows/backend.yml`。推送与 PR 可运行检查，但不发布。获准发布后，在已核对提交的 `v0.5.3` 标签上手动触发 `workflow_dispatch`，同时填写 `release_tag=v0.5.3`。工作流在打包前要求 `GITHUB_REF` 与该标签一致，并核对 App 的版本号。发布前仍须确认标签解析出的提交与运行 SHA 一致。发布步骤会覆盖同名资产，不要为补证据而重跑已发布的标签。
+
+预期资产：[`OpenMolLab-0.5.3-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg)、[`OpenMolLab-0.5.3-source.zip`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-source.zip)、[`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) 和 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/SHA256SUMS.txt)。发布后确认发布作业实际运行，并从对应标签下载前三个文件，在同一目录用 `shasum -a 256 -c SHA256SUMS.txt` 核对。不要把 Actions 整包摘要当作单个公开资产的校验值。目录与 CSV 示例位于 `examples/01 Claude Conjectures`。不要将论文全文、导入的 PDF 或笔记放入发布附件。
+
+如需单独生成源码归档，使用 `python3 tools/build-source-archive.py /tmp/OpenMolLab-0.5.3-source.zip`。原生阅读验收命令（记得用临时工作区）：
+
+```zsh
+OPENMOLLAB_DATA_DIR="$(mktemp -d /tmp/openmollab-paper.XXXXXX)/reader" \
+  "$PWD/OpenMolLab.app/Contents/MacOS/OpenMolLab" --smoke-papers --lang en
+```
+
+在隔离工作区核对 ⌘6、Finder 打开与内置包、中英切换、PDF 页码与图号跳转、关闭预览不改剪贴板、复制内容与预览逐字一致，以及不同项目的笔记隔离。
 
 ---
 

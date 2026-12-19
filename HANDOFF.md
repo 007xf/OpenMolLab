@@ -1,8 +1,16 @@
 # OpenMolLab 开发交接
 
-**当前版本为 0.5.2（build `25`，schema `v17`）。** macOS 应用名为 `OpenMolLab.app`，沿用 `~/.local/share/openmollab-dev-0.5`，无需移动数据库。旧版记录中的 `Dev.app` 文件名仅适用于对应历史版本。
+**当前版本为 0.5.3（build `26`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
 
-## 2026-12-18 图谱选中反馈与示例模板
+## 0.5.3 论文导读与首次导入
+
+- 按 **⌘6** 打开「AI 论文助手」，可导入内置 Claude Conjectures 目录或在 Finder 双击 `.omlpapers`。导入的 PDF 与阅读笔记按项目或阅读收件箱隔离，目录由工作区共享。原文 PDF 不随项目分发。主动下载原文才需联网。
+- 公开版只预览并复制通用提示词及所选摘录，不接 Dot Bridge，不启动 AI，不上传 PDF 或私人批注。`PaperPrompt.swift` 只生成文本。`PaperAssistant.swift` 在明确点击「复制」后才写本机剪贴板。
+- 当前源码包含 40 个 Swift 文件和 24 个主窗口弹窗路由。SQLite schema 仍为 v17。
+- 隔离快照通过 645 项 pytest 用例和 23 个子测试，有 1 条 Starlette 弃用警告。Ruff、mypy（107 个文件）及 Swift 零警告类型检查通过。原生阅读器使用独立剪贴板验证了逐字复制，并用官方 53 页 PDF 核对了 10 处图号跳转。
+- [v0.5.3 发布页](https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3)提供 DMG、源码 ZIP、[独立猜想包](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) 和 SHA256SUMS.txt。详见[发布检查](docs/RELEASING.md)。
+
+## 2026-12-18 图谱选中反馈与示例模板（0.5.2，build 25）
 
 - 环状图和放大窗口共享焦点。选中某个位点时，位点栏、标签、引线与标记同步高亮，按名称和位置共同区分同坐标标签。切换序列或修订会清空焦点。
 - “跳转到选区”会滚动双链视图并短暂标出起点所在行。选中图谱标注、单切酶位点或搜索结果时自动定位。按每页 2400 bp 计算行号，支持每行 60 或 90 bp 及重复定位。

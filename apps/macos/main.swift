@@ -17,7 +17,8 @@ import SwiftUI
 
 @MainActor final class Desktop: NSObject, NSApplicationDelegate {
     let reopenArchiveSmoke = CommandLine.arguments.contains("--smoke-archive-reopen")
-    var smoke: Bool { reopenArchiveSmoke || CommandLine.arguments.contains("--smoke") }
+    let paperSmoke = CommandLine.arguments.contains("--smoke-papers")
+    var smoke: Bool { paperSmoke || reopenArchiveSmoke || CommandLine.arguments.contains("--smoke") }
     let client = Client()
     var window: NSWindow!
     var service: Process?
@@ -68,6 +69,7 @@ import SwiftUI
     var diffMenuItem: NSMenuItem?
     var measurementsMenuItem: NSMenuItem?
     var plansMenuItem: NSMenuItem?
+    var papersMenuItem: NSMenuItem?
     var designPrimersMenuItem: NSMenuItem?
     var autoAnnotateMenuItem: NSMenuItem?
 
@@ -224,6 +226,12 @@ import SwiftUI
         }
     }
 
+    @objc func triggerPapers() { client.showPaperReader() }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        client.queueCatalogs(urls)
+    }
+
     @objc func triggerExperimentPlans() {
         guard client.ready else { return }
         guard !client.pid.isEmpty else {
@@ -311,6 +319,7 @@ import SwiftUI
         diffMenuItem?.title = en ? "Sequence Diff…" : "序列对比…"
         measurementsMenuItem?.title = en ? "Measurements & QC…" : "实验记录与质控…"
         plansMenuItem?.title = en ? "Experiment Plans & Export…" : "实验方案中心与分发…"
+        papersMenuItem?.title = en ? "AI Paper Assistant…" : "AI 论文助手…"
         designPrimersMenuItem?.title = en ? "Run Primer Design" : "自由设计引物"
         autoAnnotateMenuItem?.title = en ? "Auto-Annotate Sequence" : "质粒元件自动注释"
 
@@ -328,7 +337,7 @@ import SwiftUI
             guard let isolated = chosen?.standardizedFileURL.resolvingSymlinksInPath(),
                   ["/private/tmp/", "/tmp/", "/private/var/folders/", "/var/folders/"]
                     .contains(where: { isolated.path.hasPrefix($0) }),
-                  (reopenArchiveSmoke
+                  (reopenArchiveSmoke && !paperSmoke
                     ? FileManager.default.fileExists(atPath: isolated.appendingPathComponent("archived-project-smoke.json").path)
                     : !FileManager.default.fileExists(atPath: isolated.path)) else {
                 fail("Native smoke requires an explicit temporary workspace (new, or carrying the reopen fixture).")
@@ -337,6 +346,16 @@ import SwiftUI
         }
         root = chosen ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
             (Bundle.main.object(forInfoDictionaryKey: "OpenMolLabWorkspace") as? String) ?? ".local/share/openmollab")
+        if paperSmoke {
+            Task {
+                do {
+                    try await runPaperSmoke()
+                    print("Native paper reader · offline catalog, PDF search, source locations, notes and consent checks: PASS")
+                    exit(0)
+                } catch { fail(error.localizedDescription) }
+            }
+            return
+        }
         let frame = NSRect(x: 0, y: 0, width: 1320, height: 860)
         window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "OpenMolLab"
@@ -443,6 +462,7 @@ import SwiftUI
         Task {
             do {
                 try await client.initial()
+                client.receivePendingCatalogs()
                 if reopenArchiveSmoke {
                     try await checkArchiveAfterReopen()
                     print("Native Mac · archived report and measured input persisted after full app restart: PASS")
@@ -619,6 +639,7 @@ desktop.pipelinesMenuItem = addItem(toolsSubmenu, "Automated Pipelines…", #sel
 desktop.diffMenuItem = addItem(toolsSubmenu, "Sequence Diff…", #selector(Desktop.triggerSequenceDiff), "3", target: desktop)
 desktop.measurementsMenuItem = addItem(toolsSubmenu, "Measurements & QC…", #selector(Desktop.triggerMeasurements), "4", target: desktop)
 desktop.plansMenuItem = addItem(toolsSubmenu, "Experiment Plans & Export…", #selector(Desktop.triggerExperimentPlans), "5", target: desktop)
+desktop.papersMenuItem = addItem(toolsSubmenu, "AI Paper Assistant…", #selector(Desktop.triggerPapers), "6", target: desktop)
 toolsSubmenu.addItem(NSMenuItem.separator())
 desktop.designPrimersMenuItem = addItem(toolsSubmenu, "Run Primer Design", #selector(Desktop.triggerDesignPrimers), "d", mods: [.command, .shift], target: desktop)
 desktop.autoAnnotateMenuItem = addItem(toolsSubmenu, "Auto-Annotate Sequence", #selector(Desktop.triggerAutoAnnotate), "a", mods: [.command, .shift], target: desktop)

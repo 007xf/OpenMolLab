@@ -18,8 +18,8 @@ enum ViewerExample: String, CaseIterable {
 @MainActor final class Client: ObservableObject {
     @Published var lang: AppLang = AppLocale.shared.lang {
         didSet {
-            if ready && !busy && (status == "已连接本机 · 数据不出电脑" || status == "Connected locally · Data stays on this Mac") {
-                status = t("已连接本机 · 数据不出电脑", "Connected locally · Data stays on this Mac")
+            if ready && !busy && (status == "已连接本机 · 默认离线" || status == "Connected locally · Offline by default") {
+                status = t("已连接本机 · 默认离线", "Connected locally · Offline by default")
             }
         }
     }
@@ -62,6 +62,8 @@ enum ViewerExample: String, CaseIterable {
     let m8State = M8ToolsState()
     let pipelinesState = PipelinesState()
     let plansState = ExperimentPlansState()
+    let paperState = PaperAssistantState()
+    var pendingCatalogs: [URL] = []
     let envState = EnvironmentSettingsState()
 
     var origin: URL?
@@ -190,7 +192,7 @@ enum ViewerExample: String, CaseIterable {
         nav.catalog = items(try await api("/references/catalog"))
         nav.presetVectors = items(try await api("/catalog/vectors"))
         ready = true
-        status = t("已连接本机 · 数据不出电脑", "Connected locally · Data stays on this Mac")
+        status = t("已连接本机 · 默认离线", "Connected locally · Offline by default")
     }
 
     func selectProject(_ p: Object) async throws {
@@ -781,6 +783,7 @@ enum ViewerExample: String, CaseIterable {
         clear(&nav.showHotBackups)
         clear(&nav.showPipelines)
         clear(&nav.showExperimentPlans)
+        clear(&nav.showPaperAssistant)
         clear(&viewerState.showExpandedMap)
         clear(&meas.showMeasurements)
         clear(&meas.showWholePlasmid)
@@ -799,7 +802,7 @@ enum ViewerExample: String, CaseIterable {
         nav.showShortcuts || nav.showEnvironmentSettings || nav.showNewProject || nav.showPaste
             || nav.showEdit || nav.showFeatureEditor || nav.showLineage || nav.showDiff
             || nav.showGlobalSearch || nav.showProposalReview || nav.showUniversalPrimers
-            || nav.showHotBackups || nav.showPipelines || nav.showExperimentPlans
+            || nav.showHotBackups || nav.showPipelines || nav.showExperimentPlans || nav.showPaperAssistant
             || meas.showMeasurements || meas.showWholePlasmid || meas.showMeasurementsWholePlasmid || design.showCurve || design.showValidation
             || showReferenceLibrary || showPluginWorkbench || showDesignStudio || showExcelWizard || showRDMLWizard
     }

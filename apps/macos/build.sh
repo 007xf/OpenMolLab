@@ -18,12 +18,13 @@ bundle="$stage/OpenMolLab.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 mkdir -p "$bundle/Contents/Resources/Examples"
 cp "$root/examples/linear-dna.gb" "$root/examples/linear-mrna.gb" "$bundle/Contents/Resources/Examples/"
+cp "$root/examples/01 Claude Conjectures/01 Claude Conjectures.omlpapers" "$bundle/Contents/Resources/Claude-Conjectures.omlpapers"
 if [[ -f "$script/AppIcon.icns" ]]; then
   cp -f "$script/AppIcon.icns" "$bundle/Contents/Resources/AppIcon.icns"
 fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export CLANG_MODULE_CACHE_PATH="$stage/clang-cache"
-xcrun swiftc -module-cache-path "$stage/swift-cache" -swift-version 5 -O "$script/Localization.swift" "$script/DesignTokens.swift" "$script/Support.swift" "$script/ClientStates.swift" "$script/Client.swift" "$script/APIServices.swift" "$script/AppRouter.swift" "$script/VectorExporter.swift" "$script/DesignStudioVisuals.swift" "$script/WorkspaceToolsView.swift" "$script/WorkspaceView.swift" "$script/main.swift" "$script/SmokeTestRunner.swift" "$script/SequenceViewer.swift" "$script/PlasmidMapView.swift" "$script/SequenceOverlaysView.swift" "$script/Measurements.swift" "$script/AIExport.swift" "$script/ProjectExchange.swift" "$script/Advanced.swift" "$script/PluginWorkbench.swift" "$script/Conversion.swift" "$script/DesignStudio.swift" "$script/DesignStudioTabs.swift" "$script/DesignStudioDemo.swift" "$script/PrimerWorkflowsVisuals.swift" "$script/PrimerWorkflowsView.swift" "$script/M6ToolsView.swift" "$script/M7ToolsView.swift" "$script/M8ToolsView.swift" "$script/PipelinesView.swift" "$script/ExperimentPlansView.swift" "$script/EnvironmentSettingsView.swift" -o "$bundle/Contents/MacOS/OpenMolLab"
+xcrun swiftc -module-cache-path "$stage/swift-cache" -swift-version 5 -O "$script/Localization.swift" "$script/DesignTokens.swift" "$script/Support.swift" "$script/ClientStates.swift" "$script/Client.swift" "$script/PaperAssistant.swift" "$script/PaperCatalog.swift" "$script/PaperPrompt.swift" "$script/PaperNotes.swift" "$script/PaperReader.swift" "$script/PaperSmoke.swift" "$script/PaperViews.swift" "$script/APIServices.swift" "$script/AppRouter.swift" "$script/VectorExporter.swift" "$script/DesignStudioVisuals.swift" "$script/WorkspaceToolsView.swift" "$script/WorkspaceView.swift" "$script/main.swift" "$script/SmokeTestRunner.swift" "$script/SequenceViewer.swift" "$script/PlasmidMapView.swift" "$script/SequenceOverlaysView.swift" "$script/Measurements.swift" "$script/AIExport.swift" "$script/ProjectExchange.swift" "$script/Advanced.swift" "$script/PluginWorkbench.swift" "$script/Conversion.swift" "$script/DesignStudio.swift" "$script/DesignStudioTabs.swift" "$script/DesignStudioDemo.swift" "$script/PrimerWorkflowsVisuals.swift" "$script/PrimerWorkflowsView.swift" "$script/M6ToolsView.swift" "$script/M7ToolsView.swift" "$script/M8ToolsView.swift" "$script/PipelinesView.swift" "$script/ExperimentPlansView.swift" "$script/EnvironmentSettingsView.swift" -o "$bundle/Contents/MacOS/OpenMolLab"
 embed="${OPENMOLLAB_EMBED_RUNTIME:-1}"
 if [[ "$embed" == 1 ]]; then
   runtime="$bundle/Contents/Resources/PythonRuntime"
@@ -57,7 +58,12 @@ bundle, launch, embed = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 metadata = {"CFBundleIdentifier":"org.openmollab.desktop","CFBundleExecutable":"OpenMolLab",
     "CFBundleDisplayName":"OpenMolLab","CFBundleName":"OpenMolLab","CFBundlePackageType":"APPL",
     "CFBundleIconFile":"AppIcon",
-    "CFBundleShortVersionString":"0.5.2","CFBundleVersion":"25",
+    "CFBundleShortVersionString":"0.5.3","CFBundleVersion":"26",
+    "CFBundleDocumentTypes":[{"CFBundleTypeName":"OpenMolLab Reading Catalog",
+        "LSItemContentTypes":["org.openmollab.papers"],"CFBundleTypeRole":"Viewer","LSHandlerRank":"Owner"}],
+    "UTExportedTypeDeclarations":[{"UTTypeIdentifier":"org.openmollab.papers",
+        "UTTypeDescription":"OpenMolLab Reading Catalog","UTTypeConformsTo":["public.json"],
+        "UTTypeTagSpecification":{"public.filename-extension":["omlpapers"]}}],
     "OpenMolLabWorkspace":".local/share/openmollab-dev-0.5","NSHighResolutionCapable":True}
 if embed == "1":
     metadata["OpenMolLabBundledPython"] = "PythonRuntime/bin/python3.13"

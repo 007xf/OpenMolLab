@@ -1,0 +1,4895 @@
+{
+  "schema": "openmollab.paper-catalog/v1",
+  "publication": "2026-12-17",
+  "revision": 1797526935,
+  "collection": "Claude Conjectures · Genome Gazing",
+  "source": "https://conjectures.claude.com/genome-gazing",
+  "announcement": "https://www.anthropic.com/conjectures",
+  "indexSHA256": "70cc15ae2d36791b09e17a02d3c5513d4643038a4e321ed6c2f38825b16d24ef",
+  "paper": "https://assets.claude.com/2f8597c2309bb90e3d0ff585508583bc4a045f3b.pdf",
+  "paperSHA256": "ebfa569e18e406e709184356c5f143b25c93129565b8b4c78cdb4bfde1c3a44c",
+  "chapters": [
+    {
+      "id": 1,
+      "slug": "genetic-codes",
+      "zh": "新型核苷酸与遗传密码",
+      "en": "New nucleotides and genetic codes"
+    },
+    {
+      "id": 2,
+      "slug": "gene-editors",
+      "zh": "自然界的基因编辑现象",
+      "en": "Nature's gene editors"
+    },
+    {
+      "id": 3,
+      "slug": "splicing",
+      "zh": "RNA 剪接的新现象",
+      "en": "Novelties and oddities in splicing"
+    },
+    {
+      "id": 4,
+      "slug": "central-dogma",
+      "zh": "中心法则的延伸",
+      "en": "Extensions of the central dogma"
+    },
+    {
+      "id": 5,
+      "slug": "genome-rearrangement",
+      "zh": "基因组重排与染色体生物学",
+      "en": "Genome rearrangement and chromosome biology"
+    },
+    {
+      "id": 6,
+      "slug": "mobile-dna",
+      "zh": "移动 DNA 与基因转移",
+      "en": "Mobile DNA and gene transfer"
+    },
+    {
+      "id": 7,
+      "slug": "cellular-complexity",
+      "zh": "细胞复杂性的起源",
+      "en": "Origins of cellular complexity"
+    },
+    {
+      "id": 8,
+      "slug": "animals-and-humans",
+      "zh": "动物与人类生物学",
+      "en": "Animal and human biology"
+    }
+  ],
+  "entries": [
+    {
+      "id": 4,
+      "chapter": 1,
+      "position": 1,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "土壤细菌的翻译产物里藏着第 23 种氨基酸吗？",
+      "en": "Could proteins made by soil bacteria contain a 23rd amino acid?",
+      "synopsisZh": "土壤细菌的蛋白质谱显示，一类通常编码谷氨酸的密码子可能对应另一种氨基酸。",
+      "synopsisEn": "Protein mass spectra from soil bacteria suggest that a codon normally specifying glutamate may specify another amino acid.",
+      "keywords": "Soil microbes and an extra amino acid",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/4/v7",
+      "figure": "5a",
+      "page": 18
+    },
+    {
+      "id": 72,
+      "chapter": 1,
+      "position": 2,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "一个氨基酸能对应五个碱基吗？",
+      "en": "Could five bases encode a single amino acid?",
+      "synopsisZh": "土壤病毒的一种转运 RNA 具有不同寻常的结构，可能对应五个碱基组成的读码单位。",
+      "synopsisEn": "An unusually structured transfer RNA from a soil virus may be associated with nonstandard decoding.",
+      "keywords": "Five-letter decoding",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/72/v4"
+    },
+    {
+      "id": 5,
+      "chapter": 1,
+      "position": 3,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "颗石藻的 DNA 修饰为何可能偏向一条链？",
+      "en": "Why might DNA modifications favor one strand in coccolithophores?",
+      "synopsisZh": "一种海洋颗石藻的碱基修饰信号可能大多集中在基因的有义链上。",
+      "synopsisEn": "In a marine coccolithophore, base modification signals may occur predominantly on the sense strand of genes.",
+      "keywords": "Strand asymmetry in a marine alga",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/5/v7"
+    },
+    {
+      "id": 29,
+      "chapter": 1,
+      "position": 4,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "病毒遗传信息中是否存在超长密码子？",
+      "en": "Do unusually long codons occur in viral genomes?",
+      "synopsisZh": "部分病毒转运 RNA 有两个类似反密码子的环，暗示读码单位可能远长于三联体。",
+      "synopsisEn": "Unusual viral transfer RNA structures suggest that some viruses may use nonstandard decoding units.",
+      "keywords": "Unusually long viral coding units",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/29/v3"
+    },
+    {
+      "id": 27,
+      "chapter": 1,
+      "position": 5,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一种噬菌体会同时带有两类修饰碱基吗？",
+      "en": "Could this phage carry two types of modified bases?",
+      "synopsisZh": "污水样本中的一种噬菌体可能同时带有两类修饰碱基。",
+      "synopsisEn": "A phage from a wastewater sample may carry two types of modified bases.",
+      "keywords": "Two types of DNA marks",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/27/v1"
+    },
+    {
+      "id": 28,
+      "chapter": 1,
+      "position": 6,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "填埋场样本中的腺嘌呤信号有何异常？",
+      "en": "What is unusual about the adenine signal in landfill samples?",
+      "synopsisZh": "一组来自填埋场的病毒序列提示，常见的腺嘌呤可能大部分以未知修饰形式存在。",
+      "synopsisEn": "Viral sequences from a landfill suggest that most adenine may occur in an unknown modified form.",
+      "keywords": "Adenine signatures in landfill samples",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/28/v2"
+    },
+    {
+      "id": 30,
+      "chapter": 1,
+      "position": 7,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "脯氨酸的读码单位可能是四个碱基吗？",
+      "en": "Could a four-base unit encode proline?",
+      "synopsisZh": "两种海洋原生生物的线粒体中，脯氨酸的编码模式可能偏离三联体规则。",
+      "synopsisEn": "Mitochondria in two marine protists may depart from the triplet rule when encoding proline.",
+      "keywords": "Proline and four-letter decoding",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/30/v1"
+    },
+    {
+      "id": 48,
+      "chapter": 1,
+      "position": 8,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "SR1 细菌的部分基因可能由宿主翻译吗？",
+      "en": "Might a host translate some genes from SR1 bacteria?",
+      "synopsisZh": "使用不同遗传密码的 SR1 细菌中，一些基因的读码特征更接近其宿主。",
+      "synopsisEn": "SR1 bacteria use a different genetic code, but some of their genes show decoding patterns closer to those of their hosts.",
+      "keywords": "Shared translation across hosts and SR1",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/48/v3"
+    },
+    {
+      "id": 20,
+      "chapter": 1,
+      "position": 9,
+      "version": 6,
+      "status": "conjecture",
+      "zh": "终止信号为何可能对应谷氨酰胺？",
+      "en": "Why might a stop signal specify glutamine?",
+      "synopsisZh": "端足类动物特定组织的一些转录本可能在多个终止信号处保留谷氨酰胺。",
+      "synopsisEn": "Some transcripts from specific amphipod tissues may encode glutamine at multiple stop signals.",
+      "keywords": "Glutamine versus termination",
+      "evidence": [
+        "dna",
+        "rna",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/20/v6"
+    },
+    {
+      "id": 63,
+      "chapter": 1,
+      "position": 10,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌中是否存在异常大的转运 RNA？",
+      "en": "Do bacteria have unusually large transfer RNAs?",
+      "synopsisZh": "细菌中可能有一支转运 RNA 家族，其环状区域的长度远超常见范围。",
+      "synopsisEn": "Bacteria may have a family of transfer RNAs with loops far longer than usual.",
+      "keywords": "Unusual bacterial tRNA size",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/63/v3"
+    },
+    {
+      "id": 66,
+      "chapter": 1,
+      "position": 11,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "真菌线粒体能区分通常同义的两个密码子吗？",
+      "en": "Can fungal mitochondria distinguish between two normally synonymous codons?",
+      "synopsisZh": "真菌线粒体可能把一对通常同义的密码子分别用于丝氨酸和精氨酸。",
+      "synopsisEn": "Fungal mitochondria may use two ordinarily synonymous codons for serine and arginine, respectively.",
+      "keywords": "A mitochondrial codon pair in fungi",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/66/v1"
+    },
+    {
+      "id": 67,
+      "chapter": 1,
+      "position": 12,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "缬氨酸之后的终止信号会被跳过吗？",
+      "en": "Can a stop signal following valine be skipped?",
+      "synopsisZh": "一些真菌线粒体中，缬氨酸后的终止信号似乎不总是意味着翻译结束。",
+      "synopsisEn": "In some fungal mitochondria, a stop signal following valine does not always appear to end translation.",
+      "keywords": "Valine and mitochondrial readthrough",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/67/v3"
+    },
+    {
+      "id": 74,
+      "chapter": 1,
+      "position": 13,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "共生藻的核糖体会在终止位点回退吗？",
+      "en": "Do ribosomes in symbiotic algae move backward at stop sites?",
+      "synopsisZh": "共生甲藻某些反转录元件的读码模式符合核糖体在终止位置回退的解释。",
+      "synopsisEn": "Decoding patterns in certain retroelements of symbiotic dinoflagellates are consistent with ribosomes moving backward at stop sites.",
+      "keywords": "Ribosomal backtracking in algae",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/74/v3"
+    },
+    {
+      "id": 81,
+      "chapter": 1,
+      "position": 14,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "多次出现终止信号的基因仍可被翻译吗？",
+      "en": "Can genes with multiple stop signals still be translated?",
+      "synopsisZh": "一些细菌基因含有许多内部终止信号，却仍可能产生连续的蛋白质。",
+      "synopsisEn": "Some bacterial genes contain many internal stop signals yet may still yield uninterrupted proteins.",
+      "keywords": "Translation across many stop signals",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/81/v3"
+    },
+    {
+      "id": 86,
+      "chapter": 1,
+      "position": 15,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "原生生物会同时改变密码子含义和阅读框吗？",
+      "en": "Do protists change both codon meanings and reading frames at the same time?",
+      "synopsisZh": "一类原生生物的翻译异常可能同时涉及密码子含义与后续阅读框的改变。",
+      "synopsisEn": "Unusual translation in one group of protists may involve changes in both codon meaning and the subsequent reading frame.",
+      "keywords": "Coupled recoding and frame shifts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/86/v3"
+    },
+    {
+      "id": 89,
+      "chapter": 1,
+      "position": 16,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "鼠妇线粒体中的同义密码子是否有不同含义？",
+      "en": "Do normally synonymous codons have different meanings in woodlouse mitochondria?",
+      "synopsisZh": "小型鼠妇线粒体里一对通常同义的密码子，可能分别对应半胱氨酸与色氨酸。",
+      "synopsisEn": "Two normally synonymous codons in the mitochondria of small woodlice may specify cysteine and tryptophan, respectively.",
+      "keywords": "Woodlouse mitochondrial coding",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/89/v1"
+    },
+    {
+      "id": 90,
+      "chapter": 1,
+      "position": 17,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "噬菌体的密码子偏好是否与 DNA 标记有关？",
+      "en": "Might phage codon preferences be associated with DNA marks?",
+      "synopsisZh": "肠道噬菌体中的密码子偏好可能与 DNA 上化学标记的分布有关。",
+      "synopsisEn": "Codon preferences in gut phages may be associated with chemical marks on DNA.",
+      "keywords": "Codon preferences and DNA marks",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/90/v3"
+    },
+    {
+      "id": 11,
+      "chapter": 1,
+      "position": 18,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "拟杆菌中有哪些异常碱基标记？",
+      "en": "What unusual base marks occur in Bacteroides?",
+      "synopsisZh": "部分拟杆菌的 DNA 带有重复出现、化学身份尚不明确的修饰信号。",
+      "synopsisEn": "DNA from some Bacteroides bacteria shows recurring signals of a modification whose chemical identity remains unknown.",
+      "keywords": "DNA marks in Bacteroides",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/11/v7"
+    },
+    {
+      "id": 109,
+      "chapter": 1,
+      "position": 19,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "有孔虫的阅读框变化与转运 RNA 供应有关吗？",
+      "en": "Are reading-frame changes in foraminifera linked to transfer RNA availability?",
+      "synopsisZh": "有孔虫可能通过翻译移码反映某类已负载氨基酸的转运 RNA 是否不足。",
+      "synopsisEn": "Translational frameshifting in foraminifera may reflect a shortage of a particular charged transfer RNA.",
+      "keywords": "Translation and tRNA availability",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/109/v3"
+    },
+    {
+      "id": 42,
+      "chapter": 1,
+      "position": 20,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "大型噬菌体是否存在四联读码？",
+      "en": "Do large phages use four-base decoding?",
+      "synopsisZh": "部分大型噬菌体基因的保守模式可能需要四个碱基作为一个单位来解释。",
+      "synopsisEn": "Conserved patterns in some large phage genes may reflect nonstandard decoding.",
+      "keywords": "Four-letter units in large phages",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/42/v2"
+    },
+    {
+      "id": 118,
+      "chapter": 1,
+      "position": 21,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "一个终止密码子会是更长读码单位的一部分吗？",
+      "en": "Could a stop codon form part of a longer decoding unit?",
+      "synopsisZh": "土壤病毒中，一段常见的终止信号可能属于一个更长的密码子。",
+      "synopsisEn": "A familiar stop signal in soil viruses may have a nonstandard role in decoding.",
+      "keywords": "A stop signal in a longer unit",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/118/v2"
+    },
+    {
+      "id": 119,
+      "chapter": 1,
+      "position": 22,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "变形虫 DNA 甲基化与间隔回文有何关联？",
+      "en": "How is DNA methylation in amoebae related to spaced palindromes?",
+      "synopsisZh": "一类变形虫的 DNA 甲基化信号可能偏向中间有间隔的回文区域。",
+      "synopsisEn": "DNA methylation signals in one group of amoebae may favor palindromic regions with a central gap.",
+      "keywords": "Gapped symmetry in amoebae",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/119/v3"
+    },
+    {
+      "id": 121,
+      "chapter": 1,
+      "position": 23,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "黄蜂中是否有只含两个碱基的读码单位？",
+      "en": "Do wasps use decoding units just two bases long?",
+      "synopsisZh": "部分寄生蜂的线粒体可能只用两个碱基表示苏氨酸。",
+      "synopsisEn": "Mitochondria in some parasitoid wasps may use just two bases to specify threonine.",
+      "keywords": "Two-letter decoding in wasps",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/121/v3"
+    },
+    {
+      "id": 126,
+      "chapter": 1,
+      "position": 24,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "有尾噬菌体的 DNA 标记会集中在特定片段吗？",
+      "en": "Do DNA marks cluster in particular regions in tailed phages?",
+      "synopsisZh": "有尾噬菌体的 DNA 修饰信号可能集中在某些重复出现的短片段中。",
+      "synopsisEn": "DNA modification signals in tailed phages may cluster in certain recurring short segments.",
+      "keywords": "Localized marks in tailed phages",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/126/v2"
+    },
+    {
+      "id": 127,
+      "chapter": 1,
+      "position": 25,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "两个赖氨酸密码子可能对应不同形式的产物吗？",
+      "en": "Could the two lysine codons specify different forms of the product?",
+      "synopsisZh": "一些土壤细菌可能用两个不同密码子区分赖氨酸的不同化学形式。",
+      "synopsisEn": "Some soil bacteria may use two distinct codons to distinguish different chemical forms of lysine.",
+      "keywords": "Distinguishing lysine forms",
+      "evidence": [
+        "genomes",
+        "dna",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/127/v1"
+    },
+    {
+      "id": 132,
+      "chapter": 1,
+      "position": 26,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "湖泊细菌的遗传元件会用另一种方式编码亮氨酸吗？",
+      "en": "Might genetic elements in lake bacteria encode leucine differently?",
+      "synopsisZh": "湖泊细菌中的大型遗传元件可能将常见的异亮氨酸密码子读成亮氨酸。",
+      "synopsisEn": "Large genetic elements in lake bacteria may read a common isoleucine codon as leucine.",
+      "keywords": "Leucine assignment in lake microbes",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/132/v1"
+    },
+    {
+      "id": 165,
+      "chapter": 1,
+      "position": 27,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "反义 RNA 与异常转运 RNA 有怎样的对应关系？",
+      "en": "How do antisense RNAs correspond to unusual transfer RNAs?",
+      "synopsisZh": "土壤细菌中与转运 RNA 对应的反义转录本可能和异常翻译的调节有关。",
+      "synopsisEn": "In soil bacteria, antisense transcripts corresponding to transfer RNAs may be associated with the regulation of unusual translation.",
+      "keywords": "Antisense partners in translation",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/165/v1"
+    },
+    {
+      "id": 180,
+      "chapter": 1,
+      "position": 28,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "泥炭细菌的遗传密码可能包含磺基丙氨酸吗？",
+      "en": "Could the genetic code of peat bacteria include sulfoalanine?",
+      "synopsisZh": "一些泥炭细菌可能把通常代表苏氨酸的密码子用于磺基丙氨酸。",
+      "synopsisEn": "Some peat bacteria may use a codon that normally specifies threonine to encode sulfoalanine.",
+      "keywords": "Cysteate in peat microbes",
+      "evidence": [
+        "genomes",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/180/v1"
+    },
+    {
+      "id": 182,
+      "chapter": 1,
+      "position": 29,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一种巨型病毒内可能并存两套遗传密码吗？",
+      "en": "Could two genetic codes coexist in a single giant virus?",
+      "synopsisZh": "一种淡水巨型病毒的不同基因可能遵循互不相容的终止规则。",
+      "synopsisEn": "Different genes in one freshwater giant virus may follow incompatible rules for ending translation.",
+      "keywords": "Two coding systems in one genome",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/182/v1"
+    },
+    {
+      "id": 191,
+      "chapter": 1,
+      "position": 30,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "某些噬菌体的丝氨酸密码子会被读成甘氨酸吗？",
+      "en": "Are some phages' serine codons read as glycine?",
+      "synopsisZh": "一类丝状噬菌体的转运 RNA 提示，部分丝氨酸密码子的含义可能已改变。",
+      "synopsisEn": "Transfer RNAs from one group of filamentous phages suggest that some serine codons may have changed meaning.",
+      "keywords": "Serine and glycine ambiguity",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/191/v3"
+    },
+    {
+      "id": 193,
+      "chapter": 1,
+      "position": 31,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "拟杆菌门的部分基因会把终止信号读成甘氨酸吗？",
+      "en": "Are stop signals read as glycine in some genes of the phylum Bacteroidetes?",
+      "synopsisZh": "拟杆菌门中少数基因的内部终止信号可能实际对应甘氨酸。",
+      "synopsisEn": "Internal stop signals in a few genes from the phylum Bacteroidetes may actually specify glycine.",
+      "keywords": "Glycine and termination in Bacteroidota",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/193/v1"
+    },
+    {
+      "id": 199,
+      "chapter": 1,
+      "position": 32,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "小基因组古菌中是否出现谷氨酰胺密码子改义？",
+      "en": "Have glutamine codons been reassigned in archaea with small genomes?",
+      "synopsisZh": "极小基因组的古菌可能把一个谷氨酰胺密码子主要用于谷氨酸。",
+      "synopsisEn": "Archaea with very small genomes may use a glutamine codon primarily for glutamate.",
+      "keywords": "Glutamine reassignment in archaea",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/199/v1"
+    },
+    {
+      "id": 200,
+      "chapter": 1,
+      "position": 33,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "病毒转运 RNA 上的额外发夹有何特征？",
+      "en": "What distinguishes the extra hairpin in viral transfer RNA?",
+      "synopsisZh": "一些病毒转运 RNA 的额外发夹上可能保留第二处类似反密码子的序列。",
+      "synopsisEn": "Some viral transfer RNAs may have an unusual additional structure.",
+      "keywords": "Extra folds in viral tRNAs",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/200/v1"
+    },
+    {
+      "id": 221,
+      "chapter": 1,
+      "position": 34,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "为何一条 DNA 链上几乎看不到鸟嘌呤？",
+      "en": "Why is guanine almost absent from one DNA strand?",
+      "synopsisZh": "某类移动元件的一条链上鸟嘌呤极少，可能与碱基修饰有关。",
+      "synopsisEn": "One strand of a particular type of mobile element contains very little guanine, possibly reflecting base modification.",
+      "keywords": "Guanine strand imbalance",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/221/v1"
+    },
+    {
+      "id": 222,
+      "chapter": 1,
+      "position": 35,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "海洋细菌的核糖体可能跳过基因中的发夹吗？",
+      "en": "Might ribosomes in marine bacteria skip over hairpins within genes?",
+      "synopsisZh": "少数海洋细菌的保守基因被发夹结构打断，但仍可能连续翻译。",
+      "synopsisEn": "Hairpin structures interrupt conserved genes in a few marine bacteria, yet translation may continue across them.",
+      "keywords": "Interrupted coding in marine bacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/222/v1"
+    },
+    {
+      "id": 224,
+      "chapter": 1,
+      "position": 36,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "未剪接的线粒体插入片段如何影响读码？",
+      "en": "How do unspliced mitochondrial inserts affect decoding?",
+      "synopsisZh": "某些原生生物的线粒体可能绕过同一基因中的多个未剪接片段。",
+      "synopsisEn": "Mitochondria in certain protists may bypass multiple unspliced segments within the same gene.",
+      "keywords": "Mitochondrial inserts and reading frames",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/224/v1"
+    },
+    {
+      "id": 246,
+      "chapter": 1,
+      "position": 37,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "硒代半胱氨酸的读码信号可能跨两条 RNA 吗？",
+      "en": "Could the signal for decoding selenocysteine span two RNAs?",
+      "synopsisZh": "一种古菌硒蛋白的读码信号可能由两条分开的 RNA 共同形成。",
+      "synopsisEn": "Two separate RNAs may jointly form the decoding signal for an archaeal selenoprotein.",
+      "keywords": "Selenocysteine and paired RNAs",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/246/v1"
+    },
+    {
+      "id": 255,
+      "chapter": 1,
+      "position": 38,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "肠道噬菌体中有哪些胞嘧啶修饰线索？",
+      "en": "What evidence suggests cytosine modification in gut phages?",
+      "synopsisZh": "数支肠道噬菌体的胞嘧啶修饰可能非常密集，在不同序列背景下却并不均匀。",
+      "synopsisEn": "Cytosine modifications in several gut phage lineages may be very dense but unevenly distributed across sequence contexts.",
+      "keywords": "Cytosine marks in gut phages",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/255/v1"
+    },
+    {
+      "id": 256,
+      "chapter": 1,
+      "position": 39,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "粉蚧线粒体的移码现象与核编码蛋白有关吗？",
+      "en": "Is frameshifting in mealybug mitochondria linked to nuclear-encoded proteins?",
+      "synopsisZh": "粉蚧线粒体跨越移码位置的读码现象，可能与细胞核编码的重复蛋白有关。",
+      "synopsisEn": "Decoding across frameshift sites in mealybug mitochondria may be linked to nuclear-encoded repeat proteins.",
+      "keywords": "Mealybug mitochondrial frame shifts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/256/v1"
+    },
+    {
+      "id": 43,
+      "chapter": 1,
+      "position": 40,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "肠道细菌中甘氨酸的读码单位可能更长吗？",
+      "en": "Could gut bacteria use a longer decoding unit for glycine?",
+      "synopsisZh": "一类肠道细菌的甘氨酸转运 RNA 可能读取四联体。",
+      "synopsisEn": "Glycine transfer RNA in one group of gut bacteria may read four-base units.",
+      "keywords": "Glycine coding in gut bacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/43/v1"
+    },
+    {
+      "id": 265,
+      "chapter": 1,
+      "position": 41,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "肠道噬菌体中可能出现非典型翻译起点吗？",
+      "en": "Could translation start at atypical sites in gut phages?",
+      "synopsisZh": "某些肠道噬菌体可能用通常编码精氨酸的信号标示翻译起点。",
+      "synopsisEn": "Some gut phages may use an atypical signal to start translation.",
+      "keywords": "Alternative translation starts",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/265/v1"
+    },
+    {
+      "id": 280,
+      "chapter": 1,
+      "position": 42,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "细菌自身可能产生 Z 碱基吗？",
+      "en": "Could bacteria produce the Z base themselves?",
+      "synopsisZh": "一些细菌基因组中发现的相关蛋白提示，它们可能也能产生腺嘌呤类似物 Z。",
+      "synopsisEn": "Proteins identified in some bacterial genomes suggest that these bacteria may also produce the adenine analogue Z.",
+      "keywords": "Adenine analogues in bacteria",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/280/v1"
+    },
+    {
+      "id": 291,
+      "chapter": 1,
+      "position": 43,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "部分肠道梭菌会把终止信号读成谷氨酸吗？",
+      "en": "Do some gut clostridia read stop signals as glutamate?",
+      "synopsisZh": "部分肠道梭菌可能丢失了一种翻译释放因子，并改变了终止密码子的含义。",
+      "synopsisEn": "Some gut clostridia may have lost a translation release factor and changed the meaning of a stop codon.",
+      "keywords": "Glutamate coding in gut Clostridia",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/291/v1"
+    },
+    {
+      "id": 302,
+      "chapter": 1,
+      "position": 44,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "黏细菌可能具有第四种终止密码子吗？",
+      "en": "Could myxobacteria have a fourth stop codon?",
+      "synopsisZh": "黏细菌的一支可能把一个亮氨酸密码子用作额外的终止信号。",
+      "synopsisEn": "One lineage of myxobacteria may use a leucine codon as an additional stop signal.",
+      "keywords": "An additional stop in myxobacteria",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/302/v1"
+    },
+    {
+      "id": 31,
+      "chapter": 2,
+      "position": 1,
+      "version": 2,
+      "status": "finding",
+      "zh": "噬菌体蛋白家族与短 RNA 有何关联？",
+      "en": "How are phage protein families related to short RNAs?",
+      "synopsisZh": "论文报告了与短 RNA 相关的噬菌体核酸酶家族，实验支持其中若干成员的预测功能。",
+      "synopsisEn": "The paper reports phage nuclease families associated with short RNAs, with experimental support for the predicted functions of several members.",
+      "keywords": "Phage proteins and short RNAs",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/31/v2",
+      "figure": "3c–e",
+      "page": 11
+    },
+    {
+      "id": 33,
+      "chapter": 2,
+      "position": 2,
+      "version": 4,
+      "status": "finding",
+      "zh": "珊瑚蛋白与细菌限制酶有哪些共同点？",
+      "en": "What do coral proteins and bacterial restriction enzymes have in common?",
+      "synopsisZh": "石珊瑚中发现了细菌限制酶的远亲，论文为部分珊瑚蛋白的活性提供了实验支持。",
+      "synopsisEn": "A paper identifies distant relatives of bacterial restriction enzymes in stony corals and reports evidence of activity for some coral proteins.",
+      "keywords": "Coral and bacterial enzyme relatives",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/33/v4",
+      "figure": "3f–g",
+      "page": 11
+    },
+    {
+      "id": 44,
+      "chapter": 2,
+      "position": 3,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "巨型病毒蛋白中的锌指阵列可能有什么作用？",
+      "en": "What role might zinc-finger arrays play in proteins of giant viruses?",
+      "synopsisZh": "一些巨型病毒的蛋白质含有很长的锌指阵列，可能涉及 DNA 识别。",
+      "synopsisEn": "Some proteins in giant viruses contain long zinc-finger arrays that may be involved in DNA recognition.",
+      "keywords": "Zinc-finger arrays in giant viruses",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/44/v3"
+    },
+    {
+      "id": 7,
+      "chapter": 2,
+      "position": 4,
+      "version": 8,
+      "status": "conjecture",
+      "zh": "类 CRISPR 重复之间为何有异常长的片段？",
+      "en": "Why are the segments between CRISPR-like repeats unusually long?",
+      "synopsisZh": "不同微生物的类 CRISPR 阵列中，部分间隔与完整外源基因的长度相当。",
+      "synopsisEn": "Some spacers in CRISPR-like arrays from diverse microbes are as long as entire foreign genes.",
+      "keywords": "Long intervals in repeat arrays",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/7/v8"
+    },
+    {
+      "id": 6,
+      "chapter": 2,
+      "position": 5,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "噬菌体的短重复蛋白存在怎样的规律？",
+      "en": "What patterns occur in phage proteins with short repeats?",
+      "synopsisZh": "有尾噬菌体的短重复蛋白与局部 DNA 特征之间可能存在规律性对应。",
+      "synopsisEn": "Short repeat proteins in tailed phages may show a consistent correspondence with local DNA features.",
+      "keywords": "Repeated protein motifs in phages",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/6/v7"
+    },
+    {
+      "id": 37,
+      "chapter": 2,
+      "position": 6,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "沃尔巴克氏体与昆虫核糖体基因差异有关吗？",
+      "en": "Is Wolbachia associated with differences in insect ribosomal genes?",
+      "synopsisZh": "沃尔巴克氏体的重复蛋白和昆虫核糖体基因的遗传变异可能存在关联。",
+      "synopsisEn": "Wolbachia repeat proteins may be associated with genetic variation in insect ribosomal genes.",
+      "keywords": "Wolbachia and insect rDNA variation",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/37/v4",
+      "figure": "5e",
+      "page": 18
+    },
+    {
+      "id": 51,
+      "chapter": 2,
+      "position": 7,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "一类噬菌体蛋白的重复结构意味着什么？",
+      "en": "What might the repeat structure of one group of phage proteins indicate?",
+      "synopsisZh": "某些噬菌体蛋白中的重复单元可能与其识别的 DNA 区域存在对应关系。",
+      "synopsisEn": "Repeat units in certain phage proteins may correspond to the DNA regions those proteins recognize.",
+      "keywords": "GIY-YIG protein architecture",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/51/v3"
+    },
+    {
+      "id": 53,
+      "chapter": 2,
+      "position": 8,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "褐藻的减数分裂交换与重复蛋白有关吗？",
+      "en": "Is meiotic crossing over in brown algae linked to proteins containing repeats?",
+      "synopsisZh": "褐藻减数分裂期间的交换位置，可能与一类重复蛋白的分布有关。",
+      "synopsisEn": "Crossover sites during brown algal meiosis may be associated with the distribution of one class of repeat proteins.",
+      "keywords": "Crossover patterns in brown algae",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/53/v3"
+    },
+    {
+      "id": 21,
+      "chapter": 2,
+      "position": 9,
+      "version": 6,
+      "status": "conjecture",
+      "zh": "基因组岛中的锌指结构有何特征？",
+      "en": "What distinguishes zinc-finger structures in genomic islands?",
+      "synopsisZh": "部分细菌基因组岛的锌指排列可能与这些片段在基因组中的位置有关。",
+      "synopsisEn": "Zinc-finger arrangements in some bacterial genomic islands may be associated with the islands’ positions in the genome.",
+      "keywords": "Zinc fingers on genomic islands",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/21/v6"
+    },
+    {
+      "id": 56,
+      "chapter": 2,
+      "position": 10,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌重复蛋白与噬菌体基因之间存在对应关系吗？",
+      "en": "Is there a correspondence between bacterial repeat proteins and phage genes?",
+      "synopsisZh": "一些细菌蛋白的串联重复似乎与噬菌体基因的编码模式相呼应。",
+      "synopsisEn": "Tandem repeats in some bacterial proteins appear to mirror coding patterns in phage genes.",
+      "keywords": "Recurring patterns across host and phage",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/56/v3"
+    },
+    {
+      "id": 58,
+      "chapter": 2,
+      "position": 11,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "古菌的两种 CRISPR RNA 会连在一起吗？",
+      "en": "Can two types of archaeal CRISPR RNA be joined together?",
+      "synopsisZh": "部分古菌的两种小 RNA 可能经过类似转运 RNA 的剪接而相连。",
+      "synopsisEn": "Two small RNAs in some archaea may be joined by splicing similar to that of transfer RNA.",
+      "keywords": "Paired RNA transcripts in archaea",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/58/v1"
+    },
+    {
+      "id": 18,
+      "chapter": 2,
+      "position": 12,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "芝麻的核糖体 DNA 中为何有其他基因的拷贝？",
+      "en": "Why does sesame ribosomal DNA contain copies of other genes?",
+      "synopsisZh": "芝麻核糖体 DNA 中的额外基因拷贝可能保留了宿主信使 RNA 的痕迹。",
+      "synopsisEn": "Extra gene copies in sesame ribosomal DNA may retain traces of host messenger RNAs.",
+      "keywords": "Unexpected copies within sesame rDNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/18/v7"
+    },
+    {
+      "id": 77,
+      "chapter": 2,
+      "position": 13,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "被囊动物相关病毒中的间隔阵列有何特点？",
+      "en": "What distinguishes spacer arrays in tunicate-associated viruses?",
+      "synopsisZh": "与被囊动物相关的病毒中，重复阵列可能保存反向排列的基因片段。",
+      "synopsisEn": "Repeat arrays in viruses associated with tunicates may preserve gene fragments in reverse orientation.",
+      "keywords": "Spacer organization in tunicate viruses",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/77/v3"
+    },
+    {
+      "id": 82,
+      "chapter": 2,
+      "position": 14,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "TIGR–Tas 相关 RNA 的配对模式有哪些差异？",
+      "en": "How do pairing patterns differ among TIGR–Tas-associated RNAs?",
+      "synopsisZh": "不同 TIGR–Tas 系统的引导 RNA 可能具有比此前认识更丰富的配对方式。",
+      "synopsisEn": "Guide RNAs in different TIGR–Tas systems may exhibit a wider range of pairing patterns than previously recognized.",
+      "keywords": "Pairing diversity in TIGR–Tas systems",
+      "evidence": [
+        "genomes",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/82/v2"
+    },
+    {
+      "id": 84,
+      "chapter": 2,
+      "position": 15,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "原生生物的线粒体 RNA 差异与重复蛋白相关吗？",
+      "en": "Are differences in protist mitochondrial RNA linked to proteins containing repeats?",
+      "synopsisZh": "一种泥炭原生生物中的多种螺旋重复蛋白，可能分别对应不同的线粒体 RNA 差异。",
+      "synopsisEn": "Several helical repeat proteins in a peatland protist may each correspond to a different mitochondrial RNA change.",
+      "keywords": "Mitochondrial RNA variation in protists",
+      "evidence": [
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/84/v3"
+    },
+    {
+      "id": 23,
+      "chapter": 2,
+      "position": 16,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "昆虫和共生菌的重复蛋白是否呈现相似规律？",
+      "en": "Do repeat proteins in insects and their symbionts show similar patterns?",
+      "synopsisZh": "昆虫和沃尔巴克氏体的部分蛋白重复模式都可能与昆虫核糖体基因相关。",
+      "synopsisEn": "Some protein repeat patterns in both insects and Wolbachia may be linked to insect ribosomal genes.",
+      "keywords": "Repeats shared across insect symbioses",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/23/v4"
+    },
+    {
+      "id": 87,
+      "chapter": 2,
+      "position": 17,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "蕉麻及近缘种的线粒体变异与 RNA 加工蛋白有关吗？",
+      "en": "Could mitochondrial variation in abacá and its relatives be linked to RNA-processing proteins?",
+      "synopsisZh": "蕉麻及其近缘种的线粒体变异，可能与通常参与 RNA 加工的蛋白有关。",
+      "synopsisEn": "Mitochondrial variation in abacá and its relatives may be linked to proteins usually involved in RNA processing.",
+      "keywords": "Mitochondrial variation in bananas",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/87/v2"
+    },
+    {
+      "id": 98,
+      "chapter": 2,
+      "position": 18,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "一些 DNA 标记的分布与 CRISPR 系统相关吗？",
+      "en": "Is the distribution of some DNA marks linked to CRISPR systems?",
+      "synopsisZh": "噬菌体和其他移动元件的 DNA 化学标记，可能与宿主的 CRISPR 系统相关。",
+      "synopsisEn": "Chemical marks on DNA from phages and other mobile elements may be associated with their hosts’ CRISPR systems.",
+      "keywords": "DNA marks and CRISPR associations",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/98/v3"
+    },
+    {
+      "id": 105,
+      "chapter": 2,
+      "position": 19,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "间隔序列中是否保留阅读框线索？",
+      "en": "Do spacer sequences retain clues to reading frames?",
+      "synopsisZh": "蓝细菌部分间隔片段的阅读框偏好，可能记录了外来 RNA 的翻译历史。",
+      "synopsisEn": "Reading-frame preferences in some cyanobacterial spacers may record past translation of foreign RNA.",
+      "keywords": "Reading frames within spacers",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/105/v2"
+    },
+    {
+      "id": 59,
+      "chapter": 2,
+      "position": 20,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "相邻基因与串联重复蛋白有何对应关系？",
+      "en": "How do neighboring genes correspond to proteins containing tandem repeats?",
+      "synopsisZh": "某些噬菌体的重复蛋白与相邻基因之间存在以密码子为单位的统计联系。",
+      "synopsisEn": "Repeat proteins in certain phages show a codon-level statistical association with neighboring genes.",
+      "keywords": "Repeat symmetry near coding regions",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/59/v2"
+    },
+    {
+      "id": 108,
+      "chapter": 2,
+      "position": 21,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "湖泊噬菌体中是否存在与宿主相关的编码片段？",
+      "en": "Do lake phages contain host-related coding segments?",
+      "synopsisZh": "一些湖泊噬菌体的编码区域可能包含来自宿主染色体的重复间隔片段。",
+      "synopsisEn": "Coding regions of some lake phages may contain repeated spacer fragments from host chromosomes.",
+      "keywords": "Lake phage genes and host fragments",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/108/v3"
+    },
+    {
+      "id": 129,
+      "chapter": 2,
+      "position": 22,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "质粒蛋白结合的位置和甲基化信号会重合吗？",
+      "en": "Do plasmid protein binding sites coincide with methylation signals?",
+      "synopsisZh": "一种质粒蛋白的结合位置和甲基化信号可能分布在不同区域。",
+      "synopsisEn": "Binding sites for a plasmid protein and methylation signals may occur in different regions.",
+      "keywords": "Long-range methylation patterns",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/129/v3"
+    },
+    {
+      "id": 131,
+      "chapter": 2,
+      "position": 23,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "细菌的间隔片段是否与动物宿主染色体匹配？",
+      "en": "Do some bacterial spacers match their animal hosts’ chromosomes?",
+      "synopsisZh": "动物相关细菌的某些间隔片段可以与动物宿主染色体上的区域对应。",
+      "synopsisEn": "Some spacers in animal-associated bacteria correspond to regions of their hosts’ chromosomes.",
+      "keywords": "Chromosomal matches in microbial arrays",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/131/v1"
+    },
+    {
+      "id": 133,
+      "chapter": 2,
+      "position": 24,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "浮游生物的移动基因中是否藏着位置信息？",
+      "en": "Could mobile genes in plankton carry clues to their location?",
+      "synopsisZh": "海洋浮游生物中，移动基因的重复蛋白可能保留了所在位置的信息。",
+      "synopsisEn": "Repeat proteins encoded by mobile genes in marine plankton may retain information about the genes’ locations.",
+      "keywords": "TAL-like motifs in plankton",
+      "evidence": [
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/133/v1"
+    },
+    {
+      "id": 134,
+      "chapter": 2,
+      "position": 25,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "绿藻基因组中的移动元件如何分布？",
+      "en": "How are mobile elements distributed across green algal genomes?",
+      "synopsisZh": "一种绿藻移动元件的末端外显子差异，可能与其基因组分布相关。",
+      "synopsisEn": "Differences in the terminal exons of mobile elements in a green alga may be linked to their genomic distribution.",
+      "keywords": "Mobile DNA distribution in green algae",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/134/v1"
+    },
+    {
+      "id": 135,
+      "chapter": 2,
+      "position": 26,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "昆虫 Helitron 中有哪些识别规律的线索？",
+      "en": "What clues point to recognition patterns in insect Helitrons?",
+      "synopsisZh": "昆虫中某类 Helitron 的蛋白结构与其末端序列可能存在模块化关联。",
+      "synopsisEn": "Protein structure and terminal sequences may show a modular correspondence in one class of insect Helitrons.",
+      "keywords": "Helitron diversity in insects",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/135/v2"
+    },
+    {
+      "id": 140,
+      "chapter": 2,
+      "position": 27,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "两类酶结构域为何罕见地连在一起？",
+      "en": "Why is it unusual to find these two enzyme domains joined together?",
+      "synopsisZh": "罕见的 Cas1 融合蛋白周围缺少典型阵列，其演化背景可能不同。",
+      "synopsisEn": "Rare Cas1 fusion proteins lack typical arrays nearby and may have a distinct evolutionary history.",
+      "keywords": "Unusual Cas1 domain associations",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/140/v1"
+    },
+    {
+      "id": 142,
+      "chapter": 2,
+      "position": 28,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "甲藻线粒体中的 RNA 差异与哪些蛋白相关？",
+      "en": "Which proteins are associated with differences in dinoflagellate mitochondrial RNA?",
+      "synopsisZh": "一种甲藻的线粒体转录本差异可能与植物中常见的重复蛋白家族有关。",
+      "synopsisEn": "Differences in mitochondrial transcripts from one dinoflagellate may be linked to a repeat protein family common in plants.",
+      "keywords": "RNA variation in dinoflagellate mitochondria",
+      "evidence": [
+        "dna",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/142/v1"
+    },
+    {
+      "id": 155,
+      "chapter": 2,
+      "position": 29,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "甲藻是否具有额外的 Argonaute 家族？",
+      "en": "Do dinoflagellates have an additional Argonaute family?",
+      "synopsisZh": "甲藻的细胞核基因组中可能保留了一支通常与原核生物相关的 Argonaute 家族。",
+      "synopsisEn": "Dinoflagellate nuclear genomes may retain an Argonaute lineage usually associated with prokaryotes.",
+      "keywords": "Argonaute ancestry in dinoflagellates",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/155/v1"
+    },
+    {
+      "id": 168,
+      "chapter": 2,
+      "position": 30,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "动物样本中 DNA 断点与回文结构有关吗？",
+      "en": "Are DNA breakpoints in animal samples associated with palindromic structures?",
+      "synopsisZh": "海绵、海葵与鲨鱼样本中，部分 DNA 断点在短回文附近聚集。",
+      "synopsisEn": "Some DNA breakpoints in samples from sponges, sea anemones, and sharks cluster near short palindromes.",
+      "keywords": "Symmetry at animal DNA boundaries",
+      "evidence": [
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/168/v4"
+    },
+    {
+      "id": 172,
+      "chapter": 2,
+      "position": 31,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "质粒相关核酶有什么不同寻常的结构？",
+      "en": "What is unusual about the structures of plasmid-associated ribozymes?",
+      "synopsisZh": "质粒转移相关区域中有一种排列特殊的核酶，其功能仍待厘清。",
+      "synopsisEn": "Regions associated with plasmid transfer contain an unusually arranged ribozyme whose function remains unclear.",
+      "keywords": "Ribozymes associated with plasmids",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/172/v3"
+    },
+    {
+      "id": 174,
+      "chapter": 2,
+      "position": 32,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "珊瑚共生藻的 RNA 中出现了什么碱基差异？",
+      "en": "What base differences occur in RNA from coral symbiotic algae?",
+      "synopsisZh": "珊瑚共生藻叶绿体的转录本中可能存在少见的碱基替换模式。",
+      "synopsisEn": "Chloroplast transcripts from coral symbiotic algae may show an uncommon pattern of base substitutions.",
+      "keywords": "RNA signatures in coral symbionts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/174/v2"
+    },
+    {
+      "id": 178,
+      "chapter": 2,
+      "position": 33,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "编码区中的回文结构与相应蛋白有关吗？",
+      "en": "Are palindromic structures in coding regions related to the corresponding proteins?",
+      "synopsisZh": "部分细菌和古菌蛋白可能与编码它们自身的 DNA 回文片段结合。",
+      "synopsisEn": "Some bacterial and archaeal proteins may bind palindromic segments of the DNA that encodes them.",
+      "keywords": "Internal symmetry of coding regions",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/178/v2"
+    },
+    {
+      "id": 183,
+      "chapter": 2,
+      "position": 34,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一类转座子为什么伴有两组引导 RNA？",
+      "en": "Why is one class of transposons accompanied by two sets of guide RNAs?",
+      "synopsisZh": "不同细菌中的一类转座子与两组引导 RNA 共现，提示其组织形式存在差异。",
+      "synopsisEn": "In different bacteria, one transposon class co-occurs with two sets of guide RNAs, suggesting differences in organization.",
+      "keywords": "Paired RNAs and transposons",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/183/v1"
+    },
+    {
+      "id": 184,
+      "chapter": 2,
+      "position": 35,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "沼泽孔雀鱼中是否存在异常的 DNA 变化？",
+      "en": "Do swamp guppies show unusual DNA changes?",
+      "synopsisZh": "沼泽孔雀鱼的部分反转录元件中，特定碱基差异可能跨代保留。",
+      "synopsisEn": "Specific base differences in some swamp guppy retroelements may persist across generations.",
+      "keywords": "DNA variation in swamp guppies",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/184/v1"
+    },
+    {
+      "id": 189,
+      "chapter": 2,
+      "position": 36,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "噬菌体基因内的重复阵列会出现在蛋白中吗？",
+      "en": "Do repeat arrays within phage genes also appear in the proteins they encode?",
+      "synopsisZh": "某些噬菌体基因内部的类 CRISPR 阵列可能同时承担编码功能。",
+      "synopsisEn": "CRISPR-like arrays within certain phage genes may also serve a coding function.",
+      "keywords": "Embedded arrays and translation",
+      "evidence": [
+        "genomes",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/189/v3"
+    },
+    {
+      "id": 201,
+      "chapter": 2,
+      "position": 37,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "古菌移动元件中的 TasR 家族有何特点？",
+      "en": "What distinguishes the TasR family in archaeal mobile elements?",
+      "synopsisZh": "古菌移动元件携带的 RNA 与 TasR 蛋白可能存在共同的演化联系。",
+      "synopsisEn": "RNAs carried by archaeal mobile elements may share an evolutionary history with TasR proteins.",
+      "keywords": "TasR relatives in archaea",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/201/v1"
+    },
+    {
+      "id": 218,
+      "chapter": 2,
+      "position": 38,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "前噬菌体中为何会出现 III 型 CRISPR 阵列？",
+      "en": "Why do type III CRISPR arrays occur in prophages?",
+      "synopsisZh": "部分前噬菌体的 III 型阵列可能记录了与近缘噬菌体的相互作用。",
+      "synopsisEn": "Type III arrays in some prophages may record interactions with related phages.",
+      "keywords": "Type III arrays in prophages",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/218/v3"
+    },
+    {
+      "id": 225,
+      "chapter": 2,
+      "position": 39,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "黄杆菌的基因盒为何成串出现？",
+      "en": "Why do flavobacterial gene cassettes occur in series?",
+      "synopsisZh": "黄杆菌中某些基因盒阵列的形成，可能牵涉通常参与 DNA 分离的蛋白。",
+      "synopsisEn": "Formation of certain flavobacterial gene cassette arrays may involve proteins normally involved in DNA segregation.",
+      "keywords": "Gene cassette organization",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/225/v1"
+    },
+    {
+      "id": 228,
+      "chapter": 2,
+      "position": 40,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "DNA 重复区旁边的未知蛋白属于哪一类？",
+      "en": "Which family includes the uncharacterized proteins next to DNA repeat regions?",
+      "synopsisZh": "一类细菌蛋白与邻近简单重复区的长度变化可能有关。",
+      "synopsisEn": "One class of bacterial proteins may be linked to length variation in neighboring simple repeats.",
+      "keywords": "Proteins next to repeated DNA",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/228/v1"
+    },
+    {
+      "id": 230,
+      "chapter": 2,
+      "position": 41,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "转座子末端与转运 RNA 为何相似？",
+      "en": "Why do transposon ends resemble transfer RNAs?",
+      "synopsisZh": "某些转座子末端与转运 RNA 基因有序列上的对应关系。",
+      "synopsisEn": "The ends of certain transposons show sequence correspondence with transfer RNA genes.",
+      "keywords": "Transposon ends and tRNA resemblance",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/230/v1"
+    },
+    {
+      "id": 231,
+      "chapter": 2,
+      "position": 42,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "蓝细菌的感受器基因末端为什么高度多变？",
+      "en": "Why are the ends of cyanobacterial sensor genes so variable?",
+      "synopsisZh": "蓝细菌部分感受器的基因末端多变，中间区域却相对保守。",
+      "synopsisEn": "Some cyanobacterial sensor genes have highly variable ends but relatively conserved central regions.",
+      "keywords": "Variable gene ends in cyanobacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/231/v1"
+    },
+    {
+      "id": 234,
+      "chapter": 2,
+      "position": 43,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "锌指相关蛋白中可能存在双臂结构吗？",
+      "en": "Could zinc-finger-associated proteins have a two-armed structure?",
+      "synopsisZh": "肠道细菌的一些蛋白同时带有两组锌指，这种对称结构的作用仍待确认。",
+      "synopsisEn": "Some gut bacterial proteins carry two sets of zinc fingers, but the function of this symmetrical arrangement remains unclear.",
+      "keywords": "Paired zinc-finger architectures",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/234/v3"
+    },
+    {
+      "id": 238,
+      "chapter": 2,
+      "position": 44,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一类 CRISPR 间隔与核糖体 RNA 有何联系？",
+      "en": "How is one class of CRISPR spacers related to ribosomal RNA?",
+      "synopsisZh": "部分 Cas13a 系统中的间隔片段与一类细菌的核糖体 RNA 相似。",
+      "synopsisEn": "Spacers in some Cas13a systems resemble ribosomal RNA from one group of bacteria.",
+      "keywords": "Cas13a arrays and ribosomal RNA",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/238/v1"
+    },
+    {
+      "id": 243,
+      "chapter": 2,
+      "position": 45,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "重复阵列中是否保留过 RNA 的信息？",
+      "en": "Do repeat arrays retain information from past RNAs?",
+      "synopsisZh": "部分天然阵列可能记录了反转录过程留下的 DNA 片段。",
+      "synopsisEn": "Some natural arrays may record DNA fragments left by reverse transcription.",
+      "keywords": "RNA ancestry of DNA spacers",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/243/v3"
+    },
+    {
+      "id": 261,
+      "chapter": 2,
+      "position": 46,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "两种海藻中的小 RNA 为何如此多样？",
+      "en": "Why are small RNAs so diverse in two marine algae?",
+      "synopsisZh": "两种海藻的小核仁 RNA 样分子高度多变，可能与株系之间的差异有关。",
+      "synopsisEn": "Small nucleolar RNA-like molecules in two marine algae are highly variable, possibly reflecting differences between strains.",
+      "keywords": "Diverse small RNAs of marine algae",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/261/v1"
+    },
+    {
+      "id": 264,
+      "chapter": 2,
+      "position": 47,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "噬菌体中是否存在孤立的限制酶家族？",
+      "en": "Do phages contain isolated restriction enzyme families?",
+      "synopsisZh": "某些噬菌体的限制酶样蛋白在基因组中缺少常见的配套基因。",
+      "synopsisEn": "Some phage genomes contain restriction enzyme-like proteins without the genes that usually accompany them.",
+      "keywords": "Isolated phage enzyme families",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/264/v2"
+    },
+    {
+      "id": 272,
+      "chapter": 2,
+      "position": 48,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "缺少阵列的 CRISPR 系统伴有哪些小 RNA？",
+      "en": "Which small RNAs accompany CRISPR systems that lack arrays?",
+      "synopsisZh": "少数不带典型阵列的系统旁边仍能找到候选引导 RNA。",
+      "synopsisEn": "Candidate guide RNAs occur alongside a few systems that lack typical arrays.",
+      "keywords": "Small RNAs without an adjacent array",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/272/v3"
+    },
+    {
+      "id": 274,
+      "chapter": 2,
+      "position": 49,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "真菌为什么保留了 Fanzor 家族成员？",
+      "en": "Why have fungi retained members of the Fanzor family?",
+      "synopsisZh": "一些真菌可能长期保留了由移动元件衍生的 Fanzor 蛋白与相关 RNA。",
+      "synopsisEn": "Some fungi may have long retained Fanzor proteins derived from mobile elements along with their associated RNAs.",
+      "keywords": "Fanzor retention in fungi",
+      "evidence": [
+        "genomes",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/274/v1"
+    },
+    {
+      "id": 276,
+      "chapter": 2,
+      "position": 50,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "VIPR 相关 RNA 的配对是否有连续性？",
+      "en": "Is pairing continuous in VIPR-associated RNA?",
+      "synopsisZh": "一类 VIPR 相关 RNA 和 DNA 之间的配对可能比现有模型更连续。",
+      "synopsisEn": "Pairing between one class of VIPR-associated RNAs and DNA may be more continuous than current models suggest.",
+      "keywords": "Continuity of VIPR pairing",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/276/v1"
+    },
+    {
+      "id": 282,
+      "chapter": 2,
+      "position": 51,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "噬菌体中的一类 GIY–YIG 结构域有何特殊性？",
+      "en": "What distinguishes one class of GIY–YIG domains in phages?",
+      "synopsisZh": "某些噬菌体蛋白中常见的催化区域不完整，另一结构域的作用受到关注。",
+      "synopsisEn": "In some phage proteins, a common catalytic region is incomplete, drawing attention to the role of another domain.",
+      "keywords": "Small RNAs near GIY–YIG genes",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/282/v2"
+    },
+    {
+      "id": 283,
+      "chapter": 2,
+      "position": 52,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "Fanzor 蛋白中还出现了哪些结构域？",
+      "en": "What other domains occur in Fanzor proteins?",
+      "synopsisZh": "若干自然存在的 Fanzor 蛋白含有额外的核酸相关结构域。",
+      "synopsisEn": "Several naturally occurring Fanzor proteins contain additional nucleic acid-related domains.",
+      "keywords": "Fanzor domain combinations",
+      "evidence": [
+        "dna",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/283/v1"
+    },
+    {
+      "id": 284,
+      "chapter": 2,
+      "position": 53,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "古菌中 TnpB 相关蛋白与转运 RNA 有何关系？",
+      "en": "How are archaeal TnpB-related proteins associated with transfer RNAs?",
+      "synopsisZh": "古菌中的某些 TnpB 远亲可能与宿主转运 RNA 的加工有关。",
+      "synopsisEn": "Some distant archaeal relatives of TnpB may be involved in processing host transfer RNAs.",
+      "keywords": "Archaeal TnpB and tRNA",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/284/v1"
+    },
+    {
+      "id": 287,
+      "chapter": 2,
+      "position": 54,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "某些 Cas9 相关 RNA 基因有何特殊组织形式？",
+      "en": "What is unusual about the organization of some Cas9-associated RNA genes?",
+      "synopsisZh": "一些细菌异常长的重复单元可能包含通常独立存在的 RNA 成分。",
+      "synopsisEn": "Unusually long repeat units in some bacteria may contain RNA components that normally occur separately.",
+      "keywords": "Organization of Cas9-associated RNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/287/v1"
+    },
+    {
+      "id": 301,
+      "chapter": 2,
+      "position": 55,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "细菌中一组未知蛋白与串联重复有何联系？",
+      "en": "How is a group of uncharacterized bacterial proteins related to tandem repeats?",
+      "synopsisZh": "一组功能未明的细菌蛋白反复出现在串联 DNA 重复区旁边。",
+      "synopsisEn": "A group of bacterial proteins of unknown function repeatedly occurs beside tandem DNA repeats.",
+      "keywords": "DUF6261 and neighboring repeats",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/301/v1"
+    },
+    {
+      "id": 303,
+      "chapter": 2,
+      "position": 56,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "IS117 相关 RNA 中的多个环有何差异？",
+      "en": "How do the loops in IS117-associated RNA differ?",
+      "synopsisZh": "某些移动元件携带多个 RNA 环，这些环可能具有不同的配对偏好。",
+      "synopsisEn": "Some mobile elements carry multiple RNA loops that may differ in their pairing preferences.",
+      "keywords": "RNA loop diversity in IS117",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/303/v1"
+    },
+    {
+      "id": 318,
+      "chapter": 2,
+      "position": 57,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "藻类的一个基因与哪类已知蛋白相似？",
+      "en": "Which known protein family does the product of one algal gene resemble?",
+      "synopsisZh": "一种海藻蛋白汇集了多种通常与核酸识别和修饰相关的结构域。",
+      "synopsisEn": "One marine algal protein combines several domains usually associated with nucleic acid recognition and modification.",
+      "keywords": "An unusual algal protein relative",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/318/v1"
+    },
+    {
+      "id": 319,
+      "chapter": 2,
+      "position": 58,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "hATm 家族的 DNA 识别特征有何差异？",
+      "en": "How do DNA recognition features vary within the hATm family?",
+      "synopsisZh": "动物转座酶的一个结构特征可能与核小体上 DNA 的空间排列有关。",
+      "synopsisEn": "A structural feature of animal transposases may be linked to the spatial arrangement of DNA on nucleosomes.",
+      "keywords": "Recognition diversity in hATm",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/319/v1"
+    },
+    {
+      "id": 320,
+      "chapter": 2,
+      "position": 59,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "小 RNA 和复制起始之间是否存在联系？",
+      "en": "Is there a link between small RNAs and replication initiation?",
+      "synopsisZh": "某些细菌移动元件中的短 RNA 和小蛋白组合可能与 DNA 复制起始有关。",
+      "synopsisEn": "Short RNAs and small proteins found together in certain bacterial mobile elements may be associated with DNA replication initiation.",
+      "keywords": "Small RNAs and replication",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/320/v1"
+    },
+    {
+      "id": 323,
+      "chapter": 2,
+      "position": 60,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "某些重组酶为何与 CRISPR 系统共现？",
+      "en": "Why do certain recombinases occur alongside CRISPR systems?",
+      "synopsisZh": "一类细菌移动元件中的重组酶和引导 RNA 可能参与同一种天然过程。",
+      "synopsisEn": "Recombinases and guide RNAs in one class of bacterial mobile elements may participate in the same natural process.",
+      "keywords": "Recombinase and CRISPR co-occurrence",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/323/v1"
+    },
+    {
+      "id": 1,
+      "chapter": 3,
+      "position": 1,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "纤毛虫能把短于一个密码子的外显子拼在一起吗？",
+      "en": "Can ciliates splice together exons shorter than a codon?",
+      "synopsisZh": "一些有柄纤毛虫可能需要把成串的极短外显子拼合起来，才能构成完整的密码子。",
+      "synopsisEn": "Some stalked ciliates may need to splice together runs of extremely short exons to form complete codons.",
+      "keywords": "Tiny exons in stalked ciliates",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/1/v7",
+      "figure": "5c",
+      "page": 18
+    },
+    {
+      "id": 46,
+      "chapter": 3,
+      "position": 2,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "不同蛋白的信号肽可能来自共同前导片段吗？",
+      "en": "Could signal peptides from different proteins originate from a shared leader segment?",
+      "synopsisZh": "棘虫类或其共生生物中，许多不同蛋白的信号肽可能由相同来源的前导片段提供。",
+      "synopsisEn": "In acantharians or their symbionts, signal peptides for many different proteins may come from leader segments of a common origin.",
+      "keywords": "Common leaders and signal peptides",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/46/v3"
+    },
+    {
+      "id": 2,
+      "chapter": 3,
+      "position": 3,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "绿藻叶绿体的移码基因能产生连续的转录本吗？",
+      "en": "Can frameshifted genes in green algal chloroplasts produce continuous transcripts?",
+      "synopsisZh": "刚毛藻的叶绿体基因在 DNA 层面存在移码，转录本却可能恢复了连续的阅读框。",
+      "synopsisEn": "Cladophora chloroplast genes show frameshifts in their DNA, yet their transcripts may recover continuous reading frames.",
+      "keywords": "Chloroplast reading frames in algae",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/2/v7"
+    },
+    {
+      "id": 297,
+      "chapter": 3,
+      "position": 4,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "不同染色体的转录本可以发生反式剪接吗？",
+      "en": "Can transcripts from different chromosomes undergo trans-splicing?",
+      "synopsisZh": "蜘蛛和鲎的部分信使 RNA 可能由分布在不同染色体上的外显子共同构成。",
+      "synopsisEn": "Some messenger RNAs in spiders and horseshoe crabs may contain exons from different chromosomes.",
+      "keywords": "Transcripts joined across chromosomes",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/297/v4"
+    },
+    {
+      "id": 69,
+      "chapter": 3,
+      "position": 5,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "阿斯加德古菌中转运 RNA 和信使 RNA 是否共用加工蛋白？",
+      "en": "Might transfer and messenger RNAs in Asgard archaea share processing proteins?",
+      "synopsisZh": "在阿斯加德古菌中，通常加工转运 RNA 的蛋白也可能加工信使 RNA。",
+      "synopsisEn": "In Asgard archaea, proteins that normally process transfer RNA may also process messenger RNA.",
+      "keywords": "RNA processing in Asgard archaea",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/69/v1"
+    },
+    {
+      "id": 10,
+      "chapter": 3,
+      "position": 6,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "土壤原生生物的线粒体 RNA 存在哪种改写？",
+      "en": "What kind of RNA editing occurs in the mitochondria of soil protists?",
+      "synopsisZh": "一部分土壤原生生物的线粒体 RNA 上可能有许多相同类型的碱基变化。",
+      "synopsisEn": "Mitochondrial RNAs in some soil protists may contain many base changes of the same type.",
+      "keywords": "Mitochondrial RNA in soil protists",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/10/v7"
+    },
+    {
+      "id": 57,
+      "chapter": 3,
+      "position": 7,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "动基体生物的线粒体转录本中是否有多类核苷插入？",
+      "en": "Could several kinds of nucleosides be inserted into mitochondrial transcripts in kinetoplastids?",
+      "synopsisZh": "一种尚未培养的动基体生物可能会在其线粒体转录本中插入多种核苷。",
+      "synopsisEn": "An uncultured kinetoplastid may insert several types of nucleosides into its mitochondrial transcripts.",
+      "keywords": "Non-uridine insertions in kinetoplastids",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/57/v1"
+    },
+    {
+      "id": 70,
+      "chapter": 3,
+      "position": 8,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "海底裸藻的核糖体 RNA 在哪些位置出现差异？",
+      "en": "At which sites does ribosomal RNA differ in seafloor euglenids?",
+      "synopsisZh": "一种海底裸藻的核糖体 RNA 在多个保守位置出现相同方向的变化。",
+      "synopsisEn": "In one seafloor euglenid, ribosomal RNA shows the same directional change at several conserved sites.",
+      "keywords": "Conserved sites in euglenid rRNA",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/70/v3"
+    },
+    {
+      "id": 83,
+      "chapter": 3,
+      "position": 9,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "前噬菌体中的核酶与环状 RNA 有何联系？",
+      "en": "How are ribozymes in prophages related to circular RNAs?",
+      "synopsisZh": "一种结构不完整的前噬菌体核酶可能与相邻 RNA 的环化有关。",
+      "synopsisEn": "A structurally incomplete prophage ribozyme may be associated with circularization of a neighboring RNA.",
+      "keywords": "Prophage ribozymes and RNA circles",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/83/v1"
+    },
+    {
+      "id": 85,
+      "chapter": 3,
+      "position": 10,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "病毒转录本中为何会出现宿主外显子？",
+      "en": "Why do host exons appear in viral transcripts?",
+      "synopsisZh": "一些病毒 RNA 可能含有来自宿主转录本的外显子。",
+      "synopsisEn": "Some viral RNAs may contain exons from host transcripts.",
+      "keywords": "Host exons in viral transcripts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/85/v3"
+    },
+    {
+      "id": 88,
+      "chapter": 3,
+      "position": 11,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "石蛾中可能存在怎样的反式剪接？",
+      "en": "What kind of trans-splicing might occur in caddisflies?",
+      "synopsisZh": "一种石蛾中，额外的非编码 RNA 连接现象可能主要出现在雄性个体。",
+      "synopsisEn": "In one caddisfly species, additional instances of noncoding RNA joining may occur mainly in males.",
+      "keywords": "Trans-splicing in aquatic insects",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/88/v3"
+    },
+    {
+      "id": 93,
+      "chapter": 3,
+      "position": 12,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "变形虫线粒体转录本的插入位置与重复蛋白有关吗？",
+      "en": "Could repeat proteins be linked to insertion sites in amoebae’s mitochondrial transcripts?",
+      "synopsisZh": "有壳变形虫的线粒体转录本插入位置，可能与螺旋重复蛋白有关。",
+      "synopsisEn": "Insertion sites in mitochondrial transcripts of testate amoebae may be associated with helical repeat proteins.",
+      "keywords": "Added bases in amoeba transcripts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/93/v1"
+    },
+    {
+      "id": 97,
+      "chapter": 3,
+      "position": 13,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "线粒体 DNA 信号异常处是否与转录本变化的位置相符？",
+      "en": "Do unusual mitochondrial DNA signals coincide with changes in transcripts?",
+      "synopsisZh": "一种变形虫的线粒体 DNA 信号异常之处，可能与转录本上的变化位置相符。",
+      "synopsisEn": "Unusual mitochondrial DNA signals in one amoeba may coincide with sites of change in its transcripts.",
+      "keywords": "Mitochondrial signals in amoebae",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/97/v3"
+    },
+    {
+      "id": 99,
+      "chapter": 3,
+      "position": 14,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "新生蛋白可能影响其自身信使 RNA 的标记吗？",
+      "en": "Could a newly synthesized protein influence how its own messenger RNA is marked?",
+      "synopsisZh": "一些甲藻中新生成的蛋白可能影响编码自身的转录本受到何种修饰。",
+      "synopsisEn": "In some dinoflagellates, newly synthesized proteins may influence how the transcripts encoding them are modified.",
+      "keywords": "Nascent chains and RNA marks",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/99/v3"
+    },
+    {
+      "id": 100,
+      "chapter": 3,
+      "position": 15,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "植物相关双链 RNA 病毒中是否存在内含子？",
+      "en": "Do plant-associated double-stranded RNA viruses have introns?",
+      "synopsisZh": "植物相关的某类双链 RNA 病毒可能含有可被宿主剪接系统识别的内含子。",
+      "synopsisEn": "Some plant-associated double-stranded RNA viruses may contain introns recognizable by the host splicing machinery.",
+      "keywords": "Introns in plant-associated RNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/100/v1"
+    },
+    {
+      "id": 101,
+      "chapter": 3,
+      "position": 16,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "短内含子的剪接会随发育阶段而变吗？",
+      "en": "Does the splicing of short introns vary by developmental stage?",
+      "synopsisZh": "一种寄生原生生物中，可发生剪接的内含子长度下限可能随发育阶段而变化。",
+      "synopsisEn": "The lower length limit for introns undergoing splicing may vary across developmental stages in a parasitic protist.",
+      "keywords": "Developmental variation in splicing",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/101/v3"
+    },
+    {
+      "id": 113,
+      "chapter": 3,
+      "position": 17,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "寄生蠕虫内含子的发夹形态意味着什么？",
+      "en": "What might hairpin shapes in parasitic worm introns indicate?",
+      "synopsisZh": "一种寄生蠕虫中，形成发夹的内含子可能不依赖典型剪接体而被移除。",
+      "synopsisEn": "In one parasitic worm, hairpin-forming introns may be removed independently of the typical spliceosome.",
+      "keywords": "Intron folds in parasitic worms",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/113/v3"
+    },
+    {
+      "id": 17,
+      "chapter": 3,
+      "position": 18,
+      "version": 6,
+      "status": "conjecture",
+      "zh": "多毛类动物的多条转录本会共用外显子吗？",
+      "en": "Can multiple transcripts in polychaete worms share exons?",
+      "synopsisZh": "一些多毛类动物的转录本可能共用源于其他染色体的信号肽片段。",
+      "synopsisEn": "Some polychaete transcripts may share signal peptide segments derived from other chromosomes.",
+      "keywords": "Shared exons in paddle worms",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/17/v6"
+    },
+    {
+      "id": 92,
+      "chapter": 3,
+      "position": 19,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "真菌 HET 基因中有只编码一个氨基酸的外显子吗？",
+      "en": "Do fungal HET genes contain exons that encode just one amino acid?",
+      "synopsisZh": "真菌中一类蛋白的可变区域可能由一串仅含一个密码子的外显子构成。",
+      "synopsisEn": "Variable regions in one group of fungal proteins may be encoded by a series of single-codon exons.",
+      "keywords": "Minimal HET exons in fungi",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/92/v3"
+    },
+    {
+      "id": 114,
+      "chapter": 3,
+      "position": 20,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "纤毛虫的长非编码 RNA 会提供前导片段吗？",
+      "en": "Can long noncoding RNAs in ciliates supply leader segments?",
+      "synopsisZh": "一种纤毛虫的长非编码 RNA 可能为多条信使 RNA 提供共同的前导序列。",
+      "synopsisEn": "A long noncoding RNA in one ciliate may supply a common leader sequence to multiple messenger RNAs.",
+      "keywords": "Noncoding leaders in ciliates",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/114/v3"
+    },
+    {
+      "id": 122,
+      "chapter": 3,
+      "position": 21,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "少见的内含子是否指向第三类剪接体？",
+      "en": "Could rare introns point to a third type of spliceosome?",
+      "synopsisZh": "珊瑚、部分真菌和社会性变形虫中，罕见的内含子可能对应另一类剪接体。",
+      "synopsisEn": "Rare introns in corals, some fungi, and social amoebae may correspond to another type of spliceosome.",
+      "keywords": "A possible third splicing complex",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/122/v4"
+    },
+    {
+      "id": 143,
+      "chapter": 3,
+      "position": 22,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "古菌重排的 5S 核糖体 RNA 会形成闭环吗？",
+      "en": "Does rearranged archaeal 5S ribosomal RNA form a closed loop?",
+      "synopsisZh": "部分古菌中排列次序异常的核糖体 RNA 可能在转录后形成环状分子。",
+      "synopsisEn": "In some archaea, unusually ordered ribosomal RNA segments may form circular molecules after transcription.",
+      "keywords": "Topology of archaeal 5S RNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/143/v1"
+    },
+    {
+      "id": 144,
+      "chapter": 3,
+      "position": 23,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "人类 HSP70 转录本与远端基因有何联系？",
+      "en": "How are human HSP70 transcripts related to distant genes?",
+      "synopsisZh": "人类部分热休克蛋白的转录本可能与来自多个远端基因的 RNA 连在一起。",
+      "synopsisEn": "Transcripts of some human heat shock proteins may be joined to RNAs from several distant genes.",
+      "keywords": "Chimeric HSP70 transcripts",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/144/v3"
+    },
+    {
+      "id": 148,
+      "chapter": 3,
+      "position": 24,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "白蚁共生生物的 RNA 差异集中在哪里？",
+      "en": "Where are RNA differences concentrated in termite symbionts?",
+      "synopsisZh": "白蚁肠道中一种鞭毛虫的转录本差异，可能偏向特定的邻近碱基组合。",
+      "synopsisEn": "Transcript differences in a termite gut flagellate may occur preferentially near particular combinations of neighboring bases.",
+      "keywords": "RNA variation in termite symbionts",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/148/v1"
+    },
+    {
+      "id": 150,
+      "chapter": 3,
+      "position": 25,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "类 I 群内含子会出现在核糖体基因之外吗？",
+      "en": "Do group I-like introns occur outside ribosomal genes?",
+      "synopsisZh": "真菌和原生生物的某些转录本中，发现了通常在其他基因背景下出现的内含子样片段。",
+      "synopsisEn": "Some fungal and protist transcripts contain intron-like segments typically found in other genetic contexts.",
+      "keywords": "Group I elements outside rDNA",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/150/v1"
+    },
+    {
+      "id": 157,
+      "chapter": 3,
+      "position": 26,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "真菌蛋白与植物转录本的差异有关吗？",
+      "en": "Are fungal proteins associated with differences in plant transcripts?",
+      "synopsisZh": "一些植物信使 RNA 的变化可能与来自共生或寄生真菌的蛋白有关。",
+      "synopsisEn": "Changes in some plant messenger RNAs may be associated with proteins from symbiotic or parasitic fungi.",
+      "keywords": "Plant RNA and fungal proteins",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/157/v2"
+    },
+    {
+      "id": 169,
+      "chapter": 3,
+      "position": 27,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "病毒和鱼类宿主的 RNA 之间存在拼接现象吗？",
+      "en": "Can viral RNA and RNA from fish hosts be spliced together?",
+      "synopsisZh": "鱼类宿主的部分信使 RNA 可能含有来源相同的病毒外显子。",
+      "synopsisEn": "Some messenger RNAs in fish hosts may contain viral exons of common origin.",
+      "keywords": "Shared transcript boundaries in fish",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/169/v2"
+    },
+    {
+      "id": 171,
+      "chapter": 3,
+      "position": 28,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "果蝇与真菌相互作用时出现了哪些 RNA 差异？",
+      "en": "What RNA differences appear when fruit flies interact with fungi?",
+      "synopsisZh": "一些果蝇组织中的转录本差异可能与相关真菌的蛋白有关。",
+      "synopsisEn": "Transcript differences in some fruit fly tissues may be associated with proteins from fungi found in association with the flies.",
+      "keywords": "Fruit fly RNA in fungal interactions",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/171/v3"
+    },
+    {
+      "id": 175,
+      "chapter": 3,
+      "position": 29,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "内含子内部为什么会出现类似 U6 的片段？",
+      "en": "Why do U6-like segments appear inside introns?",
+      "synopsisZh": "某些内含子内部存在类似剪接反应核心 RNA 的序列，提示它们可能参与自身加工。",
+      "synopsisEn": "Sequences resembling an RNA central to splicing occur within some introns, suggesting a possible role in their own processing.",
+      "keywords": "U6 relatives inside introns",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/175/v2"
+    },
+    {
+      "id": 186,
+      "chapter": 3,
+      "position": 30,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "霉菌中有哪些环状转录本的线索？",
+      "en": "What evidence suggests that molds have circular transcripts?",
+      "synopsisZh": "一些霉菌的信使 RNA 片段可能在特定边界形成环状分子。",
+      "synopsisEn": "Some messenger RNA fragments in molds may form circles at specific boundaries.",
+      "keywords": "Circular transcripts in molds",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/186/v1"
+    },
+    {
+      "id": 187,
+      "chapter": 3,
+      "position": 31,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一个内含子能关联相距很远的外显子吗？",
+      "en": "Can one intron link widely separated exons?",
+      "synopsisZh": "细菌中相距很远的两个外显子可能出现在同一条成熟转录本中。",
+      "synopsisEn": "Two widely separated bacterial exons may occur in the same mature transcript.",
+      "keywords": "Distant exon junctions",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/187/v1"
+    },
+    {
+      "id": 202,
+      "chapter": 3,
+      "position": 32,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "噬菌体转运 RNA 中的插入片段如何消失？",
+      "en": "How do inserted segments disappear from phage transfer RNAs?",
+      "synopsisZh": "一类噬菌体转运 RNA 的插入片段可能通过不同于常见核酶的途径移除。",
+      "synopsisEn": "Insertions in one class of phage transfer RNAs may be removed through an unusual pathway.",
+      "keywords": "Missing inserts in mature tRNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/202/v3"
+    },
+    {
+      "id": 213,
+      "chapter": 3,
+      "position": 33,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "裸藻转录本的前导片段与外源核酶有关吗？",
+      "en": "Are leader segments in euglenid transcripts associated with a ribozyme of external origin?",
+      "synopsisZh": "眼虫部分转录本前导序列的变化可能与外源核酶有关。",
+      "synopsisEn": "Changes in the leader sequences of some Euglena transcripts may be associated with ribozymes of external origin.",
+      "keywords": "Euglena leaders and ribozymes",
+      "evidence": [
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/213/v1"
+    },
+    {
+      "id": 226,
+      "chapter": 3,
+      "position": 34,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "海绵的不同基因可能共用外显子吗？",
+      "en": "Could different sponge genes share exons?",
+      "synopsisZh": "一种钙质海绵中相互独立的基因可能通过转录后加工共用末端编码片段。",
+      "synopsisEn": "In one calcareous sponge, independent genes may share terminal coding segments through post-transcriptional processing.",
+      "keywords": "Shared segments in sponge transcripts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/226/v1"
+    },
+    {
+      "id": 250,
+      "chapter": 3,
+      "position": 35,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "放射虫转录本中的终止信号会改变吗？",
+      "en": "Can stop signals change in radiolarian transcripts?",
+      "synopsisZh": "一些放射虫可能在 RNA 层面改变了基因内部过早出现的终止信号。",
+      "synopsisEn": "Some radiolarians may alter premature stop signals within genes at the RNA level.",
+      "keywords": "Changing stop signals in radiolarians",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/250/v1"
+    },
+    {
+      "id": 260,
+      "chapter": 3,
+      "position": 36,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "古菌 II 群内含子的末端有何特殊性？",
+      "en": "What is unusual about the ends of archaeal group II introns?",
+      "synopsisZh": "某些阿斯加德古菌的 II 群内含子可能具有非典型的末端边界。",
+      "synopsisEn": "Group II introns in some Asgard archaea may have atypical terminal boundaries.",
+      "keywords": "Unusual group II intron boundaries",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/260/v1"
+    },
+    {
+      "id": 288,
+      "chapter": 3,
+      "position": 37,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "古菌转运 RNA 内含子可能与前体的修饰有关吗？",
+      "en": "Might archaeal transfer RNA introns be linked to changes in their precursors?",
+      "synopsisZh": "古菌转运 RNA 基因中的内含子可能与自身前体分子的化学修饰有关。",
+      "synopsisEn": "Introns in archaeal transfer RNA genes may be associated with chemical modification of their own precursor RNAs.",
+      "keywords": "Modifications of tRNA precursors",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/288/v1"
+    },
+    {
+      "id": 304,
+      "chapter": 3,
+      "position": 38,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "人类逆转录拷贝是否保留过往 RNA 改写痕迹？",
+      "en": "Do human retrocopies preserve traces of past RNA editing?",
+      "synopsisZh": "人类一些逆转录拷贝中的 DNA 差异可能保留了更早的 RNA 编辑信息。",
+      "synopsisEn": "DNA differences in some human retrocopies may preserve evidence of earlier RNA editing.",
+      "keywords": "Editing history in human retrocopies",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/304/v1"
+    },
+    {
+      "id": 306,
+      "chapter": 3,
+      "position": 39,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "分裂内含肽的一部分可以短到什么程度？",
+      "en": "How short can one part of a split intein be?",
+      "synopsisZh": "某些噬菌体蛋白中的分裂内含肽可能具有异常短的一端。",
+      "synopsisEn": "Split inteins in some phage proteins may have one unusually short end.",
+      "keywords": "Very short intein fragments",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/306/v1"
+    },
+    {
+      "id": 308,
+      "chapter": 3,
+      "position": 40,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "海底沉积物中的 RNA 为何出现密集差异？",
+      "en": "Why are differences so closely spaced in RNA from seafloor sediments?",
+      "synopsisZh": "海洋沉积物样本中的一些微生物 RNA 可能同时存在两类密集的碱基变化。",
+      "synopsisEn": "Some microbial RNAs from marine sediments may contain two types of closely spaced base changes.",
+      "keywords": "Dense RNA changes in marine sediment",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/308/v1"
+    },
+    {
+      "id": 312,
+      "chapter": 3,
+      "position": 41,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "浮游生物样本中有哪些 RNA 基因组线索？",
+      "en": "What evidence of RNA genomes is present in plankton samples?",
+      "synopsisZh": "浮游生物样本里成百上千条短 RNA 可能属于同一组非常大的遗传信息。",
+      "synopsisEn": "Hundreds or thousands of short RNAs in plankton samples may belong to a single, unusually large set of genetic information.",
+      "keywords": "Candidate RNA genomes at sea",
+      "evidence": [
+        "dna",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/312/v1"
+    },
+    {
+      "id": 316,
+      "chapter": 3,
+      "position": 42,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "嗜热菌属的一种核酶经历过片段重排吗？",
+      "en": "Has a ribozyme in the genus Thermus undergone segment rearrangement?",
+      "synopsisZh": "嗜热菌属中的一种重排核酶可能与宿主转录本发生跨分子拼接。",
+      "synopsisEn": "A rearranged ribozyme in Thermus may undergo intermolecular splicing with host transcripts.",
+      "keywords": "Reordered ribozymes in Thermus",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/316/v1"
+    },
+    {
+      "id": 322,
+      "chapter": 3,
+      "position": 43,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "人类蛋白 MITD1 与信使 RNA 缺失片段有关吗？",
+      "en": "Is the human protein MITD1 associated with missing segments in messenger RNA?",
+      "synopsisZh": "在人类细胞中，通常与细胞分裂相关的 MITD1 也可能与转录本的局部缺失有关。",
+      "synopsisEn": "In human cells, MITD1 is usually associated with cell division but may also be linked to localized deletions in transcripts.",
+      "keywords": "MITD1 and transcript gaps",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/322/v1"
+    },
+    {
+      "id": 24,
+      "chapter": 4,
+      "position": 1,
+      "version": 5,
+      "status": "conjecture",
+      "zh": "海洋动基体生物能由多条小 RNA 拼出信使 RNA 吗？",
+      "en": "Can marine kinetoplastids assemble messenger RNA from several small RNAs?",
+      "synopsisZh": "一种海洋动基体生物的部分线粒体信使 RNA 可能由多条相互重叠的小 RNA 共同提供信息。",
+      "synopsisEn": "Several overlapping small RNAs may jointly supply information for some mitochondrial messenger RNAs in a marine kinetoplastid.",
+      "keywords": "Mitochondrial message assembly",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/24/v5",
+      "figure": "5b",
+      "page": 18
+    },
+    {
+      "id": 26,
+      "chapter": 4,
+      "position": 2,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "人类细胞中断开的信使 RNA 能重新连接吗？",
+      "en": "Can broken messenger RNAs rejoin in human cells?",
+      "synopsisZh": "人类细胞中部分已经断裂的信使 RNA 可能重新连接，并保留翻译潜力。",
+      "synopsisEn": "Some broken messenger RNAs in human cells may rejoin and retain the potential for translation.",
+      "keywords": "Rejoining human transcripts",
+      "evidence": [
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/26/v3"
+    },
+    {
+      "id": 40,
+      "chapter": 4,
+      "position": 3,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "共生绿藻的残余细胞核如何保留编码信息？",
+      "en": "How do the remnant nuclei of symbiotic green algae retain coding information?",
+      "synopsisZh": "海洋浮游生物中，一种绿藻共生体残余细胞核的转录本可能在加工后恢复编码能力。",
+      "synopsisEn": "In marine plankton, transcripts from the remnant nucleus of a green algal symbiont may regain coding capacity after processing.",
+      "keywords": "Recoding in a remnant algal nucleus",
+      "evidence": [
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/40/v1"
+    },
+    {
+      "id": 50,
+      "chapter": 5,
+      "position": 1,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "海参体细胞中的受体多样性从何而来？",
+      "en": "Where does receptor diversity in sea cucumber somatic cells come from?",
+      "synopsisZh": "海参体细胞的遗传片段可能发生重新组合，使有限的基因对应更多种受体。",
+      "synopsisEn": "Genetic segments may recombine in sea cucumber somatic cells, allowing a limited set of genes to encode more receptor types.",
+      "keywords": "Receptor diversity in sea cucumbers",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/50/v4"
+    },
+    {
+      "id": 49,
+      "chapter": 5,
+      "position": 2,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "蛾与蝶的染色体是否包含来自其他染色体的小片段？",
+      "en": "Do moth and butterfly chromosomes contain small fragments from other chromosomes?",
+      "synopsisZh": "蛾与蝶的部分染色体可能由其他染色体上的短片段拼合而来。",
+      "synopsisEn": "Some moth and butterfly chromosomes may have formed from short segments of other chromosomes.",
+      "keywords": "Mosaic chromosomes in moths and butterflies",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/49/v3"
+    },
+    {
+      "id": 52,
+      "chapter": 5,
+      "position": 3,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "鲨鱼类群的某些基因为何只在部分细胞中保留？",
+      "en": "Why do only some cells in sharks retain certain genes?",
+      "synopsisZh": "鲨鱼及近缘类群中，某些免疫相关基因在体细胞中可能发生了片段丢失。",
+      "synopsisEn": "In sharks and related groups, some immune-related genes may have lost segments in somatic cells.",
+      "keywords": "Cell-specific DNA retention in sharks",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/52/v3"
+    },
+    {
+      "id": 9,
+      "chapter": 5,
+      "position": 4,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "一种肠道细菌的同一表面蛋白会有许多版本吗？",
+      "en": "Might a gut bacterium retain many versions of a single surface protein?",
+      "synopsisZh": "小鼠肠道中的一种细菌可能保存着同一表面蛋白的许多不同版本。",
+      "synopsisEn": "One bacterium in the mouse gut may retain many versions of the same surface protein.",
+      "keywords": "Surface protein variation in gut bacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/9/v7"
+    },
+    {
+      "id": 296,
+      "chapter": 5,
+      "position": 5,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "基因位置的变化可能经过 RNA 中间体吗？",
+      "en": "Could a change in gene location involve an RNA intermediate?",
+      "synopsisZh": "一些基因所在位置的变化可能留下了 RNA 中间体的痕迹。",
+      "synopsisEn": "Some changes in gene location may retain traces of an RNA intermediate.",
+      "keywords": "RNA ancestry of relocated genes",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/296/v3"
+    },
+    {
+      "id": 8,
+      "chapter": 5,
+      "position": 6,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "七鳃鳗免疫细胞的染色体末端是否失去杂合性？",
+      "en": "Do chromosome ends lose heterozygosity in lamprey immune cells?",
+      "synopsisZh": "七鳃鳗的一类免疫细胞中，染色体末端较长的区段可能只保留一方的遗传信息。",
+      "synopsisEn": "In one type of lamprey immune cell, long stretches near chromosome ends may retain genetic information from only one parent.",
+      "keywords": "Allelic imbalance in lampreys",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/8/v7"
+    },
+    {
+      "id": 12,
+      "chapter": 5,
+      "position": 7,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "噬菌体的单个基因内部会出现片段重排吗？",
+      "en": "Can segments rearrange within a single phage gene?",
+      "synopsisZh": "噬菌体某些基因的不同版本可能来自基因内部的片段重排。",
+      "synopsisEn": "Different versions of some phage genes may arise from rearrangements within those genes.",
+      "keywords": "Reordered segments within one gene",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/12/v7"
+    },
+    {
+      "id": 19,
+      "chapter": 5,
+      "position": 8,
+      "version": 6,
+      "status": "conjecture",
+      "zh": "淡水黏细菌的中断基因如何恢复连续性？",
+      "en": "How do interrupted genes in freshwater myxobacteria regain continuity?",
+      "synopsisZh": "一种淡水黏细菌中，部分中断的激酶基因可能在特定细胞内呈现连续形式。",
+      "synopsisEn": "In one freshwater myxobacterium, some interrupted kinase genes may occur in continuous form in particular cells.",
+      "keywords": "Interrupted kinase genes in myxobacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/19/v6"
+    },
+    {
+      "id": 54,
+      "chapter": 5,
+      "position": 9,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "水生环节动物的神经细胞会丢失部分 DNA 吗？",
+      "en": "Do nerve cells in aquatic annelids lose some of their DNA?",
+      "synopsisZh": "一些环节动物的神经细胞可能缺少两段直接重复之间的 DNA。",
+      "synopsisEn": "Nerve cells in some annelids may lack the DNA between two direct repeats.",
+      "keywords": "Neuronal DNA in aquatic worms",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/54/v3"
+    },
+    {
+      "id": 55,
+      "chapter": 5,
+      "position": 10,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "雀鳝的 DNA 片段方向会与基因表达相关吗？",
+      "en": "Could the orientation of a DNA segment relate to gene expression in gars?",
+      "synopsisZh": "雀鳝体细胞中某段 DNA 的方向差异，可能与两种免疫相关基因的表达有关。",
+      "synopsisEn": "In gar somatic cells, differences in the orientation of a DNA segment may relate to expression of two immune-related genes.",
+      "keywords": "DNA segment orientation in gars",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/55/v3"
+    },
+    {
+      "id": 15,
+      "chapter": 5,
+      "position": 11,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "海藻中是否有仅含一个密码子的外显子？",
+      "en": "Do any seaweeds have exons just one codon long?",
+      "synopsisZh": "海洋藻类中的部分基因可能通过重新组合极短的外显子而演化。",
+      "synopsisEn": "Some genes in marine algae may have evolved through reshuffling of extremely short exons.",
+      "keywords": "Three-base exons in a marine alga",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/15/v7"
+    },
+    {
+      "id": 75,
+      "chapter": 5,
+      "position": 12,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "扁盘动物不同细胞中的染色体片段顺序一致吗？",
+      "en": "Do different placozoan cells retain chromosome segments in the same order?",
+      "synopsisZh": "扁盘动物的单倍体细胞和体细胞中，大段染色体的排列次序可能不同。",
+      "synopsisEn": "Large chromosomal segments may occur in different orders in haploid and somatic cells of placozoans.",
+      "keywords": "Chromosome order in placozoans",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/75/v3"
+    },
+    {
+      "id": 78,
+      "chapter": 5,
+      "position": 13,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "巨型噬菌体的重复基因盒与蛋白多样性有关吗？",
+      "en": "Could repeated gene cassettes explain protein diversity in giant phages?",
+      "synopsisZh": "某些巨型噬菌体中的重复基因盒，可能有助于解释同一蛋白的多样性。",
+      "synopsisEn": "Repeated gene cassettes in some giant phages may help explain variation in a single protein.",
+      "keywords": "Cassette arrays in large phages",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/78/v1"
+    },
+    {
+      "id": 80,
+      "chapter": 5,
+      "position": 14,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "七鳃鳗的免疫相关基因可能由片段拼合吗？",
+      "en": "Could immune-related genes in lampreys be assembled from separate segments?",
+      "synopsisZh": "溪流七鳃鳗的部分免疫相关基因可能通过不同片段的组合而变得完整。",
+      "synopsisEn": "Some immune-related genes in brook lampreys may become complete through combinations of different segments.",
+      "keywords": "Assembly of lamprey immune genes",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/80/v2"
+    },
+    {
+      "id": 94,
+      "chapter": 5,
+      "position": 15,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "铅笔海胆的 CUB 结构域为何高度多样？",
+      "en": "Why are CUB domains so diverse in pencil sea urchins?",
+      "synopsisZh": "铅笔海胆中外观不完整的基因可能仍能产生表面组成多样的 CUB 结构域。",
+      "synopsisEn": "Apparently incomplete genes in pencil sea urchins may still produce CUB domains with varied surface composition.",
+      "keywords": "CUB variation in sea urchins",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/94/v4"
+    },
+    {
+      "id": 95,
+      "chapter": 5,
+      "position": 16,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "马科动物肠道细菌的短肽为何呈现多样性？",
+      "en": "Why are short peptides so diverse in the gut bacteria of equids?",
+      "synopsisZh": "马科动物肠道中的一些细菌短肽，可能具有相似的前导部分和高度可变的核心。",
+      "synopsisEn": "Some short bacterial peptides in the guts of equids may have similar leaders and highly variable cores.",
+      "keywords": "Peptide variation in equid microbiomes",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/95/v3"
+    },
+    {
+      "id": 103,
+      "chapter": 5,
+      "position": 17,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "维持染色体结构的蛋白还存在其他家族吗？",
+      "en": "Are there additional protein families that maintain chromosome structure?",
+      "synopsisZh": "部分藻类、原生生物和陆生植物可能共有两支额外的染色体结构维持蛋白。",
+      "synopsisEn": "Some algae, protists, and land plants may share two additional families of structural maintenance of chromosomes proteins.",
+      "keywords": "Additional branches of the SMC family",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/103/v3"
+    },
+    {
+      "id": 104,
+      "chapter": 5,
+      "position": 18,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "海葵的分散外显子拷贝能解释受体基因的多样性吗？",
+      "en": "Could scattered exon copies account for receptor gene diversity in sea anemones?",
+      "synopsisZh": "海葵中分散的外显子拷贝可能解释一类受体基因的完整性与多样性。",
+      "synopsisEn": "Dispersed exon copies in sea anemones may explain the completeness and diversity of one group of receptor genes.",
+      "keywords": "Split receptor genes in anemones",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/104/v3"
+    },
+    {
+      "id": 60,
+      "chapter": 5,
+      "position": 19,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "轮虫的不同细胞是否保留不同长度的基因组？",
+      "en": "Do different rotifer cells retain genomes of different lengths?",
+      "synopsisZh": "蛭态轮虫的大部分体细胞可能缺少基因组原本保留的许多片段。",
+      "synopsisEn": "Most somatic cells in bdelloid rotifers may lack many segments originally retained in the genome.",
+      "keywords": "Genome size differences within rotifers",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/60/v3"
+    },
+    {
+      "id": 73,
+      "chapter": 5,
+      "position": 20,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "螨类的部分 DNA 是否会从细胞中消失？",
+      "en": "Can some DNA disappear from mite cells?",
+      "synopsisZh": "螨类中不同细胞之间的 DNA 差异可能反映了有规律的片段移除。",
+      "synopsisEn": "Differences in DNA between mite cells may reflect a regular pattern of segment removal.",
+      "keywords": "Cellular DNA loss in mites",
+      "evidence": [
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/73/v3"
+    },
+    {
+      "id": 115,
+      "chapter": 5,
+      "position": 21,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "褐藻的外显子是否发生过重新组合？",
+      "en": "Have exons in brown algae been reshuffled?",
+      "synopsisZh": "一类褐藻受体基因中的外显子可能形成可遗传的新组合。",
+      "synopsisEn": "Exons in one class of brown algal receptor genes may form new heritable combinations.",
+      "keywords": "Exon order in brown seaweeds",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/115/v4"
+    },
+    {
+      "id": 117,
+      "chapter": 5,
+      "position": 22,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "真菌解旋酶为何带有类似重组酶的部分？",
+      "en": "Why does a fungal helicase contain a region resembling a recombinase?",
+      "synopsisZh": "位于染色体末端附近的真菌解旋酶可能还有一部分结构类似重组酶。",
+      "synopsisEn": "Fungal helicases near chromosome ends may also contain a region structurally resembling a recombinase.",
+      "keywords": "An unexpected fungal helicase domain",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/117/v3"
+    },
+    {
+      "id": 123,
+      "chapter": 5,
+      "position": 23,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "鸽虱体细胞与生殖细胞保留的转座子相同吗？",
+      "en": "Do pigeon louse somatic cells and germ cells retain the same transposons?",
+      "synopsisZh": "鸽虱的体细胞可能丢失了在生殖细胞中仍然保留的大型转座元件。",
+      "synopsisEn": "Pigeon louse somatic cells may lose large transposable elements that remain in germ cells.",
+      "keywords": "Transposon retention in pigeon lice",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/123/v1"
+    },
+    {
+      "id": 125,
+      "chapter": 5,
+      "position": 24,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "纤毛虫蛋白的季节性变化是否与 DNA 缺失边界有关？",
+      "en": "Are seasonal changes in ciliate proteins linked to the boundaries of DNA deletions?",
+      "synopsisZh": "一种海洋纤毛虫的蛋白变体可能随季节而变，并与 DNA 缺失边界相关。",
+      "synopsisEn": "Protein variants in one marine ciliate may change with the seasons and correlate with the boundaries of DNA deletions.",
+      "keywords": "Seasonal forms in marine ciliates",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/125/v3"
+    },
+    {
+      "id": 128,
+      "chapter": 5,
+      "position": 25,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "肠道细菌表面蛋白的基因末端为何变化较大？",
+      "en": "Why are the ends of genes encoding gut bacterial surface proteins so variable?",
+      "synopsisZh": "一些肠道细菌表面蛋白基因的尾部可能保留了重复复制的痕迹。",
+      "synopsisEn": "The ends of some genes encoding gut bacterial surface proteins may retain signs of repeated duplication.",
+      "keywords": "Variable surface protein termini",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/128/v1"
+    },
+    {
+      "id": 151,
+      "chapter": 5,
+      "position": 26,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一些小型细菌采用哪类染色体复制酶？",
+      "en": "What type of chromosome replication enzyme do some small bacteria use?",
+      "synopsisZh": "部分小型细菌染色体的复制可能依赖不同于常见类型的 DNA 聚合酶。",
+      "synopsisEn": "Chromosome replication in some small bacteria may depend on a DNA polymerase that differs from the common types.",
+      "keywords": "Polymerase identity in small bacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/151/v1"
+    },
+    {
+      "id": 153,
+      "chapter": 5,
+      "position": 27,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "硅藻基因组中为何会有大片区域缺少 TA？",
+      "en": "Why do large regions of diatom genomes lack TA?",
+      "synopsisZh": "一种硅藻的基因组大片区域中，TA 组合异常稀少，可能与非转录区的变异有关。",
+      "synopsisEn": "TA is unusually rare across large regions of one diatom genome, possibly reflecting variation in nontranscribed regions.",
+      "keywords": "Dinucleotide depletion in diatoms",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/153/v2"
+    },
+    {
+      "id": 164,
+      "chapter": 5,
+      "position": 28,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "桡足类动物基因内部是否出现 DNA 片段缺失？",
+      "en": "Are DNA segments deleted within genes in copepods?",
+      "synopsisZh": "部分桡足类动物的体细胞可能缺少基因内部含转座元件的片段。",
+      "synopsisEn": "Somatic cells in some copepods may lack segments containing transposable elements within genes.",
+      "keywords": "Internal gene segments in copepods",
+      "evidence": [
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/164/v1"
+    },
+    {
+      "id": 177,
+      "chapter": 5,
+      "position": 29,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "细菌基因组的 GC 偏斜为何呈现局部突变？",
+      "en": "Why does GC skew change abruptly in parts of bacterial genomes?",
+      "synopsisZh": "一种肠道细菌的 GC 偏斜变化可能同时反映复制起点和局部重复区域。",
+      "synopsisEn": "Changes in GC skew in one gut bacterium may reflect both the replication origin and local repeat regions.",
+      "keywords": "Abrupt shifts in GC balance",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/177/v1"
+    },
+    {
+      "id": 198,
+      "chapter": 5,
+      "position": 30,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "重组热点与归巢内切酶之间有何联系？",
+      "en": "How are recombination hotspots related to homing endonucleases?",
+      "synopsisZh": "一种真菌中的几个重组热点相关基因可能与归巢内切酶同源。",
+      "synopsisEn": "Several genes associated with recombination hotspots in one fungus may be homologous to homing endonuclease genes.",
+      "keywords": "Recombination patterns and homing enzymes",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/198/v1"
+    },
+    {
+      "id": 232,
+      "chapter": 5,
+      "position": 31,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "花生成熟叶片中仍保留亲本印记吗？",
+      "en": "Do mature peanut leaves still retain parental imprints?",
+      "synopsisZh": "花生叶片中部分基因的亲本来源可能影响其表达，表明印记现象并不限于种子。",
+      "synopsisEn": "Parental origin may influence expression of some genes in peanut leaves, suggesting that imprinting extends beyond seeds.",
+      "keywords": "Parent-of-origin effects in peanut leaves",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/232/v3"
+    },
+    {
+      "id": 237,
+      "chapter": 5,
+      "position": 32,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "某些细菌的 DNA 序列是否具有双圈周期性？",
+      "en": "Do some bacterial DNA sequences show a pattern that repeats every two helical turns?",
+      "synopsisZh": "某些拟杆菌的序列组成可能具有接近 DNA 螺旋两圈长度的周期。",
+      "synopsisEn": "Sequence composition in some Bacteroides may vary with a period close to two turns of the DNA helix.",
+      "keywords": "Periodicity over two helical turns",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/237/v1"
+    },
+    {
+      "id": 266,
+      "chapter": 5,
+      "position": 33,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "背向转录的细菌基因间距与螺旋周期有关吗？",
+      "en": "Is spacing between divergently transcribed bacterial genes related to the helical repeat of DNA?",
+      "synopsisZh": "背向转录的细菌基因之间的距离可能偏向 DNA 螺旋整圈的倍数。",
+      "synopsisEn": "Distances between divergently transcribed bacterial genes may favor multiples of one full turn of the DNA helix.",
+      "keywords": "Helical spacing between divergent genes",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/266/v3"
+    },
+    {
+      "id": 34,
+      "chapter": 6,
+      "position": 1,
+      "version": 5,
+      "status": "finding",
+      "zh": "动物基因组中的转座子是否携带内含肽？",
+      "en": "Do transposons in animal genomes carry inteins?",
+      "synopsisZh": "论文在多种动物来源的转座元件中报告了内含肽，并为其中若干蛋白的自剪接提供了证据。",
+      "synopsisEn": "The study reports inteins in transposable elements from various animals and evidence of self-splicing in several of the proteins.",
+      "keywords": "Inteins in animal mobile elements",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/34/v5",
+      "figure": "3h–k",
+      "page": 11
+    },
+    {
+      "id": 45,
+      "chapter": 6,
+      "position": 2,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "两类噬菌体蛋白能像互补链那样配对吗？",
+      "en": "Can two types of phage proteins pair like complementary strands?",
+      "synopsisZh": "一些水生噬菌体中的两种长蛋白可能沿相反方向逐段配对。",
+      "synopsisEn": "Two long proteins in some aquatic phages may show an unusual pairing pattern.",
+      "keywords": "Complementarity in phage proteins",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/45/v3"
+    },
+    {
+      "id": 110,
+      "chapter": 6,
+      "position": 3,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "肠道细菌中的某些基因拷贝可能来自信使 RNA 吗？",
+      "en": "Could some gene copies in gut bacteria come from messenger RNA?",
+      "synopsisZh": "部分肠道梭菌中的外来源基因可能具有完整信使 RNA 的拷贝特征。",
+      "synopsisEn": "Some genes of foreign origin in gut clostridia may show signs of having been copied from complete messenger RNAs.",
+      "keywords": "Transcript-derived bacterial copies",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/110/v3"
+    },
+    {
+      "id": 39,
+      "chapter": 6,
+      "position": 4,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "霉菌中为何会聚集大量环状 DNA？",
+      "en": "Why do large amounts of circular DNA accumulate in molds?",
+      "synopsisZh": "一些霉菌中成群出现的 DNA 环含有与巨型病毒相关的基因，其生物学身份尚未确定。",
+      "synopsisEn": "Clusters of DNA circles in some molds contain genes related to giant viruses, but the circles’ biological identity remains unclear.",
+      "keywords": "Collections of DNA circles in molds",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/39/v4",
+      "figure": "5f",
+      "page": 18
+    },
+    {
+      "id": 298,
+      "chapter": 6,
+      "position": 5,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "类方尖碑 RNA 的转录起点有何线索？",
+      "en": "What clues indicate where transcription of obelisk-like RNA begins?",
+      "synopsisZh": "细菌相关的方尖碑样小 RNA 中可能保留了一种与转录起始有关的茎环。",
+      "synopsisEn": "Small obelisk-like RNAs associated with bacteria may retain a stem-loop linked to transcription initiation.",
+      "keywords": "Transcription origins of obelisk RNAs",
+      "evidence": [
+        "genomes",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/298/v3"
+    },
+    {
+      "id": 68,
+      "chapter": 6,
+      "position": 6,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "为什么噬菌体中会出现核糖体 RNA 基因？",
+      "en": "Why do phages carry ribosomal RNA genes?",
+      "synopsisZh": "部分淡水噬菌体携带与小亚基核糖体 RNA 相关的遗传信息。",
+      "synopsisEn": "Some freshwater phages carry genetic information related to small-subunit ribosomal RNA.",
+      "keywords": "Ribosomal genes in phages",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/68/v1"
+    },
+    {
+      "id": 120,
+      "chapter": 6,
+      "position": 7,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "某些病毒 DNA 中的重复间距有何规律？",
+      "en": "What patterns appear in the spacing of repeats in some viral DNA?",
+      "synopsisZh": "一些环境来源 DNA 病毒的长片段中，序列排列呈现相同的短周期。",
+      "synopsisEn": "Long segments of DNA from some environmental viruses share a short, repeating sequence pattern.",
+      "keywords": "Repeated spacing in viral DNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/120/v1"
+    },
+    {
+      "id": 138,
+      "chapter": 6,
+      "position": 8,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "病毒 RNA 中是否存在未被识别的内含子？",
+      "en": "Might viral RNA contain unrecognized introns?",
+      "synopsisZh": "一类内含子可能随 RNA 基因组一起保留，不必具有对应的 DNA 拷贝。",
+      "synopsisEn": "One class of introns may persist in RNA genomes without a corresponding DNA copy.",
+      "keywords": "An intron candidate in viral transcripts",
+      "evidence": [
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/138/v3"
+    },
+    {
+      "id": 141,
+      "chapter": 6,
+      "position": 9,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "纤毛虫染色体末端与反转录元件有何关联？",
+      "en": "How are ciliate chromosome ends related to retroelements?",
+      "synopsisZh": "纤毛虫中某些反转录元件与带端粒的染色体末端之间可能存在联系。",
+      "synopsisEn": "Certain retroelements in ciliates may be associated with chromosome ends bearing telomeres.",
+      "keywords": "Telomeres and ciliate retroelements",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/141/v1"
+    },
+    {
+      "id": 146,
+      "chapter": 6,
+      "position": 10,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一种真菌的聚合酶基因是否位于染色体外？",
+      "en": "Is a polymerase gene in one fungus located outside its chromosomes?",
+      "synopsisZh": "一种真菌的主要 DNA 聚合酶基因可能位于染色体外的遗传物质上。",
+      "synopsisEn": "In one fungus, the gene for its main DNA polymerase may lie outside the chromosomes.",
+      "keywords": "Fungal polymerase gene location",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/146/v1"
+    },
+    {
+      "id": 158,
+      "chapter": 6,
+      "position": 11,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "线粒体中为何有类似噬菌体头部蛋白的基因？",
+      "en": "Why do mitochondria contain genes encoding proteins that resemble phage head proteins?",
+      "synopsisZh": "部分松露和羊肚菌的线粒体基因组中可能保留有古老的噬菌体来源片段。",
+      "synopsisEn": "The mitochondrial genomes of some truffles and morels may retain ancient fragments of phage origin.",
+      "keywords": "Phage-like genes in mitochondria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/158/v1"
+    },
+    {
+      "id": 192,
+      "chapter": 6,
+      "position": 12,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "纤毛虫中的逆转录酶可能由两部分组成吗？",
+      "en": "Could reverse transcriptase in ciliates consist of two parts?",
+      "synopsisZh": "一种纤毛虫的逆转录酶可能由两个不同遗传元件编码的蛋白片段构成。",
+      "synopsisEn": "In one ciliate, two different genetic elements may encode separate parts of the same reverse transcriptase.",
+      "keywords": "A divided enzyme in ciliates",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/192/v1"
+    },
+    {
+      "id": 204,
+      "chapter": 6,
+      "position": 13,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "果蝇可能转录共生生物来源的 DNA 吗？",
+      "en": "Might fruit flies transcribe DNA from their symbionts?",
+      "synopsisZh": "果蝇可能对胞内共生菌来源的遗传信息进行转录和 RNA 加工。",
+      "synopsisEn": "Fruit flies may transcribe DNA from intracellular bacterial symbionts and process the resulting RNA.",
+      "keywords": "Symbiont transcripts in flies",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/204/v1"
+    },
+    {
+      "id": 206,
+      "chapter": 6,
+      "position": 14,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "同一个移动元件为什么带有两类整合酶？",
+      "en": "Why would a single mobile element carry two types of integrases?",
+      "synopsisZh": "一个带有两类整合酶的移动元件可能与不同微生物类群都有联系。",
+      "synopsisEn": "A mobile element carrying two types of integrases may be associated with different microbial groups.",
+      "keywords": "Two integrase families on one element",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/206/v1"
+    },
+    {
+      "id": 212,
+      "chapter": 6,
+      "position": 15,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "盲鳗中存在与限制酶相似的蛋白吗？",
+      "en": "Do hagfish have proteins that resemble restriction enzymes?",
+      "synopsisZh": "盲鳗染色体中一段古老的整合遗传元件可能包含限制酶样蛋白。",
+      "synopsisEn": "An ancient genetic element integrated into a hagfish chromosome may encode a restriction enzyme-like protein.",
+      "keywords": "Enzyme ancestry in hagfish",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/212/v1"
+    },
+    {
+      "id": 216,
+      "chapter": 6,
+      "position": 16,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "洛基古菌样本中有哪些 RNA 病毒线索？",
+      "en": "What evidence suggests the presence of RNA viruses in Lokiarchaeota samples?",
+      "synopsisZh": "沉积物中两支 RNA 病毒与阿斯加德古菌存在候选生态关联，宿主仍待确认。",
+      "synopsisEn": "Two RNA virus lineages in sediment show possible ecological links to Asgard archaea, but their hosts remain unconfirmed.",
+      "keywords": "RNA records associated with Lokiarchaeia",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/216/v3"
+    },
+    {
+      "id": 239,
+      "chapter": 6,
+      "position": 17,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "根部细菌 DNA 末端为什么有类似端粒的结构？",
+      "en": "Why do root bacteria have telomere-like structures at the ends of their DNA?",
+      "synopsisZh": "部分根部细菌的遗传片段带有端粒样重复，可能反映跨界的遗传联系。",
+      "synopsisEn": "Genetic fragments in some root-associated bacteria carry telomere-like repeats that may reflect cross-kingdom genetic links.",
+      "keywords": "Telomere-like ends in root microbes",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/239/v1"
+    },
+    {
+      "id": 242,
+      "chapter": 6,
+      "position": 18,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一些容易被忽略的小型遗传元件可能串联排列吗？",
+      "en": "Could overlooked small genetic elements occur in tandem?",
+      "synopsisZh": "一些小基因组细菌中可能有此前遗漏的串联小型遗传元件。",
+      "synopsisEn": "Some bacteria with small genomes may harbor previously overlooked small genetic elements arranged in tandem.",
+      "keywords": "Tandem arrangements of small genetic elements",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/242/v1"
+    },
+    {
+      "id": 245,
+      "chapter": 6,
+      "position": 19,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌长期保留的噬菌体蛋白有何演化线索？",
+      "en": "What evolutionary clues do phage proteins long retained by bacteria offer?",
+      "synopsisZh": "多个细菌类群可能都保留了源自噬菌体的末端酶家族成员。",
+      "synopsisEn": "Several bacterial groups may retain members of a phage-derived terminase family.",
+      "keywords": "Inherited phage proteins in bacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/245/v3"
+    },
+    {
+      "id": 247,
+      "chapter": 6,
+      "position": 20,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "蓝细菌中存在小型线性 DNA 吗？",
+      "en": "Do cyanobacteria contain small linear DNA molecules?",
+      "synopsisZh": "蓝细菌中可能存在两端形成发夹的独立小型线性 DNA。",
+      "synopsisEn": "Cyanobacteria may harbor small, independent linear DNA molecules with hairpins at both ends.",
+      "keywords": "Short linear molecules in cyanobacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/247/v1"
+    },
+    {
+      "id": 254,
+      "chapter": 6,
+      "position": 21,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "真菌基因组中为何会有类似细菌针状结构的基因？",
+      "en": "Why do fungal genomes contain genes resembling those for bacterial needle-like structures?",
+      "synopsisZh": "一组土壤真菌可能保留并表达了源自细菌的结构蛋白基因。",
+      "synopsisEn": "A group of soil fungi may retain and express structural protein genes of bacterial origin.",
+      "keywords": "Bacterial protein relatives in fungi",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/254/v3"
+    },
+    {
+      "id": 257,
+      "chapter": 6,
+      "position": 22,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "BEL/Pao 元件的 RNA 剪接与复制过程有关吗？",
+      "en": "Could RNA splicing be linked to replication in BEL/Pao elements?",
+      "synopsisZh": "部分 BEL/Pao 元件的 RNA 剪接形式可能与其复制过程相关。",
+      "synopsisEn": "RNA splice variants of some BEL/Pao elements may be associated with their replication.",
+      "keywords": "Splicing in BEL/Pao elements",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/257/v3"
+    },
+    {
+      "id": 258,
+      "chapter": 6,
+      "position": 23,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "某些藻类病毒的三核苷酸分布为何不均匀？",
+      "en": "Why are trinucleotides unevenly distributed in some algal viruses?",
+      "synopsisZh": "一些藻类 RNA 病毒的基因组中，特定三核苷酸组合出现得异常少。",
+      "synopsisEn": "Certain trinucleotides occur unusually rarely in the genomes of some algal RNA viruses.",
+      "keywords": "Uneven triplet frequencies in algae",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/258/v1"
+    },
+    {
+      "id": 262,
+      "chapter": 6,
+      "position": 24,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "转座子两端的分段信号与同一核小体有关吗？",
+      "en": "Could a split signal link both ends of a transposon to one nucleosome?",
+      "synopsisZh": "一个跨越转座子两端的分段信号可能使这两端与同一个核小体相联系。",
+      "synopsisEn": "A signal split between the two ends of a transposon may link both ends to the same nucleosome.",
+      "keywords": "Split nucleosome positioning signal",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/262/v1"
+    },
+    {
+      "id": 277,
+      "chapter": 6,
+      "position": 25,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "多个单基因 DNA 环可能共同出现吗？",
+      "en": "Might several single-gene DNA circles occur together?",
+      "synopsisZh": "土壤和泥炭中的小型病毒可能把遗传信息分散在许多独立的 DNA 环上。",
+      "synopsisEn": "Small viruses in soil and peat may carry their genetic information on many separate DNA circles.",
+      "keywords": "Sets of one-gene DNA circles",
+      "evidence": [
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/277/v1"
+    },
+    {
+      "id": 286,
+      "chapter": 6,
+      "position": 26,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "珊瑚和海葵之间是否存在遗传物质交流？",
+      "en": "Does genetic material pass between corals and sea anemones?",
+      "synopsisZh": "不同科的珊瑚和海葵可能在演化中多次共享较长的 DNA 片段。",
+      "synopsisEn": "Corals and sea anemones from different families may have shared long DNA segments repeatedly during evolution.",
+      "keywords": "Shared DNA in corals and anemones",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/286/v1"
+    },
+    {
+      "id": 300,
+      "chapter": 6,
+      "position": 27,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "卵细胞的小 RNA 可能留下基因组拷贝吗？",
+      "en": "Could small RNAs in egg cells leave copies in the genome?",
+      "synopsisZh": "某些哺乳动物基因组中的短片段可能源于卵细胞中的成熟小 RNA。",
+      "synopsisEn": "Short segments in some mammalian genomes may derive from mature small RNAs in egg cells.",
+      "keywords": "Genomic traces of egg piRNAs",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/300/v1"
+    },
+    {
+      "id": 305,
+      "chapter": 6,
+      "position": 28,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "克隆繁殖蚂蚁中的基因拷贝有何来历？",
+      "en": "Where did the gene copies in clonally reproducing ants come from?",
+      "synopsisZh": "一种蚂蚁的逆转录拷贝可能保留了来自另一物种的母源转录本信息。",
+      "synopsisEn": "Retrocopies in one ant species may preserve information from maternal transcripts of another species.",
+      "keywords": "Gene copies in clonal ants",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/305/v1"
+    },
+    {
+      "id": 307,
+      "chapter": 6,
+      "position": 29,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "复制起始蛋白和聚合酶是否为同一条多肽？",
+      "en": "Are the replication initiator and the polymerase the same polypeptide?",
+      "synopsisZh": "部分移动元件的同一蛋白可能同时包含复制起始蛋白和聚合酶相关结构域。",
+      "synopsisEn": "A single protein in some mobile elements may contain domains related to both replication initiators and polymerases.",
+      "keywords": "Rep and polymerase domain architecture",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/307/v1"
+    },
+    {
+      "id": 313,
+      "chapter": 6,
+      "position": 30,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "噬菌体头部相关蛋白有哪些共同特征？",
+      "en": "What features do phage head-associated proteins share?",
+      "synopsisZh": "一些大型噬菌体中大量蛋白的末端可能含有共同的定位特征。",
+      "synopsisEn": "Many proteins in some large phages may share a localization feature at their ends.",
+      "keywords": "Common features of phage head proteins",
+      "evidence": [
+        "genomes",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/313/v1"
+    },
+    {
+      "id": 314,
+      "chapter": 6,
+      "position": 31,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "细菌蛋白与古菌杆状病毒衣壳蛋白有何联系？",
+      "en": "How might bacterial proteins relate to capsid proteins of rod-shaped archaeal viruses?",
+      "synopsisZh": "某些细菌蛋白与古菌杆状病毒衣壳蛋白相似，可能与染色体的组织形式有关。",
+      "synopsisEn": "Some bacterial proteins resemble capsid proteins of rod-shaped archaeal viruses and may be associated with chromosome organization.",
+      "keywords": "Bacterial relatives of capsid proteins",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/314/v1"
+    },
+    {
+      "id": 321,
+      "chapter": 6,
+      "position": 32,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "端粒酶基因为什么会出现在移动 DNA 上？",
+      "en": "Why do telomerase genes occur on mobile DNA?",
+      "synopsisZh": "某些移动元件可能同时携带端粒酶的蛋白和 RNA 成分所需的遗传信息。",
+      "synopsisEn": "Some mobile elements may encode both the protein and RNA components of telomerase.",
+      "keywords": "Telomerase outside its usual context",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/321/v1"
+    },
+    {
+      "id": 324,
+      "chapter": 6,
+      "position": 33,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "谷子根部的 RNA 信号可能来自蚜虫吗？",
+      "en": "Could RNA signals in foxtail millet roots come from aphids?",
+      "synopsisZh": "在谷子根部检测到的部分 RNA 可能来自取食植物的蚜虫。",
+      "synopsisEn": "Some RNA detected in foxtail millet roots may come from plant-feeding aphids.",
+      "keywords": "Aphid RNA and millet roots",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/324/v1"
+    },
+    {
+      "id": 32,
+      "chapter": 7,
+      "position": 1,
+      "version": 4,
+      "status": "finding",
+      "zh": "大肠杆菌 Ebg 蛋白在自然环境中识别什么底物？",
+      "en": "Which substrates does the E. coli Ebg protein recognize in nature?",
+      "synopsisZh": "研究把胶原中的一种糖基化氨基酸与大肠杆菌 Ebg 酶的天然功能联系了起来。",
+      "synopsisEn": "The study links a glycosylated amino acid in collagen to the natural function of the E. coli enzyme Ebg.",
+      "keywords": "The natural role of Ebg",
+      "evidence": [
+        "genomes",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/32/v4",
+      "figure": "3a–b",
+      "page": 11
+    },
+    {
+      "id": 161,
+      "chapter": 7,
+      "position": 2,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "沿海泥样中的 X11 谱系位于古菌与真核生物之间吗？",
+      "en": "Does the X11 lineage in coastal mud samples fall between archaea and eukaryotes?",
+      "synopsisZh": "来自海岸泥样的 X11 谱系或许能帮助厘清阿斯加德古菌和真核生物的分化顺序。",
+      "synopsisEn": "The X11 lineage from coastal mud may help clarify the order in which Asgard archaeal and eukaryotic lineages diverged.",
+      "keywords": "At the archaeal–eukaryotic boundary",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/161/v2"
+    },
+    {
+      "id": 208,
+      "chapter": 7,
+      "position": 3,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌中可能存在 Orai 通道的远亲吗？",
+      "en": "Could bacteria have distant relatives of Orai channels?",
+      "synopsisZh": "一些细菌蛋白可能与参与免疫细胞信号传导的 Orai 钙通道有远缘关系。",
+      "synopsisEn": "Some bacterial proteins may be distantly related to Orai calcium channels involved in immune cell signaling.",
+      "keywords": "Possible Orai ancestry in bacteria",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/208/v3"
+    },
+    {
+      "id": 65,
+      "chapter": 7,
+      "position": 4,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "大型细菌蛋白中的重复短片段有何规律？",
+      "en": "What patterns do short repeated segments show in large bacterial proteins?",
+      "synopsisZh": "一类细菌的大型蛋白中反复出现的短片段可能标记结构连接处或切割位置。",
+      "synopsisEn": "In one bacterial group, short repeats in large proteins may mark structural junctions or cleavage sites.",
+      "keywords": "Patterns in unusually large proteins",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/65/v3"
+    },
+    {
+      "id": 293,
+      "chapter": 7,
+      "position": 5,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "一种细菌为什么拥有类似真核生物的微管蛋白？",
+      "en": "Why does one bacterium have tubulin resembling that of eukaryotes?",
+      "synopsisZh": "一种海洋细菌的微管蛋白与真核同类相似，折叠时却可能不依赖 CCT 伴侣蛋白。",
+      "synopsisEn": "Tubulin from one marine bacterium resembles eukaryotic tubulin but may fold without the CCT chaperone.",
+      "keywords": "Tubulin diversity in bacteria",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/293/v3"
+    },
+    {
+      "id": 294,
+      "chapter": 7,
+      "position": 6,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "桡足类动物蛋白中的半胱氨酸为何呈镜像排列？",
+      "en": "Why do cysteines form mirror-image arrangements in copepod proteins?",
+      "synopsisZh": "桡足类蛋白中对称排列的半胱氨酸可能维系特别长的发夹状结构。",
+      "synopsisEn": "Symmetrically arranged cysteines in copepod proteins may stabilize unusually long hairpin structures.",
+      "keywords": "Cysteine symmetry in copepods",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/294/v3"
+    },
+    {
+      "id": 295,
+      "chapter": 7,
+      "position": 7,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细胞环境会影响膜蛋白对信号识别颗粒的依赖吗？",
+      "en": "Could a membrane protein’s dependence on signal recognition particles vary with the cellular environment?",
+      "synopsisZh": "来自缺少信号识别颗粒的细菌的膜蛋白，在其他细胞环境中可能仍依赖这种颗粒。",
+      "synopsisEn": "Membrane proteins from bacteria lacking signal recognition particles may still depend on these particles in other cellular environments.",
+      "keywords": "Loss of a protein targeting complex",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/295/v3"
+    },
+    {
+      "id": 181,
+      "chapter": 7,
+      "position": 8,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "纤毛虫中是否还存在未被识别的细胞器？",
+      "en": "Might ciliates have organelles that remain unrecognized?",
+      "synopsisZh": "某种纤毛虫可能通过蛋白质定位信号把需氧细菌整合为细胞器。",
+      "synopsisEn": "One ciliate may use protein localization signals to integrate aerobic bacteria as organelles.",
+      "keywords": "An overlooked ciliate compartment",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/181/v1"
+    },
+    {
+      "id": 76,
+      "chapter": 7,
+      "position": 9,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌受体和肽链的对应位置会共同演化吗？",
+      "en": "Do corresponding sites in bacterial receptors and peptide chains coevolve?",
+      "synopsisZh": "土壤细菌中某些受体的结合口袋与对应的肽残基可能在演化中相互适应。",
+      "synopsisEn": "In soil bacteria, some receptor binding pockets and their corresponding peptide residues may have coevolved.",
+      "keywords": "Coevolution of receptors and peptides",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/76/v3"
+    },
+    {
+      "id": 13,
+      "chapter": 7,
+      "position": 10,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "一些氢化酶为何缺少常见的成熟辅助蛋白？",
+      "en": "Why do some hydrogenases lack the usual proteins that help them mature?",
+      "synopsisZh": "部分细菌的氢化酶所需的双铁辅因子可能来自细胞外部。",
+      "synopsisEn": "Some bacterial hydrogenases may obtain their required diiron cofactors from outside the cell.",
+      "keywords": "Hydrogenase maturation diversity",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/13/v7"
+    },
+    {
+      "id": 112,
+      "chapter": 7,
+      "position": 11,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "马肠道细菌的蛋白片段为何与宿主抗体相似？",
+      "en": "Why do protein fragments from horse gut bacteria resemble the host's antibodies?",
+      "synopsisZh": "马肠道微生物的部分遗传信息可能对应与宿主抗体片段极为相似的蛋白片段。",
+      "synopsisEn": "Some genetic material in horse gut microbes may encode protein fragments closely resembling fragments of the host’s antibodies.",
+      "keywords": "Antibody resemblance in gut microbes",
+      "evidence": [
+        "genomes",
+        "dna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/112/v3"
+    },
+    {
+      "id": 136,
+      "chapter": 7,
+      "position": 12,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌蛋白中的某些氨基酸可能带有碘吗？",
+      "en": "Could some amino acids in bacterial proteins carry iodine?",
+      "synopsisZh": "某些细菌蛋白中特定的芳香族氨基酸可能天然带有碘修饰。",
+      "synopsisEn": "Certain aromatic amino acids in some bacterial proteins may naturally carry iodine modifications.",
+      "keywords": "Iodine marks in bacterial proteins",
+      "evidence": [
+        "genomes",
+        "structures",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/136/v3"
+    },
+    {
+      "id": 137,
+      "chapter": 7,
+      "position": 13,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "古菌中短肽基因和重复蛋白基因为何相邻？",
+      "en": "Why are genes for short peptides and repeat proteins adjacent in archaea?",
+      "synopsisZh": "一些阿斯加德古菌的重复蛋白可能识别由附近基因编码的短肽。",
+      "synopsisEn": "Repeat proteins in some Asgard archaea may recognize short peptides encoded by nearby genes.",
+      "keywords": "Paired genes in archaeal genomes",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/137/v3"
+    },
+    {
+      "id": 139,
+      "chapter": 7,
+      "position": 14,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "动物中已知的糖链修饰是否也存在于细菌中？",
+      "en": "Do glycan modifications known in animals also occur in bacteria?",
+      "synopsisZh": "在动物中发现的一类复杂糖修饰可能也存在于酸杆菌中。",
+      "synopsisEn": "A complex glycan modification found in animals may also occur in Acidobacteria.",
+      "keywords": "Shared sugar modifications across domains",
+      "evidence": [
+        "genomes",
+        "dna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/139/v3"
+    },
+    {
+      "id": 145,
+      "chapter": 7,
+      "position": 15,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "重复结构是否联系着 RNA 识别和环核苷酸信号？",
+      "en": "Could repeat structures link RNA recognition to cyclic nucleotide signaling?",
+      "synopsisZh": "在部分细菌和古菌中，一类重复结构可能把 RNA 识别与环核苷酸信号联系起来。",
+      "synopsisEn": "In some bacteria and archaea, a type of repeat structure may link RNA recognition to cyclic nucleotide signaling.",
+      "keywords": "RNA recognition and signaling",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/145/v3"
+    },
+    {
+      "id": 156,
+      "chapter": 7,
+      "position": 16,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "Arisong 小 RNA 可能与什么蛋白共同存在？",
+      "en": "Which proteins might occur alongside Arisong small RNA?",
+      "synopsisZh": "小 RNA Arisong 可能与一种类似泛素结合酶的蛋白组成复合物。",
+      "synopsisEn": "The small RNA Arisong may form a complex with a protein resembling a ubiquitin-conjugating enzyme.",
+      "keywords": "Protein partners of Arisong",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/156/v2"
+    },
+    {
+      "id": 163,
+      "chapter": 7,
+      "position": 17,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "连接酶与邻近基因编码的蛋白尾部有什么关系？",
+      "en": "How are ligases related to the tails of proteins encoded by neighboring genes?",
+      "synopsisZh": "一类细菌连接酶的作用对象可能还包括由邻近基因编码的蛋白质。",
+      "synopsisEn": "The substrates of one class of bacterial ligases may also include proteins encoded by neighboring genes.",
+      "keywords": "Ligases and neighboring protein tails",
+      "evidence": [
+        "genomes",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/163/v2"
+    },
+    {
+      "id": 166,
+      "chapter": 7,
+      "position": 18,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "苔藓中是否存在类似炎性小体的蛋白组合？",
+      "en": "Do mosses have protein assemblies resembling inflammasomes?",
+      "synopsisZh": "苔藓和部分角苔可能具有与动物炎症小体功能相似的一组蛋白。",
+      "synopsisEn": "Mosses and some hornworts may have a set of proteins with functions similar to those of animal inflammasomes.",
+      "keywords": "Inflammasome resemblance in mosses",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/166/v3"
+    },
+    {
+      "id": 170,
+      "chapter": 7,
+      "position": 19,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "分裂的蛋白结构域是否解释了多种结合关系？",
+      "en": "Could split protein domains explain multiple binding interactions?",
+      "synopsisZh": "一种天然分成两部分的结构域可能与单个蛋白的多种结合对象有关。",
+      "synopsisEn": "A naturally split domain may be linked to a single protein’s ability to bind several partners.",
+      "keywords": "Complementary protein folds",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/170/v3"
+    },
+    {
+      "id": 176,
+      "chapter": 7,
+      "position": 20,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "古菌 Fic 蛋白中的小型折叠结构有何作用？",
+      "en": "What do the small folded structures in archaeal Fic proteins do?",
+      "synopsisZh": "某些古菌的 Fic 蛋白可能通过一个小型结构域识别自身基因的启动子。",
+      "synopsisEn": "Some archaeal Fic proteins may use a small domain to recognize the promoter of their own gene.",
+      "keywords": "A small fold in archaeal Fic proteins",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/176/v3"
+    },
+    {
+      "id": 188,
+      "chapter": 7,
+      "position": 21,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "蛋白发夹两侧的重复序列是否彼此互补？",
+      "en": "Are the repeats flanking a protein hairpin complementary to one another?",
+      "synopsisZh": "双歧杆菌中一类蛋白的重复单元可能遵循一一对应的配对规律。",
+      "synopsisEn": "Repeats in one class of bifidobacterial proteins may pair in a one-to-one pattern.",
+      "keywords": "Reciprocal repeats in hairpins",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/188/v3"
+    },
+    {
+      "id": 217,
+      "chapter": 7,
+      "position": 22,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "植物蛋白和细菌 SLATT 家族是否同源？",
+      "en": "Are plant proteins homologous to members of the bacterial SLATT family?",
+      "synopsisZh": "一些陆生植物响应微生物的蛋白可能与细菌防御蛋白具有共同的演化起源。",
+      "synopsisEn": "Some land plant proteins involved in responses to microbes may share an evolutionary origin with bacterial defense proteins.",
+      "keywords": "SLATT relatives in land plants",
+      "evidence": [
+        "rna",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/217/v1"
+    },
+    {
+      "id": 219,
+      "chapter": 7,
+      "position": 23,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "固氮细胞器的核糖体 RNA 标记是否与宿主有关？",
+      "en": "Are ribosomal RNA marks in nitrogen-fixing organelles related to the host?",
+      "synopsisZh": "固氮细胞器可能借用藻类来源的酶来修饰自身的核糖体 RNA。",
+      "synopsisEn": "Nitrogen-fixing organelles may use an algal enzyme to modify their own ribosomal RNA.",
+      "keywords": "Host contributions to nitroplast RNA",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/219/v1"
+    },
+    {
+      "id": 223,
+      "chapter": 7,
+      "position": 24,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "真核生物中能否找到 CARF 结构域的远亲？",
+      "en": "Do eukaryotes have distant relatives of the CARF domain?",
+      "synopsisZh": "卵菌和硅藻中的某些蛋白可能含有与原核生物感知结构域同源的部分。",
+      "synopsisEn": "Some proteins in oomycetes and diatoms may contain regions homologous to prokaryotic sensing domains.",
+      "keywords": "CARF ancestry in eukaryotes",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/223/v2"
+    },
+    {
+      "id": 269,
+      "chapter": 7,
+      "position": 25,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "一种小型蛋白是否属于 RNA 聚合酶家族？",
+      "en": "Does a particular small protein belong to the RNA polymerase family?",
+      "synopsisZh": "多类细菌中紧邻某种转录因子的一个小蛋白可能具有 RNA 聚合酶的特征。",
+      "synopsisEn": "In several bacterial groups, a small protein encoded beside a transcription factor gene may have features of an RNA polymerase.",
+      "keywords": "A compact polymerase relative",
+      "evidence": [
+        "genomes",
+        "rna",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/269/v3"
+    },
+    {
+      "id": 270,
+      "chapter": 7,
+      "position": 26,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "深海细菌蛋白为何具有类似组蛋白 H2A 的部分？",
+      "en": "Why do deep-sea bacterial proteins contain regions resembling histone H2A?",
+      "synopsisZh": "一种深海细菌的收缩型装置可能与含有组蛋白 H2A 的融合蛋白相关。",
+      "synopsisEn": "A contractile apparatus in one deep-sea bacterium may be associated with a fusion protein containing histone H2A.",
+      "keywords": "Histone-like domains in ocean microbes",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/270/v1"
+    },
+    {
+      "id": 275,
+      "chapter": 7,
+      "position": 27,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "细菌的甾醇代谢可能有哪些不同分支？",
+      "en": "What distinct branches might bacterial sterol metabolism have?",
+      "synopsisZh": "部分细菌的固醇代谢可能存在一条对氧依赖较低的天然途径。",
+      "synopsisEn": "Some bacteria may have a natural sterol metabolism pathway that is less dependent on oxygen.",
+      "keywords": "Diversity of bacterial sterol metabolism",
+      "evidence": [
+        "genomes",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/275/v2"
+    },
+    {
+      "id": 278,
+      "chapter": 7,
+      "position": 28,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "细菌中是否也存在类似 Zα 的结构域？",
+      "en": "Do bacteria also contain Zα-like domains?",
+      "synopsisZh": "某些细菌防御蛋白可能通过与动物蛋白相似的结构域识别左手螺旋 DNA。",
+      "synopsisEn": "Some bacterial defense proteins may recognize left-handed DNA through a domain resembling one found in animal proteins.",
+      "keywords": "Z-alpha folds in bacteria",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/278/v3"
+    },
+    {
+      "id": 279,
+      "chapter": 7,
+      "position": 29,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "动物免疫相关 GTP 酶可能有细菌祖先吗？",
+      "en": "Could animal GTPases involved in immunity have bacterial ancestors?",
+      "synopsisZh": "动物中与免疫有关的一类 GTP 酶可能起源于古老的细菌蛋白家族。",
+      "synopsisEn": "One class of animal GTPases involved in immunity may have originated from an ancient bacterial protein family.",
+      "keywords": "Origins of animal immune GTPases",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/279/v3"
+    },
+    {
+      "id": 310,
+      "chapter": 7,
+      "position": 30,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "大西洋火体虫会把共生细菌传给后代吗？",
+      "en": "Might Atlantic pyrosomes pass symbiotic bacteria to their offspring?",
+      "synopsisZh": "大西洋火体虫可能将携带发光基因的共生细菌传递给后代。",
+      "synopsisEn": "Atlantic pyrosomes may pass symbiotic bacteria carrying bioluminescence genes to their offspring.",
+      "keywords": "Inheritance of pyrosome symbionts",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/310/v1"
+    },
+    {
+      "id": 311,
+      "chapter": 7,
+      "position": 31,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一些细菌 RNA 聚合酶的细胞定位有何异常？",
+      "en": "What is unusual about where some bacterial RNA polymerases are located within the cell?",
+      "synopsisZh": "部分细菌的收缩型装置可能天然携带一种 RNA 聚合酶。",
+      "synopsisEn": "Some bacterial contractile systems may be associated with RNA polymerase.",
+      "keywords": "Unusual polymerase localization",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/311/v1"
+    },
+    {
+      "id": 315,
+      "chapter": 7,
+      "position": 32,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "细菌中是否存在真核转录因子 p52 的远亲？",
+      "en": "Do bacteria have distant relatives of the eukaryotic transcription factor p52?",
+      "synopsisZh": "一些细菌可能具有与真核转录复合物中 p52 亚基同源的蛋白。",
+      "synopsisEn": "Some bacteria may have proteins homologous to the p52 subunit of a eukaryotic transcription complex.",
+      "keywords": "A possible bacterial p52 relative",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/315/v1"
+    },
+    {
+      "id": 317,
+      "chapter": 7,
+      "position": 33,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "某些细菌蛋白为什么带有类似 HET 的结构域？",
+      "en": "Why do some bacterial proteins contain HET-like domains?",
+      "synopsisZh": "某些细菌防御系统中的蛋白可能与真菌细胞死亡相关的结构域有共同起源。",
+      "synopsisEn": "Proteins in some bacterial defense systems may share an evolutionary origin with domains associated with fungal cell death.",
+      "keywords": "HET-like folds in bacteria",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/317/v1"
+    },
+    {
+      "id": 22,
+      "chapter": 8,
+      "position": 1,
+      "version": 5,
+      "status": "conjecture",
+      "zh": "鲨鱼的嗅觉受体家族是否一直被低估？",
+      "en": "Have shark olfactory receptor families been underestimated?",
+      "synopsisZh": "鲨鱼的嗅觉受体中，一个长期被忽视的受体家族可能占了大多数。",
+      "synopsisEn": "One long-overlooked family may account for most shark olfactory receptors.",
+      "keywords": "Overlooked olfactory families in sharks",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/22/v5",
+      "figure": "5d",
+      "page": 18
+    },
+    {
+      "id": 38,
+      "chapter": 8,
+      "position": 2,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "蜂鸟是否同时失去了两种相互配合的免疫功能？",
+      "en": "Could hummingbirds have lost two complementary immune functions together?",
+      "synopsisZh": "蜂鸟在演化中可能同时丢失了两种通常相互配合的免疫功能。",
+      "synopsisEn": "Hummingbirds may have lost two normally complementary immune functions together during evolution.",
+      "keywords": "Evolution of immunity in hummingbirds",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/38/v3"
+    },
+    {
+      "id": 111,
+      "chapter": 8,
+      "position": 3,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "河马是否具有仅由重链组成的抗体？",
+      "en": "Do hippos have antibodies made up only of heavy chains?",
+      "synopsisZh": "河马和骆驼科动物可能各自独立演化出了仅由重链组成的 IgG 抗体。",
+      "synopsisEn": "Hippos and camelids may have independently evolved IgG antibodies composed only of heavy chains.",
+      "keywords": "Heavy-chain diversity in hippos",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "structures"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/111/v3"
+    },
+    {
+      "id": 25,
+      "chapter": 8,
+      "position": 4,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "被注释为非编码的人类 RNA 也可能产生保守短肽吗？",
+      "en": "Could human RNAs annotated as noncoding produce conserved short peptides?",
+      "synopsisZh": "被归为非编码 RNA 的人类 LINC03112 可能编码一段在有颌脊椎动物中保守的短肽。",
+      "synopsisEn": "Human LINC03112, classified as a noncoding RNA, may encode a short peptide conserved across jawed vertebrates.",
+      "keywords": "A hidden peptide in human RNA",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/25/v4"
+    },
+    {
+      "id": 35,
+      "chapter": 8,
+      "position": 5,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "动物中还保留组氨酸合成相关基因吗？",
+      "en": "Do animals still retain genes associated with histidine synthesis?",
+      "synopsisZh": "海绵与刺胞动物的共同祖先可能仍能自行合成组氨酸。",
+      "synopsisEn": "The common ancestor of sponges and cnidarians may still have been able to synthesize histidine.",
+      "keywords": "Histidine genes in animal genomes",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/35/v3"
+    },
+    {
+      "id": 79,
+      "chapter": 8,
+      "position": 6,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "深海鱼类的抗体基因有哪些特殊连接形式？",
+      "en": "What unusual joining patterns occur in the antibody genes of deep-sea fish?",
+      "synopsisZh": "某些深海鱼类遗传下来的抗体基因可能种类极少，且已经完成组装。",
+      "synopsisEn": "Some deep-sea fish may inherit very few types of antibody genes, already assembled.",
+      "keywords": "Gene junctions in bristlemouths",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/79/v2"
+    },
+    {
+      "id": 14,
+      "chapter": 8,
+      "position": 7,
+      "version": 7,
+      "status": "conjecture",
+      "zh": "部分跳鼠可能缺少一类 T 细胞吗？",
+      "en": "Could some jerboas lack a type of T cell?",
+      "synopsisZh": "部分跳鼠可能因受体基因丢失而缺少一类在其他哺乳动物中常见的 T 细胞。",
+      "synopsisEn": "Loss of a receptor gene may leave some jerboas without a type of T cell common in other mammals.",
+      "keywords": "Gamma-delta diversity in jerboas",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/14/v7"
+    },
+    {
+      "id": 152,
+      "chapter": 8,
+      "position": 8,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "人类短重复变异的热点是否呈现母系偏向？",
+      "en": "Do hotspots of short-repeat variation in humans show a maternal bias?",
+      "synopsisZh": "人类基因组某些区域新出现的短重复可能大多源自母方。",
+      "synopsisEn": "In some regions of the human genome, newly arising short repeats may be predominantly maternal in origin.",
+      "keywords": "Parental bias in tiny duplications",
+      "evidence": [
+        "genomes"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/152/v4"
+    },
+    {
+      "id": 207,
+      "chapter": 8,
+      "position": 9,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "鲨鱼额外的免疫基因座可能编码什么？",
+      "en": "What might the additional immune loci in sharks encode?",
+      "synopsisZh": "部分鲨鱼的一处额外基因座可能对应第五种类似 T 细胞受体的链。",
+      "synopsisEn": "An additional locus in some sharks may encode a fifth type of T cell receptor-like chain.",
+      "keywords": "An additional shark receptor locus",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/207/v3"
+    },
+    {
+      "id": 220,
+      "chapter": 8,
+      "position": 10,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "灵长类的小型蛋白可能有古老的病毒来源吗？",
+      "en": "Could small primate proteins have ancient viral origins?",
+      "synopsisZh": "灵长类动物保留的一个可翻译区域可能源于古老的逆转录病毒。",
+      "synopsisEn": "A translatable region retained in primates may derive from an ancient retrovirus.",
+      "keywords": "Primate microprotein ancestry",
+      "evidence": [
+        "genomes",
+        "dna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/220/v3"
+    },
+    {
+      "id": 229,
+      "chapter": 8,
+      "position": 11,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "某些蛙类中还能找到 BRCA1 吗？",
+      "en": "Is BRCA1 still present in some frogs?",
+      "synopsisZh": "某些两栖动物可能已丢失对小鼠生存至关重要的 DNA 修复基因 BRCA1。",
+      "synopsisEn": "Some amphibians may have lost BRCA1, a DNA repair gene essential for survival in mice.",
+      "keywords": "BRCA1 distribution across frogs",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/229/v2"
+    },
+    {
+      "id": 233,
+      "chapter": 8,
+      "position": 12,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "睡眠慢波能否在磁共振相位中留下直接信号？",
+      "en": "Can sleep slow waves leave a direct signal in magnetic resonance phase measurements?",
+      "synopsisZh": "人类睡眠慢波期间，神经活动产生的磁场可能直接影响磁共振信号的相位。",
+      "synopsisEn": "During human sleep slow waves, neural magnetic fields may directly affect the phase of the magnetic resonance signal.",
+      "keywords": "Sleep rhythms and MRI phase",
+      "evidence": [
+        "imaging"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/233/v2"
+    },
+    {
+      "id": 235,
+      "chapter": 8,
+      "position": 13,
+      "version": 1,
+      "status": "conjecture",
+      "zh": "一些螨类可能缺少哪种聚合酶亚基？",
+      "en": "Which polymerase subunit might some mites lack?",
+      "synopsisZh": "一些螨类可能在缺少通常参与 DNA 复制的 POLE1 亚基时仍能复制基因组。",
+      "synopsisEn": "Some mites may replicate their genomes without the POLE1 subunit normally involved in DNA replication.",
+      "keywords": "Polymerase composition in mites",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/235/v1"
+    },
+    {
+      "id": 252,
+      "chapter": 8,
+      "position": 14,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "野生哺乳动物中的 PD-1 是否多次丢失？",
+      "en": "Has PD-1 been lost multiple times in wild mammals?",
+      "synopsisZh": "部分穿山甲和跳鼠可能分别在演化中丢失了通常高度保守的受体 PD-1。",
+      "synopsisEn": "Some pangolins and jerboas may have independently lost the usually highly conserved receptor PD-1.",
+      "keywords": "PD-1 diversity in wild mammals",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/252/v3"
+    },
+    {
+      "id": 36,
+      "chapter": 8,
+      "position": 15,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "轮虫中是否保留莽草酸途径的遗传线索？",
+      "en": "Do rotifers retain genetic traces of the shikimate pathway?",
+      "synopsisZh": "一些蛭态轮虫的基因组可能保留了完整的莽草酸代谢途径。",
+      "synopsisEn": "Some bdelloid rotifer genomes may retain the entire shikimate pathway.",
+      "keywords": "The shikimate pathway in rotifers",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/36/v4"
+    },
+    {
+      "id": 271,
+      "chapter": 8,
+      "position": 16,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "刺胞动物的谷氨酸受体与钾通道有何共同点？",
+      "en": "What do cnidarian glutamate receptors have in common with potassium channels?",
+      "synopsisZh": "刺胞动物中一类与谷氨酸受体相关的蛋白可能实际承担钾通道的功能。",
+      "synopsisEn": "A group of cnidarian proteins related to glutamate receptors may actually function as potassium channels.",
+      "keywords": "Channel-like features in cnidarian receptors",
+      "evidence": [
+        "genomes",
+        "structures",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/271/v3"
+    },
+    {
+      "id": 273,
+      "chapter": 8,
+      "position": 17,
+      "version": 3,
+      "status": "conjecture",
+      "zh": "哺乳动物内耳的多种毛细胞基因会一起丢失吗？",
+      "en": "Can several inner-ear hair cell genes be lost together in mammals?",
+      "synopsisZh": "人类缺少的五个内耳基因可能在多个哺乳动物谱系中反复成组丢失。",
+      "synopsisEn": "Five inner-ear genes absent in humans may have been lost repeatedly as a group in multiple mammalian lineages.",
+      "keywords": "Correlated gene loss in mammalian ears",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/273/v3"
+    },
+    {
+      "id": 281,
+      "chapter": 8,
+      "position": 18,
+      "version": 4,
+      "status": "conjecture",
+      "zh": "一种常见移码与肌肉蛋白的长度有关吗？",
+      "en": "Is a common frameshift associated with muscle protein length?",
+      "synopsisZh": "一种常见的人类遗传变异可能同时影响肌肉蛋白 sarcalumenin 长型的丰度和长度。",
+      "synopsisEn": "A common human genetic variant may affect both the abundance and length of the long form of the muscle protein sarcalumenin.",
+      "keywords": "Variation in sarcalumenin forms",
+      "evidence": [
+        "genomes",
+        "rna",
+        "protein"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/281/v4"
+    },
+    {
+      "id": 289,
+      "chapter": 8,
+      "position": 19,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "部分鱼类可能缺少促黄体生成素吗？",
+      "en": "Might some fish lack luteinizing hormone?",
+      "synopsisZh": "灯笼鱼等多个鱼类谱系中可能不存在通常参与排卵调节的促黄体生成素。",
+      "synopsisEn": "Several fish lineages, including lanternfish, may lack luteinizing hormone, which normally helps regulate ovulation.",
+      "keywords": "Luteinizing hormone diversity in fish",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/289/v2"
+    },
+    {
+      "id": 290,
+      "chapter": 8,
+      "position": 20,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "公开标注为 MC38 的样本是否具有共同来源？",
+      "en": "Do samples publicly labeled MC38 share a common origin?",
+      "synopsisZh": "公开数据库中标为 MC38 的小鼠细胞样本可能实际来自至少四个无亲缘关系的肿瘤。",
+      "synopsisEn": "Mouse cell samples labeled MC38 in public databases may actually originate from at least four unrelated tumors.",
+      "keywords": "Tracing the identity of MC38 samples",
+      "evidence": [
+        "genomes",
+        "dna",
+        "rna"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/290/v2"
+    },
+    {
+      "id": 292,
+      "chapter": 8,
+      "position": 21,
+      "version": 2,
+      "status": "conjecture",
+      "zh": "人类蛋白 ERFAD 可能还有溴化相关功能吗？",
+      "en": "Could the human protein ERFAD also have a role in bromination?",
+      "synopsisZh": "参与蛋白降解的人类 ERFAD 可能还与色氨酸的一种溴修饰有关。",
+      "synopsisEn": "The human protein ERFAD, involved in protein degradation, may also be linked to a bromine modification of tryptophan.",
+      "keywords": "A possible second role for ERFAD",
+      "evidence": [
+        "rna",
+        "protein",
+        "spectra"
+      ],
+      "source": "https://conjectures.claude.com/genome-gazing/292/v2"
+    }
+  ]
+}

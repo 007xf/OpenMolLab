@@ -1,4 +1,10 @@
-# Third-Party Notices & License Compatibility Audit (`OpenMolLab 0.5.2`)
+# Third-Party Notices & License Compatibility Audit (`OpenMolLab 0.5.3`)
+
+## Reading catalog / 论文导读目录
+
+The Claude Conjectures example provides a bilingual reading index and source references. The original paper is available separately from Anthropic. This notice does not extend OpenMolLab’s source license to the paper or to any user-imported material.
+
+Claude Conjectures 示例仅提供双语阅读索引与来源引用，不分发论文全文。OpenMolLab 的源码许可不适用于论文原文或用户自行导入的资料。
 
 ## 1. Licensing Architecture Summary / 许可证结构说明
 
@@ -93,7 +99,7 @@ Every entry in [`services/api/uv.lock`](services/api/uv.lock) (54 lock entries, 
 
 | # | Package | Version | License | Notes |
 |---:|---|---:|---|---|
-| 38 | `openmollab` | `0.5.2` | `MIT` (source) / `GPL-3.0-or-later` (bundled DMG with `primer3-py`) | Build backend `setuptools` (`MIT`) is used at build time only. |
+| 38 | `openmollab` | `0.5.3` | `MIT` (source) / `GPL-3.0-or-later` (bundled DMG with `primer3-py`) | Build backend `setuptools` (`MIT`) is used at build time only. |
 
 ---
 
