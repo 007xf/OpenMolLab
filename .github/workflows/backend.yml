@@ -41,8 +41,11 @@ jobs:
           esac
           src=https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.17.0
           file="ncbi-blast-2.17.0+-${arch}-macosx.tar.gz"
-          curl -fsSLO "$src/$file"
-          curl -fsSLO "$src/$file.md5"
+          curl_opts=(--fail --silent --show-error --location
+            --retry 4 --retry-all-errors --connect-timeout 15
+            --max-time 120 --retry-max-time 180)
+          curl "${curl_opts[@]}" --output "$file" "$src/$file"
+          curl "${curl_opts[@]}" --output "$file.md5" "$src/$file.md5"
           actual="$(md5 -q "$file")"
           expected="$(awk '{print $1}' "$file.md5")"
           test "$actual" = "$expected"
