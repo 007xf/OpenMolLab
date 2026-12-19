@@ -15,6 +15,36 @@ import SwiftUI
     }
 }
 
+// Serialize the two stderr consumers so termination classifies the full final line,
+// even when the readiness callback is still waiting to run on the main actor.
+private final class ServiceStderrTail: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes = Data()
+    private var finished = false
+
+    private func append(_ data: Data) {
+        bytes.append(data)
+        if bytes.count > 32768 { bytes.removeFirst(bytes.count - 32768) }
+    }
+
+    func read(from handle: FileHandle) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !finished else { return nil }
+        let chunk = handle.availableData
+        append(chunk)
+        return chunk
+    }
+
+    func finish(from handle: FileHandle) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        finished = true
+        if let trailing = try? handle.readToEnd() { append(trailing) }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+}
+
 @MainActor final class Desktop: NSObject, NSApplicationDelegate {
     let reopenArchiveSmoke = CommandLine.arguments.contains("--smoke-archive-reopen")
     let paperSmoke = CommandLine.arguments.contains("--smoke-papers")
@@ -70,6 +100,7 @@ import SwiftUI
     var measurementsMenuItem: NSMenuItem?
     var plansMenuItem: NSMenuItem?
     var papersMenuItem: NSMenuItem?
+    var catalogMenuItem: NSMenuItem?
     var designPrimersMenuItem: NSMenuItem?
     var autoAnnotateMenuItem: NSMenuItem?
 
@@ -228,6 +259,11 @@ import SwiftUI
 
     @objc func triggerPapers() { client.showPaperReader() }
 
+    @objc func triggerToolCatalog() {
+        if client.nav.showToolCatalog { client.nav.showToolCatalog = false }
+        else if client.ready && !client.hasBlockingSheetOpen { client.openSheet(.toolCatalog) }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         client.queueCatalogs(urls)
     }
@@ -320,6 +356,7 @@ import SwiftUI
         measurementsMenuItem?.title = en ? "Measurements & QC…" : "实验记录与质控…"
         plansMenuItem?.title = en ? "Experiment Plans & Export…" : "实验方案中心与分发…"
         papersMenuItem?.title = en ? "AI Paper Assistant…" : "AI 论文助手…"
+        catalogMenuItem?.title = en ? "Tool Catalog…" : "工具目录…"
         designPrimersMenuItem?.title = en ? "Run Primer Design" : "自由设计引物"
         autoAnnotateMenuItem?.title = en ? "Auto-Annotate Sequence" : "质粒元件自动注释"
 
@@ -350,6 +387,10 @@ import SwiftUI
             Task {
                 do {
                     try await runPaperSmoke()
+                    try await runCatalogSmoke()
+                    try await runReferenceSmoke()
+                    print("Native bibliography · offline merge, DOI lookup, JSON export and privacy checks: PASS")
+                    print("Native tool catalog · local and external metadata, filters, favorites and copy: PASS")
                     print("Native paper reader · offline catalog, PDF search, source locations, notes and consent checks: PASS")
                     exit(0)
                 } catch { fail(error.localizedDescription) }
@@ -413,19 +454,20 @@ import SwiftUI
         p.standardInput = inPipe
         p.standardOutput = FileHandle.nullDevice
         serviceStdinPipe = inPipe
+        let stderrTail = ServiceStderrTail()
         errPipe.fileHandleForReading.readabilityHandler = { [weak self] h in
-            let data = h.availableData; if data.isEmpty { h.readabilityHandler = nil; return }
+            guard let data = stderrTail.read(from: h) else { return }
+            if data.isEmpty { h.readabilityHandler = nil; return }
             Task { @MainActor [weak self] in self?.load(data) }
         }
         p.terminationHandler = { [weak self] proc in
             let code = proc.terminationStatus
             errPipe.fileHandleForReading.readabilityHandler = nil
-            let trailing = (try? errPipe.fileHandleForReading.readToEnd()) ?? Data()
+            let stderrText = stderrTail.finish(from: errPipe.fileHandleForReading)
             Task { @MainActor [weak self] in
                 guard let self, !self.closed else { return }
-                if !trailing.isEmpty { self.received.append(trailing) }
-                let stderrText = String(decoding: self.received, as: UTF8.self)
-                let isLocked = (code == 2) || stderrText.contains("WORKSPACE_LOCKED") || stderrText.contains("Timeout")
+                let lockMarker = "OpenMolLab: WORKSPACE_LOCKED: Another OpenMolLab instance is already using this workspace."
+                let isLocked = code == 2 && stderrText.split(whereSeparator: \.isNewline).contains(Substring(lockMarker))
                 if isLocked {
                     self.fail(tr(
                         "当前工作区正被另一个 OpenMolLab 实例（桌面版或终端版）占用，请先关闭另一个实例后重新打开。",
@@ -640,6 +682,7 @@ desktop.diffMenuItem = addItem(toolsSubmenu, "Sequence Diff…", #selector(Deskt
 desktop.measurementsMenuItem = addItem(toolsSubmenu, "Measurements & QC…", #selector(Desktop.triggerMeasurements), "4", target: desktop)
 desktop.plansMenuItem = addItem(toolsSubmenu, "Experiment Plans & Export…", #selector(Desktop.triggerExperimentPlans), "5", target: desktop)
 desktop.papersMenuItem = addItem(toolsSubmenu, "AI Paper Assistant…", #selector(Desktop.triggerPapers), "6", target: desktop)
+desktop.catalogMenuItem = addItem(toolsSubmenu, "Tool Catalog…", #selector(Desktop.triggerToolCatalog), "7", target: desktop)
 toolsSubmenu.addItem(NSMenuItem.separator())
 desktop.designPrimersMenuItem = addItem(toolsSubmenu, "Run Primer Design", #selector(Desktop.triggerDesignPrimers), "d", mods: [.command, .shift], target: desktop)
 desktop.autoAnnotateMenuItem = addItem(toolsSubmenu, "Auto-Annotate Sequence", #selector(Desktop.triggerAutoAnnotate), "a", mods: [.command, .shift], target: desktop)

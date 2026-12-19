@@ -1,0 +1,96 @@
+{
+  "tools": [
+    {
+      "name": "list_tools",
+      "parameter": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array"
+          },
+          "fields": {
+            "type": [
+              "array",
+              "string"
+            ]
+          },
+          "group_by_category": {
+            "type": "boolean"
+          },
+          "brief": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "grep_tools",
+      "parameter": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "search_mode": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "categories": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      }
+    },
+    {
+      "name": "get_tool_info",
+      "parameter": {
+        "type": "object",
+        "properties": {
+          "tool_names": {},
+          "detail_level": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_names"
+        ]
+      }
+    },
+    {
+      "name": "execute_tool",
+      "parameter": {
+        "type": "object",
+        "properties": {
+          "tool_name": {
+            "type": "string"
+          },
+          "arguments": {}
+        },
+        "required": [
+          "tool_name"
+        ]
+      }
+    }
+  ]
+}

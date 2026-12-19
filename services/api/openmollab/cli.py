@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from . import __version__, local_cli
+from . import __version__
 from .storage import ApiError, Store
 
 
@@ -125,6 +125,15 @@ def doctor(root):
                         "msa": msa.capability(), "crispr_onnx": crispr.crispr_onnx_capability()}}
 
 
+def _needs_workflow_parsers(argv: list[str]) -> bool:
+    """Keep help and unknown commands complete. Defer unrelated parsers on the documented short paths."""
+    while argv and (argv[0] == "--data-dir" or argv[0].startswith("--data-dir=")):
+        argv = argv[2:] if argv[0] == "--data-dir" else argv[1:]
+    return not argv or argv[0] not in {
+        "serve", "doctor", "migrate", "schema", "backup", "restore", "mcp", "tools", "literature",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(prog="openmollab")
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("OPENMOLLAB_DATA_DIR", "~/.local/share/openmollab")))
@@ -141,30 +150,105 @@ def main():
     mcp_parser = sub.add_parser("mcp", help="Run the local offline MCP JSON-RPC 2.0 server over stdio.")
     mcp_parser.add_argument("--data-dir", dest="mcp_data_dir", type=Path, default=None,
                             help="Override workspace directory for the MCP server.")
-    from . import (
-        conversion_cli,
-        design_cli,
-        measurement_workflow,
-        omics_workflow,
-        terminal_workflow,
-    )
-    elisa_cmd = sub.add_parser("elisa", help="Fit an OD450 plate CSV and optionally archive the original and 4PL results.")
-    elisa_cmd.add_argument("input_file", type=Path)
-    elisa_cmd.add_argument("--project-id", help="Existing project for the immutable measurement archive.")
-    elisa_cmd.add_argument("--label", default="")
-    elisa_cmd.add_argument("--instrument", default="")
-    local_cli.add_commands(sub)
-    conversion_cli.add_commands(sub)
-    measurement_workflow.add_commands(sub)
-    omics_workflow.add_commands(sub)
-    terminal_workflow.options(sub)
-    design_cli.add_commands(sub)
+    mcp_parser.add_argument("--compact", action="store_true", help="Expose only the offline documentation catalog.")
+    mcp_parser.add_argument("--tooluniverse", type=Path, metavar="FILE", help="Add local ToolUniverse JSON to --compact, as metadata only.")
+    mcp_parser.add_argument("--literature", type=Path, metavar="FILE", help="Allow offline lookup of this JSON bibliography in --compact.")
+    citations = sub.add_parser("literature", help="Search local citations or explicitly query public bibliographic services.")
+    citations.add_argument("query", nargs="?", help="Title, identifier, author or keyword.")
+    citations.add_argument("--query-stdin", action="store_true", help="Read one UTF-8 query from stdin, instead of the command line.")
+    citations.add_argument("--input", action="append", type=Path, metavar="FILE", help="Local JSON bibliography (repeat up to 8 times).")
+    citations.add_argument("--online", action="store_true", help="Send only the query and search settings to the selected public indexes.")
+    citations.add_argument("--provider", choices=("crossref", "europepmc", "both"), help="Online source (default: both).")
+    citations.add_argument("--limit", type=int, default=20, help="Page size, 1 to 50.")
+    citations.add_argument("--offset", type=int, default=0, help="Skip this many local results.")
+    citations.add_argument("--format", choices=("json", "ris"), default="json", help="Print the current page in JSON or RIS format.")
+    tools_parser = sub.add_parser("tools", help="Read the offline documentation catalog without accessing a workspace.")
+    catalog_source = argparse.ArgumentParser(add_help=False)
+    catalog_source.add_argument("--tooluniverse", type=Path, metavar="FILE", default=argparse.SUPPRESS,
+                                help="Include a local ToolUniverse JSON file as metadata only.")
+    tools_parser.add_argument("--tooluniverse", type=Path, metavar="FILE", help=argparse.SUPPRESS)
+    tool_sub = tools_parser.add_subparsers(dest="catalog_command", required=True)
+    for action, help_text in (("list", "Browse the index by category"), ("find", "Search names, labels and fields")):
+        page = tool_sub.add_parser(action, parents=[catalog_source], help=help_text)
+        if action == "find":
+            page.add_argument("query")
+        page.add_argument("--category", default="")
+        page.add_argument("--limit", type=int, default=20)
+        page.add_argument("--offset", type=int, default=0)
+    tool_sub.add_parser("info", parents=[catalog_source], help="Inspect a tool signature").add_argument("name")
+    tool_sub.add_parser("check", parents=[catalog_source], help="Verify the index without running tools")
+    tool_sub.add_parser("export", parents=[catalog_source], help="Print the full, versioned offline index to stdout")
+    tool_sub.add_parser("diff", parents=[catalog_source], help="Compare signatures against an export").add_argument("previous", type=Path)
+    if _needs_workflow_parsers(sys.argv[1:]):
+        from . import (
+            conversion_cli,
+            design_cli,
+            local_cli,
+            measurement_workflow,
+            omics_workflow,
+            terminal_workflow,
+        )
+        elisa_cmd = sub.add_parser("elisa", help="Fit an OD450 plate CSV and optionally archive the original and 4PL results.")
+        elisa_cmd.add_argument("input_file", type=Path)
+        elisa_cmd.add_argument("--project-id", help="Existing project for the immutable measurement archive.")
+        elisa_cmd.add_argument("--label", default="")
+        elisa_cmd.add_argument("--instrument", default="")
+        local_cli.add_commands(sub)
+        conversion_cli.add_commands(sub)
+        measurement_workflow.add_commands(sub)
+        omics_workflow.add_commands(sub)
+        terminal_workflow.options(sub)
+        design_cli.add_commands(sub)
     args = parser.parse_args()
+    if args.command == "literature":
+        from .literature_cli import run_literature
+
+        try:
+            print(run_literature(args, sys.stdin))
+        except (OSError, TypeError, ValueError) as exc:
+            message = "Unable to read bibliographic data" if isinstance(exc, OSError) else str(exc)
+            print(json.dumps({"error": message}, ensure_ascii=False), file=sys.stderr)
+            raise SystemExit(1) from None
+        return
+    if args.command == "tools":
+        from . import tool_catalog
+        from .mcp_server import documentation_catalog
+
+        try:
+            rows = documentation_catalog(args.tooluniverse, verify=args.catalog_command == "check")
+            if args.catalog_command == "check":
+                info = tool_catalog.check_catalog(rows)
+            elif args.catalog_command == "export":
+                info = tool_catalog.export_catalog(rows, __version__)
+            elif args.catalog_command == "diff":
+                info = tool_catalog.compare_catalog(rows, args.previous)
+            elif args.catalog_command == "info":
+                info = tool_catalog.describe_tool(rows, args.name)
+            else:
+                info = tool_catalog.search_catalog(
+                    rows, getattr(args, "query", ""), category=args.category, limit=args.limit, offset=args.offset,
+                )
+        except (TypeError, ValueError) as exc:
+            print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+            raise SystemExit(1) from None
+        print(json.dumps(info, ensure_ascii=False, indent=2))
+        if args.catalog_command == "check" and not info["ok"]:
+            raise SystemExit(1)
+        return
     root = (getattr(args, "mcp_data_dir", None) or args.data_dir).expanduser()
     try:
         if args.command == "mcp":
             from .mcp_server import serve_stdio
-            serve_stdio(root)
+
+            if (args.tooluniverse or args.literature) and not args.compact:
+                raise ValueError("--tooluniverse and --literature are available only in --compact discovery mode")
+            if args.compact:
+                try:
+                    serve_stdio(root, compact=True, external=args.tooluniverse, bibliography=args.literature)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            else:
+                serve_stdio(root)
             return
         if args.command == "serve":
             import uvicorn

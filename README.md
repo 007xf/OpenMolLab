@@ -12,11 +12,11 @@
 
 ## Claude Conjectures · 270 bilingual entries
 
-[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv)
+[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv) · [ToolUniverse in 0.6.0](#tooluniverse)
 
 Explore **266 conjectures and 4 findings** across all eight chapters of [Anthropic’s *Genome Gazing*](https://conjectures.claude.com/genome-gazing). This independent guide keeps the authors’ categories and numbering. Each question links to the source version it covers.
 
-Press **⌘6** in OpenMolLab 0.5.3 and choose **Conjectures → Import bundled catalog**, or double-click the downloaded `.omlpapers` file. Search, switch between English and Chinese, and take notes offline.
+Press **⌘6** in OpenMolLab 0.6.0 and choose **Conjectures → Import bundled catalog**, or double-click the downloaded `.omlpapers` file. Search, switch between English and Chinese, and take notes offline.
 
 <details>
 <summary><strong>Browse all 270 reading questions</strong> · Eight chapters in source order</summary>
@@ -348,11 +348,11 @@ Press **⌘6** in OpenMolLab 0.5.3 and choose **Conjectures → Import bundled c
 <p><strong>Local-first macOS molecular biology &amp; bioinformatics workbench, offline by default and built for human–AI co-design.</strong></p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3"><img src="https://img.shields.io/badge/version-v0.5.3-0F766E?style=flat-square" alt="Version v0.5.3"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/version-v0.6.0-0F766E?style=flat-square" alt="Version v0.6.0"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/source%20license-MIT-0284C7?style=flat-square" alt="Source License MIT"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/bundled%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="Bundled DMG GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/tests-645%20passed-16A34A?style=flat-square" alt="645 tests passed">
+  <img src="https://img.shields.io/badge/tests-744%20passed-16A34A?style=flat-square" alt="744 tests passed">
   <img src="https://img.shields.io/badge/privacy-offline%20by%20default-0D9488?style=flat-square" alt="Offline by default">
 </p>
 
@@ -375,9 +375,23 @@ Press **⌘6** in OpenMolLab 0.5.3 and choose **Conjectures → Import bundled c
 
 All computational outputs are explicitly tagged `validation: "untested"` (**Research Use Only**) until linked to archived wet-lab experimental evidence.
 
-> **Status:** `v0.5.3` (build `26`, SQLite schema `v17`) — desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
+> **Status:** `v0.6.0` (build `27`, SQLite schema `v17`) — desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
 
 ---
+
+<a name="tooluniverse"></a>
+
+## ToolUniverse in OpenMolLab 0.6.0
+
+Press **⌘7 → Try example** to explore four [ToolUniverse](https://github.com/mims-harvard/ToolUniverse) entries alongside 107 built-in tool descriptions. Search in English or Chinese, check required fields, then copy a terminal command or a read-only MCP configuration. External entries are for reference only.
+
+Press **⌘6 → References → Try offline example** to see how two sources become one citation. Search local records or enter a separate public query for Crossref and Europe PMC. PDFs and notes stay on your Mac.
+
+[Try both examples](examples/02%20ToolUniverse/README.md) · [App, CLI and MCP guide](docs/TOOLUNIVERSE.md) · [Use the Python adapter in ToolUniverse](docs/TOOLUNIVERSE.md#python-bridge)
+
+| Offline tool catalog | References with sources |
+| :---: | :---: |
+| ![A ToolUniverse field list in the English catalog](docs/images/en/06-tool-catalog.png) | ![One citation with Crossref and Europe PMC credited](docs/images/en/07-references.png) |
 
 ## Screenshots
 
@@ -405,11 +419,11 @@ flowchart LR
     DB --> G["Audit & Safety Gates<br/>Revision Locks · Proposal Review · SHA-256"]
 ```
 
-- **Zero-Hallucination Deterministic Grounding:** Agents never fabricate sequences, Tm, off-target hits, or digest fragments. Every scientific step executes locally through `Primer3`, `NCBI BLAST+`, `Minimap2`, `REBASE`, or the C99 kernels, and every prediction stays explicitly tagged `validation: "untested"` until archived wet-lab data is linked.
+- **Checkable results** carry a `validation: "untested"` label until linked to archived experimental evidence. Review the underlying records before relying on an AI summary.
 - **One Shared Workspace, Zero Copy-Paste:** Ask your agent to import a construct, screen primers against a local genome, run `gene-to-plasmid`, generate Q5 master mixes, or triage a qPCR/Sanger file—then immediately inspect the exact plasmid map, candidates, and checkable To-Do list in the native macOS app.
 - **Full-Lifecycle MCP + CLI Surface:** Zero-dependency JSON-RPC 2.0 `stdio` MCP server (`tools/openmollab-mcp`, **107 domain-grouped tools**, 1 static resource, 9 resource templates, 5 reusable SOP prompts) plus **78 CLI contract commands** (`tools/openmollab-local`) and `tools/openmollab-ai` for offline, privacy-preserving AI handoff packets (omitting raw sequences/archive labels when requested).
 - **Safe, Auditable Autonomy:** Transactional writes, optimistic revision checks, human proposal-review sheets for metadata/project edits, and isolated read-only vs. workspace-scoped execution boundaries ensure agents can accelerate workflows without silently corrupting lab records.
-- **Verification** includes 645 pytest cases, 23 subtests, Swift type checks with warnings treated as errors, and a native paper reader smoke test.
+- **Verification** includes 744 pytest cases, 23 subtests, Swift type checks with warnings treated as errors, and a native paper reader smoke test.
 
 <details>
 <summary><strong>Example prompts you can run once connected via MCP</strong></summary>
@@ -467,7 +481,7 @@ OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** 
 
 ### Download macOS DMG (Recommended · Apple Silicon)
 
-1. From [v0.5.3](https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3), download [`OpenMolLab-0.5.3-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg) and verify it against [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/SHA256SUMS.txt). Earlier published builds are listed under [GitHub Releases](https://github.com/007xf/OpenMolLab/releases).
+1. From [v0.6.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0), download [`OpenMolLab-0.6.0-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg) and verify it against [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/SHA256SUMS.txt). Earlier published builds are listed under [GitHub Releases](https://github.com/007xf/OpenMolLab/releases).
 2. Open the `.dmg` and drag **`OpenMolLab.app`** into **`Applications`**.
 3. **First-Open Gatekeeper Note (Zero-Cost Ad-Hoc Signed):** Because OpenMolLab is distributed with a free local ad-hoc signature (not signed with a paid Apple Developer ID or notarized by Apple), macOS may warn *"cannot be verified"* or *"is damaged"* on first launch. Clear the download quarantine flag once in Terminal:
    ```zsh
@@ -486,7 +500,7 @@ Press **⌘6** to open **AI Paper Assistant**, then choose **Conjectures → Imp
 
 Reading is offline by default. Preview and copy a reading prompt with your selected excerpts, then paste it into the AI of your choice if you wish. OpenMolLab does not send the prompt, PDF, or private notes to an AI. No Dot Bridge, AI account, or API key is required in the app. Explicitly requesting a source PDF download requires a connection.
 
-See the [standalone example](<examples/01 Claude Conjectures/README.md>). Download [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) separately for one-click import.
+See the [standalone example](<examples/01 Claude Conjectures/README.md>). Download [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) separately for one-click import.
 
 ## AI Agent & MCP Integration
 
@@ -530,7 +544,7 @@ apps/macos/build.sh "$PWD/OpenMolLab.app"
 codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. Package offline compressed DMG using built-in hdiutil (includes GPL-3.0 + MIT notices)
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.3-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.0-arm64.dmg"
 ```
 
 ### Run Tests & Static Checks
@@ -561,9 +575,9 @@ rm -rf "$qa"
 
 ```text
 OpenMolLab/
-├── apps/macos/                 # Native macOS client (40 SwiftUI/AppKit source files, DesignTokens, build.sh)
+├── apps/macos/                 # Native macOS client (44 SwiftUI/AppKit source files, DesignTokens, build.sh)
 ├── services/api/
-│   ├── openmollab/             # 107 acyclic layered Python modules (FastAPI, SQLite WAL, MCP, CLI)
+│   ├── openmollab/             # 112 acyclic layered Python modules (FastAPI, SQLite WAL, MCP, CLI)
 │   │   ├── csrc/bio_kernels.c  # Zero-dependency ISO C99 compute kernels (ABI v1)
 │   │   └── data/               # Reference matrices, presets, universal primers & fallback UI
 │   ├── tests/                  # Backend test suite, including catalog cases

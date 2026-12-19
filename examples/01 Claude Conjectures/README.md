@@ -1,6 +1,6 @@
 # Claude Conjectures · Genome Gazing
 
-[**Download the bilingual catalog / 下载双语猜想包**](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) · [OpenMolLab 0.5.3](https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3) · [CSV](02%20Index.csv) · [SHA-256](SHA256SUMS.txt)
+[**Download the bilingual catalog / 下载双语猜想包**](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) · [OpenMolLab 0.6.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0) · [CSV](02%20Index.csv) · [SHA-256](SHA256SUMS.txt)
 
 Double-click the downloaded .omlpapers file in Finder or open it in **Tools → AI Paper Assistant** (⌘6). The same pack is bundled for offline import. You can switch between English and Chinese inside the reader. Opening a second time reuses the verified copy.
 

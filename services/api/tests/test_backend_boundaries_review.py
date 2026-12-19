@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import math
+import shutil
 import zipfile
 
 import pytest
@@ -59,6 +60,148 @@ def test_hot_backup_preserves_instrument_sources_and_rejects_corrupt_snapshots(t
     assert backup.list_hot_backups(workspace, backup_dir=snapshots)["count"] == 0
     with pytest.raises(ValueError, match="Checksum mismatch"):
         backup.restore_hot_backup(backup_path, tmp_path / "failed_restore")
+
+
+def _synthetic_paper_library(workspace):
+    project_key = sha256("synthetic reading project")
+    document = sha256(b"%PDF-1.4\n% synthetic backup fixture\n")
+    # These names identify reader records, not the serialized file digests.
+    note_key = sha256("unrelated note markdown identity")
+    base = "paper-reader-v1"
+    entries = {
+        f"{base}/genome-gazing.omlpapers": b'{"fixture":"catalog"}',
+        f"{base}/inbox/notes/{note_key}.json": b'{"markdown":"inbox note"}',
+        f"{base}/{project_key}/notes/{note_key}.json": b'{"markdown":"project note"}',
+        f"{base}/{project_key}/documents/{document}/metadata.json": b'{"title":"synthetic PDF"}',
+        f"{base}/{project_key}/documents/{document}/paper.pdf": b"%PDF-1.4\n% synthetic backup fixture\n",
+    }
+    for name, data in entries.items():
+        path = workspace / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return entries
+
+
+def test_paper_reader_full_and_hot_backup_round_trip_and_rotation(tmp_path):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    legacy = tmp_path / "legacy"
+    backup.transfer(workspace, legacy)
+    assert json.loads((legacy / backup.MANIFEST).read_text("utf-8"))["version"] == 1
+
+    entries = _synthetic_paper_library(workspace)
+    ignored = workspace / "paper-reader-v1" / "inbox" / "notes" / "scratch.txt"
+    ignored.write_bytes(b"not a reader record")
+    old_restore = tmp_path / "legacy-restored"
+    backup.restore_hot_backup(legacy, old_restore)
+    assert (old_restore / backup.DB).is_file()
+    assert not (old_restore / "paper-reader-v1").exists()
+
+    full = tmp_path / "full"
+    backup.transfer(workspace, full)
+    restored = tmp_path / "full-restored"
+    backup.restore_hot_backup(full, restored)
+    manifest = json.loads((full / backup.MANIFEST).read_text("utf-8"))
+    assert manifest["version"] == 2
+    assert {key: manifest["files"][key] for key in entries} == {
+        key: sha256(data) for key, data in entries.items()
+    }
+    assert all((restored / name).read_bytes() == data for name, data in entries.items())
+    assert ignored.read_bytes() == b"not a reader record"
+    assert not (restored / ignored.relative_to(workspace)).exists()
+
+    backups = tmp_path / "backups"
+    first = backups / backup.create_hot_backup(workspace, backup_dir=backups, keep_last=1)["backup_name"]
+    added = first / "paper-reader-v1" / "inbox" / "notes" / "keep.txt"
+    added.write_bytes(b"user file added after backup")
+    second = backups / backup.create_hot_backup(workspace, backup_dir=backups, keep_last=1)["backup_name"]
+    newest = backups / backup.create_hot_backup(workspace, backup_dir=backups, keep_last=1)["backup_name"]
+    assert not second.exists()
+    assert added.read_bytes() == b"user file added after backup"
+    assert backup.list_hot_backups(workspace, backup_dir=backups)["count"] == 2
+    hot_restore = tmp_path / "hot-restored"
+    backup.restore_hot_backup(newest, hot_restore)
+    assert all((hot_restore / name).read_bytes() == data for name, data in entries.items())
+
+
+@pytest.mark.parametrize("fault", ["bytes", "manifest-omission", "missing-file"])
+def test_paper_reader_damaged_hot_backup_is_not_listed_or_restored(tmp_path, fault):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    entries = _synthetic_paper_library(workspace)
+    backups = tmp_path / "backups"
+    snapshot = backups / backup.create_hot_backup(workspace, backup_dir=backups)["backup_name"]
+    name = next(name for name in entries if name.endswith("paper.pdf"))
+    if fault == "bytes":
+        (snapshot / name).write_bytes(b"x" * len(entries[name]))
+    elif fault == "manifest-omission":
+        path = snapshot / backup.MANIFEST
+        manifest = json.loads(path.read_text("utf-8"))
+        del manifest["files"][name]
+        path.write_text(canonical(manifest), encoding="utf-8")
+    else:
+        (snapshot / name).unlink()
+    assert backup.list_hot_backups(workspace, backup_dir=backups)["count"] == 0
+    target = tmp_path / "failed-restore"
+    with pytest.raises(ValueError, match="paper-reader|Paper-reader"):
+        backup.restore_hot_backup(snapshot, target)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("fault", ["parent-link", "file-link", "nonregular", "incomplete"])
+def test_paper_reader_backup_refuses_invalid_allowlisted_layout(tmp_path, fault):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    entries = _synthetic_paper_library(workspace)
+    name = next(name for name in entries if name.endswith("paper.pdf"))
+    pdf = workspace / name
+    outside = tmp_path / "sentinel"
+    if fault == "parent-link":
+        pdf.parent.rename(outside)
+        pdf.parent.symlink_to(outside, target_is_directory=True)
+    else:
+        pdf.unlink()
+        if fault == "file-link":
+            outside.write_bytes(b"external fixture")
+            pdf.symlink_to(outside)
+        elif fault == "nonregular":
+            pdf.mkdir()
+    target = tmp_path / "failed-backup"
+    with pytest.raises(ValueError, match="[Pp]aper-reader") as failure:
+        backup.transfer(workspace, target)
+    assert not target.exists()
+    if fault == "incomplete":
+        assert "Reimport" in str(failure.value)
+        assert pdf.parent.relative_to(workspace).as_posix() in str(failure.value)
+        assert str(workspace) not in str(failure.value)
+    if fault == "parent-link":
+        assert (outside / "paper.pdf").read_bytes() == entries[name]
+    elif fault == "file-link":
+        assert outside.read_bytes() == b"external fixture"
+
+
+def test_paper_reader_backup_refuses_live_changes(tmp_path, monkeypatch):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    entries = _synthetic_paper_library(workspace)
+    name = next(name for name in entries if "/inbox/notes/" in name)
+    source = workspace / name
+    copy = shutil.copyfileobj
+
+    def copy_and_edit(original, target):
+        copy(original, target)
+        if target.name.endswith(name):
+            source.write_bytes(b"x" * len(entries[name]))
+
+    monkeypatch.setattr(shutil, "copyfileobj", copy_and_edit)
+    output = tmp_path / "changed-backup"
+    with pytest.raises(ValueError, match="changed during backup"):
+        backup.transfer(workspace, output)
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("legacy", [False, True])

@@ -40,11 +40,13 @@ import SwiftUI
             PaperReaderPanel(s: s)
         case .notes:
             PaperNotesPanel(s: s)
+        case .literature:
+            LiteratureView(s: s.literature, lang: s.lang)
         }
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 9) {
             VStack(alignment: .leading, spacing: 3) {
                 Label(s.t("AI 论文助手", "AI Paper Assistant"), systemImage: "books.vertical.fill")
                     .font(.headline).foregroundStyle(DesignTokens.brandTealInk)
@@ -71,26 +73,62 @@ import SwiftUI
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            if s.loading {
-                ProgressView().controlSize(.small)
-                Text(s.t("正在读取论文…", "Opening paper…"))
-            } else if let error = s.error {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(DesignTokens.statusError)
-                Text(error.message(s.lang)).foregroundStyle(DesignTokens.statusError).textSelection(.enabled)
-            } else if let message = s.message {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(DesignTokens.brandTeal)
-                Text(s.t(message.0, message.1))
-            } else {
-                Image(systemName: "lock.shield")
-                Text(s.t("本地阅读 · 提示词可预览并复制", "Local reading · Preview and copy a prompt"))
+        VStack(alignment: .leading, spacing: 6) {
+            if s.skippedDocuments + s.skippedNotes > 0 {
+                HStack(spacing: 10) {
+                    Label(s.t("未读入的 PDF 记录 \(s.skippedDocuments) 份，笔记 \(s.skippedNotes) 条。原文件已保留。",
+                              "Skipped PDF records (\(s.skippedDocuments)) and notes (\(s.skippedNotes)). Originals are unchanged."),
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let library = s.library {
+                        Spacer(minLength: 4)
+                        Button(s.t("在访达中查看", "Show in Finder")) {
+                            var folders: [URL] = []
+                            if s.skippedDocuments > 0 { folders.append(library.documents) }
+                            if s.skippedNotes > 0 { folders.append(library.notes) }
+                            NSWorkspace.shared.activateFileViewerSelecting(folders)
+                        }.fixedSize()
+                        if s.skippedDocuments > 0 {
+                            Button(s.t("重新导入原 PDF…", "Reimport original PDF…")) { s.choose() }
+                                .fixedSize().disabled(s.loading || s.preview != nil)
+                        }
+                    }
+                }
             }
-            Spacer(minLength: 6)
-            if s.error != nil || s.message != nil {
-                Button { s.error = nil; s.message = nil } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).accessibilityLabel(s.t("关闭提示", "Dismiss"))
+            if s.unqueuedCatalogCount > 0 {
+                HStack {
+                    Label(s.t("\(s.unqueuedCatalogCount) 个猜想包未加入队列，请分批重试。",
+                              "\(s.unqueuedCatalogCount) catalog files were not queued. Try smaller batches."),
+                          systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button { s.dismissUnqueuedCatalogs() } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel(s.t("关闭队列提示", "Dismiss queue notice"))
+                }
             }
-            Text(s.t("\(s.notes.count) 条笔记", s.notes.count == 1 ? "1 note" : "\(s.notes.count) notes")).monospacedDigit()
+            HStack(spacing: 8) {
+                if s.loading {
+                    ProgressView().controlSize(.small)
+                    Text(s.t("正在读取论文…", "Opening paper…"))
+                } else if let error = s.error {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(DesignTokens.statusError)
+                    Text(error.message(s.lang)).foregroundStyle(DesignTokens.statusError).textSelection(.enabled)
+                } else if let message = s.message {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(DesignTokens.brandTeal)
+                    Text(s.t(message.0, message.1))
+                } else if s.section == .literature {
+                    Image(systemName: "lock.shield")
+                    Text(s.t("论文和笔记保留在本机", "Your PDFs and notes stay on this Mac"))
+                } else {
+                    Image(systemName: "lock.shield")
+                    Text(s.t("本地阅读 · 提示词可预览并复制", "Local reading · Preview and copy a prompt"))
+                }
+                Spacer(minLength: 6)
+                if s.error != nil || s.message != nil {
+                    Button { s.error = nil; s.message = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel(s.t("关闭提示", "Dismiss"))
+                }
+                Text(s.t("\(s.notes.count) 条笔记", s.notes.count == 1 ? "1 note" : "\(s.notes.count) notes")).monospacedDigit()
+            }
         }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 9)
     }
 }
@@ -324,12 +362,21 @@ import SwiftUI
                 TextField(s.t("记录想核对的证据或其他解释…", "Note evidence to verify or another explanation…"),
                           text: s.memo(reading), axis: .vertical)
                     .textFieldStyle(.roundedBorder).lineLimit(2...6)
+                let count = s.memoCount(reading)
+                Text(s.t("\(count) / 6,000 字符", "\(count) / 6,000 characters"))
+                    .font(.caption).monospacedDigit()
+                    .foregroundStyle(s.memoFits(reading) ? Color.secondary : DesignTokens.statusError)
+                if !s.memoFits(reading) {
+                    Text(s.t("草稿未截断。请缩短后再保存或导出。",
+                             "Your draft is intact. Shorten it before saving or exporting."))
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                }
             }
             HStack(spacing: 10) {
                 Button(s.t("保存阅读笔记", "Save reading note")) { s.save(reading) }
                     .buttonStyle(.borderedProminent)
-                Button(s.t("导出 Markdown…", "Export Markdown…")) { s.export(s.draft(reading)) }
-            }
+                Button(s.t("导出 Markdown…", "Export Markdown…")) { s.exportDraft(reading) }
+            }.disabled(!s.memoFits(reading))
             Text(s.t("笔记仅保存在本机阅读库，不会启动实验或加入项目导出包。",
                      "Notes stay in this local library. They do not start experiments or enter project exports."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -368,14 +415,20 @@ import SwiftUI
 @MainActor private struct PaperNotesPanel: View {
     @ObservedObject var s: PaperAssistantState
     var body: some View {
-        if let note = s.note {
+        if !s.notes.isEmpty {
             HSplitView {
-                List(s.notes, selection: $s.noteID) { item in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(verbatim: item.title).lineLimit(3).font(.headline)
-                        Text(item.date, style: .date).font(.caption).opacity(0.8)
-                    }.padding(.vertical, 6).tag(item.id)
-                }.listStyle(.sidebar).frame(minWidth: 240, idealWidth: 290, maxWidth: 380)
+                VStack(alignment: .leading, spacing: 6) {
+                    PaperLocalFilter(label: s.t("筛选笔记标题或内容", "Filter note titles or text"),
+                                     clearLabel: s.t("清除筛选", "Clear filter"), text: $s.noteFilter)
+                        .padding(.horizontal, 10).padding(.top, 8)
+                    List(s.visibleNotes, selection: $s.noteID) { item in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(verbatim: item.title).lineLimit(3).font(.headline)
+                            Text(item.date, style: .date).font(.caption).opacity(0.8)
+                        }.padding(.vertical, 6).tag(item.id)
+                    }.listStyle(.sidebar)
+                }.frame(minWidth: 240, idealWidth: 290, maxWidth: 380)
+                if let note = s.note {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text(s.t("已保存的笔记", "Saved note")).font(.title3.bold())
@@ -391,6 +444,11 @@ import SwiftUI
                     }.id(note.id)
                 }.padding(20).frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
                     .background(DesignTokens.cardBackground)
+                } else {
+                    ContentUnavailableView(s.t("没有匹配的笔记", "No matching notes"), systemImage: "magnifyingglass",
+                                           description: Text(s.t("清除或修改筛选词。", "Clear or change the filter.")))
+                        .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         } else {
             ContentUnavailableView(s.t("还没有阅读笔记", "No reading notes yet"), systemImage: "note.text",
@@ -401,19 +459,29 @@ import SwiftUI
     }
 }
 
+@MainActor private struct PaperLocalFilter: View {
+    let label: String
+    let clearLabel: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TextField(label, text: $text).textFieldStyle(.roundedBorder)
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).accessibilityLabel(clearLabel)
+            }
+        }
+    }
+}
+
 @MainActor private struct PaperReaderPanel: View {
     @ObservedObject var s: PaperAssistantState
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Menu {
-                    ForEach(s.records) { record in
-                        Button(record.title) { s.reopen(record) }
-                    }
-                } label: {
-                    Label(s.document?.record.title ?? s.t("选择本地论文", "Choose a local paper"), systemImage: "doc.text")
-                        .lineLimit(1).truncationMode(.middle)
-                }.disabled(s.records.isEmpty || s.loading)
+                Text(s.document?.record.title ?? s.t("本地论文库", "Local PDF library"))
+                    .lineLimit(1).truncationMode(.middle).font(.headline)
                 Spacer()
                 if let doc = s.document {
                     HStack(spacing: 6) {
@@ -431,6 +499,12 @@ import SwiftUI
             }.padding(.horizontal, 14).padding(.vertical, 10)
             Divider()
             if let doc = s.document {
+                if !s.records.isEmpty {
+                    DisclosureGroup(s.t("选择本地 PDF", "Choose a local PDF"), isExpanded: $s.libraryExpanded) {
+                        localPDFList.frame(height: 112)
+                    }.padding(.horizontal, 14).padding(.vertical, 4)
+                    Divider()
+                }
                 HSplitView {
                     PaperPDFView(document: doc, jump: s.jump, page: $s.currentPage)
                         .frame(minWidth: 410, idealWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
@@ -448,14 +522,26 @@ import SwiftUI
                         .foregroundStyle(.secondary)
                     Button(s.t("选择 PDF…", "Choose PDF…")) { s.choose() }
                         .buttonStyle(.borderedProminent).controlSize(.large).disabled(s.loading)
-                    if !s.records.isEmpty {
+                     if !s.records.isEmpty {
                         Divider().frame(maxWidth: 540)
-                        ForEach(s.records.prefix(4)) { record in
-                            Button(record.title) { s.reopen(record) }
-                                .buttonStyle(.link).lineLimit(1).disabled(s.loading)
-                        }
+                        localPDFList.frame(maxWidth: 540, maxHeight: 220)
                     }
-                }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private var localPDFList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PaperLocalFilter(label: s.t("筛选 PDF 标题", "Filter PDF titles"),
+                             clearLabel: s.t("清除筛选", "Clear filter"), text: $s.recordFilter)
+            if s.visibleRecords.isEmpty {
+                Text(s.t("没有匹配的 PDF。", "No matching PDFs.")).foregroundStyle(.secondary)
+            } else {
+                List(s.visibleRecords) { record in
+                    Button(record.title) { s.reopen(record) }
+                        .buttonStyle(.link).lineLimit(1).disabled(s.loading)
+                }.listStyle(.plain)
             }
         }
     }

@@ -340,6 +340,7 @@ import SwiftUI
     @ObservedObject var c: Client
     @ObservedObject var nav: NavigationState
     @ObservedObject var s: GlobalSearchState
+    @FocusState private var searchFocused: Bool
 
     private let categories: [(key: String, zh: String, en: String, icon: String)] = [
         ("all", "全部", "All", "magnifyingglass"),
@@ -350,21 +351,24 @@ import SwiftUI
         ("evidence_run", "实验归档", "Evidence", "chart.xyaxis.line"),
     ]
 
-    private func runSearch() async throws {
-        let q = s.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else {
-            s.reset()
+    private func runSearch(_ request: WorkspaceSearchRequest) async {
+        guard !Task.isCancelled else { return }
+        let previous = s.completed
+        s.reset()
+        guard !request.text.isEmpty else { return }
+        guard request.text.unicodeScalars.count <= 200 else {
+            s.problem = c.t("检索词请限制在 200 个字符内。", "Use up to 200 characters for a search.")
             return
         }
-        let encoded = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? q
-        var path = "/search?q=" + encoded + "&limit=100"
-        if s.currentProjectOnly && !c.pid.isEmpty { path += "&project_id=" + c.pid }
-        if s.includeArchived { path += "&include_archived=true" }
-        let res = try await c.api(path)
-        s.results = res["results"] as? [Object] ?? []
-        s.counts = res["counts"] as? Object ?? [:]
-        s.total = num(res, "total")
-        s.searchedQuery = str(res, "query")
+        s.loading = true
+        do {
+            if previous?.text != request.text { try await Task.sleep(for: .milliseconds(240)) }
+            try await s.perform(request) { try await c.api($0) }
+        } catch {
+            guard !Task.isCancelled else { return }
+            s.problem = error.localizedDescription
+        }
+        if !Task.isCancelled { s.loading = false }
     }
 
     private func openResult(_ item: Object) {
@@ -418,7 +422,9 @@ import SwiftUI
     }
 
     var body: some View {
-        let filtered = s.filterType == "all" ? s.results : s.results.filter { str($0, "entity_type") == s.filterType }
+        let request = s.request(projectID: c.pid)
+        let current = s.completed == request
+        let filtered = current ? s.results : []
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -436,18 +442,25 @@ import SwiftUI
             HStack(spacing: 8) {
                 TextField(c.t("输入项目名、基因/特征名、引物序列、报告或实验标签…", "Search projects, genes/features, primer oligos, reports, or evidence labels…"), text: $s.query)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit { c.work(c.t("全局检索", "Global search")) { try await runSearch() } }
+                    .focused($searchFocused)
+                    .onSubmit { s.revision += 1 }
+                if !s.query.isEmpty {
+                    Button { s.query = ""; searchFocused = true } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).accessibilityLabel(c.t("清除检索词", "Clear search"))
+                }
                 Button(c.t("搜索", "Search")) {
-                    c.work(c.t("全局检索", "Global search")) { try await runSearch() }
-                }.buttonStyle(.borderedProminent).disabled(s.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
+                    s.revision += 1
+                }.buttonStyle(.borderedProminent).disabled(request.text.isEmpty || s.loading)
             }
 
             HStack(spacing: 12) {
                 Toggle(c.t("仅当前项目", "Current Project Only"), isOn: $s.currentProjectOnly).font(.callout).disabled(c.pid.isEmpty)
                 Toggle(c.t("包含已归档项目", "Include Archived"), isOn: $s.includeArchived).font(.callout)
                 Spacer()
-                if !s.searchedQuery.isEmpty {
-                    Text(c.t("“\(s.searchedQuery)” 共匹配 \(s.total) 条记录", "Found \(s.total) match(es) for “\(s.searchedQuery)”"))
+                if s.loading {
+                    ProgressView().controlSize(.small)
+                } else if current {
+                    Text(c.t("显示 \(filtered.count) 条 · 每类最多 100 条", "Showing \(filtered.count) · Up to 100 per category"))
                         .font(.callout.bold()).foregroundStyle(.secondary)
                 }
             }
@@ -460,7 +473,7 @@ import SwiftUI
                         Button {
                             s.filterType = cat.key
                         } label: {
-                            Label("\(c.t(cat.zh, cat.en)) (\(cnt))", systemImage: cat.icon)
+                            Label(c.t(cat.zh, cat.en) + (current ? " (\(cnt))" : ""), systemImage: cat.icon)
                                 .font(.callout)
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(active ? DesignTokens.brandTealSelection : DesignTokens.toolbarPillBackground, in: Capsule())
@@ -473,9 +486,11 @@ import SwiftUI
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
-                    if filtered.isEmpty {
-                        Text(s.searchedQuery.isEmpty
-                             ? c.t("输入关键词并按回车执行跨项目检索。", "Enter a keyword and press Return to search across your workspace.")
+                    if !s.problem.isEmpty {
+                        Text(verbatim: s.problem).foregroundStyle(DesignTokens.statusError).textSelection(.enabled)
+                    } else if filtered.isEmpty && !s.loading {
+                        Text(!current
+                             ? c.t("输入关键词即可检索本机工作区。", "Start typing to search the local workspace.")
                              : c.t("当前筛选分类下无匹配结果。", "No matches in the selected category."))
                             .font(.callout).foregroundStyle(.secondary).padding(.vertical, 12)
                     }
@@ -509,16 +524,17 @@ import SwiftUI
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).disabled(c.busy)
                     }
                 }
-            }
-            Text(c.status).font(.callout).foregroundStyle(.secondary)
+            }.id(request)
         }
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: 560, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
         .tint(DesignTokens.brandTeal)
+        .onAppear { searchFocused = true }
+        .task(id: request) { await runSearch(request) }
         .clipped()
     }
 }

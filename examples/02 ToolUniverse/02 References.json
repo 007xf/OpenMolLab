@@ -1,0 +1,34 @@
+{
+  "records": [
+    {
+      "title": "ToolUniverse: an open platform for democratizing AI scientists",
+      "authors": [
+        "Shanghua Gao",
+        "Richard Zhu",
+        "Pengwei Sui",
+        "Zhenglun Kong",
+        "Sufian Aldogom",
+        "Yepeng Huang",
+        "Ayush Noori",
+        "Reza Munaf Abdulrasul Velji Shamji",
+        "Krishna Parvataneni",
+        "Theodoros Tsiligkaridis",
+        "Marinka Zitnik"
+      ],
+      "doi": "10.1038/s41592-026-03412-3",
+      "year": "2026",
+      "venue": "Nature Methods",
+      "sources": [
+        "Crossref"
+      ]
+    },
+    {
+      "title": "ToolUniverse: an open platform for democratizing AI scientists.",
+      "doi": "10.1038/s41592-026-03412-3",
+      "year": "2026",
+      "sources": [
+        "Europe PMC"
+      ]
+    }
+  ]
+}

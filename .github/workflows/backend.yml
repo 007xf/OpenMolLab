@@ -5,14 +5,21 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing release tag (e.g. v0.5.3) for the DMG, source archive and reading catalog"
+        description: "Existing release tag (e.g. v0.6.0) for the DMG, source archive and reading catalog"
         required: false
         default: ""
+      make_latest:
+        description: "Explicitly mark the published release as Latest"
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
   macos:
     runs-on: macos-latest
+    outputs:
+      release_commit: ${{ steps.release_ref.outputs.commit }}
     env:
       UV_PYTHON_PREFERENCE: only-managed
       ARCHFLAGS: -arch arm64
@@ -22,8 +29,25 @@ jobs:
         shell: bash
         working-directory: services/api
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify release ref and checked-out commit
+        id: release_ref
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG"
+          commit="$(git rev-parse --verify 'HEAD^{commit}')"
+          test "$commit" = "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
+          test "$commit" = "$(git rev-parse --verify "$GITHUB_SHA^{commit}")"
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - name: Configure isolated uv venv outside repo
         run: echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/openmollab-venv" >> "$GITHUB_ENV"
       - run: uv sync --locked --python 3.13 --extra engines
@@ -68,19 +92,36 @@ jobs:
           node scripts/smoke_ui.mjs "http://127.0.0.1:$port" "$ui_dir/session-token"
       - run: ../../apps/macos/build.sh "$RUNNER_TEMP/OpenMolLab.app"
       - run: codesign --verify --strict "$RUNNER_TEMP/OpenMolLab.app"
-      - name: Verify local reading, catalog import and offline consent boundaries
+      - name: Verify paper reader, tool catalog, bibliography and offline boundaries
         run: |
           set -euo pipefail
           paper_check="$(mktemp -d /tmp/openmollab-paper.XXXXXX)"
+          trap 'rm -rf "$paper_check"' EXIT
           OPENMOLLAB_DATA_DIR="$paper_check/reader" \
             "$RUNNER_TEMP/OpenMolLab.app/Contents/MacOS/OpenMolLab" --smoke-papers --lang en
+      - name: Verify packaged CLI and compact MCP without a workspace
+        run: |
+          set -euo pipefail
+          unset OPENMOLLAB_PYTHON
+          resources="$RUNNER_TEMP/OpenMolLab.app/Contents/Resources"
+          python_bin="$resources/PythonRuntime/bin/python3.13"
+          app_bin="$resources/bin"
+          export OPENMOLLAB_DATA_DIR="$RUNNER_TEMP/unused-workspace"
+          "$app_bin/openmollab-local" tools check
+          "$app_bin/openmollab-local" tools export | cmp - "$resources/ToolCatalog.json"
+          "$python_bin" -IB -c 'import sys; from openmollab.mcp_server import CompactCatalogServer; assert len(CompactCatalogServer().rows) == 107; assert not {"openmollab.design_studio","openmollab.mcp_workspace_tools","openmollab.literature","fastapi","numpy"} & set(sys.modules)'
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | "$app_bin/openmollab-mcp" --compact \
+            | "$python_bin" -IB -c 'import json,sys; assert {row["name"] for row in json.load(sys.stdin)["result"]["tools"]} == {"search_tools","list_tool_categories","check_catalog","describe_tool"}'
+          test ! -e "$OPENMOLLAB_DATA_DIR"
       - name: Package DMG when dispatching release
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_COMMIT: ${{ steps.release_ref.outputs.commit }}
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse --verify 'HEAD^{commit}')" = "$RELEASE_COMMIT"
           ver="${RELEASE_TAG#v}"
           test "$ver" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/OpenMolLab.app/Contents/Info.plist")"
           out="$RUNNER_TEMP/release-assets"
@@ -92,35 +133,191 @@ jobs:
           (cd "$out" && shasum -a 256 "OpenMolLab-${ver}-arm64.dmg" "OpenMolLab-${ver}-source.zip" Claude-Conjectures.omlpapers > SHA256SUMS.txt)
       - name: Upload release bundle artifact
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openmollab-release-assets
           path: ${{ runner.temp }}/release-assets/*
           retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
 
   publish-release:
     if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     needs: macos
     runs-on: ubuntu-latest
+    concurrency:
+      group: openmollab-release-${{ inputs.release_tag }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: openmollab-release-assets
           path: release-assets
-      - name: Upload assets and publish GitHub Release
+      - name: Verify and publish existing draft without replacing assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
           REPO: ${{ github.repository }}
+          BUILD_COMMIT: ${{ needs.macos.outputs.release_commit }}
         run: |
           set -euo pipefail
-          ver="${TAG#v}"
-          gh release upload "$TAG" \
-            "release-assets/OpenMolLab-${ver}-arm64.dmg" \
-            "release-assets/OpenMolLab-${ver}-source.zip" \
-            "release-assets/Claude-Conjectures.omlpapers" \
-            "release-assets/SHA256SUMS.txt" \
-            --repo "$REPO" --clobber
-          gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          repo = os.environ["REPO"]
+          build_commit = os.environ["BUILD_COMMIT"]
+          latest = os.environ["MAKE_LATEST"]
+          if (os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch"
+                  or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag)
+                  or os.environ["GITHUB_REF"] != f"refs/tags/{tag}"
+                  or not re.fullmatch(r"[0-9a-f]{40}", build_commit)
+                  or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo)
+                  or latest not in {"true", "false"}):
+              raise SystemExit("Ref, tag, verified build commit or make_latest input is invalid")
+
+
+          def gh(label, *args, timeout=45):
+              try:
+                  return subprocess.run(
+                      ["gh", *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                      text=True, timeout=timeout,
+                  ).stdout
+              except (OSError, subprocess.SubprocessError, UnicodeError):
+                  raise SystemExit(f"{label} failed; release was not retried automatically") from None
+
+
+          def read_json(label, *args):
+              try:
+                  return json.loads(gh(label, *args))
+              except json.JSONDecodeError:
+                  raise SystemExit(f"{label} returned invalid JSON") from None
+
+
+          def remote_commit():
+              value = read_json("Read remote tag", "api", f"repos/{repo}/git/ref/tags/{tag}")
+              if not isinstance(value, dict) or value.get("ref") != f"refs/tags/{tag}":
+                  raise SystemExit("Release tag ref does not match")
+              current = value.get("object")
+              for _ in range(8):
+                  if not isinstance(current, dict):
+                      break
+                  sha = current.get("sha")
+                  if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+                      break
+                  if current.get("type") == "commit":
+                      return sha
+                  if current.get("type") != "tag":
+                      break
+                  annotated = read_json("Peel annotated tag", "api", f"repos/{repo}/git/tags/{sha}")
+                  current = annotated.get("object") if isinstance(annotated, dict) else None
+              raise SystemExit("Could not resolve the release tag to a commit")
+
+
+          def require_tag():
+              if remote_commit() != build_commit:
+                  raise SystemExit("Remote tag commit differs from the verified macOS build")
+
+
+          folder = Path("release-assets")
+          payloads = (
+              f"OpenMolLab-{tag[1:]}-arm64.dmg",
+              f"OpenMolLab-{tag[1:]}-source.zip",
+              "Claude-Conjectures.omlpapers",
+          )
+          checksum = "SHA256SUMS.txt"
+          names = (*payloads, checksum)
+          if (folder.is_symlink() or not folder.is_dir()
+                  or {path.name for path in folder.iterdir()} != set(names)):
+              raise SystemExit("Expected exactly four local release assets")
+
+          digests = {}
+          sizes = {}
+          for name in names:
+              path = folder / name
+              if path.is_symlink() or not path.is_file():
+                  raise SystemExit(f"Expected an ordinary asset file: {name}")
+              sizes[name] = path.stat().st_size
+              if sizes[name] <= 0:
+                  raise SystemExit(f"Empty release asset: {name}")
+              with path.open("rb") as stream:
+                  digests[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+
+          expected_lines = {f"{digests[name]}  {name}".encode("ascii") for name in payloads}
+          with (folder / checksum).open("rb") as stream:
+              checksum_bytes = stream.read(4097)
+          lines = checksum_bytes.splitlines()
+          if len(checksum_bytes) > 4096 or len(lines) != 3 or set(lines) != expected_lines:
+              raise SystemExit("SHA256SUMS.txt must contain exactly the three verified payload checksums")
+
+          require_tag()
+          view = read_json(
+              "Find existing draft", "release", "view", tag, "--repo", repo,
+              "--json", "databaseId,tagName,isDraft",
+          )
+          if (not isinstance(view, dict) or view.get("tagName") != tag or view.get("isDraft") is not True
+                  or type(view.get("databaseId")) is not int or view["databaseId"] <= 0):
+              raise SystemExit("An existing draft for the exact tag is required; public releases are not modified")
+          release_id = view["databaseId"]
+          release_path = f"repos/{repo}/releases/{release_id}"
+
+
+          def release_assets(*, draft=True):
+              release = read_json("Read pinned release", "api", release_path)
+              if (not isinstance(release, dict) or release.get("id") != release_id
+                      or release.get("tag_name") != tag or release.get("draft") is not draft):
+                  raise SystemExit("Pinned release identity or draft status changed")
+              assets = read_json("Read pinned release assets", "api", f"{release_path}/assets?per_page=100")
+              if not isinstance(assets, list):
+                  raise SystemExit("Invalid release asset listing")
+              found = set()
+              for asset in assets:
+                  name = asset.get("name") if isinstance(asset, dict) else None
+                  if not isinstance(name, str) or name not in digests or name in found:
+                      raise SystemExit("Draft contains an unexpected or duplicate asset")
+                  if (asset.get("state") != "uploaded" or asset.get("size") != sizes[name]
+                          or asset.get("digest") != f"sha256:{digests[name]}"):
+                      raise SystemExit(f"Asset does not match the build: {name}; nothing will be overwritten")
+                  found.add(name)
+              return found
+
+
+          found = release_assets()
+          for name in names:
+              if name in found:
+                  print(f"Verified existing draft asset: {name}")
+                  continue
+              require_tag()
+              found = release_assets()
+              if name in found:
+                  continue
+              current_view = read_json(
+                  "Recheck draft upload target", "release", "view", tag, "--repo", repo,
+                  "--json", "databaseId,tagName,isDraft",
+              )
+              if (not isinstance(current_view, dict) or current_view.get("databaseId") != release_id
+                      or current_view.get("tagName") != tag or current_view.get("isDraft") is not True):
+                  raise SystemExit("Draft upload target changed")
+              gh("Upload missing draft asset", "release", "upload", tag, str(folder / name),
+                 "--repo", repo, timeout=900)
+              found = release_assets()
+              if name not in found:
+                  raise SystemExit(f"Uploaded asset was not verified: {name}")
+
+          require_tag()
+          if release_assets() != set(names):
+              raise SystemExit("Draft is missing verified assets; it will not be published")
+          gh("Publish verified draft", "api", "--method", "PATCH", release_path,
+             "-F", "draft=false", "-f", f"make_latest={latest}")
+          if release_assets(draft=False) != set(names):
+              raise SystemExit("Could not verify the published asset set; do not retry this published tag")
+          print(f"Published {tag} after verifying all four assets (Latest: {latest})")
+          PY

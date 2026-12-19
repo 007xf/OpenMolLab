@@ -1,5 +1,112 @@
+import Darwin
 import Foundation
 import PDFKit
+
+private enum PaperImportPublisher {
+    private static let metadata = "metadata.json"
+    private static let paper = "paper.pdf"
+    private static let directoryFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+
+    private static func posix(_ code: Int32) -> POSIXError {
+        POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+    }
+
+    private static func readIfPresent(_ url: URL, limit: Int) throws -> Data? {
+        var info = stat()
+        if Darwin.lstat(url.path, &info) != 0 {
+            let code = errno
+            if code == ENOENT { return nil }
+            throw posix(code)
+        }
+        return try PaperFile.read(url, limit: limit)
+    }
+
+    static func publish(in root: URL, data: Data, fresh: PaperRecord) throws -> PaperRecord {
+        let parent = Darwin.open(root.path, directoryFlags)
+        guard parent >= 0 else { throw posix(errno) }
+        defer { _ = Darwin.close(parent) }
+
+        let id = fresh.id // Generated from the input bytes, never a user-supplied path.
+        let destination = root.appendingPathComponent(id, isDirectory: true)
+
+        func withStage<T>(_ body: (URL, String, inout Bool) throws -> T) throws -> T {
+            let name = ".paper-import-" + UUID().uuidString
+            guard mkdirat(parent, name, mode_t(0o700)) == 0 else { throw posix(errno) }
+            let stage = root.appendingPathComponent(name, isDirectory: true)
+            var published = false
+            defer {
+                if !published { try? FileManager.default.removeItem(at: stage) }
+            }
+            return try body(stage, name, &published)
+        }
+
+        func inspect() throws -> (PaperRecord?, Bool) {
+            let meta = try readIfPresent(destination.appendingPathComponent(metadata), limit: 8192)
+            let record = try meta.map { try JSONDecoder().decode(PaperRecord.self, from: $0) }
+            if let record, record.id != id || record.pages != fresh.pages || record.title.isEmpty {
+                throw PaperError.invalid
+            }
+            let oldPDF = try readIfPresent(destination.appendingPathComponent(paper), limit: PaperFile.pdfLimit)
+            if let oldPDF, oldPDF != data { throw PaperError.invalid }
+            return (record, oldPDF != nil)
+        }
+
+        func enterExisting(_ fd: Int32) throws -> PaperRecord {
+            defer { _ = Darwin.close(fd) }
+            var named = stat()
+            var opened = stat()
+            guard fstatat(parent, id, &named, AT_SYMLINK_NOFOLLOW) == 0, fstat(fd, &opened) == 0,
+                  named.st_dev == opened.st_dev, named.st_ino == opened.st_ino else {
+                throw PaperError.unreadable
+            }
+
+            let (record, hasPDF) = try inspect()
+            if let record, hasPDF { return record }
+
+            // A legacy partial directory can be repaired, but never replace a
+            // file already present or overwrite the old directory itself.
+            try withStage { stage, name, _ in
+                let missing = (hasPDF ? [] : [paper]) + (record == nil ? [metadata] : [])
+                for leaf in missing {
+                    let bytes = leaf == metadata ? try JSONEncoder().encode(fresh) : data
+                    try bytes.write(to: stage.appendingPathComponent(leaf))
+                }
+                try Task.checkCancellation()
+                for leaf in missing {
+                    if renameatx_np(parent, name + "/" + leaf, fd, leaf, UInt32(RENAME_EXCL)) != 0 {
+                        let code = errno
+                        guard code == EEXIST else { throw posix(code) }
+                    }
+                }
+            }
+            let (winner, complete) = try inspect()
+            guard let winner, complete else { throw PaperError.invalid }
+            return winner
+        }
+
+        let existing = Darwin.open(destination.path, directoryFlags)
+        if existing >= 0 { return try enterExisting(existing) }
+        let lookup = errno
+        guard lookup == ENOENT else { throw posix(lookup) }
+
+        let published = try withStage { stage, name, moved in
+            try data.write(to: stage.appendingPathComponent(paper))
+            try JSONEncoder().encode(fresh).write(to: stage.appendingPathComponent(metadata))
+            try Task.checkCancellation()
+            if renameatx_np(parent, name, parent, id, UInt32(RENAME_EXCL)) == 0 {
+                moved = true
+                return true
+            }
+            let code = errno
+            guard code == EEXIST else { throw posix(code) }
+            return false
+        }
+        if published { return fresh }
+        let winner = Darwin.open(destination.path, directoryFlags)
+        guard winner >= 0 else { throw posix(errno) }
+        return try enterExisting(winner)
+    }
+}
 
 struct PaperIndex {
     typealias Hit = (page: Int, excerpt: String, score: Double)
@@ -123,16 +230,29 @@ struct PaperRecord: Identifiable, Codable, Equatable {
         key.utf8.count == 64 && key.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
-    static func all(in root: URL) throws -> [Self] {
+    static func all(in root: URL) throws -> [Self] { try scan(in: root).records }
+
+    static func scan(in root: URL) throws -> (records: [Self], skipped: Int) {
         let dirs = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-        return dirs.compactMap { dir -> Self? in
-            let key = dir.lastPathComponent
-            guard validKey(key), let checked = try? PaperFile.folder(root, named: key),
-                  let bytes = try? PaperFile.read(checked.appendingPathComponent("metadata.json"), limit: 8192),
-                  let meta = try? JSONDecoder().decode(Self.self, from: bytes), meta.id == key,
-                  (1...PaperDocument.maxPages).contains(meta.pages), !meta.title.isEmpty else { return nil }
-            return meta
-        }.sorted { $0.added > $1.added }
+        var records: [Self] = []
+        var skipped = 0
+        for dir in dirs where validKey(dir.lastPathComponent) {
+            do {
+                let key = dir.lastPathComponent
+                let folder = try PaperFile.folder(root, named: key)
+                let bytes = try PaperFile.read(folder.appendingPathComponent("metadata.json"), limit: 8192)
+                let meta = try JSONDecoder().decode(Self.self, from: bytes)
+                let pdf = folder.appendingPathComponent("paper.pdf")
+                let values = try pdf.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+                guard meta.id == key, (1...PaperDocument.maxPages).contains(meta.pages), !meta.title.isEmpty,
+                      values.isRegularFile == true, values.isSymbolicLink == false,
+                      let size = values.fileSize, size > 0, size <= PaperFile.pdfLimit else {
+                    throw PaperError.invalid
+                }
+                records.append(meta)
+            } catch { skipped += 1 }
+        }
+        return (records.sorted { $0.added > $1.added }, skipped)
     }
 
     func source(in root: URL) throws -> URL {
@@ -207,26 +327,17 @@ struct PaperDocument {
             if page.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { empty += 1 }
             pages.append(page)
         }
-        let dir = try PaperFile.folder(root, named: id)
-        let meta = dir.appendingPathComponent("metadata.json")
-        let copy = dir.appendingPathComponent("paper.pdf")
-        let old = try? JSONDecoder().decode(PaperRecord.self, from: PaperFile.read(meta, limit: 8192))
+        let index = PaperIndex(pages)
+        let overview = Self.representativePassages(pages)
+        try Task.checkCancellation()
         let pdfTitle = (pdf.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String) ?? ""
         let candidate = !pdfTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? pdfTitle : filename
         let brief = String(candidate.unicodeScalars.prefix(200)).components(separatedBy: .controlCharacters)
             .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         let clean = brief.isEmpty ? "PDF · \(id.prefix(8))" : brief
         let title = id == PaperCatalog.paperSHA ? PaperCatalog.paperTitle : clean
-        let record: PaperRecord
-        if let old, old.id == id, old.pages == pdf.pageCount, !old.title.isEmpty { record = old }
-        else { record = PaperRecord(id: id, title: title, pages: pdf.pageCount, added: Date()) }
-        let index = PaperIndex(pages)
-        let overview = Self.representativePassages(pages)
-        try Task.checkCancellation()
-        if (try? PaperFile.read(copy, limit: PaperFile.pdfLimit)) != data {
-            try data.write(to: copy, options: .atomic)
-        }
-        if record != old { try JSONEncoder().encode(record).write(to: meta, options: .atomic) }
+        let fresh = PaperRecord(id: id, title: title, pages: pdf.pageCount, added: Date())
+        let record = try PaperImportPublisher.publish(in: root, data: data, fresh: fresh)
         return Self(record: record, data: data, index: index, pages: pages, overview: overview, truncated: truncated, emptyPages: empty)
     }
 

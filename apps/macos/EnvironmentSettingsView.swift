@@ -445,6 +445,7 @@ import SwiftUI
                             ("⌘4", c.t("打开实验记录与质控", "Open Measurements & QC")),
                             ("⌘5", c.t("打开实验方案中心与分发", "Open Experiment Plans & Export")),
                             ("⌘6", c.t("打开 AI 论文助手", "Open AI Paper Assistant")),
+                            ("⌘7", c.t("打开工具目录", "Open Tool Catalog")),
                             ("⇧⌘D", c.t("对当前序列运行引物设计", "Run Primer Design")),
                             ("⇧⌘A", c.t("对当前序列一键自动注释", "Auto-Annotate Sequence")),
                             ("⌘/", c.t("显示本快捷键速查表", "Show Keyboard Shortcuts")),

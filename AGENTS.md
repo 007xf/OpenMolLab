@@ -24,11 +24,11 @@
 
 **全局静态纪律**：0 循环依赖（含函数内懒导入）、0 跨模块私有 `_` 符号访问、0 新增 `# noqa` / `# type: ignore`（仅保留 `app.py`/`jobs.py` 顶层 2 处 `BLE001`）、所有新增文件必须同步登记在 [`tools/build-source-archive.py`](tools/build-source-archive.py)；**绝不向 Git 提交编译产物（`*.dylib` / `*.so`）**。
 
-**macOS 前端（`apps/macos/*.swift`，33 文件，扁平目录）**：
+**macOS 前端（`apps/macos/*.swift`，44 文件，扁平目录）**：
 - 零 Swift 宏（禁止 `@State`、`@Observable`、`#Preview`，保障 Xcode CLT `swiftc` 兼容）；
 - 零 `.controlSize(.mini)`、零 `SequenceMap`、`extension Dictionary` 仅允许存在于 `Support.swift`；
 - `Client.swift` 的 `@Published` `<= 15`；主窗口弹窗统一经 `AppRouter.swift` 单一 `.sheet(item:)` 挂载；视觉令牌统一经 `DesignTokens.swift`；
-- 增删 `.swift` 文件时同步更新 `apps/macos/build.sh` 第 24 行与 `tools/build-source-archive.py`。
+- 增删 `.swift` 文件时同步更新 `apps/macos/build.sh` 的 Swift 编译清单与 `tools/build-source-archive.py`。
 
 ## 3. 统一构建、测试与基准命令
 

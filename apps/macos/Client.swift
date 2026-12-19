@@ -63,6 +63,7 @@ enum ViewerExample: String, CaseIterable {
     let pipelinesState = PipelinesState()
     let plansState = ExperimentPlansState()
     let paperState = PaperAssistantState()
+    let toolCatalogState = ToolCatalogState()
     var pendingCatalogs: [URL] = []
     let envState = EnvironmentSettingsState()
 
@@ -784,6 +785,7 @@ enum ViewerExample: String, CaseIterable {
         clear(&nav.showPipelines)
         clear(&nav.showExperimentPlans)
         clear(&nav.showPaperAssistant)
+        clear(&nav.showToolCatalog)
         clear(&viewerState.showExpandedMap)
         clear(&meas.showMeasurements)
         clear(&meas.showWholePlasmid)
@@ -802,7 +804,7 @@ enum ViewerExample: String, CaseIterable {
         nav.showShortcuts || nav.showEnvironmentSettings || nav.showNewProject || nav.showPaste
             || nav.showEdit || nav.showFeatureEditor || nav.showLineage || nav.showDiff
             || nav.showGlobalSearch || nav.showProposalReview || nav.showUniversalPrimers
-            || nav.showHotBackups || nav.showPipelines || nav.showExperimentPlans || nav.showPaperAssistant
+            || nav.showHotBackups || nav.showPipelines || nav.showExperimentPlans || nav.showPaperAssistant || nav.showToolCatalog
             || meas.showMeasurements || meas.showWholePlasmid || meas.showMeasurementsWholePlasmid || design.showCurve || design.showValidation
             || showReferenceLibrary || showPluginWorkbench || showDesignStudio || showExcelWizard || showRDMLWizard
     }

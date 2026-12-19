@@ -1,12 +1,21 @@
 # OpenMolLab 开发交接
 
-**当前版本为 0.5.3（build `26`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
+**当前版本为 0.6.0（build `27`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
+
+## 0.6.0 工具目录、题录与备份
+
+- **⌘7 离线工具目录** 读取包内 `ToolCatalog.json`。查看示例会加载 4 个 ToolUniverse 接口，清空筛选后共 111 条说明。收藏保存在本机。目录不运行导入的工具。页面底部提供包内 CLI 命令和只读 MCP 客户端配置。
+- **⌘6 查文献** 支持本地 JSON 题录、DOI 与其他稳定标识去重、复制引用和导出当前页。公开检索框与离线查询分开，仅在主动发起后查询 Crossref 或 Europe PMC。通用提示词继续只供预览和复制。
+- **命令行与 MCP** 在 `OpenMolLab.app/Contents/Resources/bin` 下。默认 MCP 保留 107 个工作区工具。`--compact` 暴露 4 个只读查询，启动时显式选择书目再增加 1 个。`tools check` 会核对已打包目录和运行时注册表。`literature` 支持 JSON 和 RIS 导出。详见[中英文指南](docs/TOOLUNIVERSE.md)和[本地示例](examples/02%20ToolUniverse/README.md)。
+- **备份** 新版清单 v2 包含本地论文、元数据、批注和共享目录，旧版 v1 备份仍可恢复。新 PDF 和元数据在同级暂存目录写齐后再移入资料库。如果旧记录缺少文件，请在原项目或收件箱重新导入同一份 PDF 后重试备份。损坏或冲突的文件不会被重导入覆盖。
+- **界面与启动** 修正了特殊字符搜索、切换工作区后的过期结果，以及项目导入成功但刷新失败时的提示。版本沿用 0.5 系列工作区。正式包内启动器使用同一份 App 的解释器，显式 `OPENMOLLAB_PYTHON` 和 `OPENMOLLAB_DATA_DIR` 仍优先。
+- **交付检查** 从[发布流程](docs/RELEASING.md)核对标签、草稿、DMG、源码 ZIP、`Claude-Conjectures.omlpapers` 和 `SHA256SUMS.txt`。CI 使用隔离目录验收包内命令和阅读器。版本包含 44 个 Swift 源文件、25 个弹窗路由和 112 个 Python 模块。隔离验收通过 744 项 pytest 测试、23 个子测试、Ruff、mypy 与 Swift 零警告检查。有 1 条 Starlette 测试客户端弃用警告。
 
 ## 0.5.3 论文导读与首次导入
 
 - 按 **⌘6** 打开「AI 论文助手」，可导入内置 Claude Conjectures 目录或在 Finder 双击 `.omlpapers`。导入的 PDF 与阅读笔记按项目或阅读收件箱隔离，目录由工作区共享。原文 PDF 不随项目分发。主动下载原文才需联网。
 - 公开版只预览并复制通用提示词及所选摘录，不接 Dot Bridge，不启动 AI，不上传 PDF 或私人批注。`PaperPrompt.swift` 只生成文本。`PaperAssistant.swift` 在明确点击「复制」后才写本机剪贴板。
-- 当前源码包含 40 个 Swift 文件和 24 个主窗口弹窗路由。SQLite schema 仍为 v17。
+- 0.5.3 源码包含 40 个 Swift 文件和 24 个主窗口弹窗路由。SQLite schema 仍为 v17。
 - 隔离快照通过 645 项 pytest 用例和 23 个子测试，有 1 条 Starlette 弃用警告。Ruff、mypy（107 个文件）及 Swift 零警告类型检查通过。原生阅读器使用独立剪贴板验证了逐字复制，并用官方 53 页 PDF 核对了 10 处图号跳转。
 - [v0.5.3 发布页](https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3)提供 DMG、源码 ZIP、[独立猜想包](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) 和 SHA256SUMS.txt。详见[发布检查](docs/RELEASING.md)。
 

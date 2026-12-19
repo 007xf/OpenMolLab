@@ -139,8 +139,35 @@ import UniformTypeIdentifiers
         dialog.addButton(withTitle: t("导入为新项目", "Import as New Project"))
         guard dialog.runModal() == .alertSecondButtonReturn else { return }
         let result = try await packageRequest(data,"import",checksum:digest,passphrase:usedPassphrase)
-        guard let imported = result["project"] as? Object else { throw AppError(text: t("没有返回导入项目。", "Import response did not return a project.")) }
-        nav.projects = items(try await api("/projects"))
-        try await selectProject(imported)
+        guard let imported = result["project"] as? Object, !str(imported, "id").isEmpty else {
+            throw AppError(text: t("没有返回导入项目。", "Import response did not return a project."))
+        }
+        let importedID = str(imported, "id")
+        if !nav.projects.contains(where: { str($0, "id") == importedID }) { nav.projects.append(imported) }
+        do {
+            let refreshed = items(try await api("/projects"))
+            guard let importedProject = refreshed.first(where: { str($0, "id") == importedID }) else {
+                showImportedProjectRefreshNotice(importedID)
+                return
+            }
+            nav.projects = refreshed
+            try await selectProject(importedProject)
+        } catch {
+            showImportedProjectRefreshNotice(importedID)
+        }
+    }
+
+    private func showImportedProjectRefreshNotice(_ projectID: String) {
+        let receipt = t(
+            "项目已导入（ID：\(projectID)），但项目列表或视图未能刷新。请用「显示 → 刷新工作区」后重新打开该项目，不要再次导入。",
+            "Project imported (ID: \(projectID)), but the list or view could not refresh. Use View → Refresh Workspace, then reopen the project. Do not import it again."
+        )
+        design.output = receipt
+        nav.showRightInspector = true
+        // The shared operation wrapper sets its generic completion status on return.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.design.output == receipt else { return }
+            self.status = receipt
+        }
     }
 }

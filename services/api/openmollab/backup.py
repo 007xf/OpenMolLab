@@ -1,6 +1,7 @@
 """Consistent SQLite snapshot, verified offline workspace copy, and rotating local hot backup."""
 from __future__ import annotations
 
+import errno
 import hashlib
 import logging
 import os
@@ -8,10 +9,13 @@ import re
 import secrets
 import shutil
 import sqlite3
+import stat
 import tempfile
 import threading
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import ExitStack, closing, contextmanager
 from datetime import UTC, datetime
+from io import BufferedReader
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +41,14 @@ LOG = logging.getLogger("openmollab")
 DB = "workspace.sqlite3"
 MANIFEST = "backup-manifest.json"
 SAFE = re.compile(r"(?:workspace\.sqlite3|blobs/[a-f0-9]{64}|references/[a-f0-9]{32}/panel\.[a-z0-9]+)")
+PAPER_ROOT = "paper-reader-v1"
+PAPER_CATALOG = "genome-gazing.omlpapers"
+_PAPER_SCOPE = re.compile(r"(?:inbox|[a-f0-9]{64})")
+_PAPER_NOTE = re.compile(r"[a-f0-9]{64}\.json")
+_PAPER_PATH = re.compile(
+    r"paper-reader-v1/(?:genome-gazing\.omlpapers|(?:inbox|[a-f0-9]{64})/"
+    r"(?:notes/[a-f0-9]{64}\.json|documents/[a-f0-9]{64}/(?:metadata\.json|paper\.pdf)))"
+)
 BACKUP_PREFIX = "openmollab-backup-"
 _BACKUP_THREAD_LOCK = threading.Lock()
 _WORKSPACE_ID_FILE = ".hot-backup-id"
@@ -114,6 +126,87 @@ def _file_sha256(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+@contextmanager
+def _paper_directory(root: Path, parts: tuple[str, ...]) -> Iterator[int]:
+    """Open each directory relative to a checked parent, without following links."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    with ExitStack() as stack:
+        fd = os.open(root, flags)
+        stack.callback(os.close, fd)
+        for part in parts:
+            fd = os.open(part, flags, dir_fd=fd)
+            stack.callback(os.close, fd)
+        yield fd
+
+
+def _paper_names(root: Path, parts: tuple[str, ...], *, optional: bool = False) -> set[str]:
+    try:
+        with _paper_directory(root, parts) as fd:
+            return set(os.listdir(fd))
+    except FileNotFoundError:
+        if optional:
+            return set()
+        raise
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise ValueError("Invalid paper-reader directory; expected directories without symlinks") from exc
+        raise
+
+
+@contextmanager
+def _open_paper(root: Path, name: str) -> Iterator[BufferedReader]:
+    if not _PAPER_PATH.fullmatch(name):
+        raise ValueError("Invalid paper-reader artifact path")
+    parts = tuple(name.split("/"))
+    with _paper_directory(root, parts[:-1]) as parent:
+        try:
+            fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError("Symlinks are not accepted in paper-reader artifacts") from exc
+            raise
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("Paper-reader artifact must be a regular file")
+            with open(fd, "rb", closefd=False) as handle:
+                yield handle
+        finally:
+            os.close(fd)
+
+
+def _paper_files(root: Path) -> dict[str, str]:
+    base = (PAPER_ROOT,)
+    children = _paper_names(root, base, optional=True)
+    paths: list[tuple[str, ...]] = []
+    if PAPER_CATALOG in children:
+        paths.append((*base, PAPER_CATALOG))
+    for scope in sorted(name for name in children if _PAPER_SCOPE.fullmatch(name)):
+        parent = (*base, scope)
+        folders = _paper_names(root, parent)
+        if "notes" in folders:
+            notes = (*parent, "notes")
+            paths.extend((*notes, name) for name in sorted(_paper_names(root, notes)) if _PAPER_NOTE.fullmatch(name))
+        if "documents" in folders:
+            documents = (*parent, "documents")
+            for key in sorted(name for name in _paper_names(root, documents) if DIGEST.fullmatch(name)):
+                document = (*documents, key)
+                names = _paper_names(root, document)
+                if not {"metadata.json", "paper.pdf"} <= names:
+                    relative = "/".join(document)
+                    raise ValueError(
+                        f"Paper-reader document is missing metadata.json or paper.pdf in {relative}. "
+                        "Reimport the original PDF in the same project or inbox and retry the backup. "
+                        "请在原项目或阅读收件箱重新导入同一份 PDF，再重试备份。"
+                    )
+                paths.extend((*document, name) for name in ("metadata.json", "paper.pdf"))
+    result = {}
+    for parts in paths:
+        name = "/".join(parts)
+        with _open_paper(root, name) as handle:
+            result[name] = hashlib.file_digest(handle, "sha256").hexdigest()
+    return result
+
+
 def _workspace_id(source: Path, *, create: bool = False) -> str | None:
     """A restore starts a new rotation lineage. Listing never creates a marker."""
     path = source / _WORKSPACE_ID_FILE
@@ -146,33 +239,45 @@ def _workspace_id(source: Path, *, create: bool = False) -> str | None:
     return hashlib.sha256(f"{value}:{stat.st_dev}:{stat.st_ino}".encode("ascii")).hexdigest()[:32]
 
 
-def _read_manifest(source: Path, *, owner: str | None = None) -> dict[str, str]:
+def _read_manifest(source: Path, *, owner: str | None = None) -> tuple[int, dict[str, str]]:
     path = source / MANIFEST
     _check_artifact_path(path)
     raw = load_strict_json(path.read_text("utf-8"))
     if owner is not None and (not isinstance(raw, dict) or raw.get("workspace_id") != owner):
         raise ValueError("Backup does not belong to this workspace")
-    if not isinstance(raw, dict) or type(raw.get("version")) is not int or raw["version"] != 1:
+    if not isinstance(raw, dict) or type(raw.get("version")) is not int or raw["version"] not in (1, 2):
         raise ValueError("Invalid backup manifest")
+    version = raw["version"]
     if owner is not None and set(raw) != {"version", "workspace_id", "files"}:
         raise ValueError("Unrecognized hot backup metadata")
     files = raw.get("files")
     if not isinstance(files, dict) or DB not in files or any(
-        not SAFE.fullmatch(name) or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
+        not (SAFE.fullmatch(name) or (version == 2 and _PAPER_PATH.fullmatch(name)))
+        or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
         for name, digest in files.items()
     ):
         raise ValueError("Invalid backup manifest")
-    return files
+    return version, files
+
+
+def _check_paper_manifest(source: Path, version: int, manifest: dict[str, str]) -> dict[str, str]:
+    if version == 1:
+        return {}
+    expected = {name: digest for name, digest in manifest.items() if _PAPER_PATH.fullmatch(name)}
+    if not expected or _paper_files(source) != expected:
+        raise ValueError("Checksum mismatch or incomplete paper-reader manifest")
+    return expected
 
 
 def _verify_snapshot(source: Path, *, owner: str | None = None) -> dict[str, str]:
-    manifest = _read_manifest(source, owner=owner)
+    version, manifest = _read_manifest(source, owner=owner)
     if _file_sha256(source / DB) != manifest[DB]:
         raise ValueError(f"Checksum mismatch for {DB}")
-    if manifest != {DB: manifest[DB], **verify_db(source / DB)}:
+    paper = _check_paper_manifest(source, version, manifest)
+    if manifest != {DB: manifest[DB], **verify_db(source / DB), **paper}:
         raise ValueError("Backup manifest does not match its database references")
     for name, digest in manifest.items():
-        if name != DB and _file_sha256(source / name) != digest:
+        if name != DB and name not in paper and _file_sha256(source / name) != digest:
             raise ValueError(f"Checksum mismatch for {name}")
     return manifest
 
@@ -196,7 +301,7 @@ def transfer(source: Path, destination: Path, *, restoring=False, workspace_id: 
         staging = Path(work) / "workspace"
         staging.mkdir(mode=0o700)
         if restoring:
-            source_manifest = _read_manifest(source)
+            version, source_manifest = _read_manifest(source)
             copy_verified(source / DB, staging / DB, source_manifest[DB])
         else:
             if not (source / DB).is_file():
@@ -209,18 +314,32 @@ def transfer(source: Path, destination: Path, *, restoring=False, workspace_id: 
                 target.close()
                 origin.close()
         files = verify_db(staging / DB)
-        manifest = {DB: _file_sha256(staging / DB), **files}
+        if restoring:
+            paper = _check_paper_manifest(source, version, source_manifest)
+        else:
+            paper = _paper_files(source)
+            version = 2 if paper else 1
+        manifest = {DB: _file_sha256(staging / DB), **files, **paper}
         if restoring and source_manifest != manifest:
             raise ValueError("Backup manifest does not match its database references")
         for name, digest in files.items():
             copy_verified(source / name, staging / name, digest)
+        for name, digest in paper.items():
+            paper_path = staging / name
+            paper_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with _open_paper(source, name) as original, paper_path.open("xb") as output:
+                shutil.copyfileobj(original, output)
+            if _file_sha256(paper_path) != digest:
+                raise ValueError(f"Checksum mismatch for {name}")
         for folder in ("blobs", "references"):
             (staging / folder).mkdir(mode=0o700, exist_ok=True)
         if not restoring:
-            document = {"version": 1, "files": manifest}
+            document = {"version": version, "files": manifest}
             if workspace_id is not None:
                 document["workspace_id"] = workspace_id
             (staging / MANIFEST).write_text(canonical(document) + "\n", encoding="utf-8")
+        if (not restoring or version == 2) and _paper_files(source) != paper:
+            raise ValueError("Paper-reader files changed during backup or restore; try again")
         if destination.exists() or destination.is_symlink():
             raise ValueError("Destination appeared during transfer")
         staging.rename(destination)
@@ -272,7 +391,8 @@ def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[st
                     "db_sha256": str(files_map[DB]),
                     "total_bytes": _dir_size_bytes(entry),
                 })
-            except (OSError, ValueError, TypeError, sqlite3.Error):
+            except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
+                LOG.warning("Skipped invalid hot backup %s: %s", entry.name, exc)
                 continue
     return {
         "backup_dir": str(bdir),
@@ -284,14 +404,26 @@ def list_hot_backups(source: Path, *, backup_dir: Path | None = None) -> dict[st
 def _rotation_layout(snapshot: Path, manifest: dict[str, str]) -> tuple[set[Path], set[Path]]:
     """Only a closed, original snapshot tree may be pruned, never adjacent user files."""
     files = {snapshot / MANIFEST, *(snapshot / name for name in manifest)}
-    dirs = {snapshot, snapshot / "blobs", snapshot / "references", *(p.parent for p in files)}
+    dirs = {snapshot, snapshot / "blobs", snapshot / "references"}
+    for file in files:
+        parent = file.parent
+        while parent != snapshot:
+            dirs.add(parent)
+            parent = parent.parent
     allowed = files | dirs
+    seen_files = set()
     for directory in sorted(dirs, key=lambda p: len(p.parts)):
         if directory.is_symlink() or not directory.is_dir():
             raise ValueError("Unexpected backup directory")
         for child in directory.iterdir():
             if child not in allowed or child.is_symlink():
                 raise ValueError("Backup contains additional files")
+            if child in files:
+                if not child.is_file():
+                    raise ValueError("Unexpected backup file")
+                seen_files.add(child)
+    if seen_files != files:
+        raise ValueError("Backup is missing files")
     return files, dirs
 
 
@@ -332,7 +464,8 @@ def create_hot_backup(
                 if p != dest:
                     _rotation_layout(p, _verify_snapshot(p, owner=owner))
                 existing_pairs.append((p.stat().st_mtime_ns, p.name, p))
-            except (OSError, ValueError, TypeError, sqlite3.Error):
+            except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
+                LOG.warning("Kept unrecognized or invalid hot backup %s: %s", p.name, exc)
                 continue
         # Always reserve the new copy, even if the clock has moved backwards.
         existing_pairs.sort(key=lambda item: (item[2] == dest, item[0], item[1]), reverse=True)
@@ -343,7 +476,7 @@ def create_hot_backup(
                 continue
             if stale.resolve().parent == bdir and not stale.is_symlink():
                 try:
-                    files, dirs = _rotation_layout(stale, _read_manifest(stale, owner=owner))
+                    files, dirs = _rotation_layout(stale, _verify_snapshot(stale, owner=owner))
                     # Do not recursively delete a note added after verification.
                     for item in files:
                         item.unlink()

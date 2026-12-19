@@ -326,3 +326,52 @@ extension View {
         }
     }
 }
+
+/// A selection stays legible in an inactive sheet, including keyboard navigation.
+@MainActor struct CatalogSelectionList<Item: Identifiable, Content: View>: View where Item.ID == String {
+    let rows: [Item]
+    @Binding var selection: String?
+    @ViewBuilder let content: (Item) -> Content
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 3) {
+                    ForEach(rows) { item in
+                        Button {
+                            selection = item.id
+                            focused = true
+                        } label: {
+                            content(item)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .fill(selection == item.id ? DesignTokens.selectionHighlight : Color.clear)
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selection == item.id ? .isSelected : [])
+                        .id(item.id)
+                    }
+                }.padding(6)
+            }
+            .focusable()
+            .focused($focused)
+            .onMoveCommand { direction in
+                guard focused, !rows.isEmpty, direction == .up || direction == .down else { return }
+                let current = rows.firstIndex { $0.id == selection } ?? 0
+                let delta = direction == .up ? -1 : 1
+                selection = rows[min(max(0, current + delta), rows.count - 1)].id
+            }
+            .task(id: selection) {
+                guard let selection else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(selection, anchor: rows.first?.id == selection ? .top : .center)
+            }
+        }
+    }
+}

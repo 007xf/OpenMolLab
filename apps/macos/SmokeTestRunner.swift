@@ -83,7 +83,36 @@ import Foundation
         guard num(diffRes, "difference_count") >= 1 else { throw AppError(text: "Sequence diff failed in native smoke.") }
         let searchRes = try await client.api("/search?q=GFP")
         guard num(searchRes, "total") >= 1 else { throw AppError(text: "Cross-project global search failed in native smoke.") }
+        try await checkSearchNavigation()
         print("Native Mac · M3 full workflow (Primer3, BLAST, ORFs, digest, codon opt, CRISPR, wetlab, Sanger, Diff & Global Search): PASS")
+    }
+
+    private func checkSearchNavigation() async throws {
+        let state = GlobalSearchState()
+        state.query = "R&D + 50% = #α / 工作区"
+        state.currentProjectOnly = true
+        state.includeArchived = true
+        let request = state.request(projectID: client.pid)
+        let echo = try await client.api(request.path())
+        guard str(echo, "query") == state.query, str(echo, "project_id") == client.pid else {
+            throw AppError(text: "Search did not preserve the literal query and project scope.")
+        }
+        state.filterType = "report"
+        let scoped = state.request(projectID: client.pid)
+        try await state.perform(scoped) { path in
+            if path.contains("types=report") {
+                return ["results": [["entity_type": "report", "id": "test-match"]]]
+            }
+            return ["counts": ["report": 1, "project": 100], "total": 101, "results": []]
+        }
+        guard state.completed == scoped, state.results.count == 1, state.total == 101 else {
+            throw AppError(text: "A category outside the combined search page was not accessible.")
+        }
+        state.includeArchived = false
+        guard state.completed != state.request(projectID: client.pid) else {
+            throw AppError(text: "Stale search results survived a scope change.")
+        }
+        print("Workspace search · literal query, scope and category fallback: PASS")
     }
 
     func runMRNAArchiveSmoke(_ fixtureDir: String) async throws {

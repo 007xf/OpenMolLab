@@ -44,6 +44,15 @@ import SwiftUI
         application(NSApp, open: [corrupted])
         try check(reader.error != nil && reader.catalog?.entries.count == 270, "reject corruption")
         try check(try library.savedCatalog()?.entries.count == 270, "retain original")
+        let batch = try (0..<10).map { index in
+            let copy = root.appendingPathComponent("batch-\(index).omlpapers")
+            try FileManager.default.copyItem(at: pack, to: copy)
+            return copy
+        }
+        application(NSApp, open: batch + [batch[9]])
+        try check(reader.unqueuedCatalogCount == 2 && client.pendingCatalogs.isEmpty, "Finder overflow is counted")
+        try check(try library.savedCatalog()?.entries.count == 270, "batch keeps valid local catalog")
+        reader.dismissUnqueuedCatalogs()
         let link = root.appendingPathComponent("link.omlpapers")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: pack)
         try check(rejected { _ = try PaperFile.read(link, limit: PaperFile.packLimit) }, "reject symlink")
@@ -90,6 +99,24 @@ import SwiftUI
         let second = try PaperLibrary(workspace: root, project: "../second-project")
         try check(try PaperNote.all(in: second.notes).isEmpty && second.notes != library.notes, "project isolation")
         try check(try second.savedCatalog()?.entries.count == 270, "catalog shared locally")
+        let draftProbe = PaperAssistantState()
+        draftProbe.prepare(workspace: root, project: "", lang: .en)
+        draftProbe.showEntry(4)
+        let oversized = String(repeating: "e\u{301}", count: 3000) + "x"
+        draftProbe.memo(reading).wrappedValue = oversized
+        try check(draftProbe.memoCount(reading) == 6001 && !draftProbe.memoFits(reading), "count draft scalars")
+        draftProbe.save(reading)
+        draftProbe.exportDraft(reading)
+        try check(draftProbe.notes.count == 1 && draftProbe.error != nil, "oversized draft does not save or export")
+        draftProbe.review(reading)
+        try check(draftProbe.preview != nil && draftProbe.preview?.text.contains(oversized) == false, "draft stays out of prompt")
+        draftProbe.prepare(workspace: root, project: "../second-project", lang: .en)
+        try check(draftProbe.memo(reading).wrappedValue.isEmpty, "drafts isolated by project")
+        draftProbe.memo(reading).wrappedValue = "second project draft"
+        draftProbe.prepare(workspace: root, project: "", lang: .en)
+        try check(draftProbe.memo(reading).wrappedValue == oversized, "draft restored without truncation")
+        draftProbe.memo(reading).wrappedValue = String(oversized.dropLast())
+        try check(draftProbe.memoCount(reading) == 6000 && draftProbe.memoFits(reading), "exact draft limit")
         let captures = CommandLine.arguments.contains("--capture-paper-views")
         if captures {
             reader.memo(reading).wrappedValue = ""
@@ -109,6 +136,48 @@ import SwiftUI
         try await waitForReader()
         guard let paper = reader.document else { throw AppError(text: "Missing sample document") }
         try check(paper.record.pages == 3 && reader.records.count == 1, "import PDF")
+        do {
+            let fm = FileManager.default
+            let testRoot = try PaperFile.folder(root, named: "paper-import-\(UUID().uuidString)")
+            defer { try? fm.removeItem(at: testRoot) }
+            let bytes = try PaperFile.read(sample, limit: PaperFile.pdfLimit)
+            func put(_ filename: String) throws -> PaperRecord {
+                try PaperDocument.load(bytes, filename: filename, in: testRoot).record
+            }
+            let first = try put("First")
+            let doc = testRoot.appendingPathComponent(first.id, isDirectory: true)
+            let pdf = doc.appendingPathComponent("paper.pdf")
+            let metadata = doc.appendingPathComponent("metadata.json")
+            let leaves = try fm.contentsOfDirectory(atPath: doc.path)
+            try check(Set(leaves) == Set(["paper.pdf", "metadata.json"]), "new import publishes both files")
+            let originalMeta = try Data(contentsOf: metadata)
+            let duplicate = try put("Another filename")
+            let duplicateMeta = try Data(contentsOf: metadata)
+            try check(first == duplicate && originalMeta == duplicateMeta, "duplicate preserves original record")
+
+            try fm.removeItem(at: pdf)
+            let repairedPDF = try put("Repair PDF")
+            let restoredBytes = try PaperFile.read(pdf, limit: PaperFile.pdfLimit)
+            let untouchedMeta = try Data(contentsOf: metadata)
+            try check(repairedPDF == first && restoredBytes == bytes && untouchedMeta == originalMeta,
+                      "legacy missing PDF repaired without changing metadata")
+
+            let inode = try fm.attributesOfItem(atPath: pdf.path)[.systemFileNumber] as? NSNumber
+            try fm.removeItem(at: metadata)
+            let repairedMeta = try put("Repair metadata")
+            let inodeAfter = try fm.attributesOfItem(atPath: pdf.path)[.systemFileNumber] as? NSNumber
+            let diskRecord = try JSONDecoder().decode(PaperRecord.self, from: Data(contentsOf: metadata))
+            try check(inode != nil && inode == inodeAfter && repairedMeta == diskRecord,
+                      "legacy missing metadata repaired without replacing PDF")
+
+            let bad = Data("invalid JSON".utf8)
+            try bad.write(to: metadata)
+            let refused = rejected { _ = try put("Do not replace") }
+            let untouchedBad = try Data(contentsOf: metadata)
+            let children = try fm.contentsOfDirectory(atPath: testRoot.path)
+            try check(refused && untouchedBad == bad && Set(children) == Set([first.id]),
+                      "invalid existing metadata preserved; only a single published document directory")
+        }
         reader.search = "observatory"
         reader.runSearch()
         try check(reader.hits.first?.page == 2 && reader.jump.page == 2 && reader.hits.count == 1, "source hit")
@@ -137,6 +206,52 @@ import SwiftUI
         restored.openSource(of: saved)
         try await waitForReader(restored)
         try check(restored.currentPage == 2 && restored.document?.record.id == paper.record.id, "reopen at citation")
+        let firstPage = PaperNote(title: "第一页 Note", markdown: "独立批注 · citation marker", document: paper.record.id,
+                                  entry: nil, page: 1)
+        try firstPage.save(to: library.notes)
+        restored.openSource(of: firstPage)
+        try check(restored.currentPage == 1 && restored.sourcePage == 1 && restored.hits.first?.page == 1
+                  && restored.sourceFigure == nil, "same PDF citation returns to physical page one")
+        let secondPDF = root.appendingPathComponent("第二份 Field Notes.pdf")
+        try Self.samplePaper(firstLine: "Different synthetic document").write(to: secondPDF)
+        restored.openPDF(url: secondPDF)
+        try await waitForReader(restored)
+        try check(restored.records.count == 2 && restored.document?.record.id != paper.record.id
+                  && restored.sourcePage == nil, "ordinary PDF open shows overview without stale citation")
+        restored.recordFilter = "第二份"
+        try check(restored.visibleRecords.count == 1, "Chinese PDF title filter")
+        restored.recordFilter = "FIELD NOTES"
+        try check(restored.visibleRecords.count == 1, "case-insensitive English PDF filter")
+        restored.recordFilter = "zz-no-match"
+        try check(restored.visibleRecords.isEmpty, "PDF filter empty state")
+        restored.openSource(of: firstPage)
+        try await waitForReader(restored)
+        try check(restored.document?.record.id == paper.record.id && restored.sourcePage == 1
+                  && restored.hits.first?.page == 1, "cross-document page one has correct citation")
+        let brokenNote = library.notes.appendingPathComponent(String(repeating: "a", count: 64) + ".json")
+        let brokenDocument = try PaperFile.folder(library.documents, named: String(repeating: "b", count: 64))
+        let brokenMetadata = brokenDocument.appendingPathComponent("metadata.json")
+        let brokenBytes = Data("invalid JSON".utf8)
+        try brokenBytes.write(to: brokenNote)
+        try brokenBytes.write(to: brokenMetadata)
+        let health = PaperAssistantState()
+        health.prepare(workspace: root, project: "", lang: .zh)
+        try check(health.notes.count == 3 && health.records.count == 2 && health.skippedNotes == 1
+                  && health.skippedDocuments == 1, "report corrupt items without hiding healthy records")
+        health.noteFilter = "独立批注"
+        try check(health.visibleNotes.map(\.id) == [firstPage.id], "search notes by Chinese annotation")
+        health.noteFilter = "CITATION MARKER"
+        try check(health.visibleNotes.map(\.id) == [firstPage.id], "search notes by English annotation")
+        health.noteFilter = "not in this library"
+        try check(health.note == nil, "empty note filter does not select hidden note")
+        try check(try Data(contentsOf: brokenNote) == brokenBytes && Data(contentsOf: brokenMetadata) == brokenBytes,
+                  "corrupt files unchanged")
+        health.openPDF(url: sample)
+        health.prepare(workspace: root, project: "../second-project", lang: .en)
+        health.openPDF(url: secondPDF)
+        try await waitForReader(health)
+        try check(health.records.count == 1 && health.document?.record.id != paper.record.id
+                  && health.visibleNotes.isEmpty && health.noteFilter.isEmpty, "obsolete PDF result cannot cross projects")
         if let path = ProcessInfo.processInfo.environment["OPENMOLLAB_PAPER_FIXTURE"] {
             reader.openPDF(url: URL(fileURLWithPath: path), expected: PaperCatalog.paperSHA)
             try await waitForReader()
@@ -172,13 +287,13 @@ import SwiftUI
         if let error = reader.error { throw error }
     }
 
-    private static func samplePaper() throws -> Data {
+    private static func samplePaper(firstLine: String = "Introduction to the night sky") throws -> Data {
         let data = NSMutableData()
         var media = CGRect(x: 0, y: 0, width: 420, height: 560)
         guard let consumer = CGDataConsumer(data: data), let cg = CGContext(consumer: consumer, mediaBox: &media, nil) else {
             throw AppError(text: "Could not create sample PDF")
         }
-        for line in ["Introduction to the night sky", "An observatory reports a clear view", "Uncertainties remain"] {
+        for line in [firstLine, "An observatory reports a clear view", "Uncertainties remain"] {
             cg.beginPDFPage(nil)
             cg.textPosition = CGPoint(x: 20, y: 500)
             let styled = NSAttributedString(string: line, attributes: [.font: NSFont.systemFont(ofSize: 14)])
@@ -190,9 +305,12 @@ import SwiftUI
     }
 
     private func captureReader(_ name: String) async throws {
-        let content = PaperAssistantView(c: client, nav: client.nav, s: client.paperState)
+        try await capturePanel(PaperAssistantView(c: client, nav: client.nav, s: client.paperState), name)
+    }
+
+    func capturePanel<V: View>(_ content: V, _ name: String, compact: Bool = false) async throws {
         let view = NSHostingView(rootView: content)
-        let rect = NSRect(x: 0, y: 0, width: 1120, height: 730)
+        let rect = NSRect(x: 0, y: 0, width: compact ? 890 : 1120, height: compact ? 560 : 730)
         let host = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
         host.isReleasedWhenClosed = false
         host.contentView = view

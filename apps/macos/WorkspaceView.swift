@@ -116,6 +116,7 @@ import SwiftUI
                     Button(c.t("自动流水线… (⌘2)", "Automated Pipelines… (⌘2)")) { c.openSheet(.pipelines) }
                     Button(c.t("实验方案中心… (⌘5)", "Experiment Plans… (⌘5)")) { c.openSheet(.experimentPlans) }.disabled(nav.pid.isEmpty)
                     Button(c.t("AI 论文助手… (⌘6)", "AI Paper Assistant… (⌘6)")) { c.showPaperReader() }
+                    Button(c.t("工具目录… (⌘7)", "Tool Catalog… (⌘7)")) { c.openSheet(.toolCatalog) }
                     Button(c.t("序列对比… (⌘3)", "Sequence Diff… (⌘3)")) { c.openSheet(.diff) }.disabled(nav.pid.isEmpty)
                     Button(c.t("实验记录与质控… (⌘4)", "Measurements & QC… (⌘4)")) { c.openSheet(.measurements) }.disabled(nav.pid.isEmpty)
                 } label: {
@@ -149,6 +150,12 @@ import SwiftUI
                     }
                     .disabled(!c.ready)
                     .help(c.t("AI 论文助手与猜想目录 (⌘6)", "AI Paper Assistant and conjectures (⌘6)"))
+
+                    toolbarButton(c.t("工具目录", "Catalog"), icon: "square.grid.2x2", active: nav.showToolCatalog) {
+                        c.openSheet(.toolCatalog)
+                    }
+                    .disabled(!c.ready)
+                    .help(c.t("检索本机工具与 ToolUniverse 清单 (⌘7)", "Browse local tools and ToolUniverse catalogs (⌘7)"))
 
                     toolbarButton(c.t("方案", "Plans"), icon: "checklist", active: nav.showExperimentPlans) {
                         c.openSheet(.experimentPlans)

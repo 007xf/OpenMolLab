@@ -28,6 +28,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var showPipelines = false
     @Published var showExperimentPlans = false
     @Published var showPaperAssistant = false
+    @Published var showToolCatalog = false
     @Published var showEnvironmentSettings = false
     @Published var showNewProject = false
     @Published var newProjectModalName = ""
@@ -229,6 +230,26 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     }
 }
 
+struct WorkspaceSearchRequest: Hashable {
+    let text: String
+    let projectID: String
+    let archived: Bool
+    let category: String
+    let revision: Int
+
+    func path(onlyCategory: Bool = false) -> String {
+        var fields = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "limit", value: "100")]
+        if !projectID.isEmpty { fields.append(URLQueryItem(name: "project_id", value: projectID)) }
+        if archived { fields.append(URLQueryItem(name: "include_archived", value: "true")) }
+        if onlyCategory && category != "all" { fields.append(URLQueryItem(name: "types", value: category)) }
+        var url = URLComponents()
+        url.path = "/search"
+        url.queryItems = fields
+        // Form decoders treat a literal plus as a space, even in a URLQueryItem.
+        return (url.string ?? "/search").replacingOccurrences(of: "+", with: "%2B")
+    }
+}
+
 @MainActor final class GlobalSearchState: ObservableObject {
     @Published var query = ""
     @Published var currentProjectOnly = false
@@ -237,10 +258,39 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var results: [Object] = []
     @Published var counts: Object = [:]
     @Published var total = 0
-    @Published var searchedQuery = ""
+    @Published var revision = 0
+    @Published var loading = false
+    @Published var problem = ""
+    @Published private(set) var completed: WorkspaceSearchRequest?
+
+    func request(projectID: String) -> WorkspaceSearchRequest {
+        WorkspaceSearchRequest(text: query.trimmingCharacters(in: .whitespacesAndNewlines),
+                               projectID: currentProjectOnly ? projectID : "", archived: includeArchived,
+                               category: filterType, revision: revision)
+    }
+
+    func perform(_ request: WorkspaceSearchRequest, fetch: (String) async throws -> Object) async throws {
+        let response = try await fetch(request.path())
+        try Task.checkCancellation()
+        let totals = response["counts"] as? Object ?? [:]
+        var rows = response["results"] as? [Object] ?? []
+        if request.category != "all" {
+            rows = rows.filter { str($0, "entity_type") == request.category }
+            // The combined list is capped independently of each category's count.
+            if rows.count < num(totals, request.category) {
+                let page = try await fetch(request.path(onlyCategory: true))
+                try Task.checkCancellation()
+                rows = page["results"] as? [Object] ?? []
+            }
+        }
+        results = rows
+        counts = totals
+        total = num(response, "total")
+        completed = request
+    }
 
     func reset() {
-        results = []; counts = [:]; total = 0; searchedQuery = ""
+        results = []; counts = [:]; total = 0; completed = nil; problem = ""; loading = false
     }
 }
 

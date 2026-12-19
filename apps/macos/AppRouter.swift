@@ -23,6 +23,7 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
     case pipelines
     case experimentPlans
     case paperAssistant
+    case toolCatalog
     case environmentSettings
     case shortcuts
     case wholePlasmid
@@ -54,6 +55,7 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
         if nav.showPipelines { return .pipelines }
         if nav.showExperimentPlans { return .experimentPlans }
         if nav.showPaperAssistant { return .paperAssistant }
+        if nav.showToolCatalog { return .toolCatalog }
         if nav.showEnvironmentSettings { return .environmentSettings }
         if nav.showShortcuts { return .shortcuts }
         if meas.showWholePlasmid { return .wholePlasmid }
@@ -87,6 +89,7 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
         case .pipelines: nav.showPipelines = visible
         case .experimentPlans: nav.showExperimentPlans = visible
         case .paperAssistant: nav.showPaperAssistant = visible
+        case .toolCatalog: nav.showToolCatalog = visible
         case .environmentSettings: nav.showEnvironmentSettings = visible
         case .shortcuts: nav.showShortcuts = visible
         case .wholePlasmid: meas.showWholePlasmid = visible
@@ -165,6 +168,8 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
             ExperimentPlansSheetView(c: c, nav: nav, s: c.plansState)
         case .paperAssistant:
             PaperAssistantView(c: c, nav: nav, s: c.paperState)
+        case .toolCatalog:
+            ToolCatalogView(c: c, s: c.toolCatalogState) { nav.showToolCatalog = false }
         case .environmentSettings:
             EnvironmentSettingsSheetView(c: c, nav: nav, s: c.envState, locale: AppLocale.shared)
         case .shortcuts:

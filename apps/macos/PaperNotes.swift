@@ -58,11 +58,17 @@ struct PaperNote: Identifiable, Codable {
         return note
     }
 
-    static func all(in folder: URL) throws -> [Self] {
-        try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "json" && PaperRecord.validKey($0.deletingPathExtension().lastPathComponent) }
-            .compactMap { try? read($0) }
-            .sorted { $0.date > $1.date }
+    static func all(in folder: URL) throws -> [Self] { try scan(in: folder).notes }
+
+    static func scan(in folder: URL) throws -> (notes: [Self], skipped: Int) {
+        let urls = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        var notes: [Self] = []
+        var skipped = 0
+        for url in urls where url.pathExtension == "json" && PaperRecord.validKey(url.deletingPathExtension().lastPathComponent) {
+            do { notes.append(try read(url)) }
+            catch { skipped += 1 }
+        }
+        return (notes.sorted { $0.date > $1.date }, skipped)
     }
 }
 

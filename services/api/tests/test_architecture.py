@@ -979,3 +979,189 @@ def test_macos_modular_architecture_and_design_system_guardrails():
         if ".controlSize(.mini)" in p.read_text("utf-8")
     ]
     assert not mini_hits, f"Forbidden .controlSize(.mini) found in: {mini_hits}"
+
+def _launcher_fixture(tmp_path):
+    tools = tmp_path / "repository space" / "tools"
+    tools.mkdir(parents=True)
+    for filename in ("openmollab-local", "openmollab-mcp"):
+        script = (REPO_ROOT / "tools" / filename).read_text("utf-8")
+        # Substitute the installed-bundle path only in the test's launcher copy.
+        script = script.replace("/Applications/OpenMolLab.app", "$FIXTURE_APPLICATIONS/OpenMolLab.app")
+        copied = tools / filename
+        copied.write_text(script, encoding="utf-8")
+        copied.chmod(0o700)
+    home = tmp_path / "fake home"
+    home.mkdir()
+    applications = tmp_path / "fake Applications"
+    applications.mkdir()
+    env = {"HOME": str(home), "PATH": os.defpath, "FIXTURE_APPLICATIONS": str(applications)}
+    return tools, home, applications, env
+
+
+def _fake_launcher_runtime(path, label, exit_code=0):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = (
+        "import json, os, sys; "
+        f"print(json.dumps([{label!r}, os.environ.get('OPENMOLLAB_DATA_DIR'), sys.argv[1:]])); "
+        f"sys.exit({exit_code})"
+    )
+    command = " ".join(shlex.quote(part) for part in (sys.executable, "-I", "-c", body))
+    path.write_text(f'#!/bin/sh\nexec {command} "$@"\n', encoding="utf-8")
+    path.chmod(0o700)
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize("wrapper,command", [("openmollab-local", "tools"), ("openmollab-mcp", "mcp")])
+def test_launcher_explicit_runtime_keeps_current_workspace_and_arguments(tmp_path, wrapper, command):
+    tools, home, _, env = _launcher_fixture(tmp_path)
+    runtime = tmp_path / "explicit path" / "fake runtime"
+    _fake_launcher_runtime(runtime, "explicit", exit_code=37)
+    tail = ["--label", "value with spaces", "", "*"]
+    args = tail if command == "mcp" else [command, *tail]
+    env["OPENMOLLAB_PYTHON"] = str(runtime)
+    for override in ("", str(tmp_path / "custom workspace")):
+        env["OPENMOLLAB_DATA_DIR"] = override
+        result = subprocess.run([str(tools / wrapper), *args], env=env, capture_output=True, text=True, timeout=10, check=False)
+        assert result.returncode == 37
+        assert json.loads(result.stdout) == [
+            "explicit", override or str(home / ".local/share/openmollab-dev-0.5"),
+            ["-I", "-B", "-m", "openmollab.cli", command, *tail],
+        ]
+    assert not (home / ".local").exists()
+
+
+@pytest.mark.contract
+def test_launcher_discovery_order_and_explicit_invalid_runtime(tmp_path):
+    tools, home, applications, env = _launcher_fixture(tmp_path)
+    relative = "Contents/Resources/PythonRuntime/bin/python3.13"
+    candidates = [
+        (tools.parent / "OpenMolLab.app" / relative, "root", "0.5"),
+        (applications / "OpenMolLab.app" / relative, "installed", "0.5"),
+        (tools.parent / "OpenMolLab 0.5.3 Dev.app" / relative, "historical", "0.5"),
+        (tools.parent / "OpenMolLab 0.6.0 Dev.app" / relative, "old-0.6.0", "0.6"),
+    ]
+    for path, label, _ in candidates:
+        _fake_launcher_runtime(path, label)
+    executable = [str(tools / "openmollab-local"), "tools", "check"]
+    no_execute = tmp_path / "not executable"
+    no_execute.write_text("no runtime", encoding="utf-8")
+    for invalid in (tmp_path / "missing", no_execute, home):
+        result = subprocess.run(
+            executable, env={**env, "OPENMOLLAB_PYTHON": str(invalid)}, capture_output=True, text=True, timeout=10, check=False,
+        )
+        assert result.returncode != 0 and not result.stdout
+        assert "OPENMOLLAB_PYTHON" in result.stderr
+    for path, label, series in candidates:
+        result = subprocess.run(executable, env=env, capture_output=True, text=True, timeout=10, check=True)
+        selected, workspace, argv = json.loads(result.stdout)
+        assert selected == label and workspace == str(home / f".local/share/openmollab-dev-{series}")
+        assert argv[-2:] == ["tools", "check"]
+        path.unlink()
+    assert not (home / ".local").exists()
+
+
+@pytest.mark.contract
+def test_launcher_distinguishes_same_named_dev_bundles(tmp_path):
+    tools, home, _, env = _launcher_fixture(tmp_path)
+    resources = tools.parent / "OpenMolLab 0.6.0 Dev.app/Contents/Resources"
+    runtime = "PythonRuntime/bin/python3.13"
+    _fake_launcher_runtime(resources / runtime, "build-27")
+    _fake_launcher_runtime(tools.parent / "OpenMolLab 0.5.3 Dev.app/Contents/Resources" / runtime, "older")
+    (resources / "ToolCatalog.json").write_text("{}")
+    result = subprocess.run([tools / "openmollab-mcp", "--compact"], env=env, capture_output=True,
+                            text=True, timeout=10, check=True)
+    selected, workspace, argv = json.loads(result.stdout)
+    assert selected == "build-27" and workspace == str(home / ".local/share/openmollab-dev-0.5")
+    assert argv[-2:] == ["mcp", "--compact"]
+    assert not (home / ".local").exists()
+
+
+_RELOCATED_SHIM_CASES = (
+    ("openmollab-local", ("tools", "list"), ("tools", "list")),
+    ("openmollab-mcp", ("--compact",), ("mcp", "--compact")),
+)
+
+
+def _relocated_shim_layout(tmp_path):
+    tools, home, applications, env = _launcher_fixture(tmp_path)
+    resources = tmp_path / "Renamed OpenMolLab's Copy.app" / "Contents/Resources"
+    bin_dir = resources / "bin"
+    bin_dir.mkdir(parents=True)
+    for name, _, _ in _RELOCATED_SHIM_CASES:
+        target = bin_dir / name
+        target.write_bytes((tools / name).read_bytes())
+        target.chmod(0o700)
+
+    runtime_path = "PythonRuntime/bin/python3.13"
+    embedded = resources / runtime_path
+    embedded.parent.mkdir(parents=True)
+    decoy = applications / "OpenMolLab.app" / "Contents/Resources" / runtime_path
+    _fake_launcher_runtime(decoy, "installed-decoy")
+    return bin_dir, embedded, home, env
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize("name,args,expected_tail", _RELOCATED_SHIM_CASES)
+@pytest.mark.parametrize("override_workspace", (False, True))
+def test_relocated_bundle_shim_uses_adjacent_runtime_and_workspace(
+    tmp_path, name, args, expected_tail, override_workspace,
+):
+    bin_dir, embedded, home, env = _relocated_shim_layout(tmp_path)
+    _fake_launcher_runtime(embedded, "relocated")
+    workspace = home / ".local/share/openmollab-dev-0.5"
+    if override_workspace:
+        workspace = tmp_path / "User's chosen workspace"
+        env["OPENMOLLAB_DATA_DIR"] = str(workspace)
+
+    result = subprocess.run(
+        [str(bin_dir / name), *args], env=env, cwd=tmp_path,
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        "relocated", str(workspace), ["-I", "-B", "-m", "openmollab.cli", *expected_tail]
+    ]
+    assert not (home / ".local").exists()
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize("embedded_present", (False, True))
+def test_relocated_bundle_explicit_python_precedes_embedded_runtime(tmp_path, embedded_present):
+    bin_dir, embedded, home, env = _relocated_shim_layout(tmp_path)
+    if embedded_present:
+        _fake_launcher_runtime(embedded, "relocated")
+    override = tmp_path / "Explicit Python's executable"
+    _fake_launcher_runtime(override, "explicit")
+    env["OPENMOLLAB_PYTHON"] = str(override)
+
+    result = subprocess.run(
+        [str(bin_dir / "openmollab-local"), "tools", "list"], env=env, cwd=tmp_path,
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        "explicit", str(home / ".local/share/openmollab-dev-0.5"),
+        ["-I", "-B", "-m", "openmollab.cli", "tools", "list"],
+    ]
+    assert not (home / ".local").exists()
+
+
+@pytest.mark.contract
+@pytest.mark.parametrize(("name", "args"), [(name, args) for name, args, _ in _RELOCATED_SHIM_CASES])
+@pytest.mark.parametrize("invalid_runtime", ("missing", "directory", "not-executable"))
+def test_relocated_bundle_invalid_runtime_never_uses_installed_decoy(tmp_path, name, args, invalid_runtime):
+    bin_dir, embedded, home, env = _relocated_shim_layout(tmp_path)
+    if invalid_runtime == "directory":
+        embedded.mkdir(mode=0o700)
+    elif invalid_runtime == "not-executable":
+        _fake_launcher_runtime(embedded, "not-executable")
+        embedded.chmod(0o600)
+
+    result = subprocess.run(
+        [str(bin_dir / name), *args], env=env, cwd=tmp_path,
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert "Bundled OpenMolLab runtime" in result.stderr
+    assert not (home / ".local").exists()

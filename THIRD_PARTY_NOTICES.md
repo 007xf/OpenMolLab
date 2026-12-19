@@ -1,4 +1,4 @@
-# Third-Party Notices & License Compatibility Audit (`OpenMolLab 0.5.3`)
+# Third-Party Notices & License Compatibility Audit (`OpenMolLab 0.6.0`)
 
 ## Reading catalog / 论文导读目录
 
@@ -99,7 +99,7 @@ Every entry in [`services/api/uv.lock`](services/api/uv.lock) (54 lock entries, 
 
 | # | Package | Version | License | Notes |
 |---:|---|---:|---|---|
-| 38 | `openmollab` | `0.5.3` | `MIT` (source) / `GPL-3.0-or-later` (bundled DMG with `primer3-py`) | Build backend `setuptools` (`MIT`) is used at build time only. |
+| 38 | `openmollab` | `0.6.0` | `MIT` (source) / `GPL-3.0-or-later` (bundled DMG with `primer3-py`) | Build backend `setuptools` (`MIT`) is used at build time only. |
 
 ---
 
@@ -149,3 +149,7 @@ The selected wheels and their license files travel together in the bundled Pytho
 |---|---:|---|---|
 | `mappy` | `2.30` | Minimap2 Python binding for short-read alignment | `MIT` ([source and license](https://github.com/lh3/minimap2/tree/v2.30)) |
 | `pysam` | `0.24.1` | BAM encoding and coordinate sorting for local RNA-seq | `MIT`; preserves the bundled wheel notices ([upstream license](https://github.com/pysam-developers/pysam/blob/master/COPYING)) |
+
+### ToolUniverse interoperability
+
+OpenMolLab includes independently written metadata readers and an optional Python adapter for [ToolUniverse](https://github.com/mims-harvard/ToolUniverse). The [offline sample](examples/02%20ToolUniverse/README.md) records four public interface names and field types from the [compact-mode definitions](https://github.com/mims-harvard/ToolUniverse/blob/285ae4debd6d1a51f575049aaea95685684dd731/src/tooluniverse/data/compact_mode_tools.json) (Apache-2.0). ToolUniverse itself is a separate installation. The bibliography example uses public metadata from Crossref and Europe PMC for [Gao et al., Nature Methods](https://doi.org/10.1038/s41592-026-03412-3).

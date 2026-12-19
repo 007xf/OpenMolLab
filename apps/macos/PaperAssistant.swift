@@ -3,13 +3,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum PaperSection: String, CaseIterable, Identifiable {
-    case catalog, pdf, notes
+    case catalog, pdf, notes, literature
     var id: String { rawValue }
     func title(_ lang: AppLang) -> String {
         switch self {
         case .catalog: return lang.paper("猜想目录", "Conjectures")
         case .pdf: return lang.paper("论文阅读", "PDF reader")
         case .notes: return lang.paper("阅读笔记", "Notes")
+        case .literature: return lang.paper("查文献", "References")
         }
     }
 }
@@ -49,6 +50,7 @@ struct PaperJump: Equatable {
     @Published var lang: AppLang = .en {
         didSet { if oldValue != lang { preview = nil } }
     }
+    let literature = LiteratureState()
     @Published var section: PaperSection = .catalog
     @Published var mode: PaperReadingMode = .evidence
     @Published private(set) var catalog: PaperCatalog?
@@ -73,13 +75,45 @@ struct PaperJump: Equatable {
     @Published private(set) var loading = false
     @Published var error: PaperError?
     @Published var message: (String, String)?
-    @Published private var memos: [String: String] = [:]
+    private struct DraftKey: Hashable {
+        let workspace: URL
+        let project: String
+        let target: String
+    }
+
+    static let memoLimit = 6000
+    @Published private var memos: [DraftKey: String] = [:]
+    @Published var recordFilter = ""
+    @Published var noteFilter = "" { didSet { if oldValue != noteFilter { noteID = nil } } }
+    @Published var libraryExpanded = false
+    @Published private(set) var skippedDocuments = 0
+    @Published private(set) var skippedNotes = 0
+    @Published private(set) var unqueuedCatalogCount = 0
     private(set) var library: PaperLibrary?
     private var session = UUID()
     private var workspaceLang: AppLang?
+    private var documentWorker: Task<PaperDocument, Error>?
 
     var entry: Conjecture? { matches.first { $0.id == entryID } ?? matches.first }
-    var note: PaperNote? { notes.first { $0.id == noteID } ?? notes.first }
+    var visibleRecords: [PaperRecord] {
+        let query = recordFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return records }
+        let titleAlias = "Anthropic paper · Claude Conjectures · Genome Gazing · Anthropic 论文 · 猜想"
+        return records.filter { $0.title.localizedStandardContains(query)
+            || ($0.isCollectionPaper && titleAlias.localizedStandardContains(query)) }
+    }
+    var visibleNotes: [PaperNote] {
+        let query = noteFilter.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return notes }
+        return notes.filter { $0.title.localizedStandardContains(query) || $0.markdown.localizedStandardContains(query) }
+    }
+    var note: PaperNote? {
+        let available = visibleNotes
+        return available.first { $0.id == noteID } ?? available.first
+    }
+
+    func noteUnqueuedCatalogs(_ count: Int) { unqueuedCatalogCount += count }
+    func dismissUnqueuedCatalogs() { unqueuedCatalogCount = 0 }
     var bundled: URL? { Bundle.main.url(forResource: "Claude-Conjectures", withExtension: "omlpapers") }
     var paperOnDisk: Bool { records.contains(where: \.isCollectionPaper) }
     var reading: PaperReading? {
@@ -92,7 +126,7 @@ struct PaperJump: Equatable {
             let selected = hits.filter { chosen.contains($0.page) }
             guard !selected.isEmpty else { return nil }
             return PaperReading(record: record, excerpts: selected, lang: lang)
-        case .notes:
+        case .notes, .literature:
             return nil
         }
     }
@@ -108,14 +142,21 @@ struct PaperJump: Equatable {
             }
             return
         }
+        documentWorker?.cancel()
+        documentWorker = nil
         session = UUID()
+        literature.reset()
         workspaceLang = lang
         self.lang = lang
         library = nil
         document = nil
         records = []
         notes = []
-        memos.removeAll()
+        recordFilter = ""
+        noteFilter = ""
+        libraryExpanded = false
+        skippedDocuments = 0
+        skippedNotes = 0
         error = nil
         message = nil
         loading = false
@@ -133,13 +174,27 @@ struct PaperJump: Equatable {
         catalog = nil
         resetFilters()
         do {
-            let store = try PaperLibrary(workspace: workspace, project: project)
-            library = store
-            records = try PaperRecord.all(in: store.documents)
-            notes = try PaperNote.all(in: store.notes)
-            catalog = try store.savedCatalog()
+            library = try PaperLibrary(workspace: workspace, project: project)
+        } catch { report(error) }
+        guard let library else { return }
+        do { try reloadRecords(in: library) } catch { report(error) }
+        do { try reloadNotes(in: library) } catch { report(error) }
+        do {
+            catalog = try library.savedCatalog()
             filterCatalog()
         } catch { report(error) }
+    }
+
+    private func reloadRecords(in library: PaperLibrary) throws {
+        let result = try PaperRecord.scan(in: library.documents)
+        records = result.records
+        skippedDocuments = result.skipped
+    }
+
+    private func reloadNotes(in library: PaperLibrary) throws {
+        let result = try PaperNote.scan(in: library.notes)
+        notes = result.notes
+        skippedNotes = result.skipped
     }
 
     private func report(_ issue: Error) {
@@ -202,7 +257,7 @@ struct PaperJump: Equatable {
         }
     }
 
-    func showCollectionPaper(page: Int = 1, figure: String? = nil) {
+    func showCollectionPaper(page: Int? = nil, figure: String? = nil) {
         if let record = records.first(where: \.isCollectionPaper) {
             reopen(record, page: page, figure: figure)
         } else {
@@ -210,11 +265,16 @@ struct PaperJump: Equatable {
         }
     }
 
-    func reopen(_ record: PaperRecord, page: Int = 1, figure: String? = nil) {
+    func reopen(_ record: PaperRecord, page: Int? = nil, figure: String? = nil) {
+        guard !loading else { return }
         if document?.record.id == record.id {
-            go(page)
-            if page != 1 || figure != nil { showPagePassage(figure: figure) }
             section = .pdf
+            if let page { openPassage(page, figure: figure) }
+            else {
+                search = ""
+                runSearch(jumpToFirst: false)
+                go(1)
+            }
             return
         }
         guard let library else { return }
@@ -222,8 +282,17 @@ struct PaperJump: Equatable {
         catch { report(error) }
     }
 
+    private func openPassage(_ page: Int, figure: String?) {
+        guard let document, (1...document.record.pages).contains(page) else {
+            report(PaperError("找不到引用页，请核对原文。", "The cited page is unavailable. Check the original PDF."))
+            return
+        }
+        go(page)
+        showPagePassage(figure: figure)
+    }
+
     /// A nil URL is reserved for the explicit, labeled download button.
-    func openPDF(url: URL?, expected: String? = nil, page: Int = 1, figure: String? = nil) {
+    func openPDF(url: URL?, expected: String? = nil, page: Int? = nil, figure: String? = nil) {
         guard let library, !loading else { return }
         let ticket = session
         preview = nil
@@ -231,28 +300,36 @@ struct PaperJump: Equatable {
         error = nil
         message = nil
         let worker = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
             if let url {
                 return try PaperDocument.load(url, in: library.documents, expected: expected)
             }
             guard expected == PaperCatalog.paperSHA else { throw PaperError.invalid }
             let data = try await PaperDownload.fetch()
+            try Task.checkCancellation()
             return try PaperDocument.load(data, filename: PaperCatalog.paperTitle, in: library.documents, expected: expected)
         }
+        documentWorker = worker
         Task {
-            defer { if ticket == session { loading = false } }
+            defer {
+                if ticket == session {
+                    documentWorker = nil
+                    loading = false
+                }
+            }
             do {
                 let result = try await worker.value
                 guard ticket == session else { return }
-                records = try PaperRecord.all(in: library.documents)
                 document = result
                 search = ""
                 runSearch(jumpToFirst: false)
-                go(page)
-                if page != 1 || figure != nil { showPagePassage(figure: figure) }
+                go(1)
                 section = .pdf
                 inform("已在本机打开 \(result.record.pages) 页 PDF。", "Opened \(result.record.pages) PDF pages locally.")
+                if let page { openPassage(page, figure: figure) }
+                do { try reloadRecords(in: library) } catch { report(error) }
             } catch {
-                guard ticket == session else { return }
+                guard ticket == session, !(error is CancellationError) else { return }
                 if url == nil && !(error is PaperError) {
                     report(PaperError("下载失败，可在官网获取 PDF 后导入。", "Download failed. Try importing the PDF from the source site."))
                 } else { report(error) }
@@ -302,8 +379,23 @@ struct PaperJump: Equatable {
     }
 
     func memo(_ item: PaperReading) -> Binding<String> {
-        let id = item.document ?? "id-\(item.entry ?? 0)"
-        return Binding(get: { self.memos[id] ?? "" }, set: { self.memos[id] = String($0.unicodeScalars.prefix(6000)) })
+        guard let library else { return .constant("") }
+        let target = item.document.map { "pdf:\($0)" } ?? "entry:\(item.entry ?? 0)"
+        let key = DraftKey(workspace: library.base.standardizedFileURL, project: library.project, target: target)
+        return Binding(get: { self.memos[key] ?? "" }, set: { self.memos[key] = $0 })
+    }
+
+    func memoCount(_ item: PaperReading) -> Int { memo(item).wrappedValue.unicodeScalars.count }
+
+    func memoFits(_ item: PaperReading) -> Bool { memoCount(item) <= Self.memoLimit }
+
+    private func validateMemo(_ item: PaperReading) -> Bool {
+        guard memoFits(item) else {
+            report(PaperError("批注超过 6,000 字符；请先缩短，草稿已保留。",
+                              "The note exceeds 6,000 characters. Shorten it first; your draft is kept."))
+            return false
+        }
+        return true
     }
 
     func review(_ item: PaperReading) {
@@ -335,19 +427,25 @@ struct PaperJump: Equatable {
         inform("提示词已复制，未发送。", "Prompt copied. Nothing was sent.")
     }
 
-    func draft(_ item: PaperReading) -> PaperNote {
+    private func draft(_ item: PaperReading) -> PaperNote {
         item.note(lang, mode: mode, memo: memo(item).wrappedValue)
     }
 
     func save(_ item: PaperReading) {
-        guard let library else { return }
+        guard let library, validateMemo(item) else { return }
         do {
             let note = draft(item)
             try note.save(to: library.notes)
-            notes = try PaperNote.all(in: library.notes)
+            try reloadNotes(in: library)
+            noteFilter = ""
             noteID = note.id
             inform("已保存到本地阅读笔记。", "Saved to local reading notes.")
         } catch { report(error) }
+    }
+
+    func exportDraft(_ item: PaperReading) {
+        guard validateMemo(item) else { return }
+        export(draft(item))
     }
 
     func export(_ item: PaperNote) {
@@ -380,9 +478,14 @@ struct PaperJump: Equatable {
     }
 
     func queueCatalogs(_ urls: [URL]) {
+        var seen = Set(pendingCatalogs)
+        var dropped = 0
         for url in urls where url.isFileURL && url.pathExtension.lowercased() == "omlpapers" {
-            if !pendingCatalogs.contains(url) && pendingCatalogs.count < 8 { pendingCatalogs.append(url) }
+            guard seen.insert(url).inserted else { continue }
+            if pendingCatalogs.count < 8 { pendingCatalogs.append(url) }
+            else { dropped += 1 }
         }
+        if dropped > 0 { paperState.noteUnqueuedCatalogs(dropped) }
         receivePendingCatalogs()
     }
 

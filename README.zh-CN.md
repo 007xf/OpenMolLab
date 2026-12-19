@@ -12,11 +12,11 @@
 
 ## Claude Conjectures · 270 条双语导读
 
-[**在线阅读全部 270 条**](examples/01%20Claude%20Conjectures/README.md) · [下载猜想包](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) · [下载 Mac 版](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg) · [CSV 索引](examples/01%20Claude%20Conjectures/02%20Index.csv)
+[**在线阅读全部 270 条**](examples/01%20Claude%20Conjectures/README.md) · [下载猜想包](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) · [下载 Mac 版](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg) · [CSV 索引](examples/01%20Claude%20Conjectures/02%20Index.csv) · [0.6.0 的 ToolUniverse 功能](#tooluniverse)
 
 [Anthropic 的《Genome Gazing》](https://conjectures.claude.com/genome-gazing)共收录 **266 条待验证猜想和 4 条研究发现**。这份独立导读保留了原文的八章顺序、分类和编号。点击问题前的编号，即可查看对应版本的原文。
 
-在 OpenMolLab 0.5.3 按 **⌘6**，选择「猜想目录 → 导入内置猜想包」，即可离线搜索、切换中英文、做笔记。也可以双击下载的 `.omlpapers` 文件。
+在 OpenMolLab 0.6.0 按 **⌘6**，选择「猜想目录 → 导入内置猜想包」，即可离线搜索、切换中英文、做笔记。也可以双击下载的 `.omlpapers` 文件。
 
 <details>
 <summary><strong>展开 270 条阅读问题</strong> · 按原文八章浏览</summary>
@@ -348,11 +348,11 @@
 <p><strong>本地优先、默认离线、面向人机协同设计的 macOS 原生分子生物学与生信工作台。</strong></p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3"><img src="https://img.shields.io/badge/version-v0.5.3-0F766E?style=flat-square" alt="Version v0.5.3"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/version-v0.6.0-0F766E?style=flat-square" alt="Version v0.6.0"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/源码许可-MIT-0284C7?style=flat-square" alt="MIT License"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/打包%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/tests-645%20passed-16A34A?style=flat-square" alt="645 项测试通过">
+  <img src="https://img.shields.io/badge/tests-744%20passed-16A34A?style=flat-square" alt="744 项测试通过">
   <img src="https://img.shields.io/badge/隐私-默认离线-0D9488?style=flat-square" alt="默认离线">
 </p>
 
@@ -375,9 +375,23 @@
 
 所有计算预测结果均显式标注 `validation: "untested"`（**仅限科研使用 / RUO**），直至与归档的湿实验实测证据关联。
 
-> **当前状态：** `v0.5.3`（build `26`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的桌面应用。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
+> **当前状态：** `v0.6.0`（build `27`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的桌面应用。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
 
 ---
+
+<a name="tooluniverse"></a>
+
+## 在 OpenMolLab 0.6.0 里使用 ToolUniverse
+
+按 **⌘7 → 查看示例**，可以把 4 条 [ToolUniverse](https://github.com/mims-harvard/ToolUniverse) 示例和 107 条内置工具说明放在一起检索。支持中英文搜索、查看必填参数和收藏，还可以直接复制终端命令或只读 MCP 配置。外部条目只供查阅。
+
+按 **⌘6 → 查文献 → 打开离线示例**，看看一篇论文如何合并成一条引用并保留两个来源。你可以离线搜索本地题录，也可以单独输入公开检索词，联网查询 Crossref 和 Europe PMC。PDF 和笔记留在本机。
+
+[体验两个示例](examples/02%20ToolUniverse/README.md) · [App、CLI 与 MCP 使用指南](docs/TOOLUNIVERSE.md) · [在 ToolUniverse 中使用 Python 适配器](docs/TOOLUNIVERSE.md#python-bridge)
+
+| 离线工具目录 | 文献去重与来源 |
+| :---: | :---: |
+| ![中文工具目录中的 ToolUniverse 参数列表](docs/images/zh/06-tool-catalog.png) | ![来自 Crossref 和 Europe PMC 的题录合并为一条](docs/images/zh/07-references.png) |
 
 ## 界面预览
 
@@ -405,11 +419,11 @@ flowchart LR
     DB --> G["审计与安全门禁<br/>版本锁 · 提案审阅 · SHA-256"]
 ```
 
-- **零幻觉的确定性科学底座：** AI 绝不凭空编造引物序列、Tm 值、脱靶结果或酶切条带；每一步科学计算均在本地通过 `Primer3`、`NCBI BLAST+`、`Minimap2`、`REBASE` 或 ISO C99 内核确定性执行，所有计算结果在关联归档湿实验证据前均显式标注 `validation: "untested"`。
+- **结果可复核**。计算结果在关联归档实验证据前均标记为 `validation: "untested"`。使用 AI 摘要前，请核对原始记录。
 - **共享同一工作区，告别复制粘贴：** 你可以让 AI Agent 导入序列、跑完本地 BLAST+ 特异性核验、执行 `gene-to-plasmid` 流水线、生成 Q5 配液单并复核 qPCR/Sanger 实测文件——随后打开 macOS 原生客户端，立刻就能看到同一份质粒图谱、候选引物与可勾选的实验待办清单。
 - **全生命周期 MCP + CLI 接口：** 零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，按领域分组的 **107 项工具**、1 个静态资源、9 个资源模板、5 套 SOP Prompts）、**78 个 CLI 契约命令**（`tools/openmollab-local`），以及面向隐私脱敏交接的离线数据包工具 `tools/openmollab-ai`（支持剥离原始序列与归档标签）。
 - **安全可审计的自主协作：** 全部写入受 SQLite 事务、乐观版本锁与人类提案审阅门禁保护，避免 AI 静默覆盖实验记录；默认离线，序列与实测原件绝不外传。
-- 验证覆盖 645 项 pytest 用例、23 个子测试、Swift 零警告类型检查和原生论文阅读器冒烟测试。
+- 验证覆盖 744 项 pytest 用例、23 个子测试、Swift 零警告类型检查和原生论文阅读器冒烟测试。
 
 <details>
 <summary><strong>接入 MCP 后可直接使用的自然语言示例</strong></summary>
@@ -467,7 +481,7 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 
 ### 下载 macOS DMG 安装包（推荐 · Apple Silicon）
 
-1. 从 [v0.5.3](https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3) 下载 [`OpenMolLab-0.5.3-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg)，用 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/SHA256SUMS.txt) 校验。旧版见 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases)。
+1. 从 [v0.6.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0) 下载 [`OpenMolLab-0.6.0-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg)，用 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/SHA256SUMS.txt) 校验。旧版见 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases)。
 2. 双击打开 `.dmg`，将 **`OpenMolLab.app`** 拖入 **`Applications`（应用程序）** 文件夹。
 3. **首次打开 Gatekeeper 提示说明（零成本开源自签名）：** 本应用采用免费的本地 ad-hoc 签名（未使用付费 Apple Developer ID 签名与公证）。首次启动如遇 macOS 提示“无法验证开发者”或“已损坏”，在终端运行一次以下命令清除下载隔离属性即可：
    ```zsh
@@ -486,7 +500,7 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 
 导读默认离线。可预览并复制包含所选摘录的通用提示词，再自行粘贴到任意 AI。OpenMolLab 不会发送提示词、PDF 或私人批注。App 内无需 Dot Bridge、AI 账号或 API 密钥。主动请求下载原文 PDF 则需要联网。
 
-参见[独立示例](<examples/01 Claude Conjectures/README.md>)。也可单独下载 [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers)。
+参见[独立示例](<examples/01 Claude Conjectures/README.md>)。也可单独下载 [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers)。
 
 ## AI Agent 与 MCP 接入
 
@@ -530,7 +544,7 @@ apps/macos/build.sh "$PWD/OpenMolLab.app"
 codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 DMG（自动附带 GPL-3.0 与 MIT 声明）
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.5.3-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.0-arm64.dmg"
 ```
 
 ### 运行测试与静态检查
