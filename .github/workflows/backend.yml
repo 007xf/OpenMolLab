@@ -67,7 +67,9 @@ jobs:
       - run: codesign --verify --strict "$RUNNER_TEMP/OpenMolLab.app"
       - name: Verify local reading, catalog import and offline consent boundaries
         run: |
-          OPENMOLLAB_DATA_DIR="$RUNNER_TEMP/openmollab-paper-check" \
+          set -euo pipefail
+          paper_check="$(mktemp -d /tmp/openmollab-paper.XXXXXX)"
+          OPENMOLLAB_DATA_DIR="$paper_check/reader" \
             "$RUNNER_TEMP/OpenMolLab.app/Contents/MacOS/OpenMolLab" --smoke-papers --lang en
       - name: Package DMG when dispatching release
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
