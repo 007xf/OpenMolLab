@@ -65,11 +65,39 @@ def test_catalog_exports_match_reader():
         assert export["Synopsis"] == row["synopsisEn"] and export["概述"] == row["synopsisZh"]
         assert not any(value.lstrip().startswith(("=", "+", "-", "@")) for value in export.values())
 
+    example_readme = "examples/01%20Claude%20Conjectures/README.md"
+    release_asset = "releases/download/v0.5.3/Claude-Conjectures.omlpapers"
+    roman = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
+    counts = Counter(row["chapter"] for row in pack["entries"])
+    for name, lang in (("README.md", "en"), ("README.zh-CN.md", "zh")):
+        root_readme = (ROOT / name).read_text("utf-8")
+        intro, separator, rest = root_readme.partition('<a name="genome-gazing-catalog"></a>')
+        assert separator and "<h1>OpenMolLab</h1>" in intro and "shields.io" not in intro
+        landing, separator, tail = rest.partition('<div align="center">')
+        assert separator and 'href="#genome-gazing-catalog"' in tail
+        assert f"Claude Conjectures · {len(pack['entries'])}" in landing
+        assert f"]({example_readme})" in landing
+        assert release_asset in landing
+        screenshot = f"docs/images/{lang}/05-claude-conjectures.png"
+        assert f"]({screenshot})" in landing and (ROOT / screenshot).is_file()
+        assert landing.count("<details>") == landing.count("</details>") == len(pack["chapters"]) + 1
+        chapters = landing.split("<details>")[2:]
+        for chapter, section in zip(pack["chapters"], chapters, strict=True):
+            number = chapter["id"]
+            assert f"<summary>{roman[number - 1]} · {chapter[lang]} ({counts[number]})</summary>" in section
+            questions = [line for line in section.splitlines() if line.startswith("- [")]
+            entries = [r for r in table if int(r["Chapter"]) == number]
+            for line, entry in zip(questions, entries, strict=True):
+                assert line.startswith(f"- [{entry['Number']} · #{entry['Anthropic ID']}]({entry['Source']}) ")
+                assert line.endswith(entry["Reading question" if lang == "en" else "阅读问题"])
+
 
 def test_catalog_distribution_and_pinning():
     swift = (SWIFT / "PaperCatalog.swift").read_text("utf-8")
     build = (SWIFT / "build.sh").read_text("utf-8")
     archive = (ROOT / "tools/build-source-archive.py").read_text("utf-8")
+    for lang in ("en", "zh"):
+        assert f"docs/images/{lang}/05-claude-conjectures.png" in archive
     checksums = (DIRECTORY / "SHA256SUMS.txt").read_text("utf-8")
     assert PACK.stat().st_size < 2 * 1024 * 1024
     assert f'static let digest = "{hashlib.sha256(PACK.read_bytes()).hexdigest()}"' in swift

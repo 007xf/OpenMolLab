@@ -2,11 +2,350 @@
 
 <h1>OpenMolLab</h1>
 
-<p><strong>Local-first macOS molecular biology &amp; bioinformatics workbench, offline by default and built for human–AI co-design.</strong></p>
-
 <p>
   <strong>English</strong> &nbsp;|&nbsp; <a href="README.zh-CN.md">简体中文</a>
 </p>
+
+</div>
+
+<a name="genome-gazing-catalog"></a>
+
+## Claude Conjectures · 270 bilingual entries
+
+[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.5.3/OpenMolLab-0.5.3-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv)
+
+Explore **266 conjectures and 4 findings** across all eight chapters of [Anthropic’s *Genome Gazing*](https://conjectures.claude.com/genome-gazing). This independent guide keeps the authors’ categories and numbering. Each question links to the source version it covers.
+
+Press **⌘6** in OpenMolLab 0.5.3 and choose **Conjectures → Import bundled catalog**, or double-click the downloaded `.omlpapers` file. Search, switch between English and Chinese, and take notes offline.
+
+<details>
+<summary><strong>Browse all 270 reading questions</strong> · Eight chapters in source order</summary>
+
+<details>
+<summary>I · New nucleotides and genetic codes (44)</summary>
+
+- [I.I · #4](https://conjectures.claude.com/genome-gazing/4/v7) Could proteins made by soil bacteria contain a 23rd amino acid?
+- [I.II · #72](https://conjectures.claude.com/genome-gazing/72/v4) Could five bases encode a single amino acid?
+- [I.III · #5](https://conjectures.claude.com/genome-gazing/5/v7) Why might DNA modifications favor one strand in coccolithophores?
+- [I.IV · #29](https://conjectures.claude.com/genome-gazing/29/v3) Do unusually long codons occur in viral genomes?
+- [I.V · #27](https://conjectures.claude.com/genome-gazing/27/v1) Could this phage carry two types of modified bases?
+- [I.VI · #28](https://conjectures.claude.com/genome-gazing/28/v2) What is unusual about the adenine signal in landfill samples?
+- [I.VII · #30](https://conjectures.claude.com/genome-gazing/30/v1) Could a four-base unit encode proline?
+- [I.VIII · #48](https://conjectures.claude.com/genome-gazing/48/v3) Might a host translate some genes from SR1 bacteria?
+- [I.IX · #20](https://conjectures.claude.com/genome-gazing/20/v6) Why might a stop signal specify glutamine?
+- [I.X · #63](https://conjectures.claude.com/genome-gazing/63/v3) Do bacteria have unusually large transfer RNAs?
+- [I.XI · #66](https://conjectures.claude.com/genome-gazing/66/v1) Can fungal mitochondria distinguish between two normally synonymous codons?
+- [I.XII · #67](https://conjectures.claude.com/genome-gazing/67/v3) Can a stop signal following valine be skipped?
+- [I.XIII · #74](https://conjectures.claude.com/genome-gazing/74/v3) Do ribosomes in symbiotic algae move backward at stop sites?
+- [I.XIV · #81](https://conjectures.claude.com/genome-gazing/81/v3) Can genes with multiple stop signals still be translated?
+- [I.XV · #86](https://conjectures.claude.com/genome-gazing/86/v3) Do protists change both codon meanings and reading frames at the same time?
+- [I.XVI · #89](https://conjectures.claude.com/genome-gazing/89/v1) Do normally synonymous codons have different meanings in woodlouse mitochondria?
+- [I.XVII · #90](https://conjectures.claude.com/genome-gazing/90/v3) Might phage codon preferences be associated with DNA marks?
+- [I.XVIII · #11](https://conjectures.claude.com/genome-gazing/11/v7) What unusual base marks occur in Bacteroides?
+- [I.XIX · #109](https://conjectures.claude.com/genome-gazing/109/v3) Are reading-frame changes in foraminifera linked to transfer RNA availability?
+- [I.XX · #42](https://conjectures.claude.com/genome-gazing/42/v2) Do large phages use four-base decoding?
+- [I.XXI · #118](https://conjectures.claude.com/genome-gazing/118/v2) Could a stop codon form part of a longer decoding unit?
+- [I.XXII · #119](https://conjectures.claude.com/genome-gazing/119/v3) How is DNA methylation in amoebae related to spaced palindromes?
+- [I.XXIII · #121](https://conjectures.claude.com/genome-gazing/121/v3) Do wasps use decoding units just two bases long?
+- [I.XXIV · #126](https://conjectures.claude.com/genome-gazing/126/v2) Do DNA marks cluster in particular regions in tailed phages?
+- [I.XXV · #127](https://conjectures.claude.com/genome-gazing/127/v1) Could the two lysine codons specify different forms of the product?
+- [I.XXVI · #132](https://conjectures.claude.com/genome-gazing/132/v1) Might genetic elements in lake bacteria encode leucine differently?
+- [I.XXVII · #165](https://conjectures.claude.com/genome-gazing/165/v1) How do antisense RNAs correspond to unusual transfer RNAs?
+- [I.XXVIII · #180](https://conjectures.claude.com/genome-gazing/180/v1) Could the genetic code of peat bacteria include sulfoalanine?
+- [I.XXIX · #182](https://conjectures.claude.com/genome-gazing/182/v1) Could two genetic codes coexist in a single giant virus?
+- [I.XXX · #191](https://conjectures.claude.com/genome-gazing/191/v3) Are some phages' serine codons read as glycine?
+- [I.XXXI · #193](https://conjectures.claude.com/genome-gazing/193/v1) Are stop signals read as glycine in some genes of the phylum Bacteroidetes?
+- [I.XXXII · #199](https://conjectures.claude.com/genome-gazing/199/v1) Have glutamine codons been reassigned in archaea with small genomes?
+- [I.XXXIII · #200](https://conjectures.claude.com/genome-gazing/200/v1) What distinguishes the extra hairpin in viral transfer RNA?
+- [I.XXXIV · #221](https://conjectures.claude.com/genome-gazing/221/v1) Why is guanine almost absent from one DNA strand?
+- [I.XXXV · #222](https://conjectures.claude.com/genome-gazing/222/v1) Might ribosomes in marine bacteria skip over hairpins within genes?
+- [I.XXXVI · #224](https://conjectures.claude.com/genome-gazing/224/v1) How do unspliced mitochondrial inserts affect decoding?
+- [I.XXXVII · #246](https://conjectures.claude.com/genome-gazing/246/v1) Could the signal for decoding selenocysteine span two RNAs?
+- [I.XXXVIII · #255](https://conjectures.claude.com/genome-gazing/255/v1) What evidence suggests cytosine modification in gut phages?
+- [I.XXXIX · #256](https://conjectures.claude.com/genome-gazing/256/v1) Is frameshifting in mealybug mitochondria linked to nuclear-encoded proteins?
+- [I.XL · #43](https://conjectures.claude.com/genome-gazing/43/v1) Could gut bacteria use a longer decoding unit for glycine?
+- [I.XLI · #265](https://conjectures.claude.com/genome-gazing/265/v1) Could translation start at atypical sites in gut phages?
+- [I.XLII · #280](https://conjectures.claude.com/genome-gazing/280/v1) Could bacteria produce the Z base themselves?
+- [I.XLIII · #291](https://conjectures.claude.com/genome-gazing/291/v1) Do some gut clostridia read stop signals as glutamate?
+- [I.XLIV · #302](https://conjectures.claude.com/genome-gazing/302/v1) Could myxobacteria have a fourth stop codon?
+
+</details>
+
+<details>
+<summary>II · Nature's gene editors (60)</summary>
+
+- [II.I · #31](https://conjectures.claude.com/genome-gazing/31/v2) **Finding** · How are phage protein families related to short RNAs?
+- [II.II · #33](https://conjectures.claude.com/genome-gazing/33/v4) **Finding** · What do coral proteins and bacterial restriction enzymes have in common?
+- [II.III · #44](https://conjectures.claude.com/genome-gazing/44/v3) What role might zinc-finger arrays play in proteins of giant viruses?
+- [II.IV · #7](https://conjectures.claude.com/genome-gazing/7/v8) Why are the segments between CRISPR-like repeats unusually long?
+- [II.V · #6](https://conjectures.claude.com/genome-gazing/6/v7) What patterns occur in phage proteins with short repeats?
+- [II.VI · #37](https://conjectures.claude.com/genome-gazing/37/v4) Is Wolbachia associated with differences in insect ribosomal genes?
+- [II.VII · #51](https://conjectures.claude.com/genome-gazing/51/v3) What might the repeat structure of one group of phage proteins indicate?
+- [II.VIII · #53](https://conjectures.claude.com/genome-gazing/53/v3) Is meiotic crossing over in brown algae linked to proteins containing repeats?
+- [II.IX · #21](https://conjectures.claude.com/genome-gazing/21/v6) What distinguishes zinc-finger structures in genomic islands?
+- [II.X · #56](https://conjectures.claude.com/genome-gazing/56/v3) Is there a correspondence between bacterial repeat proteins and phage genes?
+- [II.XI · #58](https://conjectures.claude.com/genome-gazing/58/v1) Can two types of archaeal CRISPR RNA be joined together?
+- [II.XII · #18](https://conjectures.claude.com/genome-gazing/18/v7) Why does sesame ribosomal DNA contain copies of other genes?
+- [II.XIII · #77](https://conjectures.claude.com/genome-gazing/77/v3) What distinguishes spacer arrays in tunicate-associated viruses?
+- [II.XIV · #82](https://conjectures.claude.com/genome-gazing/82/v2) How do pairing patterns differ among TIGR–Tas-associated RNAs?
+- [II.XV · #84](https://conjectures.claude.com/genome-gazing/84/v3) Are differences in protist mitochondrial RNA linked to proteins containing repeats?
+- [II.XVI · #23](https://conjectures.claude.com/genome-gazing/23/v4) Do repeat proteins in insects and their symbionts show similar patterns?
+- [II.XVII · #87](https://conjectures.claude.com/genome-gazing/87/v2) Could mitochondrial variation in abacá and its relatives be linked to RNA-processing proteins?
+- [II.XVIII · #98](https://conjectures.claude.com/genome-gazing/98/v3) Is the distribution of some DNA marks linked to CRISPR systems?
+- [II.XIX · #105](https://conjectures.claude.com/genome-gazing/105/v2) Do spacer sequences retain clues to reading frames?
+- [II.XX · #59](https://conjectures.claude.com/genome-gazing/59/v2) How do neighboring genes correspond to proteins containing tandem repeats?
+- [II.XXI · #108](https://conjectures.claude.com/genome-gazing/108/v3) Do lake phages contain host-related coding segments?
+- [II.XXII · #129](https://conjectures.claude.com/genome-gazing/129/v3) Do plasmid protein binding sites coincide with methylation signals?
+- [II.XXIII · #131](https://conjectures.claude.com/genome-gazing/131/v1) Do some bacterial spacers match their animal hosts’ chromosomes?
+- [II.XXIV · #133](https://conjectures.claude.com/genome-gazing/133/v1) Could mobile genes in plankton carry clues to their location?
+- [II.XXV · #134](https://conjectures.claude.com/genome-gazing/134/v1) How are mobile elements distributed across green algal genomes?
+- [II.XXVI · #135](https://conjectures.claude.com/genome-gazing/135/v2) What clues point to recognition patterns in insect Helitrons?
+- [II.XXVII · #140](https://conjectures.claude.com/genome-gazing/140/v1) Why is it unusual to find these two enzyme domains joined together?
+- [II.XXVIII · #142](https://conjectures.claude.com/genome-gazing/142/v1) Which proteins are associated with differences in dinoflagellate mitochondrial RNA?
+- [II.XXIX · #155](https://conjectures.claude.com/genome-gazing/155/v1) Do dinoflagellates have an additional Argonaute family?
+- [II.XXX · #168](https://conjectures.claude.com/genome-gazing/168/v4) Are DNA breakpoints in animal samples associated with palindromic structures?
+- [II.XXXI · #172](https://conjectures.claude.com/genome-gazing/172/v3) What is unusual about the structures of plasmid-associated ribozymes?
+- [II.XXXII · #174](https://conjectures.claude.com/genome-gazing/174/v2) What base differences occur in RNA from coral symbiotic algae?
+- [II.XXXIII · #178](https://conjectures.claude.com/genome-gazing/178/v2) Are palindromic structures in coding regions related to the corresponding proteins?
+- [II.XXXIV · #183](https://conjectures.claude.com/genome-gazing/183/v1) Why is one class of transposons accompanied by two sets of guide RNAs?
+- [II.XXXV · #184](https://conjectures.claude.com/genome-gazing/184/v1) Do swamp guppies show unusual DNA changes?
+- [II.XXXVI · #189](https://conjectures.claude.com/genome-gazing/189/v3) Do repeat arrays within phage genes also appear in the proteins they encode?
+- [II.XXXVII · #201](https://conjectures.claude.com/genome-gazing/201/v1) What distinguishes the TasR family in archaeal mobile elements?
+- [II.XXXVIII · #218](https://conjectures.claude.com/genome-gazing/218/v3) Why do type III CRISPR arrays occur in prophages?
+- [II.XXXIX · #225](https://conjectures.claude.com/genome-gazing/225/v1) Why do flavobacterial gene cassettes occur in series?
+- [II.XL · #228](https://conjectures.claude.com/genome-gazing/228/v1) Which family includes the uncharacterized proteins next to DNA repeat regions?
+- [II.XLI · #230](https://conjectures.claude.com/genome-gazing/230/v1) Why do transposon ends resemble transfer RNAs?
+- [II.XLII · #231](https://conjectures.claude.com/genome-gazing/231/v1) Why are the ends of cyanobacterial sensor genes so variable?
+- [II.XLIII · #234](https://conjectures.claude.com/genome-gazing/234/v3) Could zinc-finger-associated proteins have a two-armed structure?
+- [II.XLIV · #238](https://conjectures.claude.com/genome-gazing/238/v1) How is one class of CRISPR spacers related to ribosomal RNA?
+- [II.XLV · #243](https://conjectures.claude.com/genome-gazing/243/v3) Do repeat arrays retain information from past RNAs?
+- [II.XLVI · #261](https://conjectures.claude.com/genome-gazing/261/v1) Why are small RNAs so diverse in two marine algae?
+- [II.XLVII · #264](https://conjectures.claude.com/genome-gazing/264/v2) Do phages contain isolated restriction enzyme families?
+- [II.XLVIII · #272](https://conjectures.claude.com/genome-gazing/272/v3) Which small RNAs accompany CRISPR systems that lack arrays?
+- [II.XLIX · #274](https://conjectures.claude.com/genome-gazing/274/v1) Why have fungi retained members of the Fanzor family?
+- [II.L · #276](https://conjectures.claude.com/genome-gazing/276/v1) Is pairing continuous in VIPR-associated RNA?
+- [II.LI · #282](https://conjectures.claude.com/genome-gazing/282/v2) What distinguishes one class of GIY–YIG domains in phages?
+- [II.LII · #283](https://conjectures.claude.com/genome-gazing/283/v1) What other domains occur in Fanzor proteins?
+- [II.LIII · #284](https://conjectures.claude.com/genome-gazing/284/v1) How are archaeal TnpB-related proteins associated with transfer RNAs?
+- [II.LIV · #287](https://conjectures.claude.com/genome-gazing/287/v1) What is unusual about the organization of some Cas9-associated RNA genes?
+- [II.LV · #301](https://conjectures.claude.com/genome-gazing/301/v1) How is a group of uncharacterized bacterial proteins related to tandem repeats?
+- [II.LVI · #303](https://conjectures.claude.com/genome-gazing/303/v1) How do the loops in IS117-associated RNA differ?
+- [II.LVII · #318](https://conjectures.claude.com/genome-gazing/318/v1) Which known protein family does the product of one algal gene resemble?
+- [II.LVIII · #319](https://conjectures.claude.com/genome-gazing/319/v1) How do DNA recognition features vary within the hATm family?
+- [II.LIX · #320](https://conjectures.claude.com/genome-gazing/320/v1) Is there a link between small RNAs and replication initiation?
+- [II.LX · #323](https://conjectures.claude.com/genome-gazing/323/v1) Why do certain recombinases occur alongside CRISPR systems?
+
+</details>
+
+<details>
+<summary>III · Novelties and oddities in splicing (43)</summary>
+
+- [III.I · #1](https://conjectures.claude.com/genome-gazing/1/v7) Can ciliates splice together exons shorter than a codon?
+- [III.II · #46](https://conjectures.claude.com/genome-gazing/46/v3) Could signal peptides from different proteins originate from a shared leader segment?
+- [III.III · #2](https://conjectures.claude.com/genome-gazing/2/v7) Can frameshifted genes in green algal chloroplasts produce continuous transcripts?
+- [III.IV · #297](https://conjectures.claude.com/genome-gazing/297/v4) Can transcripts from different chromosomes undergo trans-splicing?
+- [III.V · #69](https://conjectures.claude.com/genome-gazing/69/v1) Might transfer and messenger RNAs in Asgard archaea share processing proteins?
+- [III.VI · #10](https://conjectures.claude.com/genome-gazing/10/v7) What kind of RNA editing occurs in the mitochondria of soil protists?
+- [III.VII · #57](https://conjectures.claude.com/genome-gazing/57/v1) Could several kinds of nucleosides be inserted into mitochondrial transcripts in kinetoplastids?
+- [III.VIII · #70](https://conjectures.claude.com/genome-gazing/70/v3) At which sites does ribosomal RNA differ in seafloor euglenids?
+- [III.IX · #83](https://conjectures.claude.com/genome-gazing/83/v1) How are ribozymes in prophages related to circular RNAs?
+- [III.X · #85](https://conjectures.claude.com/genome-gazing/85/v3) Why do host exons appear in viral transcripts?
+- [III.XI · #88](https://conjectures.claude.com/genome-gazing/88/v3) What kind of trans-splicing might occur in caddisflies?
+- [III.XII · #93](https://conjectures.claude.com/genome-gazing/93/v1) Could repeat proteins be linked to insertion sites in amoebae’s mitochondrial transcripts?
+- [III.XIII · #97](https://conjectures.claude.com/genome-gazing/97/v3) Do unusual mitochondrial DNA signals coincide with changes in transcripts?
+- [III.XIV · #99](https://conjectures.claude.com/genome-gazing/99/v3) Could a newly synthesized protein influence how its own messenger RNA is marked?
+- [III.XV · #100](https://conjectures.claude.com/genome-gazing/100/v1) Do plant-associated double-stranded RNA viruses have introns?
+- [III.XVI · #101](https://conjectures.claude.com/genome-gazing/101/v3) Does the splicing of short introns vary by developmental stage?
+- [III.XVII · #113](https://conjectures.claude.com/genome-gazing/113/v3) What might hairpin shapes in parasitic worm introns indicate?
+- [III.XVIII · #17](https://conjectures.claude.com/genome-gazing/17/v6) Can multiple transcripts in polychaete worms share exons?
+- [III.XIX · #92](https://conjectures.claude.com/genome-gazing/92/v3) Do fungal HET genes contain exons that encode just one amino acid?
+- [III.XX · #114](https://conjectures.claude.com/genome-gazing/114/v3) Can long noncoding RNAs in ciliates supply leader segments?
+- [III.XXI · #122](https://conjectures.claude.com/genome-gazing/122/v4) Could rare introns point to a third type of spliceosome?
+- [III.XXII · #143](https://conjectures.claude.com/genome-gazing/143/v1) Does rearranged archaeal 5S ribosomal RNA form a closed loop?
+- [III.XXIII · #144](https://conjectures.claude.com/genome-gazing/144/v3) How are human HSP70 transcripts related to distant genes?
+- [III.XXIV · #148](https://conjectures.claude.com/genome-gazing/148/v1) Where are RNA differences concentrated in termite symbionts?
+- [III.XXV · #150](https://conjectures.claude.com/genome-gazing/150/v1) Do group I-like introns occur outside ribosomal genes?
+- [III.XXVI · #157](https://conjectures.claude.com/genome-gazing/157/v2) Are fungal proteins associated with differences in plant transcripts?
+- [III.XXVII · #169](https://conjectures.claude.com/genome-gazing/169/v2) Can viral RNA and RNA from fish hosts be spliced together?
+- [III.XXVIII · #171](https://conjectures.claude.com/genome-gazing/171/v3) What RNA differences appear when fruit flies interact with fungi?
+- [III.XXIX · #175](https://conjectures.claude.com/genome-gazing/175/v2) Why do U6-like segments appear inside introns?
+- [III.XXX · #186](https://conjectures.claude.com/genome-gazing/186/v1) What evidence suggests that molds have circular transcripts?
+- [III.XXXI · #187](https://conjectures.claude.com/genome-gazing/187/v1) Can one intron link widely separated exons?
+- [III.XXXII · #202](https://conjectures.claude.com/genome-gazing/202/v3) How do inserted segments disappear from phage transfer RNAs?
+- [III.XXXIII · #213](https://conjectures.claude.com/genome-gazing/213/v1) Are leader segments in euglenid transcripts associated with a ribozyme of external origin?
+- [III.XXXIV · #226](https://conjectures.claude.com/genome-gazing/226/v1) Could different sponge genes share exons?
+- [III.XXXV · #250](https://conjectures.claude.com/genome-gazing/250/v1) Can stop signals change in radiolarian transcripts?
+- [III.XXXVI · #260](https://conjectures.claude.com/genome-gazing/260/v1) What is unusual about the ends of archaeal group II introns?
+- [III.XXXVII · #288](https://conjectures.claude.com/genome-gazing/288/v1) Might archaeal transfer RNA introns be linked to changes in their precursors?
+- [III.XXXVIII · #304](https://conjectures.claude.com/genome-gazing/304/v1) Do human retrocopies preserve traces of past RNA editing?
+- [III.XXXIX · #306](https://conjectures.claude.com/genome-gazing/306/v1) How short can one part of a split intein be?
+- [III.XL · #308](https://conjectures.claude.com/genome-gazing/308/v1) Why are differences so closely spaced in RNA from seafloor sediments?
+- [III.XLI · #312](https://conjectures.claude.com/genome-gazing/312/v1) What evidence of RNA genomes is present in plankton samples?
+- [III.XLII · #316](https://conjectures.claude.com/genome-gazing/316/v1) Has a ribozyme in the genus Thermus undergone segment rearrangement?
+- [III.XLIII · #322](https://conjectures.claude.com/genome-gazing/322/v1) Is the human protein MITD1 associated with missing segments in messenger RNA?
+
+</details>
+
+<details>
+<summary>IV · Extensions of the central dogma (3)</summary>
+
+- [IV.I · #24](https://conjectures.claude.com/genome-gazing/24/v5) Can marine kinetoplastids assemble messenger RNA from several small RNAs?
+- [IV.II · #26](https://conjectures.claude.com/genome-gazing/26/v3) Can broken messenger RNAs rejoin in human cells?
+- [IV.III · #40](https://conjectures.claude.com/genome-gazing/40/v1) How do the remnant nuclei of symbiotic green algae retain coding information?
+
+</details>
+
+<details>
+<summary>V · Genome rearrangement and chromosome biology (33)</summary>
+
+- [V.I · #50](https://conjectures.claude.com/genome-gazing/50/v4) Where does receptor diversity in sea cucumber somatic cells come from?
+- [V.II · #49](https://conjectures.claude.com/genome-gazing/49/v3) Do moth and butterfly chromosomes contain small fragments from other chromosomes?
+- [V.III · #52](https://conjectures.claude.com/genome-gazing/52/v3) Why do only some cells in sharks retain certain genes?
+- [V.IV · #9](https://conjectures.claude.com/genome-gazing/9/v7) Might a gut bacterium retain many versions of a single surface protein?
+- [V.V · #296](https://conjectures.claude.com/genome-gazing/296/v3) Could a change in gene location involve an RNA intermediate?
+- [V.VI · #8](https://conjectures.claude.com/genome-gazing/8/v7) Do chromosome ends lose heterozygosity in lamprey immune cells?
+- [V.VII · #12](https://conjectures.claude.com/genome-gazing/12/v7) Can segments rearrange within a single phage gene?
+- [V.VIII · #19](https://conjectures.claude.com/genome-gazing/19/v6) How do interrupted genes in freshwater myxobacteria regain continuity?
+- [V.IX · #54](https://conjectures.claude.com/genome-gazing/54/v3) Do nerve cells in aquatic annelids lose some of their DNA?
+- [V.X · #55](https://conjectures.claude.com/genome-gazing/55/v3) Could the orientation of a DNA segment relate to gene expression in gars?
+- [V.XI · #15](https://conjectures.claude.com/genome-gazing/15/v7) Do any seaweeds have exons just one codon long?
+- [V.XII · #75](https://conjectures.claude.com/genome-gazing/75/v3) Do different placozoan cells retain chromosome segments in the same order?
+- [V.XIII · #78](https://conjectures.claude.com/genome-gazing/78/v1) Could repeated gene cassettes explain protein diversity in giant phages?
+- [V.XIV · #80](https://conjectures.claude.com/genome-gazing/80/v2) Could immune-related genes in lampreys be assembled from separate segments?
+- [V.XV · #94](https://conjectures.claude.com/genome-gazing/94/v4) Why are CUB domains so diverse in pencil sea urchins?
+- [V.XVI · #95](https://conjectures.claude.com/genome-gazing/95/v3) Why are short peptides so diverse in the gut bacteria of equids?
+- [V.XVII · #103](https://conjectures.claude.com/genome-gazing/103/v3) Are there additional protein families that maintain chromosome structure?
+- [V.XVIII · #104](https://conjectures.claude.com/genome-gazing/104/v3) Could scattered exon copies account for receptor gene diversity in sea anemones?
+- [V.XIX · #60](https://conjectures.claude.com/genome-gazing/60/v3) Do different rotifer cells retain genomes of different lengths?
+- [V.XX · #73](https://conjectures.claude.com/genome-gazing/73/v3) Can some DNA disappear from mite cells?
+- [V.XXI · #115](https://conjectures.claude.com/genome-gazing/115/v4) Have exons in brown algae been reshuffled?
+- [V.XXII · #117](https://conjectures.claude.com/genome-gazing/117/v3) Why does a fungal helicase contain a region resembling a recombinase?
+- [V.XXIII · #123](https://conjectures.claude.com/genome-gazing/123/v1) Do pigeon louse somatic cells and germ cells retain the same transposons?
+- [V.XXIV · #125](https://conjectures.claude.com/genome-gazing/125/v3) Are seasonal changes in ciliate proteins linked to the boundaries of DNA deletions?
+- [V.XXV · #128](https://conjectures.claude.com/genome-gazing/128/v1) Why are the ends of genes encoding gut bacterial surface proteins so variable?
+- [V.XXVI · #151](https://conjectures.claude.com/genome-gazing/151/v1) What type of chromosome replication enzyme do some small bacteria use?
+- [V.XXVII · #153](https://conjectures.claude.com/genome-gazing/153/v2) Why do large regions of diatom genomes lack TA?
+- [V.XXVIII · #164](https://conjectures.claude.com/genome-gazing/164/v1) Are DNA segments deleted within genes in copepods?
+- [V.XXIX · #177](https://conjectures.claude.com/genome-gazing/177/v1) Why does GC skew change abruptly in parts of bacterial genomes?
+- [V.XXX · #198](https://conjectures.claude.com/genome-gazing/198/v1) How are recombination hotspots related to homing endonucleases?
+- [V.XXXI · #232](https://conjectures.claude.com/genome-gazing/232/v3) Do mature peanut leaves still retain parental imprints?
+- [V.XXXII · #237](https://conjectures.claude.com/genome-gazing/237/v1) Do some bacterial DNA sequences show a pattern that repeats every two helical turns?
+- [V.XXXIII · #266](https://conjectures.claude.com/genome-gazing/266/v3) Is spacing between divergently transcribed bacterial genes related to the helical repeat of DNA?
+
+</details>
+
+<details>
+<summary>VI · Mobile DNA and gene transfer (33)</summary>
+
+- [VI.I · #34](https://conjectures.claude.com/genome-gazing/34/v5) **Finding** · Do transposons in animal genomes carry inteins?
+- [VI.II · #45](https://conjectures.claude.com/genome-gazing/45/v3) Can two types of phage proteins pair like complementary strands?
+- [VI.III · #110](https://conjectures.claude.com/genome-gazing/110/v3) Could some gene copies in gut bacteria come from messenger RNA?
+- [VI.IV · #39](https://conjectures.claude.com/genome-gazing/39/v4) Why do large amounts of circular DNA accumulate in molds?
+- [VI.V · #298](https://conjectures.claude.com/genome-gazing/298/v3) What clues indicate where transcription of obelisk-like RNA begins?
+- [VI.VI · #68](https://conjectures.claude.com/genome-gazing/68/v1) Why do phages carry ribosomal RNA genes?
+- [VI.VII · #120](https://conjectures.claude.com/genome-gazing/120/v1) What patterns appear in the spacing of repeats in some viral DNA?
+- [VI.VIII · #138](https://conjectures.claude.com/genome-gazing/138/v3) Might viral RNA contain unrecognized introns?
+- [VI.IX · #141](https://conjectures.claude.com/genome-gazing/141/v1) How are ciliate chromosome ends related to retroelements?
+- [VI.X · #146](https://conjectures.claude.com/genome-gazing/146/v1) Is a polymerase gene in one fungus located outside its chromosomes?
+- [VI.XI · #158](https://conjectures.claude.com/genome-gazing/158/v1) Why do mitochondria contain genes encoding proteins that resemble phage head proteins?
+- [VI.XII · #192](https://conjectures.claude.com/genome-gazing/192/v1) Could reverse transcriptase in ciliates consist of two parts?
+- [VI.XIII · #204](https://conjectures.claude.com/genome-gazing/204/v1) Might fruit flies transcribe DNA from their symbionts?
+- [VI.XIV · #206](https://conjectures.claude.com/genome-gazing/206/v1) Why would a single mobile element carry two types of integrases?
+- [VI.XV · #212](https://conjectures.claude.com/genome-gazing/212/v1) Do hagfish have proteins that resemble restriction enzymes?
+- [VI.XVI · #216](https://conjectures.claude.com/genome-gazing/216/v3) What evidence suggests the presence of RNA viruses in Lokiarchaeota samples?
+- [VI.XVII · #239](https://conjectures.claude.com/genome-gazing/239/v1) Why do root bacteria have telomere-like structures at the ends of their DNA?
+- [VI.XVIII · #242](https://conjectures.claude.com/genome-gazing/242/v1) Could overlooked small genetic elements occur in tandem?
+- [VI.XIX · #245](https://conjectures.claude.com/genome-gazing/245/v3) What evolutionary clues do phage proteins long retained by bacteria offer?
+- [VI.XX · #247](https://conjectures.claude.com/genome-gazing/247/v1) Do cyanobacteria contain small linear DNA molecules?
+- [VI.XXI · #254](https://conjectures.claude.com/genome-gazing/254/v3) Why do fungal genomes contain genes resembling those for bacterial needle-like structures?
+- [VI.XXII · #257](https://conjectures.claude.com/genome-gazing/257/v3) Could RNA splicing be linked to replication in BEL/Pao elements?
+- [VI.XXIII · #258](https://conjectures.claude.com/genome-gazing/258/v1) Why are trinucleotides unevenly distributed in some algal viruses?
+- [VI.XXIV · #262](https://conjectures.claude.com/genome-gazing/262/v1) Could a split signal link both ends of a transposon to one nucleosome?
+- [VI.XXV · #277](https://conjectures.claude.com/genome-gazing/277/v1) Might several single-gene DNA circles occur together?
+- [VI.XXVI · #286](https://conjectures.claude.com/genome-gazing/286/v1) Does genetic material pass between corals and sea anemones?
+- [VI.XXVII · #300](https://conjectures.claude.com/genome-gazing/300/v1) Could small RNAs in egg cells leave copies in the genome?
+- [VI.XXVIII · #305](https://conjectures.claude.com/genome-gazing/305/v1) Where did the gene copies in clonally reproducing ants come from?
+- [VI.XXIX · #307](https://conjectures.claude.com/genome-gazing/307/v1) Are the replication initiator and the polymerase the same polypeptide?
+- [VI.XXX · #313](https://conjectures.claude.com/genome-gazing/313/v1) What features do phage head-associated proteins share?
+- [VI.XXXI · #314](https://conjectures.claude.com/genome-gazing/314/v1) How might bacterial proteins relate to capsid proteins of rod-shaped archaeal viruses?
+- [VI.XXXII · #321](https://conjectures.claude.com/genome-gazing/321/v1) Why do telomerase genes occur on mobile DNA?
+- [VI.XXXIII · #324](https://conjectures.claude.com/genome-gazing/324/v1) Could RNA signals in foxtail millet roots come from aphids?
+
+</details>
+
+<details>
+<summary>VII · Origins of cellular complexity (33)</summary>
+
+- [VII.I · #32](https://conjectures.claude.com/genome-gazing/32/v4) **Finding** · Which substrates does the E. coli Ebg protein recognize in nature?
+- [VII.II · #161](https://conjectures.claude.com/genome-gazing/161/v2) Does the X11 lineage in coastal mud samples fall between archaea and eukaryotes?
+- [VII.III · #208](https://conjectures.claude.com/genome-gazing/208/v3) Could bacteria have distant relatives of Orai channels?
+- [VII.IV · #65](https://conjectures.claude.com/genome-gazing/65/v3) What patterns do short repeated segments show in large bacterial proteins?
+- [VII.V · #293](https://conjectures.claude.com/genome-gazing/293/v3) Why does one bacterium have tubulin resembling that of eukaryotes?
+- [VII.VI · #294](https://conjectures.claude.com/genome-gazing/294/v3) Why do cysteines form mirror-image arrangements in copepod proteins?
+- [VII.VII · #295](https://conjectures.claude.com/genome-gazing/295/v3) Could a membrane protein’s dependence on signal recognition particles vary with the cellular environment?
+- [VII.VIII · #181](https://conjectures.claude.com/genome-gazing/181/v1) Might ciliates have organelles that remain unrecognized?
+- [VII.IX · #76](https://conjectures.claude.com/genome-gazing/76/v3) Do corresponding sites in bacterial receptors and peptide chains coevolve?
+- [VII.X · #13](https://conjectures.claude.com/genome-gazing/13/v7) Why do some hydrogenases lack the usual proteins that help them mature?
+- [VII.XI · #112](https://conjectures.claude.com/genome-gazing/112/v3) Why do protein fragments from horse gut bacteria resemble the host's antibodies?
+- [VII.XII · #136](https://conjectures.claude.com/genome-gazing/136/v3) Could some amino acids in bacterial proteins carry iodine?
+- [VII.XIII · #137](https://conjectures.claude.com/genome-gazing/137/v3) Why are genes for short peptides and repeat proteins adjacent in archaea?
+- [VII.XIV · #139](https://conjectures.claude.com/genome-gazing/139/v3) Do glycan modifications known in animals also occur in bacteria?
+- [VII.XV · #145](https://conjectures.claude.com/genome-gazing/145/v3) Could repeat structures link RNA recognition to cyclic nucleotide signaling?
+- [VII.XVI · #156](https://conjectures.claude.com/genome-gazing/156/v2) Which proteins might occur alongside Arisong small RNA?
+- [VII.XVII · #163](https://conjectures.claude.com/genome-gazing/163/v2) How are ligases related to the tails of proteins encoded by neighboring genes?
+- [VII.XVIII · #166](https://conjectures.claude.com/genome-gazing/166/v3) Do mosses have protein assemblies resembling inflammasomes?
+- [VII.XIX · #170](https://conjectures.claude.com/genome-gazing/170/v3) Could split protein domains explain multiple binding interactions?
+- [VII.XX · #176](https://conjectures.claude.com/genome-gazing/176/v3) What do the small folded structures in archaeal Fic proteins do?
+- [VII.XXI · #188](https://conjectures.claude.com/genome-gazing/188/v3) Are the repeats flanking a protein hairpin complementary to one another?
+- [VII.XXII · #217](https://conjectures.claude.com/genome-gazing/217/v1) Are plant proteins homologous to members of the bacterial SLATT family?
+- [VII.XXIII · #219](https://conjectures.claude.com/genome-gazing/219/v1) Are ribosomal RNA marks in nitrogen-fixing organelles related to the host?
+- [VII.XXIV · #223](https://conjectures.claude.com/genome-gazing/223/v2) Do eukaryotes have distant relatives of the CARF domain?
+- [VII.XXV · #269](https://conjectures.claude.com/genome-gazing/269/v3) Does a particular small protein belong to the RNA polymerase family?
+- [VII.XXVI · #270](https://conjectures.claude.com/genome-gazing/270/v1) Why do deep-sea bacterial proteins contain regions resembling histone H2A?
+- [VII.XXVII · #275](https://conjectures.claude.com/genome-gazing/275/v2) What distinct branches might bacterial sterol metabolism have?
+- [VII.XXVIII · #278](https://conjectures.claude.com/genome-gazing/278/v3) Do bacteria also contain Zα-like domains?
+- [VII.XXIX · #279](https://conjectures.claude.com/genome-gazing/279/v3) Could animal GTPases involved in immunity have bacterial ancestors?
+- [VII.XXX · #310](https://conjectures.claude.com/genome-gazing/310/v1) Might Atlantic pyrosomes pass symbiotic bacteria to their offspring?
+- [VII.XXXI · #311](https://conjectures.claude.com/genome-gazing/311/v1) What is unusual about where some bacterial RNA polymerases are located within the cell?
+- [VII.XXXII · #315](https://conjectures.claude.com/genome-gazing/315/v1) Do bacteria have distant relatives of the eukaryotic transcription factor p52?
+- [VII.XXXIII · #317](https://conjectures.claude.com/genome-gazing/317/v1) Why do some bacterial proteins contain HET-like domains?
+
+</details>
+
+<details>
+<summary>VIII · Animal and human biology (21)</summary>
+
+- [VIII.I · #22](https://conjectures.claude.com/genome-gazing/22/v5) Have shark olfactory receptor families been underestimated?
+- [VIII.II · #38](https://conjectures.claude.com/genome-gazing/38/v3) Could hummingbirds have lost two complementary immune functions together?
+- [VIII.III · #111](https://conjectures.claude.com/genome-gazing/111/v3) Do hippos have antibodies made up only of heavy chains?
+- [VIII.IV · #25](https://conjectures.claude.com/genome-gazing/25/v4) Could human RNAs annotated as noncoding produce conserved short peptides?
+- [VIII.V · #35](https://conjectures.claude.com/genome-gazing/35/v3) Do animals still retain genes associated with histidine synthesis?
+- [VIII.VI · #79](https://conjectures.claude.com/genome-gazing/79/v2) What unusual joining patterns occur in the antibody genes of deep-sea fish?
+- [VIII.VII · #14](https://conjectures.claude.com/genome-gazing/14/v7) Could some jerboas lack a type of T cell?
+- [VIII.VIII · #152](https://conjectures.claude.com/genome-gazing/152/v4) Do hotspots of short-repeat variation in humans show a maternal bias?
+- [VIII.IX · #207](https://conjectures.claude.com/genome-gazing/207/v3) What might the additional immune loci in sharks encode?
+- [VIII.X · #220](https://conjectures.claude.com/genome-gazing/220/v3) Could small primate proteins have ancient viral origins?
+- [VIII.XI · #229](https://conjectures.claude.com/genome-gazing/229/v2) Is BRCA1 still present in some frogs?
+- [VIII.XII · #233](https://conjectures.claude.com/genome-gazing/233/v2) Can sleep slow waves leave a direct signal in magnetic resonance phase measurements?
+- [VIII.XIII · #235](https://conjectures.claude.com/genome-gazing/235/v1) Which polymerase subunit might some mites lack?
+- [VIII.XIV · #252](https://conjectures.claude.com/genome-gazing/252/v3) Has PD-1 been lost multiple times in wild mammals?
+- [VIII.XV · #36](https://conjectures.claude.com/genome-gazing/36/v4) Do rotifers retain genetic traces of the shikimate pathway?
+- [VIII.XVI · #271](https://conjectures.claude.com/genome-gazing/271/v3) What do cnidarian glutamate receptors have in common with potassium channels?
+- [VIII.XVII · #273](https://conjectures.claude.com/genome-gazing/273/v3) Can several inner-ear hair cell genes be lost together in mammals?
+- [VIII.XVIII · #281](https://conjectures.claude.com/genome-gazing/281/v4) Is a common frameshift associated with muscle protein length?
+- [VIII.XIX · #289](https://conjectures.claude.com/genome-gazing/289/v2) Might some fish lack luteinizing hormone?
+- [VIII.XX · #290](https://conjectures.claude.com/genome-gazing/290/v2) Do samples publicly labeled MC38 share a common origin?
+- [VIII.XXI · #292](https://conjectures.claude.com/genome-gazing/292/v2) Could the human protein ERFAD also have a role in bromination?
+
+</details>
+
+</details>
+
+![OpenMolLab AI Paper Assistant showing the 270 entries, original IDs, reading notes and figure references in English](docs/images/en/05-claude-conjectures.png)
+
+<div align="center">
+
+<p><strong>Local-first macOS molecular biology &amp; bioinformatics workbench, offline by default and built for human–AI co-design.</strong></p>
 
 <p>
   <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.5.3"><img src="https://img.shields.io/badge/version-v0.5.3-0F766E?style=flat-square" alt="Version v0.5.3"></a>
@@ -18,6 +357,7 @@
 </p>
 
 <p>
+  <a href="#genome-gazing-catalog">270-entry catalog</a> &bull;
   <a href="#screenshots">Screenshots</a> &bull;
   <a href="#key-capabilities">Capabilities</a> &bull;
   <a href="#installation">Install DMG</a> &bull;
