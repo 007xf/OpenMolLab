@@ -1,6 +1,6 @@
 # One local workflow, two interfaces
 
-For tool discovery without workspace access, open **⌘7 → CLI and MCP** in OpenMolLab 0.6.0. Copy the read-only configuration, or run `/Applications/OpenMolLab.app/Contents/Resources/bin/openmollab-mcp --compact`. Use the full MCP server only when the client should work with project data. See the [bilingual catalog and reference guide](TOOLUNIVERSE.md) for local ToolUniverse files, optional preselected bibliography, CLI examples and Python integration.
+For tool discovery without workspace access, open **⌘7 → CLI and MCP** in OpenMolLab 0.6.0 or later. Copy the read-only configuration, or run `/Applications/OpenMolLab.app/Contents/Resources/bin/openmollab-mcp --compact`. Use the full MCP server only when the client should work with project data. See the [bilingual catalog and reference guide](TOOLUNIVERSE.md) for local ToolUniverse files, optional preselected bibliography, CLI examples and Python integration.
 
 OpenMolLab is a Mac application first. The local API and CLI use the same project store and evidence, so a person can open and review the result without rerunning the work. Both **free deterministic sequence design** (Primer3, thermodynamics, in-silico PCR, ORFs, restriction digest, Gibson, Golden Gate, mutagenesis, codon optimization, custom BLAST+ indexing) and **existing measurement QC** run completely locally and offline, and never claim experimental validation.
 

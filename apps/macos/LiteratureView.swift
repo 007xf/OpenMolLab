@@ -176,12 +176,34 @@ import UniformTypeIdentifiers
         await load(files: panel.urls)
     }
 
-    func exportPage(title: String) {
+    func packData(_ page: ReferencePage, title: String? = nil) throws -> Data {
+        guard let first = page.records.first else { throw PaperError.invalid }
+        let prefix = String(first.title.unicodeScalars.prefix(48))
+        let name = title ?? (page.records.count == 1 ? prefix : prefix + " · \(page.records.count)")
+        let entries = page.records.map { row in
+            let otherIDs = [row.pmid.map { "PMID " + $0 }, row.arxivID.map { "arXiv " + $0 }]
+                .compactMap { $0 }.joined(separator: " · ")
+            let citation = [row.citation, otherIDs].filter { !$0.isEmpty }.joined(separator: "\n")
+            return PaperPack.Entry(title: row.title, citation: citation, doi: row.doi)
+        }
+        return try PaperPack.encode(title: name, entries: entries)
+    }
+
+    func addPage(_ receive: (Data) -> Void) {
+        guard !loading, let page else { return }
+        do {
+            let bytes = try packData(page)
+            dismissFeedback()
+            receive(bytes)
+        } catch { notice = nil; problem = "pack" }
+    }
+
+    func exportPage(title: String, paperPack: Bool = false) {
         guard !loading, let page else { return }
         let shown = displayedTicket
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "OpenMolLab-References.json"
+        panel.allowedContentTypes = paperPack ? [UTType(filenameExtension: "omlpapers") ?? .json] : [.json]
+        panel.nameFieldStringValue = paperPack ? "OpenMolLab-References.omlpapers" : "OpenMolLab-References.json"
         panel.message = title
         guard panel.runModal() == .OK, displayedTicket == shown, !loading,
               let url = panel.url, url.isFileURL else { return }
@@ -193,12 +215,13 @@ import UniformTypeIdentifiers
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try encoder.encode(page).write(to: url, options: .atomic)
+            let bytes = try paperPack ? packData(page, title: url.deletingPathExtension().lastPathComponent) : encoder.encode(page)
+            try bytes.write(to: url, options: .atomic)
             problem = nil
             notice = "saved"
         } catch {
             notice = nil
-            problem = "export"
+            problem = paperPack ? "pack" : "export"
         }
     }
 
@@ -238,6 +261,7 @@ import UniformTypeIdentifiers
 @MainActor struct LiteratureView: View {
     @ObservedObject var s: LiteratureState
     let lang: AppLang
+    let addPack: (Data) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -414,10 +438,20 @@ import UniformTypeIdentifiers
                             .disabled(s.loading || !page.hasMore)
                     }
                     Spacer()
-                    Button(t("导出当前页 JSON…", "Export current page JSON…")) {
-                        s.exportPage(title: t("仅保存当前页题录，不包含私人笔记或查询历史。",
-                                              "Save only this page of references, without private notes or query history."))
-                    }.disabled(s.loading)
+                    Button(t("将本页加入论文库", "Add page to library")) {
+                        s.addPage(addPack)
+                    }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading || page.records.isEmpty)
+                    Menu(t("导出当前页", "Export page")) {
+                        Button(t("论文包 (.omlpapers)…", "Paper pack (.omlpapers)…")) {
+                            s.exportPage(title: t("文件名将用作论文包标题。仅保存当前页的题录。",
+                                                  "The file name becomes the pack title. Only records on this page are saved."),
+                                         paperPack: true)
+                        }.disabled(page.records.isEmpty)
+                        Button("JSON…") {
+                            s.exportPage(title: t("仅保存当前页题录，不包含私人笔记或查询历史。",
+                                                  "Save only this page of references, without private notes or query history."))
+                        }
+                    }.fixedSize().disabled(s.loading)
                 } else {
                     Spacer()
                 }
@@ -453,6 +487,7 @@ import UniformTypeIdentifiers
         case "online": return t("公开查询失败。若已有结果，仍显示上一页。", "Public search failed. Previous results, if any, are kept.")
         case "local": return t("无法读取这些本地资料。若已有结果，仍显示上一页。", "Could not read the local records. Previous results, if any, are kept.")
         case "overwrite": return t("请选择新文件名，保留导入的题录。", "Choose a different name to preserve the imported records.")
+        case "pack": return t("无法创建论文包。请检查题录长度或导出 JSON。", "Could not create the paper pack. Check record lengths or export JSON.")
         case "export": return t("无法导出当前页 JSON。", "Could not export the current page JSON.")
         case "copy": return t("无法复制引用。", "Could not copy the citation.")
         case "link": return t("无法打开原始来源。", "Could not open the source.")

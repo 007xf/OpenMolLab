@@ -45,9 +45,14 @@ PAPER_ROOT = "paper-reader-v1"
 PAPER_CATALOG = "genome-gazing.omlpapers"
 _PAPER_SCOPE = re.compile(r"(?:inbox|[a-f0-9]{64})")
 _PAPER_NOTE = re.compile(r"[a-f0-9]{64}\.json")
+_PAPER_PACK = re.compile(r"([a-f0-9]{64})\.omlpapers")
+_PAPER_PACK_LIMIT = 2 * 1024 * 1024
+_PAPER_PACK_COUNT_LIMIT = 128
+_PAPER_ORGANIZATION_LIMIT = 8 * 1024 * 1024
 _PAPER_PATH = re.compile(
     r"paper-reader-v1/(?:genome-gazing\.omlpapers|(?:inbox|[a-f0-9]{64})/"
-    r"(?:notes/[a-f0-9]{64}\.json|documents/[a-f0-9]{64}/(?:metadata\.json|paper\.pdf)))"
+    r"(?:organization\.json|packs/[a-f0-9]{64}\.omlpapers|notes/[a-f0-9]{64}\.json"
+    r"|documents/[a-f0-9]{64}/(?:metadata\.json|paper\.pdf)))"
 )
 BACKUP_PREFIX = "openmollab-backup-"
 _BACKUP_THREAD_LOCK = threading.Lock()
@@ -174,6 +179,30 @@ def _open_paper(root: Path, name: str) -> Iterator[BufferedReader]:
             os.close(fd)
 
 
+def _bounded_paper_bytes(name: str, handle: BufferedReader) -> bytes | None:
+    # Legacy reader artifacts retain their existing streaming path.
+    if "/packs/" in name:
+        limit = _PAPER_PACK_LIMIT
+    elif name.endswith("/organization.json"):
+        limit = _PAPER_ORGANIZATION_LIMIT
+    else:
+        return None
+    payload = handle.read(limit + 1)
+    if len(payload) > limit:
+        raise ValueError(f"Paper-reader artifact exceeds size limit: {name}")
+    if "/packs/" in name:
+        leaf = name.rsplit("/", 1)[1]
+        expected = leaf.removesuffix(".omlpapers")
+        if hashlib.sha256(payload).hexdigest() != expected:
+            raise ValueError(
+                f"Paper-reader pack filename checksum mismatch: {name}. "
+                "Move that damaged file to a safe location outside the library, "
+                "reimport the original pack in the same project or inbox, then retry. "
+                "请先将这份受损文件另存到阅读库外，在同一项目或收件箱重新导入原论文包，然后重试。"
+            )
+    return payload
+
+
 def _paper_files(root: Path) -> dict[str, str]:
     base = (PAPER_ROOT,)
     children = _paper_names(root, base, optional=True)
@@ -183,6 +212,14 @@ def _paper_files(root: Path) -> dict[str, str]:
     for scope in sorted(name for name in children if _PAPER_SCOPE.fullmatch(name)):
         parent = (*base, scope)
         folders = _paper_names(root, parent)
+        if "organization.json" in folders:
+            paths.append((*parent, "organization.json"))
+        if "packs" in folders:
+            packs = (*parent, "packs")
+            pack_names = sorted(name for name in _paper_names(root, packs) if _PAPER_PACK.fullmatch(name))
+            if len(pack_names) > _PAPER_PACK_COUNT_LIMIT:
+                raise ValueError("Paper-reader scope contains too many paper packs")
+            paths.extend((*packs, name) for name in pack_names)
         if "notes" in folders:
             notes = (*parent, "notes")
             paths.extend((*notes, name) for name in sorted(_paper_names(root, notes)) if _PAPER_NOTE.fullmatch(name))
@@ -203,7 +240,12 @@ def _paper_files(root: Path) -> dict[str, str]:
     for parts in paths:
         name = "/".join(parts)
         with _open_paper(root, name) as handle:
-            result[name] = hashlib.file_digest(handle, "sha256").hexdigest()
+            payload = _bounded_paper_bytes(name, handle)
+            result[name] = (
+                hashlib.file_digest(handle, "sha256").hexdigest()
+                if payload is None
+                else hashlib.sha256(payload).hexdigest()
+            )
     return result
 
 
@@ -328,7 +370,11 @@ def transfer(source: Path, destination: Path, *, restoring=False, workspace_id: 
             paper_path = staging / name
             paper_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with _open_paper(source, name) as original, paper_path.open("xb") as output:
-                shutil.copyfileobj(original, output)
+                payload = _bounded_paper_bytes(name, original)
+                if payload is None:
+                    shutil.copyfileobj(original, output)
+                else:
+                    output.write(payload)
             if _file_sha256(paper_path) != digest:
                 raise ValueError(f"Checksum mismatch for {name}")
         for folder in ("blobs", "references"):

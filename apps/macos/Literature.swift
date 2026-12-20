@@ -105,6 +105,14 @@ enum LiteratureLoader {
         try JSONEncoder().encode(state.page).write(to: exported)
         let saved = try await LiteratureLoader.search(query: "", files: [exported], provider: nil)
         try check(saved.records == [item], "export and reopen current page")
+        let scope = try PaperFile.folder(folder, named: "local-packs")
+        let packData = try state.packData(saved)
+        let (book, added) = try PaperPack.install(packData, in: scope)
+        try check(added && book.entries.count == 1 && book.entries[0].doi == item.doi
+                  && book.entries[0].citation == item.citation, "page to paper pack")
+        var addedData: Data?
+        state.addPage { addedData = $0 }
+        try check(addedData == packData, "add current page locally")
         let aliasesA = folder.appendingPathComponent("aliases-a.json")
         let aliasesB = folder.appendingPathComponent("aliases-b.json")
         let aliasesExport = folder.appendingPathComponent("aliases-export.json")

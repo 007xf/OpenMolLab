@@ -5,6 +5,7 @@ struct PaperLibrary {
     let documents: URL
     let notes: URL
     let project: String
+    var scope: URL { documents.deletingLastPathComponent() }
 
     init(workspace: URL, project: String) throws {
         self.project = project
@@ -31,7 +32,10 @@ struct PaperNote: Identifiable, Codable {
     let entry: Int?
     let page: Int?
 
-    init(title: String, markdown: String, document: String?, entry: Int?, page: Int?) {
+    let pack: String?
+
+    init(title: String, markdown: String, document: String?, entry: Int?, page: Int?, pack: String? = nil) {
+        self.pack = pack
         self.title = title
         self.markdown = markdown
         self.document = document
@@ -83,7 +87,28 @@ struct PaperReading {
     let entry: Int?
     let page: Int?
 
+    let pack: String?
+
+    init(pack book: PaperPack, position: Int, lang: AppLang) {
+        let row = book.entries[position]
+        pack = book.id
+        document = nil
+        entry = position + 1
+        page = nil
+        title = row.title
+        source = lang.paper("论文包", "Paper pack") + " · #\(position + 1) · SHA-256 " + book.id
+        let text = [row.title, row.summary, row.citation, row.doi].filter { !$0.isEmpty }.joined(separator: "\n")
+        material = [("[#\(position + 1)]", text)]
+        questions = [
+            lang.paper("题录能支持哪些判断？哪些还需要阅读全文？",
+                       "What can the record establish? What requires the full text?"),
+            lang.paper("哪些结论有直接证据？原文提出了哪些局限？",
+                       "Which claims have direct evidence? What limitations do the authors describe?")
+        ]
+    }
+
     init(item: Conjecture, lang: AppLang) {
+        pack = nil
         document = nil
         entry = item.id
         page = nil
@@ -105,6 +130,7 @@ struct PaperReading {
     }
 
     init(record: PaperRecord, excerpts: [PaperExcerpt], lang: AppLang) {
+        pack = nil
         document = record.id
         entry = nil
         page = excerpts.first?.page
@@ -144,6 +170,6 @@ struct PaperReading {
         if !memo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             parts += ["## " + lang.paper("我的批注", "My notes"), literal(memo)]
         }
-        return PaperNote(title: title, markdown: parts.joined(separator: "\n\n") + "\n", document: document, entry: entry, page: page)
+        return PaperNote(title: title, markdown: parts.joined(separator: "\n\n") + "\n", document: document, entry: entry, page: page, pack: pack)
     }
 }

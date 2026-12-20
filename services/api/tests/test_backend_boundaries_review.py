@@ -125,6 +125,144 @@ def test_paper_reader_full_and_hot_backup_round_trip_and_rotation(tmp_path):
     assert all((hot_restore / name).read_bytes() == data for name, data in entries.items())
 
 
+def test_generic_paper_packs_and_filing_round_trip(tmp_path):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    legacy = _synthetic_paper_library(workspace)
+    old = tmp_path / "old-v2"
+    backup.transfer(workspace, old)
+    pack = (
+        b'{"schema":"openmollab.paper-pack/v1","title":"Typography",'
+        b'"entries":[{"title":"Line spacing"}]}'
+    )
+    digest = sha256(pack)
+    project_key = sha256("synthetic reading project")
+    files = dict(legacy)
+    for scope in ("inbox", project_key):
+        base = f"paper-reader-v1/{scope}"
+        files[f"{base}/packs/{digest}.omlpapers"] = pack
+        files[f"{base}/organization.json"] = canonical(
+            {"version": 1, "folders": [scope], "groups": [], "papers": {}}
+        ).encode()
+    for name, payload in files.items():
+        path = workspace / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+    ignored = workspace / "paper-reader-v1" / "inbox" / "packs" / "not-a-digest.omlpapers"
+    ignored.write_bytes(b"outside the allowlist")
+    restored_old = tmp_path / "old-restored"
+    backup.restore_hot_backup(old, restored_old)
+    assert all((restored_old / name).read_bytes() == payload for name, payload in legacy.items())
+    assert not (restored_old / "paper-reader-v1" / "inbox" / "organization.json").exists()
+    snapshot = tmp_path / "new-v2"
+    backup.transfer(workspace, snapshot)
+    manifest = json.loads((snapshot / backup.MANIFEST).read_text("utf-8"))
+    assert manifest["version"] == 2
+    assert {name: value for name, value in manifest["files"].items() if name.startswith("paper-reader-v1/")} == {
+        name: sha256(payload) for name, payload in files.items()
+    }
+    restored = tmp_path / "restored"
+    backup.restore_hot_backup(snapshot, restored)
+    assert all((restored / name).read_bytes() == payload for name, payload in files.items())
+    assert not (restored / ignored.relative_to(workspace)).exists()
+    assert ignored.read_bytes() == b"outside the allowlist"
+
+
+@pytest.mark.parametrize("fault", ["name-hash", "pack-too-large", "organization-too-large", "packs-link", "org-link"])
+def test_generic_paper_paths_reject_invalid_source_before_publish(tmp_path, fault):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    scope = workspace / "paper-reader-v1" / "inbox"
+    scope.mkdir(parents=True, exist_ok=True)
+    sentinel = tmp_path / "sentinel"
+    if fault == "org-link":
+        sentinel.write_bytes(b"external")
+        (scope / "organization.json").symlink_to(sentinel)
+    elif fault == "packs-link":
+        sentinel.mkdir()
+        (sentinel / f"{sha256(b'external')}.omlpapers").write_bytes(b"external")
+        (scope / "packs").symlink_to(sentinel, target_is_directory=True)
+    elif fault == "organization-too-large":
+        (scope / "organization.json").write_bytes(b"x" * (8 * 1024 * 1024 + 1))
+    else:
+        packs = scope / "packs"
+        packs.mkdir()
+        payload = b"wrong bytes" if fault == "name-hash" else b"x" * (2 * 1024 * 1024 + 1)
+        digest = "0" * 64 if fault == "name-hash" else sha256(payload)
+        (packs / f"{digest}.omlpapers").write_bytes(payload)
+    target = tmp_path / "failed"
+    with pytest.raises(ValueError, match="[Pp]aper-reader"):
+        backup.transfer(workspace, target)
+    assert not target.exists()
+
+
+def test_generic_paper_restore_checks_pack_name_even_if_manifest_matches_bytes(tmp_path):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    original = b'{"schema":"openmollab.paper-pack/v1","title":"Original","entries":[]}'
+    changed = b'{"schema":"openmollab.paper-pack/v1","title":"Changed","entries":[]}'
+    name = f"paper-reader-v1/inbox/packs/{sha256(original)}.omlpapers"
+    path = workspace / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(original)
+    snapshot = tmp_path / "snapshot"
+    backup.transfer(workspace, snapshot)
+    (snapshot / name).write_bytes(changed)
+    manifest_path = snapshot / backup.MANIFEST
+    manifest = json.loads(manifest_path.read_text("utf-8"))
+    manifest["files"][name] = sha256(changed)
+    manifest_path.write_text(canonical(manifest), encoding="utf-8")
+    target = tmp_path / "refused"
+    with pytest.raises(ValueError, match="filename checksum mismatch"):
+        backup.restore_hot_backup(snapshot, target)
+    assert not target.exists()
+
+
+def test_generic_paper_backup_does_not_truncate_excess_packs(tmp_path):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    packs = workspace / "paper-reader-v1" / "inbox" / "packs"
+    packs.mkdir(parents=True, exist_ok=True)
+    for number in range(129):
+        data = str(number).encode()
+        (packs / f"{sha256(data)}.omlpapers").write_bytes(data)
+    target = tmp_path / "refused"
+    with pytest.raises(ValueError, match="too many paper packs"):
+        backup.transfer(workspace, target)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("artifact", ["pack", "organization"])
+def test_generic_paper_restore_rejects_omitted_manifest_member(tmp_path, artifact):
+    workspace = tmp_path / "workspace"
+    with client(workspace, False):
+        pass
+    scope = workspace / "paper-reader-v1" / "inbox"
+    payload = b"generic contents"
+    name = f"packs/{sha256(payload)}.omlpapers" if artifact == "pack" else "organization.json"
+    path = scope / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+    snapshot = tmp_path / "snapshot"
+    backup.transfer(workspace, snapshot)
+    manifest_path = snapshot / backup.MANIFEST
+    manifest = json.loads(manifest_path.read_text("utf-8"))
+    # Keep another allowlisted file and its checksum so the v2 manifest stays nonempty.
+    catalog = "paper-reader-v1/genome-gazing.omlpapers"
+    (snapshot / catalog).write_bytes(b"legacy")
+    manifest["files"][catalog] = sha256(b"legacy")
+    del manifest["files"][path.relative_to(workspace).as_posix()]
+    manifest_path.write_text(canonical(manifest), encoding="utf-8")
+    target = tmp_path / "refused"
+    with pytest.raises(ValueError, match="paper-reader"):
+        backup.restore_hot_backup(snapshot, target)
+    assert not target.exists()
+
+
 @pytest.mark.parametrize("fault", ["bytes", "manifest-omission", "missing-file"])
 def test_paper_reader_damaged_hot_backup_is_not_listed_or_restored(tmp_path, fault):
     workspace = tmp_path / "workspace"

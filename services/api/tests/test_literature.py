@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from openmollab import literature
+from openmollab import __version__, literature
 
 pytestmark = pytest.mark.contract
 
@@ -163,7 +163,7 @@ def test_bounded_response_and_redirects_are_not_followed(monkeypatch):
     class FakeOpener:
         def open(self, request, timeout):
             assert timeout == 8 and request.full_url.startswith("https://api.crossref.org/works?")
-            assert "OpenMolLab/0.6.0" in request.get_header("User-agent")
+            assert f"OpenMolLab/{__version__}" in request.get_header("User-agent")
             return io.BytesIO(next(responses))
 
     def opener(*handlers):

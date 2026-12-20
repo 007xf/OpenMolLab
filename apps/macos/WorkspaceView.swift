@@ -149,7 +149,7 @@ import SwiftUI
                         c.showPaperReader()
                     }
                     .disabled(!c.ready)
-                    .help(c.t("AI 论文助手与猜想目录 (⌘6)", "AI Paper Assistant and conjectures (⌘6)"))
+                    .help(c.t("AI 论文助手与论文库 (⌘6)", "AI Paper Assistant and library (⌘6)"))
 
                     toolbarButton(c.t("工具目录", "Catalog"), icon: "square.grid.2x2", active: nav.showToolCatalog) {
                         c.openSheet(.toolCatalog)
@@ -313,7 +313,7 @@ import SwiftUI
     @ObservedObject var nav: NavigationState
 
     var body: some View {
-        Button(c.t("论文 PDF 或猜想包…", "Paper PDF or Conjecture Pack…")) {
+        Button(c.t("论文 PDF 或论文包…", "PDF or Paper Pack…")) {
             c.showPaperReader()
             if nav.showPaperAssistant { c.paperState.choose() }
         }

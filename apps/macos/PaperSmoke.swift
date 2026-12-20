@@ -15,11 +15,17 @@ import SwiftUI
         }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let reader = client.paperState
-        guard let bundled = reader.bundled else { throw AppError(text: "Missing bundled reading catalog") }
+        try check(Bundle.main.urls(forResourcesWithExtension: "omlpapers", subdirectory: nil)?.isEmpty != false,
+                  "paper packs are separate downloads")
+        try PaperFilingSmoke.run(in: PaperFile.folder(root, named: "filing-tests"))
+        try await runShelfSmoke()
+        try await runLargeShelfSmoke()
+        guard let input = ProcessInfo.processInfo.environment["OPENMOLLAB_CATALOG_FIXTURE"] else { return }
+        let external = URL(fileURLWithPath: input)
         let sample = root.appendingPathComponent("test.pdf")
         try Self.samplePaper().write(to: sample)
         let pack = root.appendingPathComponent("download.omlpapers")
-        try FileManager.default.copyItem(at: bundled, to: pack)
+        try FileManager.default.copyItem(at: external, to: pack)
         application(NSApp, open: [sample, pack, pack])
         try check(client.pendingCatalogs == [pack] && !client.nav.showPaperAssistant, "defer until ready")
         client.workspaceRoot = root
@@ -44,6 +50,16 @@ import SwiftUI
         application(NSApp, open: [corrupted])
         try check(reader.error != nil && reader.catalog?.entries.count == 270, "reject corruption")
         try check(try library.savedCatalog()?.entries.count == 270, "retain original")
+        let isolated = try PaperFile.folder(root, named: "interrupted-catalog")
+        let partial = isolated.appendingPathComponent(".paper-pack-incomplete.tmp")
+        try Data("partial".utf8).write(to: partial)
+        try check(try PaperCatalog.install(pack, to: isolated).1, "staging residue does not block import")
+        let damaged = isolated.appendingPathComponent("genome-gazing.omlpapers")
+        try Data("preserve".utf8).write(to: damaged)
+        try check(rejected { _ = try PaperCatalog.install(pack, to: isolated) }, "protect damaged copy")
+        try check(try Data(contentsOf: damaged) == Data("preserve".utf8), "damaged catalog unchanged")
+        try FileManager.default.moveItem(at: damaged, to: isolated.appendingPathComponent("saved-copy"))
+        try check(try PaperCatalog.install(pack, to: isolated).1, "manual recovery after preserving the old copy")
         let batch = try (0..<10).map { index in
             let copy = root.appendingPathComponent("batch-\(index).omlpapers")
             try FileManager.default.copyItem(at: pack, to: copy)
@@ -59,6 +75,13 @@ import SwiftUI
         try check(rejected { _ = try PaperFile.read(pack, limit: 10) }, "enforce size limit")
         try check(rejected { _ = try PaperDocument.load(corrupted, in: library.documents) }, "malformed PDF")
         reader.error = nil
+        let key = PaperKeys.entry(PaperCatalog.digest, 4)
+        try reader.filing.addTags("#reading #复核", to: key)
+        reader.filing.setTagFilter("复核")
+        try check(reader.matches.map(\.id) == [4], "filter a tagged entry in the imported catalog")
+        reader.filing.clearFilters()
+        reader.query = "#4 #reading"
+        try check(reader.matches.map(\.id) == [4], "combine a tag with the original ID")
         reader.query = "#4"
         try check(reader.matches.count == 1 && reader.entry?.number == "I.I", "source numbering")
         reader.query = "I.II"
@@ -278,6 +301,235 @@ import SwiftUI
                 try await captureReader("pdf-zh")
             }
         }
+    }
+
+    private func runShelfSmoke() async throws {
+        func check(_ success: Bool, _ label: String) throws {
+            guard success else { throw AppError(text: "Paper library check failed · " + label) }
+        }
+        let home = try PaperFile.folder(root, named: "new-library")
+        let state = PaperAssistantState()
+        state.prepare(workspace: home, project: "", lang: .en)
+        guard let library = state.library else { throw AppError(text: "No local inbox") }
+        try check(!state.hasShelfItems && state.catalog == nil && state.openedPackID == nil, "no preinstalled packs")
+        let captures = CommandLine.arguments.contains("--capture-paper-views")
+        func snapshot(_ name: String, _ compact: Bool = false) async throws {
+            try await capturePanel(PaperAssistantView(c: client, nav: client.nav, s: state), name, compact: compact)
+        }
+        if captures { try await snapshot("empty-library-en", true) }
+        if let file = ProcessInfo.processInfo.environment["OPENMOLLAB_PAPER_PACK_FIXTURE"] {
+            let sample = PaperAssistantState()
+            sample.prepare(workspace: home, project: "example", lang: .zh)
+            sample.importPack(URL(fileURLWithPath: file))
+            try check(sample.packs.count == 1 && sample.shelfRows.count == 3 && sample.catalog == nil,
+                      "read a standalone generic example without the Anthropic catalog")
+            sample.packQuery = "双语标点"
+            try check(sample.reading?.entry == 2, "find a Chinese term in a generic pack")
+            sample.packQuery = "punctuation"
+            try check(sample.reading?.entry == 2, "find an English term in a generic pack")
+        }
+        let first = try PaperPack.encode(title: "Reading list · Typography", entries: [
+            .init(title: "Reading on small screens", summary: "A reading list on type size, line length and contrast."),
+            .init(title: "Typography in bilingual documents", summary: "Compare punctuation and spacing across editions."),
+            .init(title: "Text and page layout"),
+            .init(title: "Space between lines", summary: "Compare the examples on pages 8 and 12.")
+        ])
+        let second = try PaperPack.encode(title: "Observing the night sky", entries: [
+            .init(title: "The northern sky"), .init(title: "Seasonal changes"),
+            .init(title: "Cloud cover"), .init(title: "Reading a star chart")
+        ])
+        let file = home.appendingPathComponent("Reading list.omlpapers")
+        try first.write(to: file)
+        state.importPack(file)
+        let firstID = PaperFile.hash(first)
+        let secondID = PaperFile.hash(second)
+        let key = PaperKeys.entry(firstID, 4)
+        state.importPack(file)
+        try check(state.error == nil && state.packs.count == 1 && state.shelfRows.count == 4, "read and deduplicate a pack")
+        state.packSelection = key
+        guard let reading = state.reading, reading.entry == 4 else { throw AppError(text: "Expected paper pack entry 4") }
+        state.memo(reading).wrappedValue = "private library annotation"
+        state.review(reading)
+        try check(state.preview?.text.contains("Space between lines") == true
+                  && state.preview?.text.contains("private library annotation") == false, "preview uses only pack source")
+        state.preview = nil
+        state.save(reading)
+        guard let note = state.note else { throw AppError(text: "Expected a saved note") }
+        try check(note.pack == firstID && note.entry == 4, "save exact source")
+        try state.filing.createFolder("Reading", for: key)
+        try state.filing.createGroup("Reading club", for: key)
+        try state.filing.addTags("#review #排版", to: key)
+        try state.filing.assignFolder("Reading", to: firstID)
+        try state.filing.setGroup("Reading club", for: firstID, included: true)
+        try state.filing.addTags("#reading #design", to: firstID)
+        try state.filing.addTags("#review #note", to: note.id)
+        state.packQuery = "#review #排版"
+        try check(state.shelfRows.map(\.id) == [key] && state.reading?.entry == 4, "entry tag search")
+        state.packQuery = "#no-match"
+        try check(state.shelfRows.isEmpty && state.reading == nil, "no selection under empty filters")
+        state.importPack(second)
+        state.packSelection = PaperKeys.entry(secondID, 4)
+        guard let other = state.reading else { throw AppError(text: "Expected second source") }
+        try check(other.entry == 4 && other.pack == secondID && state.memo(other).wrappedValue.isEmpty,
+                  "same entry number keeps independent drafts")
+        state.openSource(of: note)
+        try check(state.openedPackID == firstID && state.reading?.entry == 4 && state.memo(reading).wrappedValue == "private library annotation",
+                  "return from note to original entry")
+        state.filing.setTagFilter("排版")
+        state.save(reading)
+        try check(state.note?.id == note.id && !state.filing.hasFilters && state.packSelection == key,
+                  "saving a note reveals it without changing the selected source")
+        state.showShelf()
+        try check(state.shelfRows.count == 3, "summary rows")
+        let previousLanguage = state.lang
+        state.lang = .en
+        let englishDate = state.noteDate(note.date)
+        state.lang = .zh
+        let chineseDate = state.noteDate(note.date)
+        try check(englishDate != chineseDate && !englishDate.contains("年")
+                  && state.shelfRows.first(where: { $0.id == note.id })?.detail.contains(chineseDate) == true,
+                  "shelf and note dates follow the reader language")
+        state.lang = previousLanguage
+        state.filing.setFolderFilter(.named("Reading"))
+        state.filing.setGroupFilter("Reading club")
+        state.filing.setTagFilter("review")
+        try check(state.shelfRows.map(\.id) == [key], "combine folder, group and tag across packs")
+        state.filing.clearFilters()
+        state.shelfQuery = "lines #review"
+        state.shelfKind = .entries
+        try check(state.shelfRows.map(\.id) == [key], "combined keyword and tag")
+        state.shelfKind = .all
+        state.shelfQuery = ""
+        let sample = home.appendingPathComponent("Field notes.pdf")
+        try Self.samplePaper().write(to: sample)
+        state.openPDF(url: sample)
+        try await waitForReader(state)
+        guard let record = state.document?.record else { throw AppError(text: "Expected a local PDF") }
+        try state.filing.addTags("#sky #review", to: record.id)
+        state.recordFilter = "Field #sky"
+        state.noteFilter = "private #note"
+        try check(state.visibleRecords.map(\.id) == [record.id] && state.visibleNotes.map(\.id) == [note.id], "PDF and note filters")
+        state.showShelf()
+        state.shelfQuery = "#review"
+        try check(Set(state.shelfRows.map(\.id)) == [note.id, record.id, key], "search across sources")
+        state.shelfQuery = ""
+        state.shelfSelection = firstID
+        state.message = nil
+        if captures {
+            for lang in [AppLang.en, .zh] {
+                state.lang = lang
+                let source = lang == .zh ? "待读" : "Reading"
+                let club = lang == .zh ? "读书会" : "Reading club"
+                if let assigned = state.filing.folder(for: firstID), assigned != source {
+                    try state.filing.renameFolder(assigned, to: source)
+                }
+                if let assigned = state.filing.groups(for: firstID).first, assigned != club {
+                    try state.filing.renameGroup(assigned, to: club)
+                }
+                if lang == .zh {
+                    try state.filing.renameTag("design", to: "设计")
+                    try state.filing.renameTag("reading", to: "本周")
+                }
+                try await snapshot("library-" + lang.rawValue)
+                try await snapshot("library-small-" + lang.rawValue, true)
+                state.openPack(firstID, entry: 4)
+                try await snapshot("pack-" + lang.rawValue, true)
+                state.showShelf()
+                if lang == .zh {
+                    try state.filing.renameFolder(source, to: "Reading")
+                    try state.filing.renameGroup(club, to: "Reading club")
+                    try state.filing.renameTag("设计", to: "design")
+                    try state.filing.renameTag("本周", to: "reading")
+                }
+            }
+        }
+        state.prepare(workspace: home, project: "different", lang: .zh)
+        try check(!state.hasShelfItems && state.filing.folderNames.isEmpty && state.filing.tagNames.isEmpty, "isolated project")
+        state.prepare(workspace: home, project: "", lang: .en)
+        try await waitForShelf(state)
+        state.shelfQuery = "#review #排版"
+        try check(state.packs.count == 2 && state.shelfRows.map(\.id) == [key] && state.filing.folder(for: key) == "Reading",
+                  "reopen organization and pack content")
+        let bad = [
+            #"{"schema":"openmollab.paper-pack/v1","title":"A","entries":[]}"#,
+            #"{"schema":"openmollab.paper-pack/v1","title":"A","entries":[{"title":"one","title":"two"}]}"#,
+            #"{"schema":"openmollab.paper-pack/v1","title":"A","entries":[{"title":"Q","url":"file:///untrusted"}]}"#,
+            #"{"schema":"openmollab.paper-catalog/v1","title":"A","entries":[{"title":"Q"}]}"#
+        ]
+        for value in bad {
+            state.error = nil
+            state.importPack(Data(value.utf8))
+            try check(state.error != nil && state.catalog == nil && state.packs.count == 2 && state.openedPackID == nil, "reject malformed packs")
+        }
+        try check(try PaperPack.scan(in: library.scope).skipped == 0, "no partial file")
+        let badScope = try PaperFile.folder(root, named: "damaged-packs")
+        let dir = try PaperFile.folder(badScope, named: "packs")
+        let conflict = dir.appendingPathComponent(firstID + ".omlpapers")
+        try second.write(to: conflict)
+        let link = dir.appendingPathComponent(secondID + ".omlpapers")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+        for data in [first, second] {
+            var refused = false
+            do { _ = try PaperPack.install(data, in: badScope) } catch { refused = true }
+            try check(refused, "corrupt or linked name must not be replaced")
+        }
+        let scanned = try PaperPack.scan(in: badScope)
+        try check(try scanned.packs.isEmpty && scanned.skipped == 2 && Data(contentsOf: conflict) == second
+                  && Data(contentsOf: file) == first, "preserve both conflicting files")
+        print("Paper library · empty start, two packs, PDF, note, #tag search, isolation, source links and corrupt-file guards: PASS")
+    }
+
+    private func runLargeShelfSmoke() async throws {
+        let home = try PaperFile.folder(root, named: "large-library")
+        let inbox = try PaperLibrary(workspace: home, project: "")
+        let state = PaperAssistantState()
+        for prefix in ["Book A", "Book B"] {
+            let items = (1...500).map { PaperPack.Entry(title: "\(prefix) · \($0)") }
+            let data = try PaperPack.encode(title: prefix, entries: items)
+            _ = try PaperPack.install(data, in: inbox.scope)
+        }
+        state.prepare(workspace: home, project: "", lang: .en)
+        state.prepare(workspace: home, project: "other", lang: .zh)
+        try await waitForShelf(state)
+        guard state.packs.isEmpty else { throw AppError(text: "Stale packs after changing projects") }
+        state.prepare(workspace: home, project: "", lang: .en)
+        try await waitForShelf(state)
+        state.shelfKind = .entries
+        try await waitForShelf(state)
+        guard state.shelfRows.count == 1000, let last = state.shelfRows.last else {
+            throw AppError(text: "Large library scan lost rows")
+        }
+        try state.filing.createFolder("Priority", for: last.id)
+        try state.filing.addTags("#review", to: last.id)
+        state.filing.setFolderFilter(.named("Priority"))
+        state.shelfQuery = "Non-matching"
+        state.shelfQuery = "500 #review"
+        try await waitForShelf(state)
+        guard state.shelfRows.map(\.id) == [last.id] else { throw AppError(text: "Stale search in large library") }
+        state.openShelfRow(last)
+        guard state.reading?.title == last.title, state.reading?.entry == 500 else {
+            throw AppError(text: "Large library jump did not reveal exact entry")
+        }
+        state.showShelf()
+        try await waitForShelf(state)
+        guard state.filing.folderFilter == .named("Priority"), state.shelfRows.map(\.id) == [last.id] else {
+            throw AppError(text: "Library filters were lost on return")
+        }
+        state.shelfQuery = "Book"
+        state.prepare(workspace: home, project: "other", lang: .zh)
+        try await Task.sleep(nanoseconds: 140_000_000)
+        guard state.matchedPackEntries.isEmpty && !state.searchingPacks && state.shelfRows.isEmpty else {
+            throw AppError(text: "Late result reached an unrelated project")
+        }
+        print("Paper library · 1,000 entries, latest search, filter history and project changes: PASS")
+    }
+
+    private func waitForShelf(_ state: PaperAssistantState) async throws {
+        for _ in 0..<1500 where state.scanningPacks || state.searchingPacks {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        if state.scanningPacks || state.searchingPacks { throw AppError(text: "Library scan timed out") }
+        if let error = state.error { throw error }
     }
 
     private func waitForReader(_ state: PaperAssistantState? = nil) async throws {

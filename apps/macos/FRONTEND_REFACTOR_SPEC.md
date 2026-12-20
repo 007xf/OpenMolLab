@@ -1,6 +1,6 @@
-# OpenMolLab 0.6.0 macOS 原生前端全量功能、按钮与交接契约清单
+# OpenMolLab 0.6.1 macOS 原生前端全量功能、按钮与交接契约清单
 
-> **0.6.0 / build 27** 包含 44 个 Swift 源文件和 25 个 `WorkspaceSheet` 路由。⌘6 打开 `.paperAssistant`，含猜想目录、PDF 阅读、本地笔记与查文献。⌘7 打开 `.toolCatalog`，可检索工具说明、查看 ToolUniverse 示例和复制 CLI 或 MCP 配置。联网检索需要单独输入并确认。AI 提示词只供预览和手动复制。下文保留历史基线。
+> **0.6.1 / build 28** 包含 49 个 Swift 源文件和 25 个 `WorkspaceSheet` 路由。⌘6 打开 `.paperAssistant`，含论文库、PDF 阅读、本地笔记与查文献。论文库可按文件夹、分组和标签筛选。通用论文包和单独提供的 Anthropic 猜想包均由用户导入。⌘7 打开 `.toolCatalog`，可检索工具说明、查看 ToolUniverse 示例和复制 CLI 或 MCP 配置。联网检索需要单独输入并确认。AI 提示词只供预览和手动复制。下文保留历史基线。
 
 > **状态更新（2026-12-07 `OpenMolLab 0.5.0` / build 22 已完成架构解耦、外观模式切换、电泳/图谱/空工作区体验升级与全应用浅色模式巡检修复）**：
 > - **已完成落地并锁定**：本清单规划的 5 个新模块化文件（`DesignTokens.swift`、`AppRouter.swift`、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`，总计 **33 个 Swift 文件**）、概念图 ①–⑩ 全局视觉统一、build 20/21 新增前端对接（MSA `DNA/蛋白`、qPCR 严格定量与熔解排序开关、SnapGene `.dna` 导出、16 类实测/组学 `StudioKpiCard` 摘要）、以及 **`0.5.0` 最新一轮体验与视觉精修**已全部落地并通过 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（0 警告 0 错误）：
@@ -34,7 +34,7 @@
 4. **扁平目录与 `build.sh` 单行编译守卫**：
    - 全部前端 `.swift` 文件必须直接放在 `apps/macos/` 根目录（**不可建子目录放 `.swift`**，正则要求 `^[A-Za-z0-9_]+\.swift$`）。
    - `apps/macos/build.sh` 中只能有 **1 条** 活跃 `xcrun swiftc` 命令，且每个文件必须写作双引号 `"$script/Foo.swift"`（不能用 `${script}`），与 `apps/macos/*.swift` 100% 一一对应、无遗漏、无重复。
-   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.6.0"`、`CFBundleVersion = "27"`、`OpenMolLabWorkspace = ".local/share/openmollab-dev-0.5"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
+   - 保留 `build.sh` 中的 `CFBundleShortVersionString = "0.6.1"`、`CFBundleVersion = "28"`、`OpenMolLabWorkspace = ".local/share/openmollab-dev-0.5"`、`CFBundleIconFile = "AppIcon"`、复制 `apps/macos/AppIcon.icns`、`tools/build-minimap2-engine.py` 原生 minimap2 打包逻辑，以及内嵌 Python 运行时对 `mappy`、`pysam`、`primer3` 的导入校验（**仅允许改动第 24 行 `xcrun swiftc` 文件列表，严禁覆盖或回退 `build.sh` 其余部分**）。
 5. **零告警编译**：`MACOSX_DEPLOYMENT_TARGET=14.0 xcrun swiftc -swift-version 5 -typecheck -warnings-as-errors` 必须 **0 error、0 warning**。
 6. **`Client.swift` 瘦身守卫**：`Client.swift` 中的 `@Published var` 数量必须 **`<= 15`**（当前为 13；精细状态放在 `ClientStates.swift` 或各功能独立 `ObservableObject` Store 中）。
 7. **自动化测试锁定的精确文件名与符号名（`test_m3_extensions.py`）**：

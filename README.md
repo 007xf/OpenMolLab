@@ -12,11 +12,11 @@
 
 ## Claude Conjectures · 270 bilingual entries
 
-[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv) · [ToolUniverse in 0.6.0](#tooluniverse)
+[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv) · [ToolUniverse](#tooluniverse)
 
 Explore **266 conjectures and 4 findings** across all eight chapters of [Anthropic’s *Genome Gazing*](https://conjectures.claude.com/genome-gazing). This independent guide keeps the authors’ categories and numbering. Each question links to the source version it covers.
 
-Press **⌘6** in OpenMolLab 0.6.0 and choose **Conjectures → Import bundled catalog**, or double-click the downloaded `.omlpapers` file. Search, switch between English and Chinese, and take notes offline.
+OpenMolLab 0.6.1 does not bundle any paper packs or the Anthropic PDF. Download the separate conjecture pack above, then press **⌘6** and choose **AI Paper Assistant → Library → Import…**, or double-click the `.omlpapers` file in Finder. An existing import is kept. The catalog is hidden until imported, and then you can read, search, switch languages, and take notes offline.
 
 <details>
 <summary><strong>Browse all 270 reading questions</strong> · Eight chapters in source order</summary>
@@ -348,11 +348,11 @@ Press **⌘6** in OpenMolLab 0.6.0 and choose **Conjectures → Import bundled c
 <p><strong>Local-first macOS molecular biology &amp; bioinformatics workbench, offline by default and built for human–AI co-design.</strong></p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/version-v0.6.0-0F766E?style=flat-square" alt="Version v0.6.0"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/version-v0.6.1-0F766E?style=flat-square" alt="Version v0.6.1"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/source%20license-MIT-0284C7?style=flat-square" alt="Source License MIT"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/bundled%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="Bundled DMG GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/tests-744%20passed-16A34A?style=flat-square" alt="744 tests passed">
+  <img src="https://img.shields.io/badge/tests-755%20passed-16A34A?style=flat-square" alt="755 tests passed">
   <img src="https://img.shields.io/badge/privacy-offline%20by%20default-0D9488?style=flat-square" alt="Offline by default">
 </p>
 
@@ -375,13 +375,13 @@ Press **⌘6** in OpenMolLab 0.6.0 and choose **Conjectures → Import bundled c
 
 All computational outputs are explicitly tagged `validation: "untested"` (**Research Use Only**) until linked to archived wet-lab experimental evidence.
 
-> **Status:** `v0.6.0` (build `27`, SQLite schema `v17`) — desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
+> **Status:** `v0.6.1` (build `28`, SQLite schema `v17`) — desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
 
 ---
 
 <a name="tooluniverse"></a>
 
-## ToolUniverse in OpenMolLab 0.6.0
+## ToolUniverse in OpenMolLab
 
 Press **⌘7 → Try example** to explore four [ToolUniverse](https://github.com/mims-harvard/ToolUniverse) entries alongside 107 built-in tool descriptions. Search in English or Chinese, check required fields, then copy a terminal command or a read-only MCP configuration. External entries are for reference only.
 
@@ -423,7 +423,7 @@ flowchart LR
 - **One Shared Workspace, Zero Copy-Paste:** Ask your agent to import a construct, screen primers against a local genome, run `gene-to-plasmid`, generate Q5 master mixes, or triage a qPCR/Sanger file—then immediately inspect the exact plasmid map, candidates, and checkable To-Do list in the native macOS app.
 - **Full-Lifecycle MCP + CLI Surface:** Zero-dependency JSON-RPC 2.0 `stdio` MCP server (`tools/openmollab-mcp`, **107 domain-grouped tools**, 1 static resource, 9 resource templates, 5 reusable SOP prompts) plus **78 CLI contract commands** (`tools/openmollab-local`) and `tools/openmollab-ai` for offline, privacy-preserving AI handoff packets (omitting raw sequences/archive labels when requested).
 - **Safe, Auditable Autonomy:** Transactional writes, optimistic revision checks, human proposal-review sheets for metadata/project edits, and isolated read-only vs. workspace-scoped execution boundaries ensure agents can accelerate workflows without silently corrupting lab records.
-- **Verification** includes 744 pytest cases, 23 subtests, Swift type checks with warnings treated as errors, and a native paper reader smoke test.
+- **Verification** includes 755 pytest cases, 23 subtests, Swift type checks with warnings treated as errors, and a native paper reader smoke test.
 
 <details>
 <summary><strong>Example prompts you can run once connected via MCP</strong></summary>
@@ -481,7 +481,7 @@ OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** 
 
 ### Download macOS DMG (Recommended · Apple Silicon)
 
-1. From [v0.6.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0), download [`OpenMolLab-0.6.0-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg) and verify it against [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/SHA256SUMS.txt). Earlier published builds are listed under [GitHub Releases](https://github.com/007xf/OpenMolLab/releases).
+1. From [v0.6.1](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1), download [`OpenMolLab-0.6.1-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg) and verify it against [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/SHA256SUMS.txt). Earlier published builds are listed under [GitHub Releases](https://github.com/007xf/OpenMolLab/releases).
 2. Open the `.dmg` and drag **`OpenMolLab.app`** into **`Applications`**.
 3. **First-Open Gatekeeper Note (Zero-Cost Ad-Hoc Signed):** Because OpenMolLab is distributed with a free local ad-hoc signature (not signed with a paid Apple Developer ID or notarized by Apple), macOS may warn *"cannot be verified"* or *"is damaged"* on first launch. Clear the download quarantine flag once in Terminal:
    ```zsh
@@ -496,11 +496,17 @@ OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** 
 
 ## Literature reader
 
-Press **⌘6** to open **AI Paper Assistant**, then choose **Conjectures → Import bundled catalog**. You can also double-click an `.omlpapers` file in Finder. The shared bilingual catalog contains 266 conjectures and four findings. Of these, 269 entries link to data types and one is for reading only. Import your own PDF to search locally and check mapped figures against the official 53-page edition. Imported PDFs and reading notes stay on this Mac, in their project or the reader inbox. The source PDF is not redistributed.
+[Try a bilingual paper pack](https://raw.githubusercontent.com/007xf/OpenMolLab/v0.6.1/examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [Library and file format guide](docs/PAPER-PACKS.md)
+
+Press **⌘6** to open **AI Paper Assistant**, then choose **Library → Import…** to add a [paper pack](docs/PAPER-PACKS.md) or a PDF. Finder can also open `.omlpapers` files. A paper pack, individual pack entry, PDF, or note can have one folder, more than one group, and multiple `#tags`. Combine these filters in the current project or reading inbox. In **References**, save the current page as a metadata-only `.omlpapers` file to share the bibliography without PDFs.
+
+Choose **Organize** to add `#weekly #review` or pick an existing tag. Search for `spacing #review` to find matching entries across packs. **Manage** lets you rename a tag everywhere in the current project.
+
+![The library organizing packs, PDFs and notes with folders, groups and tags](docs/images/en/08-paper-library.png)
 
 Reading is offline by default. Preview and copy a reading prompt with your selected excerpts, then paste it into the AI of your choice if you wish. OpenMolLab does not send the prompt, PDF, or private notes to an AI. No Dot Bridge, AI account, or API key is required in the app. Explicitly requesting a source PDF download requires a connection.
 
-See the [standalone example](<examples/01 Claude Conjectures/README.md>). Download [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) separately for one-click import.
+See the [standalone Anthropic example](<examples/01 Claude Conjectures/README.md>). [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) is a separate shared conjecture pack. Its 266 conjectures and four findings reflect Anthropic’s classification. Of the 270 entries, 269 link to data types and one is for reading only. If you have obtained the official 53-page PDF, you can import it and check the mapped figures locally.
 
 ## AI Agent & MCP Integration
 
@@ -544,7 +550,7 @@ apps/macos/build.sh "$PWD/OpenMolLab.app"
 codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. Package offline compressed DMG using built-in hdiutil (includes GPL-3.0 + MIT notices)
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.1-arm64.dmg"
 ```
 
 ### Run Tests & Static Checks
@@ -575,7 +581,7 @@ rm -rf "$qa"
 
 ```text
 OpenMolLab/
-├── apps/macos/                 # Native macOS client (44 SwiftUI/AppKit source files, DesignTokens, build.sh)
+├── apps/macos/                 # Native macOS client (49 SwiftUI/AppKit source files, DesignTokens, build.sh)
 ├── services/api/
 │   ├── openmollab/             # 112 acyclic layered Python modules (FastAPI, SQLite WAL, MCP, CLI)
 │   │   ├── csrc/bio_kernels.c  # Zero-dependency ISO C99 compute kernels (ABI v1)

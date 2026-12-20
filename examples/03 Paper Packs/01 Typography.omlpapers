@@ -1,0 +1,19 @@
+{
+  "schema": "openmollab.paper-pack/v1",
+  "title": "排版阅读清单 · Typography notes",
+  "entries": [
+    {
+      "title": "行距与段落 · Line spacing and paragraphs",
+      "summary": "同一段文字分别使用两种行距。标出阅读时容易跳行的位置。\nCompare the same paragraph at two line spacings. Mark where your eyes skip a line.",
+      "citation": "OpenMolLab · 原创示例 / Original example"
+    },
+    {
+      "title": "双语标点 · Bilingual punctuation",
+      "summary": "对照同一页的中文和英文标题，观察引号、破折号和空格。\nCompare quotation marks, dashes and spacing in Chinese and English headings on the same page."
+    },
+    {
+      "title": "窄屏阅读 · Reading on small screens",
+      "summary": "缩窄阅读窗口，记录容易断开的长标题。\nNarrow the reading window and note which long titles become difficult to follow."
+    }
+  ]
+}

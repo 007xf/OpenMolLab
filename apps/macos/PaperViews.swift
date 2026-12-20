@@ -23,26 +23,60 @@ import SwiftUI
         .background(DesignTokens.windowBackground)
         .tint(DesignTokens.brandTeal)
         .frame(minWidth: 890, idealWidth: 1120, minHeight: 560, idealHeight: 730)
-        .onChange(of: s.loading || s.preview != nil) { _, blocked in
-            if !blocked && nav.showPaperAssistant { c.receivePendingCatalogs() }
+        .onChange(of: s.loading || s.scanningPacks || s.preview != nil) { _, blocked in
+            if !blocked && nav.showPaperAssistant {
+                c.receivePendingCatalogs()
+                s.resumePicker()
+            }
         }
         .onChange(of: c.lang) { _, _ in c.showPaperReader() }
         .onChange(of: c.pid) { _, _ in c.showPaperReader() }
-        .onDisappear { s.preview = nil }
+        .onAppear {
+            c.receivePendingCatalogs()
+            s.resumePicker()
+        }
+        .onDisappear { s.preview = nil; s.cancelPicker() }
     }
 
     @ViewBuilder private var content: some View {
         switch s.section {
         case .catalog:
-            if let catalog = s.catalog { PaperCatalogPanel(s: s, book: catalog) }
-            else { PaperWelcome(s: s) }
+            filingBar
+            if s.openedPackID == PaperCatalog.digest, let catalog = s.catalog {
+                PaperCatalogPanel(s: s, book: catalog)
+            } else {
+                PaperShelf(s: s)
+            }
         case .pdf:
+            if !s.records.isEmpty { filingBar }
             PaperReaderPanel(s: s)
         case .notes:
+            if !s.notes.isEmpty { filingBar }
             PaperNotesPanel(s: s)
         case .literature:
-            LiteratureView(s: s.literature, lang: s.lang)
+            LiteratureView(s: s.literature, lang: s.lang, addPack: { s.importPack($0) })
         }
+    }
+
+    @ViewBuilder private var filingBar: some View {
+        HStack(spacing: 12) {
+            if s.section == .catalog && s.openedPackID != nil {
+                Button { s.showShelf() } label: {
+                    Label(s.t("论文库", "Library"), systemImage: "chevron.left")
+                }.fixedSize()
+            }
+            PaperFilingFilterBar(filing: s.filing, lang: s.lang)
+            Spacer(minLength: 0)
+            if s.section == .catalog && s.openedPackID == nil {
+                Button { s.reloadShelf() } label: { Image(systemName: "arrow.clockwise") }
+                    .disabled(s.scanningPacks || s.loading)
+                    .help(s.t("重新读取本机论文库", "Reload local library"))
+                    .accessibilityLabel(s.t("重新读取本机论文库", "Reload local library"))
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(DesignTokens.chromeBackground)
+        Divider()
     }
 
     private var header: some View {
@@ -63,8 +97,8 @@ import SwiftUI
             }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(s.preview != nil)
             Button { s.choose() } label: {
                 Label(s.t("导入…", "Import…"), systemImage: "square.and.arrow.down")
-            }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading || s.preview != nil)
-            .help(s.t("导入 PDF 或 .omlpapers 猜想包", "Import a PDF or .omlpapers catalog"))
+            }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading || s.preview != nil || s.scanningPacks)
+            .help(s.t("导入 PDF 或 .omlpapers 论文包", "Import a PDF or .omlpapers paper pack"))
             Button(s.t("关闭", "Close")) { nav.showPaperAssistant = false }
                 .keyboardShortcut(.cancelAction)
         }
@@ -74,10 +108,21 @@ import SwiftUI
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if s.skippedDocuments + s.skippedNotes > 0 {
+            if s.catalogProblem, let library = s.library {
+                HStack {
+                    Label(s.t("本机的 Anthropic 猜想包损坏。先将原件移到库外，再导入完整文件。",
+                              "The saved Anthropic pack is damaged. Move it out of the library and import a fresh copy."),
+                          systemImage: "exclamationmark.triangle")
+                    Spacer()
+                    Button(s.t("在访达中查看", "Show in Finder")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([library.base.appendingPathComponent("genome-gazing.omlpapers")])
+                    }
+                }
+            }
+            if s.skippedDocuments + s.skippedNotes + s.skippedPacks > 0 {
                 HStack(spacing: 10) {
-                    Label(s.t("未读入的 PDF 记录 \(s.skippedDocuments) 份，笔记 \(s.skippedNotes) 条。原文件已保留。",
-                              "Skipped PDF records (\(s.skippedDocuments)) and notes (\(s.skippedNotes)). Originals are unchanged."),
+                    Label(s.t("跳过 \(s.skippedDocuments) 份 PDF、\(s.skippedPacks) 个论文包和 \(s.skippedNotes) 条笔记。原文件已保留。",
+                              "Skipped \(s.skippedDocuments) PDFs, \(s.skippedPacks) paper packs and \(s.skippedNotes) notes. Originals are unchanged."),
                           systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let library = s.library {
@@ -85,6 +130,7 @@ import SwiftUI
                         Button(s.t("在访达中查看", "Show in Finder")) {
                             var folders: [URL] = []
                             if s.skippedDocuments > 0 { folders.append(library.documents) }
+                            if s.skippedPacks > 0 { folders.append(library.scope.appendingPathComponent("packs")) }
                             if s.skippedNotes > 0 { folders.append(library.notes) }
                             NSWorkspace.shared.activateFileViewerSelecting(folders)
                         }.fixedSize()
@@ -97,8 +143,8 @@ import SwiftUI
             }
             if s.unqueuedCatalogCount > 0 {
                 HStack {
-                    Label(s.t("\(s.unqueuedCatalogCount) 个猜想包未加入队列，请分批重试。",
-                              "\(s.unqueuedCatalogCount) catalog files were not queued. Try smaller batches."),
+                    Label(s.t("\(s.unqueuedCatalogCount) 个论文包未加入队列，请分批重试。",
+                              "\(s.unqueuedCatalogCount) paper packs were not queued. Try smaller batches."),
                           systemImage: "exclamationmark.triangle")
                     Spacer()
                     Button { s.dismissUnqueuedCatalogs() } label: { Image(systemName: "xmark.circle.fill") }
@@ -130,40 +176,6 @@ import SwiftUI
                 Text(s.t("\(s.notes.count) 条笔记", s.notes.count == 1 ? "1 note" : "\(s.notes.count) notes")).monospacedDigit()
             }
         }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 9)
-    }
-}
-
-@MainActor private struct PaperWelcome: View {
-    @ObservedObject var s: PaperAssistantState
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Label("ANTHROPIC    /    2026.12.17", systemImage: "books.vertical")
-                .font(.system(.callout, design: .monospaced).weight(.medium)).foregroundStyle(DesignTokens.brandTealInk)
-            Text("Claude Conjectures").font(.system(size: 34, weight: .semibold, design: .serif))
-            Text(s.t("八章双语导读，涵盖 266 条待验证猜想和 4 条已有发现。按官方编号查找条目，核对论文图示，保存自己的笔记。",
-                     "Explore eight chapters in English and Chinese, with 266 conjectures and four findings. Look up original IDs, check paper figures and save notes."))
-                .font(.title3).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Button {
-                    if let url = s.bundled { s.importPack(url) }
-                } label: {
-                    Label(s.t("导入内置猜想包", "Import bundled catalog"), systemImage: "books.vertical.fill")
-                }.buttonStyle(.borderedProminent).disabled(s.bundled == nil)
-                Button(s.t("打开 PDF 或下载的包…", "Open PDF or downloaded pack…")) { s.choose() }
-                Link(s.t("官方目录 ↗", "Original catalog ↗"), destination: PaperCatalog.home)
-            }.controlSize(.large)
-            Divider()
-            Label(s.t("离线可用。也可以在 Finder 双击 .omlpapers 文件。", "Available offline. You can also double-click an .omlpapers file in Finder."),
-                  systemImage: "internaldrive").foregroundStyle(.secondary)
-            Text(s.t("导入 PDF 只在本机保存副本。可以预览并复制所选摘录的导读提示词，再自行粘贴到任意 AI。",
-                     "PDF imports stay local. Preview and copy a reading prompt with selected excerpts, then paste it into the AI of your choice."))
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(32).frame(maxWidth: 680, alignment: .leading)
-        .background(DesignTokens.cardBackground, in: RoundedRectangle(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(DesignTokens.borderSubtle))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DesignTokens.canvasBackground)
     }
 }
 
@@ -200,7 +212,7 @@ import SwiftUI
                 }
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField(s.t("中英文、#ID 或 I.IV", "Keywords, #ID or I.IV"), text: $s.query)
+                    TextField(s.t("中英文、#标签、#ID 或 I.IV", "Keywords, #tags, #ID or I.IV"), text: $s.query)
                         .textFieldStyle(.plain)
                     if !s.query.isEmpty {
                         Button { s.query = "" } label: { Image(systemName: "xmark.circle.fill") }
@@ -217,7 +229,7 @@ import SwiftUI
                         ForEach(PaperFilter.allCases) { f in Text(f.title(s.lang)).tag(f) }
                     }.labelsHidden()
                     Button(s.t("重置", "Reset")) { s.resetFilters() }
-                        .disabled(s.query.isEmpty && s.chapter == 0 && s.filter == .all)
+                        .disabled(s.query.isEmpty && s.chapter == 0 && s.filter == .all && !s.filing.hasFilters)
                 }
             }.padding(14)
             Divider()
@@ -303,6 +315,7 @@ import SwiftUI
                 }.foregroundStyle(DesignTokens.brandTealInk)
                 Text(item.question(s.lang)).font(.system(size: 23, weight: .semibold, design: .serif))
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                PaperFilingEditor(filing: s.filing, key: item.filingKey, lang: s.lang)
                 Text(item.synopsis(s.lang)).font(.system(size: 15)).lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 VStack(alignment: .leading, spacing: 6) {
@@ -336,7 +349,7 @@ import SwiftUI
     }
 }
 
-@MainActor private struct PaperReadingPanel: View {
+@MainActor struct PaperReadingPanel: View {
     @ObservedObject var s: PaperAssistantState
     let reading: PaperReading
 
@@ -418,13 +431,13 @@ import SwiftUI
         if !s.notes.isEmpty {
             HSplitView {
                 VStack(alignment: .leading, spacing: 6) {
-                    PaperLocalFilter(label: s.t("筛选笔记标题或内容", "Filter note titles or text"),
+                    PaperLocalFilter(label: s.t("笔记标题、内容或 #标签", "Title, text or #tags"),
                                      clearLabel: s.t("清除筛选", "Clear filter"), text: $s.noteFilter)
                         .padding(.horizontal, 10).padding(.top, 8)
-                    List(s.visibleNotes, selection: $s.noteID) { item in
+                    List(s.visibleNotes, selection: Binding(get: { s.note?.id }, set: { s.noteID = $0 })) { item in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(verbatim: item.title).lineLimit(3).font(.headline)
-                            Text(item.date, style: .date).font(.caption).opacity(0.8)
+                            Text(verbatim: s.noteDate(item.date)).font(.caption).opacity(0.8)
                         }.padding(.vertical, 6).tag(item.id)
                     }.listStyle(.sidebar)
                 }.frame(minWidth: 240, idealWidth: 290, maxWidth: 380)
@@ -437,6 +450,7 @@ import SwiftUI
                         Button(s.t("导出 Markdown…", "Export Markdown…")) { s.export(note) }
                             .buttonStyle(TealTintedButtonStyle())
                     }
+                    PaperFilingEditor(filing: s.filing, key: note.id, lang: s.lang)
                     Divider()
                     ScrollView {
                         Text(verbatim: note.markdown).lineSpacing(4).textSelection(.enabled)
@@ -452,14 +466,14 @@ import SwiftUI
             }
         } else {
             ContentUnavailableView(s.t("还没有阅读笔记", "No reading notes yet"), systemImage: "note.text",
-                                   description: Text(s.t("选择猜想或 PDF 摘录，再点“保存阅读笔记”。",
+                                   description: Text(s.t("选择论文包条目或 PDF 摘录，再点“保存阅读笔记”。",
                                                          "Choose an entry or select PDF passages, then save a reading note.")))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
 
-@MainActor private struct PaperLocalFilter: View {
+@MainActor struct PaperLocalFilter: View {
     let label: String
     let clearLabel: String
     @Binding var text: String
@@ -492,10 +506,10 @@ import SwiftUI
                             .disabled(s.currentPage >= doc.record.pages).accessibilityLabel(s.t("下一页", "Next page"))
                     }.fixedSize()
                 }
-                Button(s.paperOnDisk ? s.t("打开 Anthropic 论文", "Open Anthropic paper") :
-                            s.t("从 Anthropic 下载论文", "Download from Anthropic")) {
-                    s.showCollectionPaper()
-                }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading)
+                if let record = s.document?.record {
+                    PaperFilingEditor(filing: s.filing, key: record.id, lang: s.lang)
+                        .frame(minWidth: 320, maxWidth: 425)
+                }
             }.padding(.horizontal, 14).padding(.vertical, 10)
             Divider()
             if let doc = s.document {
@@ -533,7 +547,7 @@ import SwiftUI
 
     private var localPDFList: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PaperLocalFilter(label: s.t("筛选 PDF 标题", "Filter PDF titles"),
+            PaperLocalFilter(label: s.t("PDF 标题或 #标签", "PDF title or #tags"),
                              clearLabel: s.t("清除筛选", "Clear filter"), text: $s.recordFilter)
             if s.visibleRecords.isEmpty {
                 Text(s.t("没有匹配的 PDF。", "No matching PDFs.")).foregroundStyle(.secondary)

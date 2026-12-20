@@ -66,7 +66,7 @@ def test_catalog_exports_match_reader():
         assert not any(value.lstrip().startswith(("=", "+", "-", "@")) for value in export.values())
 
     example_readme = "examples/01%20Claude%20Conjectures/README.md"
-    release_asset = "releases/download/v0.6.0/Claude-Conjectures.omlpapers"
+    release_asset = "releases/download/v0.6.1/Claude-Conjectures.omlpapers"
     roman = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
     counts = Counter(row["chapter"] for row in pack["entries"])
     for name, lang in (("README.md", "en"), ("README.zh-CN.md", "zh")):
@@ -92,6 +92,24 @@ def test_catalog_exports_match_reader():
                 assert line.endswith(entry["Reading question" if lang == "en" else "阅读问题"])
 
 
+def test_generic_paper_pack_is_an_external_example():
+    sample = "examples/03 Paper Packs/01 Typography.omlpapers"
+    pack = json.loads((ROOT / sample).read_bytes())
+    assert pack["schema"] == "openmollab.paper-pack/v1"
+    assert set(pack) == {"schema", "title", "entries"} and len(pack["entries"]) == 3
+    assert all(entry.keys() <= {"title", "summary", "citation", "doi"} for entry in pack["entries"])
+    assert all("title" in entry and "summary" in entry for entry in pack["entries"])
+    workflow = (ROOT / ".github/workflows/backend.yml").read_text("utf-8")
+    assert "OPENMOLLAB_PAPER_PACK_FIXTURE" in workflow and sample in workflow
+    archive = (ROOT / "tools/build-source-archive.py").read_text("utf-8")
+    assert sample in archive and "docs/PAPER-PACKS.md" in archive
+    for lang, name in (("zh", "README.zh-CN.md"), ("en", "README.md")):
+        readme = (ROOT / name).read_text("utf-8")
+        image = f"docs/images/{lang}/08-paper-library.png"
+        assert image in archive and image in readme and (ROOT / image).is_file()
+        assert "docs/PAPER-PACKS.md" in readme and sample.replace(" ", "%20") in readme
+
+
 def test_catalog_distribution_and_pinning():
     swift = (SWIFT / "PaperCatalog.swift").read_text("utf-8")
     build = (SWIFT / "build.sh").read_text("utf-8")
@@ -103,7 +121,13 @@ def test_catalog_distribution_and_pinning():
     assert f'static let digest = "{hashlib.sha256(PACK.read_bytes()).hexdigest()}"' in swift
     for file in (PACK, CSV):
         assert f"{hashlib.sha256(file.read_bytes()).hexdigest()}  {file.name}\n" in checksums
-    assert str(PACK.relative_to(ROOT)) in build
+    assert ".omlpapers" not in build and "Claude-Conjectures" not in build
+    workflow = (ROOT / ".github/workflows/backend.yml").read_text("utf-8")
+    assert str(PACK.relative_to(ROOT)) in workflow
+    assert 'path.suffix.lower() == ".omlpapers"' in workflow
+    assert 'path.suffix.lower() == ".pdf"' in workflow
+    assert re.search(r'static let paperSHA = "([a-f0-9]{64})"', swift)[1] in workflow
+    assert "OPENMOLLAB_CATALOG_FIXTURE" in workflow and "Resources/Claude-Conjectures.omlpapers" not in workflow
     assert "org.openmollab.papers" in build and "com.adobe.pdf" not in build
     for file in (PACK, CSV, DIRECTORY / "README.md", DIRECTORY / "SHA256SUMS.txt"):
         assert str(file.relative_to(ROOT)) in archive

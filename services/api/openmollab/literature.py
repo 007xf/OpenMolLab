@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from . import __version__
 from .storage import load_strict_json
 
 SCHEMA = "openmollab.references/v1"
@@ -27,7 +28,7 @@ MAX_DEPTH = 32
 MAX_QUERY = 200
 MAX_PAGE = 50
 TIMEOUT = 8
-_USER_AGENT = "OpenMolLab/0.6.0 (https://github.com/007xf/OpenMolLab)"
+_USER_AGENT = f"OpenMolLab/{__version__} (https://github.com/007xf/OpenMolLab)"
 _PROVIDERS = {
     "crossref": "https://api.crossref.org/works",
     "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search",

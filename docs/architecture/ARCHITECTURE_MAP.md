@@ -1,9 +1,9 @@
 # OpenMolLab Architecture Map & Governance Baseline
 
 > Baseline snapshot: OpenMolLab `0.9.0` (87 OpenAPI endpoints, 31 MCP tools, 190 passing pytest cases, 40 Python modules, 10 macOS Swift files, 4 shell/Python launcher scripts).
-> Current `0.6.0` (build `27`) source inventory: 155 OpenAPI paths, 107 MCP tools, 78 CLI contract commands, 112 Python modules, 44 macOS Swift files, 25 `WorkspaceSheet` routes and SQLite `SCHEMA_VERSION = 17`. The local suite passed 744 tests and 23 subtests. See [HANDOFF.md](../../HANDOFF.md).
+> Current `0.6.1` (build `28`) source inventory: 155 OpenAPI paths, 107 MCP tools, 78 CLI contract commands, 112 Python modules, 49 macOS Swift files, 25 `WorkspaceSheet` routes and SQLite `SCHEMA_VERSION = 17`. The local suite passed 755 tests and 23 subtests. See [HANDOFF.md](../../HANDOFF.md).
 
-The native literature reader uses `PaperPrompt.swift` for provider-neutral prompt text and `PaperAssistant.swift` for preview and explicit local clipboard copy, with no embedded AI transport. PDF copies and notes are project/inbox scoped. The catalog is shared. Explicit source-PDF downloads are separate from offline reading.
+The native literature reader uses `PaperPrompt.swift` for provider-neutral prompt text and `PaperAssistant.swift` for preview and explicit local clipboard copy, with no embedded AI transport. `PaperShelf.swift` groups locally imported `PaperPack.swift` metadata, PDFs and notes in the current project or inbox. `PaperFiling.swift` persists folder, group and tag assignments in the same scope. A separately imported Anthropic catalog remains available workspace-wide. Its filing metadata remains project-specific. No paper packs ship inside the App. Explicit source-PDF downloads are separate from offline reading.
 
 The packaged CLI and MCP launchers live in `Contents/Resources/bin`. The build projects the 107 default tool definitions into `ToolCatalog.json`. The desktop catalog, CLI and compact MCP share the versioned index. `tools check` compares it with the live registry. Compact mode offers four metadata queries and an optional bibliography query without creating a store. The [ToolUniverse adapter](../TOOLUNIVERSE.md#python-bridge) receives explicit local snapshots.
 

@@ -27,25 +27,31 @@ codesign --verify --strict "$PWD/OpenMolLab.app"
 
 ```zsh
 # 使用系统自带 hdiutil 生成只读 UDZO 压缩 DMG 并自动输出校验与 SHA-256
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.1-arm64.dmg"
 ```
 
-**0.6.0（build 27）发布。** 推送与 PR 只跑现有检查；不发布。获准发布后，先核对提交、创建指向该提交的 `v0.6.0` 标签，并在 GitHub 手动创建**同一标签的草稿 Release**。不要从已公开 Release 补发。本工作流在标签上手动触发（`workflow_dispatch`），填写 `release_tag=v0.6.0`。只有明确希望标为 Latest 时才设置 `make_latest=true`；默认不标为 Latest。
+**0.6.1（build 28）发布。** 推送与 PR 只跑现有检查；不发布。获准发布后，先核对提交、创建指向该提交的 `v0.6.1` 标签，并在 GitHub 手动创建**同一标签的草稿 Release**。不要从已公开 Release 补发。本工作流在标签上手动触发（`workflow_dispatch`），填写 `release_tag=v0.6.1`。只有明确希望标为 Latest 时才设置 `make_latest=true`；默认不标为 Latest。 0.6.0 沿用原标签与资产，不为补发或更新而重建或覆盖。
 
 **校验和首次发布。** macOS 作业在构建前核对严格的 `v数字.数字.数字` 标签形式、触发 ref、标签解析出的提交与实际 checkout；支持附注标签。打包还会核对 App 版本。Ubuntu 发布作业按标签串行且不会取消运行中的发布，重新解析远端标签，并只接受准确标签的现有草稿。它先校验本地四个文件和三条 payload 校验值，再逐个核实草稿资产的大小和 SHA-256（包括清单文件），仅补传缺失资产。四个资产最后复核通过才发布。
 
 **失败和重跑。** 草稿仍未发布、标签未移动，且已存在的同名资产有可用 SHA-256、内容与本次构建完全一致时，可重跑补齐；不覆盖资产。发现冲突、缺摘要、额外文件、非草稿或标签不符时需停下人工处置，不能再次发布或覆盖旧版本。工作流锁不包含从 GitHub 页面或其他工具手动编辑的操作；运行期间不要修改草稿、资产或标签。如果发布动作响应失败但草稿已经公开，先核对公开资产，不要重跑。现有 0.5.3 发布不受这次改动影响。
 
-预期资产：[`OpenMolLab-0.6.0-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg)、[`OpenMolLab-0.6.0-source.zip`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-source.zip)、[`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) 和 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/SHA256SUMS.txt)。发布后确认发布作业实际运行，并从对应标签下载前三个文件，在同一目录用 `shasum -a 256 -c SHA256SUMS.txt` 核对。不要把 Actions 整包摘要当作单个公开资产的校验值。目录与 CSV 示例位于 `examples/01 Claude Conjectures`。不要将论文全文、导入的 PDF 或笔记放入发布附件。
+预期资产：[`OpenMolLab-0.6.1-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg)、[`OpenMolLab-0.6.1-source.zip`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-source.zip)、[`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) 和 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/SHA256SUMS.txt)。发布后确认发布作业实际运行，并从对应标签下载前三个文件，在同一目录用 `shasum -a 256 -c SHA256SUMS.txt` 核对。不要把 Actions 整包摘要当作单个公开资产的校验值。猜想包独立下载，不随 App 安装。目录与 CSV 示例位于 `examples/01 Claude Conjectures`。不要将论文全文、导入的 PDF 或笔记放入发布附件。
 
-如需单独生成源码归档，使用 `python3 tools/build-source-archive.py /tmp/OpenMolLab-0.6.0-source.zip`。原生阅读验收命令（记得用临时工作区）：
+如需单独生成源码归档，使用 `python3 tools/build-source-archive.py /tmp/OpenMolLab-0.6.1-source.zip`。请从仓库根目录运行原生阅读验收。猜想包夹具必须在 App 外，工作区必须为临时目录。
 
 ```zsh
-OPENMOLLAB_DATA_DIR="$(mktemp -d /tmp/openmollab-paper.XXXXXX)/reader" \
+OPENMOLLAB_PAPER_PACK_FIXTURE="$PWD/examples/03 Paper Packs/01 Typography.omlpapers" \
+  OPENMOLLAB_CATALOG_FIXTURE="$PWD/examples/01 Claude Conjectures/01 Claude Conjectures.omlpapers" \
+  OPENMOLLAB_DATA_DIR="$(mktemp -d /tmp/openmollab-paper.XXXXXX)/reader" \
   "$PWD/OpenMolLab.app/Contents/MacOS/OpenMolLab" --smoke-papers --lang en
 ```
 
-在隔离工作区核对 ⌘6、Finder 打开与内置包、中英切换、PDF 页码与图号跳转、关闭预览不改剪贴板、复制内容与预览逐字一致，以及不同项目的笔记隔离。
+**0.6.1 验收 / 0.6.1 release checks**
+
+- 检查独立 `.app` 和 DMG 内的应用，确认没有任何 `.omlpapers` 或 Anthropic 原文 PDF。全新工作区的共享猜想目录应为空，升级时已导入的共享包应保留。 / Check both the standalone app and the app inside the DMG. Neither should contain a `.omlpapers` file or the Anthropic PDF. A clean workspace should have no shared conjecture catalog. An existing import should survive an upgrade.
+- 核对单独下载的 `Claude-Conjectures.omlpapers` 与发布清单，再验证 ⌘6 → 论文库 → 导入… 以及 Finder 双击打开 `.omlpapers`。用外部夹具检查中英切换、PDF 页码与图号、关闭预览不改剪贴板、明确复制与预览一致。 / Verify the separate conjecture pack against the release checksums, then exercise **⌘6 → Library → Import…** and opening `.omlpapers` from Finder. Use the external fixture to check both languages, PDF page and figure jumps, no clipboard write on dismissal, and an exact match on explicit copy.
+- 使用[普通论文包](PAPER-PACKS.md)及独立 PDF，核对分组、标签、文件夹组合筛选和不同项目或收件箱的隔离。验证「查文献」另存当前页仅含题录，备份恢复应保留新论文包和归档信息。 / Use a [generic paper pack](PAPER-PACKS.md) and a separate PDF to verify combined filters and separation between projects and the inbox. Check that saving the current References page exports only bibliography metadata, and that backup and restore retain the packs and filing information.
 
 ---
 

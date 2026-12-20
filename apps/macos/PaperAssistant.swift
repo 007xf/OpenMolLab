@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -7,7 +8,7 @@ enum PaperSection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     func title(_ lang: AppLang) -> String {
         switch self {
-        case .catalog: return lang.paper("猜想目录", "Conjectures")
+        case .catalog: return lang.paper("论文库", "Library")
         case .pdf: return lang.paper("论文阅读", "PDF reader")
         case .notes: return lang.paper("阅读笔记", "Notes")
         case .literature: return lang.paper("查文献", "References")
@@ -51,6 +52,32 @@ struct PaperJump: Equatable {
         didSet { if oldValue != lang { preview = nil } }
     }
     let literature = LiteratureState()
+    let filing = PaperFiling()
+    private var filingChanges: AnyCancellable?
+    @Published private(set) var packs: [PaperPack] = [] { didSet { updatePackResults() } }
+    @Published private(set) var matchedPackEntries: [ShelfRow] = []
+    @Published private(set) var scanningPacks = false
+    @Published private(set) var searchingPacks = false
+    @Published private(set) var catalogProblem = false
+    private var packReader: Task<(packs: [PaperPack], skipped: Int), Error>?
+    private var pickerRequested = false
+    private var packSearch: Task<[ShelfRow], Never>?
+    private var savedFilters: (PaperFiling.FolderFilter, String?, String?)?
+    @Published private(set) var skippedPacks = 0
+    @Published private(set) var openedPackID: String? { didSet { updatePackResults() } }
+    @Published var shelfQuery = "" { didSet { updatePackResults() } }
+    @Published var shelfKind: ShelfKind = .all { didSet { updatePackResults() } }
+    @Published var shelfSelection: String?
+    @Published var packQuery = ""
+    @Published var packSelection: String?
+
+    init() {
+        filingChanges = filing.$revision.dropFirst().sink { [weak self] _ in
+            self?.filterCatalog()
+            self?.updatePackResults()
+        }
+    }
+
     @Published var section: PaperSection = .catalog
     @Published var mode: PaperReadingMode = .evidence
     @Published private(set) var catalog: PaperCatalog?
@@ -96,17 +123,15 @@ struct PaperJump: Equatable {
 
     var entry: Conjecture? { matches.first { $0.id == entryID } ?? matches.first }
     var visibleRecords: [PaperRecord] {
-        let query = recordFilter.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return records }
-        let titleAlias = "Anthropic paper · Claude Conjectures · Genome Gazing · Anthropic 论文 · 猜想"
-        return records.filter { $0.title.localizedStandardContains(query)
-            || ($0.isCollectionPaper && titleAlias.localizedStandardContains(query)) }
+        let search = ShelfSearch(recordFilter, filing)
+        return records.filter { search.accepts($0.id) && search.matches($0) }
     }
+
     var visibleNotes: [PaperNote] {
-        let query = noteFilter.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return notes }
-        return notes.filter { $0.title.localizedStandardContains(query) || $0.markdown.localizedStandardContains(query) }
+        let search = ShelfSearch(noteFilter, filing)
+        return notes.filter { search.accepts($0.id) && search.matches($0) }
     }
+
     var note: PaperNote? {
         let available = visibleNotes
         return available.first { $0.id == noteID } ?? available.first
@@ -114,12 +139,14 @@ struct PaperJump: Equatable {
 
     func noteUnqueuedCatalogs(_ count: Int) { unqueuedCatalogCount += count }
     func dismissUnqueuedCatalogs() { unqueuedCatalogCount = 0 }
-    var bundled: URL? { Bundle.main.url(forResource: "Claude-Conjectures", withExtension: "omlpapers") }
     var paperOnDisk: Bool { records.contains(where: \.isCollectionPaper) }
     var reading: PaperReading? {
         switch section {
         case .catalog:
-            guard let entry else { return nil }
+            if let pack = openedPack, let position = selectedPosition {
+                return PaperReading(pack: pack, position: position, lang: lang)
+            }
+            guard openedPackID == PaperCatalog.digest, let entry else { return nil }
             return PaperReading(item: entry, lang: lang)
         case .pdf:
             guard let record = document?.record else { return nil }
@@ -144,6 +171,12 @@ struct PaperJump: Equatable {
         }
         documentWorker?.cancel()
         documentWorker = nil
+        pickerRequested = false
+        packReader?.cancel()
+        packReader = nil
+        scanningPacks = false
+        catalogProblem = false
+        savedFilters = nil
         session = UUID()
         literature.reset()
         workspaceLang = lang
@@ -172,17 +205,105 @@ struct PaperJump: Equatable {
         currentPage = 1
         jump = PaperJump(page: 1)
         catalog = nil
+        packs = []
+        openedPackID = nil
+        skippedPacks = 0
+        shelfQuery = ""
+        shelfKind = .all
+        shelfSelection = nil
+        packQuery = ""
+        packSelection = nil
+        filing.reset(for: nil)
         resetFilters()
         do {
             library = try PaperLibrary(workspace: workspace, project: project)
         } catch { report(error) }
-        guard let library else { return }
+        reloadShelf()
+    }
+
+    // Called by project changes, Finder imports and manual refresh. A result
+    // from an old project can never repopulate a new project's shelf.
+    private func scanPacks(in library: PaperLibrary) {
+        let scope = library.scope
+        guard FileManager.default.fileExists(atPath: scope.appendingPathComponent("packs").path) else {
+            packs = []
+            skippedPacks = 0
+            return
+        }
+        scanningPacks = true
+        let ticket = session
+        let worker = Task.detached(priority: .userInitiated) { try PaperPack.scan(in: scope) }
+        packReader = worker
+        Task { [weak self] in
+            let result = await worker.result
+            guard let self, ticket == self.session, !worker.isCancelled else { return }
+            self.packReader = nil
+            switch result {
+            case let .success(saved):
+                self.packs = saved.packs
+                self.skippedPacks = saved.skipped
+            case let .failure(issue): self.report(issue)
+            }
+            self.scanningPacks = false
+        }
+    }
+
+    func reloadShelf() {
+        guard let library, !loading, !scanningPacks, preview == nil else { return }
+        error = nil
+        message = nil
+        savedFilters = nil
+        filing.reset(for: library.scope)
+        showShelf()
+        scanPacks(in: library)
         do { try reloadRecords(in: library) } catch { report(error) }
         do { try reloadNotes(in: library) } catch { report(error) }
         do {
             catalog = try library.savedCatalog()
-            filterCatalog()
-        } catch { report(error) }
+            catalogProblem = false
+        } catch {
+            catalog = nil
+            catalogProblem = true
+            report(error)
+        }
+        filterCatalog()
+    }
+
+    private func updatePackResults() {
+        packSearch?.cancel()
+        packSearch = nil
+        let search = ShelfSearch(shelfQuery, filing)
+        guard openedPackID == nil, !packs.isEmpty,
+              shelfKind == .entries || (shelfKind == .all && (search.needsFiling || !search.text.isEmpty)) else {
+            if searchingPacks { searchingPacks = false }
+            if !matchedPackEntries.isEmpty { matchedPackEntries = [] }
+            return
+        }
+        let books = packs
+        if books.reduce(0, { $0 + $1.entries.count }) <= 500 {
+            searchingPacks = false
+            matchedPackEntries = books.flatMap { Self.rows(in: $0, search: search) }
+            return
+        }
+        searchingPacks = true
+        matchedPackEntries = []
+        let worker = Task.detached(priority: .userInitiated) { () -> [ShelfRow] in
+            if !search.text.isEmpty { try? await Task.sleep(nanoseconds: 90_000_000) }
+            var rows = [ShelfRow]()
+            for book in books {
+                guard !Task.isCancelled else { return [] }
+                rows += Self.rows(in: book, search: search)
+            }
+            return rows
+        }
+        packSearch = worker
+        Task { [weak self] in
+            let rows = await worker.value
+            guard let self, !worker.isCancelled else { return }
+            self.matchedPackEntries = rows
+            self.searchingPacks = false
+            self.packSearch = nil
+        }
     }
 
     private func reloadRecords(in library: PaperLibrary) throws {
@@ -208,47 +329,106 @@ struct PaperJump: Equatable {
     }
 
     func resetFilters() {
+        filing.clearFilters()
         chapter = 0
         filter = .all
         query = ""
+        packQuery = ""
     }
 
     private func filterCatalog() {
+        let search = ShelfSearch(query, filing)
         matches = (catalog?.entries ?? []).filter {
-            (chapter == 0 || $0.chapter == chapter) && filter.includes($0) && $0.matches(query)
+            (chapter == 0 || $0.chapter == chapter) && filter.includes($0) && $0.matches(search.text)
+            && (!search.needsFiling || search.accepts($0.filingKey))
         }
         if !matches.contains(where: { $0.id == entryID }) { entryID = matches.first?.id }
     }
 
-    func showEntry(_ id: Int) {
+    func showEntry(_ id: Int) { openPack(PaperCatalog.digest, entry: id) }
+
+    func openPack(_ id: String, entry: Int? = nil, fromShelf: Bool = false) {
+        savedFilters = fromShelf ? (filing.folderFilter, filing.groupFilter, filing.tagFilter) : nil
+        preview = nil
         resetFilters()
-        entryID = id
+        openedPackID = id
+        if id == PaperCatalog.digest {
+            entryID = entry ?? matches.first?.id
+        } else {
+            packSelection = entry.map { PaperKeys.entry(id, $0) }
+        }
+        section = .catalog
+    }
+
+    func showShelf() {
+        resetFilters()
+        if let savedFilters {
+            filing.setFolderFilter(savedFilters.0)
+            filing.setGroupFilter(savedFilters.1)
+            filing.setTagFilter(savedFilters.2)
+        }
+        savedFilters = nil
+        openedPackID = nil
         section = .catalog
     }
 
     func importPack(_ url: URL) {
+        do { importPack(try PaperFile.read(url, limit: PaperFile.packLimit)) }
+        catch { report(error) }
+    }
+
+    func importPack(_ data: Data) {
         guard let library else { report(PaperError.unreadable); return }
+        guard !scanningPacks else {
+            report(PaperError("请等待论文库读取完成后再导入。", "Wait for the library to finish loading, then import again."))
+            return
+        }
         do {
-            let (book, installed) = try PaperCatalog.install(url, to: library.base)
-            catalog = book
-            resetFilters()
-            preview = nil
-            section = .catalog
-            inform(installed ? "已导入 \(book.entries.count) 条双语导读。" : "已打开同一份猜想包，无重复条目。",
-                   installed ? "Imported \(book.entries.count) bilingual entries." : "Reopened the verified catalog without duplicates.")
+            let id = PaperFile.hash(data)
+            let added: Bool
+            let count: Int
+            if id == PaperCatalog.digest {
+                let (book, installed) = try PaperCatalog.install(data, to: library.base)
+                catalog = book
+                catalogProblem = false
+                count = book.entries.count
+                added = installed
+            } else {
+                let (book, installed) = try PaperPack.install(data, in: library.scope)
+                packs = [book] + packs.filter { $0.id != id }
+                count = book.entries.count
+                added = installed
+            }
+            shelfKind = .all
+            shelfSelection = id
+            shelfQuery = ""
+            openPack(id)
+            inform(added ? "已导入论文包，共 \(count) 条。" : "已打开同一份论文包，无重复条目。",
+                   added ? "Imported a paper pack with \(count) entries." : "Reopened the paper pack without duplicates.")
         } catch { report(error) }
     }
 
+    func resumePicker() {
+        if pickerRequested && !scanningPacks { choose() }
+    }
+
+    func cancelPicker() { pickerRequested = false }
+
     func choose() {
         guard !loading, preview == nil else { return }
+        if scanningPacks {
+            pickerRequested = true
+            return
+        }
+        pickerRequested = false
         let ticket = session
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.pdf, UTType(filenameExtension: "omlpapers") ?? .json]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.resolvesAliases = true
-        panel.message = t("选择猜想包或 PDF。PDF 会复制到当前项目的本地阅读库。",
-                          "Choose a catalog or PDF. PDFs are copied into the current local reading library.")
+        panel.message = t("选择论文包或 PDF。副本会保存在本机阅读库。",
+                          "Choose a paper pack or PDF. A copy is saved in the local library.")
         guard panel.runModal() == .OK, ticket == session, let url = panel.url, url.isFileURL else { return }
         switch url.pathExtension.lowercased() {
         case "pdf": openPDF(url: url)
@@ -269,6 +449,10 @@ struct PaperJump: Equatable {
         guard !loading else { return }
         if document?.record.id == record.id {
             section = .pdf
+            if !visibleRecords.contains(where: { $0.id == record.id }) {
+                recordFilter = ""
+                filing.reveal(record.id)
+            }
             if let page { openPassage(page, figure: figure) }
             else {
                 search = ""
@@ -321,6 +505,10 @@ struct PaperJump: Equatable {
                 let result = try await worker.value
                 guard ticket == session else { return }
                 document = result
+                if !visibleRecords.contains(where: { $0.id == result.record.id }) {
+                    recordFilter = ""
+                    filing.reveal(result.record.id)
+                }
                 search = ""
                 runSearch(jumpToFirst: false)
                 go(1)
@@ -380,7 +568,7 @@ struct PaperJump: Equatable {
 
     func memo(_ item: PaperReading) -> Binding<String> {
         guard let library else { return .constant("") }
-        let target = item.document.map { "pdf:\($0)" } ?? "entry:\(item.entry ?? 0)"
+        let target = item.document.map { "pdf:\($0)" } ?? "entry:\(item.pack ?? PaperCatalog.digest):\(item.entry ?? 0)"
         let key = DraftKey(workspace: library.base.standardizedFileURL, project: library.project, target: target)
         return Binding(get: { self.memos[key] ?? "" }, set: { self.memos[key] = $0 })
     }
@@ -438,8 +626,15 @@ struct PaperJump: Equatable {
             try note.save(to: library.notes)
             try reloadNotes(in: library)
             noteFilter = ""
+            let previouslyHidden = !filing.includes(note.id)
+            if previouslyHidden {
+                if let pack = item.pack, let entry = item.entry { packSelection = PaperKeys.entry(pack, entry) }
+                filing.reveal(note.id)
+            }
             noteID = note.id
-            inform("已保存到本地阅读笔记。", "Saved to local reading notes.")
+            if previouslyHidden {
+                inform("笔记已保存，已清除会隐藏它的筛选。", "Saved. Cleared the filters hiding this note.")
+            } else { inform("已保存到本地阅读笔记。", "Saved to local reading notes.") }
         } catch { report(error) }
     }
 
@@ -461,7 +656,12 @@ struct PaperJump: Equatable {
     }
 
     func openSource(of note: PaperNote) {
-        if let id = note.entry, catalog?.entries.contains(where: { $0.id == id }) == true {
+        if let packID = note.pack {
+            if let id = note.entry, let pack = packs.first(where: { $0.id == packID }),
+               id > 0, id <= pack.entries.count {
+                openPack(packID, entry: id)
+            } else { report(PaperError("找不到原论文包，请重新导入。", "Reimport the original paper pack to open this entry.")) }
+        } else if let id = note.entry, catalog?.entries.contains(where: { $0.id == id }) == true {
             showEntry(id)
         } else if let record = records.first(where: { $0.id == note.document }),
                   let page = note.page, page > 0, page <= record.pages {
@@ -494,7 +694,7 @@ struct PaperJump: Equatable {
               !hasBlockingSheetOpen || nav.showPaperAssistant,
               !paperState.loading, paperState.preview == nil else { return }
         showPaperReader()
-        while nav.showPaperAssistant, !paperState.loading,
+        while nav.showPaperAssistant, !paperState.loading, !paperState.scanningPacks,
               paperState.preview == nil, !pendingCatalogs.isEmpty {
             paperState.importPack(pendingCatalogs.removeFirst())
         }

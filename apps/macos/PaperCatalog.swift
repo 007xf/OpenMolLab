@@ -22,7 +22,14 @@ enum PaperFile {
     static let packLimit = 2 * 1024 * 1024
 
     static func hash(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let hex = Array("0123456789abcdef".utf8)
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(64)
+        for byte in SHA256.hash(data: data) {
+            bytes.append(hex[Int(byte >> 4)])
+            bytes.append(hex[Int(byte & 15)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     // Open once, then check the descriptor. A pipe, directory or symlink must
@@ -156,11 +163,11 @@ struct PaperCatalog: Codable {
     }
 
     static func install(_ url: URL, to folder: URL) throws -> (Self, Bool) {
-        let bytes = try PaperFile.read(url, limit: PaperFile.packLimit)
+        try install(PaperFile.read(url, limit: PaperFile.packLimit), to: folder)
+    }
+
+    static func install(_ bytes: Data, to folder: URL) throws -> (Self, Bool) {
         let book = try decode(bytes)
-        let file = folder.appendingPathComponent("genome-gazing.omlpapers")
-        if (try? PaperFile.read(file, limit: PaperFile.packLimit)) == bytes { return (book, false) }
-        try bytes.write(to: file, options: .atomic)
-        return (book, true)
+        return (book, try PaperPack.storeCatalog(bytes, in: folder))
     }
 }

@@ -8,10 +8,10 @@
 
 ### 先在 Mac 上试用
 
-安装 OpenMolLab 0.6.0 即可，两个示例都在 App 里。
+OpenMolLab 0.6.0 起内置了两份 JSON 示例。
 
 1. 按 **⌘7** 打开「离线工具目录」，点「查看示例」。选择「工具列表」查看 `tu.list_tools` 的参数和类型。清空筛选后可以同时搜索 107 条内置说明与 4 条外部说明。查看和收藏工具都在本机完成。
-2. 按 **⌘6**，进入「查文献」，点「打开离线示例」。来自 Crossref 和 Europe PMC 的两条书目共用一个 DOI，合并为一条引用，保留两个来源。可以复制引用或把当前页导出为 JSON。
+2. 按 **⌘6**，进入「查文献」，点「打开离线示例」。来自 Crossref 和 Europe PMC 的两条书目共用一个 DOI，合并为一条引用，保留两个来源。可以复制引用或把当前页导出为 JSON。0.6.1 起，还可点「将本页加入论文库」，或把当前页另存为[论文包](PAPER-PACKS.md)。
 3. 需要终端或 MCP 客户端时，在 **⌘7** 窗口底部的「命令行与 MCP」菜单中复制命令或配置。命令会使用当前 App 包里的运行环境。建议把 App 放到最终位置后再复制，移动后重新复制。
 
 ### 隐私和格式
@@ -26,10 +26,10 @@
 
 ### Try the examples on a Mac
 
-Both examples ship with OpenMolLab 0.6.0. You can try them offline without installing ToolUniverse.
+Both JSON examples ship with OpenMolLab 0.6.0 and later. You can try them offline without installing ToolUniverse.
 
 1. Press **⌘7** and choose **Try example**. Select **List tools** to inspect the fields of `tu.list_tools`. Clear filters to search the four examples alongside 107 built-in entries. You can favorite an entry or copy its ID and fields.
-2. Press **⌘6**, select **References**, then **Try offline example**. The two records for the [ToolUniverse paper](https://doi.org/10.1038/s41592-026-03412-3) share a DOI. The reader displays one citation and credits both Crossref and Europe PMC. Copy the citation or export the page as JSON.
+2. Press **⌘6**, select **References**, then **Try offline example**. The two records for the [ToolUniverse paper](https://doi.org/10.1038/s41592-026-03412-3) share a DOI. The reader displays one citation and credits both Crossref and Europe PMC. Copy the citation or export the page as JSON. In 0.6.1 or later, choose **Add page to library** or export the current page as a [paper pack](PAPER-PACKS.md).
 3. In the **⌘7** footer, use **CLI and MCP** to copy a Terminal command or a read-only MCP configuration. The paths point inside the running app. Copy them again if you move it.
 
 ### Data and privacy

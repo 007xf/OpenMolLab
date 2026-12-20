@@ -1,6 +1,13 @@
 # OpenMolLab 开发交接
 
-**当前版本为 0.6.0（build `27`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
+**当前版本为 0.6.1（build `28`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
+
+## 0.6.1 论文库与归档
+
+- ⌘6 默认打开论文库。每份 PDF、笔记、论文包和包内条目可放入一个文件夹、多个分组并添加多个 `#标签`。按类型、关键词、文件夹、分组和标签组合筛选。标签可选用、重命名和移除。移除分类只解除关联。
+- App 不内置任何论文包或 Anthropic 论文原文。首次使用在访达双击 `.omlpapers`，或在论文库点「导入」。旧版已导入的共享 Anthropic 猜想包保留。原有 `#4` 编号查找仍有效。
+- 个人资料按项目或收件箱隔离。通用包在 `packs/`，归档关系在 `organization.json`。两者均纳入工作区备份 v2。导入使用暂存和排他改名，坏文件或写入冲突会保留原件。查文献可以直接收藏当前页或将题录导出为论文包，详见[中英文使用说明](docs/PAPER-PACKS.md)。
+- 验收使用隔离目录。传入 `OPENMOLLAB_CATALOG_FIXTURE` 和 `OPENMOLLAB_PAPER_PACK_FIXTURE` 验证两种外部文件，具体命令见[发布清单](docs/RELEASING.md)。本版包含 49 个 Swift 源文件、25 个主窗口弹窗路由和 112 个 Python 模块。本地通过 755 项 pytest 用例、23 个子测试、Ruff、mypy 和 Swift 零警告类型检查。中英文界面均已验证文件夹、分组和标签的创建、改名和重新加载。
 
 ## 0.6.0 工具目录、题录与备份
 

@@ -1,20 +1,28 @@
 # OpenMolLab macOS 原生客户端
 
-当前版本为 **OpenMolLab 0.6.0**（build `27`，应用名 `OpenMolLab.app`，沿用工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
+当前版本为 **OpenMolLab 0.6.1**（build `28`，应用名 `OpenMolLab.app`，沿用工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
 
 普通图和大图共享当前选择。同一位置可按名称切换标签，位点行的左右按钮可逐个浏览。点击「跳转到选区」会把下方双链序列滚到选区起点，并短暂标出所在行。空工作区和「导入 → 示例模板」提供线性 DNA 和只读 mRNA 占位示例，供浏览图谱与标注。
 
 ## 工具目录与查文献 / Tool catalog and references
 
-按 **⌘7** 浏览工具说明、试用 ToolUniverse 示例，或复制本包的 CLI 命令与只读 MCP 配置。按 **⌘6 → 查文献** 合并本地题录并导出 JSON。联网检索使用单独输入的公开关键词，支持 Crossref 和 Europe PMC。详见[使用指南](../../docs/TOOLUNIVERSE.md)。
+按 **⌘7** 浏览工具说明、试用 ToolUniverse 示例，或复制本包的 CLI 命令与只读 MCP 配置。按 **⌘6 → 查文献** 合并本地题录并导出 JSON，也可将当前页另存为 `.omlpapers`，只含题录，不含 PDF。联网检索使用单独输入的公开关键词，支持 Crossref 和 Europe PMC。详见[使用指南](../../docs/TOOLUNIVERSE.md)。
 
-Press **⌘7** to browse the catalog, try the ToolUniverse example or copy the bundled CLI command and read-only MCP configuration. Use **⌘6 → References** to merge local records and export JSON. Public searches use a separate input. See the [guide](../../docs/TOOLUNIVERSE.md#en).
+Press **⌘7** to browse the catalog, try the ToolUniverse example or copy the bundled CLI command and read-only MCP configuration. Use **⌘6 → References** to merge local records and export JSON, or save the current page as a metadata-only `.omlpapers` file. Public searches use a separate input. See the [guide](../../docs/TOOLUNIVERSE.md#en).
 
 ## 论文导读 / Literature reader
 
-按 **⌘6** 打开「AI 论文助手」，从「猜想目录」导入内置包，或在 Finder 双击 `.omlpapers`。在「论文阅读」中可打开自行取得的 PDF。应用不随附原文。点「从 Anthropic 下载论文」后会联网获取原文。PDF 副本与笔记按项目或阅读收件箱分别存于 `paper-reader-v1/<项目哈希或 inbox>/documents` 和 `notes`。目录包由工作区共享（`paper-reader-v1/genome-gazing.omlpapers`）。通用导读提示词只供预览与复制到本机剪贴板。用户自行粘贴，应用不发送且不需要 Dot Bridge、AI 账号或 API 密钥。
+按 **⌘6** 打开「AI 论文助手」，在「论文库 → 导入…」选择[论文包](../../docs/PAPER-PACKS.md)或自行取得的 PDF，也可在 Finder 双击 `.omlpapers`。应用不内置任何论文包，也不附带 Anthropic 原文 PDF。已导入的共享 Claude Conjectures 猜想包仍保留，未导入则不显示。主动下载 Anthropic 原文才需要联网。
 
-Press **⌘6** to open **AI Paper Assistant** and import the bundled catalog under **Conjectures**, or double-click an `.omlpapers` file in Finder. Open a separately obtained PDF in **PDF reader**. The paper is available separately through an explicit download. Local PDF copies and notes are separated by project or reader inbox under `paper-reader-v1/<project hash or inbox>/documents` and `notes`. The catalog is shared in `paper-reader-v1/genome-gazing.omlpapers`. Preview and copy a provider-neutral prompt to this Mac’s clipboard and paste it yourself. The app does not submit the prompt or require Dot Bridge, an AI account, or an API key.
+Press **⌘6** to open **AI Paper Assistant**. Choose **Library → Import…** for a [paper pack](../../docs/PAPER-PACKS.md) or a PDF, or double-click an `.omlpapers` file in Finder. The app ships without paper packs or the Anthropic PDF. An existing shared Claude Conjectures import stays available. The catalog appears only after import, and fetching the original Anthropic PDF requires an explicit download.
+
+论文包、各包条目、PDF 和笔记可单独整理。每项可选一个平级文件夹和任意多个分组与 `#标签`，并在当前项目或收件箱组合筛选。归档信息保存在各自的 `organization.json`，通用包保存在 `packs/`，PDF 副本和笔记仍在 `documents/` 与 `notes/`。共享猜想包仍保存在 `paper-reader-v1/genome-gazing.omlpapers`。
+
+Organize paper packs, individual entries, PDFs, and notes with one folder per item, multiple groups, and multiple `#tags`. Combine filters in the current project or inbox. Filing data stays in the scope’s `organization.json`, with generic packs in `packs/`, PDF copies in `documents/`, and notes in `notes/`. The legacy shared conjecture pack stays in `paper-reader-v1/genome-gazing.omlpapers`.
+
+通用导读提示词仅供预览和复制到本机剪贴板。应用不会发送内容或要求 AI 账号、密钥和 Dot Bridge。
+
+Reading prompts can be previewed and copied to the local clipboard. The app does not send them or require an AI account, API key, or Dot Bridge.
 
 ## 构建、离线 DMG 打包与首次打开
 

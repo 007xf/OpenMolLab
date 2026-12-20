@@ -12,11 +12,11 @@
 
 ## Claude Conjectures · 270 条双语导读
 
-[**在线阅读全部 270 条**](examples/01%20Claude%20Conjectures/README.md) · [下载猜想包](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers) · [下载 Mac 版](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg) · [CSV 索引](examples/01%20Claude%20Conjectures/02%20Index.csv) · [0.6.0 的 ToolUniverse 功能](#tooluniverse)
+[**在线阅读全部 270 条**](examples/01%20Claude%20Conjectures/README.md) · [下载猜想包](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) · [下载 Mac 版](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg) · [CSV 索引](examples/01%20Claude%20Conjectures/02%20Index.csv) · [ToolUniverse 功能](#tooluniverse)
 
 [Anthropic 的《Genome Gazing》](https://conjectures.claude.com/genome-gazing)共收录 **266 条待验证猜想和 4 条研究发现**。这份独立导读保留了原文的八章顺序、分类和编号。点击问题前的编号，即可查看对应版本的原文。
 
-在 OpenMolLab 0.6.0 按 **⌘6**，选择「猜想目录 → 导入内置猜想包」，即可离线搜索、切换中英文、做笔记。也可以双击下载的 `.omlpapers` 文件。
+OpenMolLab 0.6.1 不内置任何论文包，也不附带 Anthropic 原文 PDF。先下载上方单独分发的猜想包，再按 **⌘6** 打开「AI 论文助手 → 论文库 → 导入…」，或在 Finder 双击 `.omlpapers`。已导入的共享猜想包会保留，未导入则不显示。导入后可离线阅读、搜索、切换中英文和做笔记。
 
 <details>
 <summary><strong>展开 270 条阅读问题</strong> · 按原文八章浏览</summary>
@@ -348,11 +348,11 @@
 <p><strong>本地优先、默认离线、面向人机协同设计的 macOS 原生分子生物学与生信工作台。</strong></p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/version-v0.6.0-0F766E?style=flat-square" alt="Version v0.6.0"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/version-v0.6.1-0F766E?style=flat-square" alt="Version v0.6.1"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/源码许可-MIT-0284C7?style=flat-square" alt="MIT License"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/打包%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/tests-744%20passed-16A34A?style=flat-square" alt="744 项测试通过">
+  <img src="https://img.shields.io/badge/tests-755%20passed-16A34A?style=flat-square" alt="755 项测试通过">
   <img src="https://img.shields.io/badge/隐私-默认离线-0D9488?style=flat-square" alt="默认离线">
 </p>
 
@@ -375,13 +375,13 @@
 
 所有计算预测结果均显式标注 `validation: "untested"`（**仅限科研使用 / RUO**），直至与归档的湿实验实测证据关联。
 
-> **当前状态：** `v0.6.0`（build `27`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的桌面应用。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
+> **当前状态：** `v0.6.1`（build `28`，SQLite Schema `v17`）—— 面向 Apple Silicon macOS（`arm64`）的桌面应用。支持 **简体中文 / English** 一键切换与 **浅色 / 深色 / 跟随系统** 外观模式。
 
 ---
 
 <a name="tooluniverse"></a>
 
-## 在 OpenMolLab 0.6.0 里使用 ToolUniverse
+## 在 OpenMolLab 里使用 ToolUniverse
 
 按 **⌘7 → 查看示例**，可以把 4 条 [ToolUniverse](https://github.com/mims-harvard/ToolUniverse) 示例和 107 条内置工具说明放在一起检索。支持中英文搜索、查看必填参数和收藏，还可以直接复制终端命令或只读 MCP 配置。外部条目只供查阅。
 
@@ -423,7 +423,7 @@ flowchart LR
 - **共享同一工作区，告别复制粘贴：** 你可以让 AI Agent 导入序列、跑完本地 BLAST+ 特异性核验、执行 `gene-to-plasmid` 流水线、生成 Q5 配液单并复核 qPCR/Sanger 实测文件——随后打开 macOS 原生客户端，立刻就能看到同一份质粒图谱、候选引物与可勾选的实验待办清单。
 - **全生命周期 MCP + CLI 接口：** 零额外依赖的 JSON-RPC 2.0 `stdio` MCP Server（`tools/openmollab-mcp`，按领域分组的 **107 项工具**、1 个静态资源、9 个资源模板、5 套 SOP Prompts）、**78 个 CLI 契约命令**（`tools/openmollab-local`），以及面向隐私脱敏交接的离线数据包工具 `tools/openmollab-ai`（支持剥离原始序列与归档标签）。
 - **安全可审计的自主协作：** 全部写入受 SQLite 事务、乐观版本锁与人类提案审阅门禁保护，避免 AI 静默覆盖实验记录；默认离线，序列与实测原件绝不外传。
-- 验证覆盖 744 项 pytest 用例、23 个子测试、Swift 零警告类型检查和原生论文阅读器冒烟测试。
+- 验证覆盖 755 项 pytest 用例、23 个子测试、Swift 零警告类型检查和原生论文阅读器冒烟测试。
 
 <details>
 <summary><strong>接入 MCP 后可直接使用的自然语言示例</strong></summary>
@@ -481,7 +481,7 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 
 ### 下载 macOS DMG 安装包（推荐 · Apple Silicon）
 
-1. 从 [v0.6.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.0) 下载 [`OpenMolLab-0.6.0-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/OpenMolLab-0.6.0-arm64.dmg)，用 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/SHA256SUMS.txt) 校验。旧版见 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases)。
+1. 从 [v0.6.1](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1) 下载 [`OpenMolLab-0.6.1-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg)，用 [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/SHA256SUMS.txt) 校验。旧版见 [GitHub Releases](https://github.com/007xf/OpenMolLab/releases)。
 2. 双击打开 `.dmg`，将 **`OpenMolLab.app`** 拖入 **`Applications`（应用程序）** 文件夹。
 3. **首次打开 Gatekeeper 提示说明（零成本开源自签名）：** 本应用采用免费的本地 ad-hoc 签名（未使用付费 Apple Developer ID 签名与公证）。首次启动如遇 macOS 提示“无法验证开发者”或“已损坏”，在终端运行一次以下命令清除下载隔离属性即可：
    ```zsh
@@ -496,11 +496,17 @@ OpenMolLab 明确区分**核心深度分子工作台与湿实验溯源**和**单
 
 ## 论文导读
 
-按 **⌘6** 打开「AI 论文助手」，选择「猜想目录 → 导入内置猜想包」，也可在 Finder 双击 `.omlpapers` 文件。共享双语目录含 266 条待验证猜想与 4 条已有发现，其中 269 条关联数据类型，1 条仅供阅读。导入自行取得的 PDF 后可在本机搜索，并对照官方 53 页版本核查已关联图示。PDF 副本与阅读笔记按项目或阅读收件箱隔离，保存在本机。不随项目分发论文全文。
+[下载通用双语论文包示例](https://raw.githubusercontent.com/007xf/OpenMolLab/v0.6.1/examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [论文库与文件格式指南](docs/PAPER-PACKS.md)
+
+按 **⌘6** 打开「AI 论文助手」，从「论文库 → 导入…」选择[论文包](docs/PAPER-PACKS.md)或 PDF，也可在 Finder 双击 `.omlpapers`。普通论文包、各包条目、PDF 和笔记均可单独整理。每项可放入一个平级文件夹，加入多个分组并添加多个 `#标签`，在当前项目或阅读收件箱中组合筛选。在「查文献」可将当前页另存为 `.omlpapers`，只含题录，不含 PDF。
+
+点 **整理**，输入 `#本周 #精读` 或直接选择已有标签。在论文库搜索 `排版 #精读`，可以跨包查找条目。在 **管理** 中重命名标签，当前项目中使用它的资料会一起更新。
+
+![论文库中的论文包、PDF、笔记、文件夹、分组和标签](docs/images/zh/08-paper-library.png)
 
 导读默认离线。可预览并复制包含所选摘录的通用提示词，再自行粘贴到任意 AI。OpenMolLab 不会发送提示词、PDF 或私人批注。App 内无需 Dot Bridge、AI 账号或 API 密钥。主动请求下载原文 PDF 则需要联网。
 
-参见[独立示例](<examples/01 Claude Conjectures/README.md>)。也可单独下载 [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.0/Claude-Conjectures.omlpapers)。
+参见 [Anthropic 独立示例](<examples/01 Claude Conjectures/README.md>)。[`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) 是单独分发的共享猜想包。266 条猜想和 4 条已有发现按 Anthropic 原分类保留，其中 269 条关联数据类型，1 条仅供阅读。自行取得官方 53 页版本 PDF 后，可导入并在本机核对已关联图示。
 
 ## AI Agent 与 MCP 接入
 
@@ -544,7 +550,7 @@ apps/macos/build.sh "$PWD/OpenMolLab.app"
 codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. 使用系统自带 hdiutil 离线打包压缩 DMG（自动附带 GPL-3.0 与 MIT 声明）
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.0-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.1-arm64.dmg"
 ```
 
 ### 运行测试与静态检查
