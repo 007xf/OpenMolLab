@@ -236,10 +236,7 @@ import SwiftUI
                     )).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(c.t("关闭", "Close")) {
-                    m.showWholePlasmid = false
-                    m.showMeasurementsWholePlasmid = false
-                }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { m.showWholePlasmid = false; m.showMeasurementsWholePlasmid = false }
             }
             Divider()
             InlineErrorBanner(c: c)
@@ -300,7 +297,7 @@ import SwiftUI
             }
         }.padding(14).frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 640, alignment: .topLeading)
             .background(DesignTokens.windowBackground)
-            .tint(DesignTokens.brandTeal)
+            .sheetControls()
             .clipped()
     }
 }
@@ -357,7 +354,7 @@ import SwiftUI
                     )).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(c.t("关闭", "Close")) { nav.showUniversalPrimers = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showUniversalPrimers = false }
             }
             HStack(spacing: 10) {
                 Text(c.t("允许错配", "Max MM")).font(.callout)
@@ -433,7 +430,7 @@ import SwiftUI
             }
         }.padding(14).frame(minWidth: 740, idealWidth: 840, minHeight: 500, idealHeight: 560, alignment: .topLeading)
             .background(DesignTokens.windowBackground)
-            .tint(DesignTokens.brandTeal)
+            .sheetControls()
             .clipped()
     }
 }

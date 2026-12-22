@@ -151,8 +151,7 @@ import SwiftUI
                 } label: {
                     Label(c.t("重新检测", "Re-check"), systemImage: "arrow.clockwise")
                 }.disabled(s.loading || s.saving)
-                Button(c.t("关闭", "Close")) { nav.showEnvironmentSettings = false }
-                    .keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showEnvironmentSettings = false }
             }
 
             Divider()
@@ -171,7 +170,7 @@ import SwiftUI
                                     }
                                 }
                                 .labelsHidden()
-                                .pickerStyle(.segmented)
+                                .pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill)
                                 .fixedSize()
                             }
                             Text(c.t(
@@ -200,7 +199,7 @@ import SwiftUI
                                     }
                                 }
                                 .labelsHidden()
-                                .pickerStyle(.segmented)
+                                .pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill)
                                 .fixedSize()
                             }
                             Text(c.t(
@@ -295,7 +294,7 @@ import SwiftUI
                                         catch { s.feedbackIsError = true; s.feedback = error.localizedDescription }
                                     }
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.tealProminent)
                                 .disabled(s.saving)
 
                                 Button(c.t("恢复自动探测", "Reset to Auto-Detect")) {
@@ -353,7 +352,7 @@ import SwiftUI
         .padding()
         .frame(minWidth: 680, idealWidth: 720, minHeight: 600, idealHeight: 660, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .onAppear {
             Task {
                 do { try await c.loadEnvironmentSettings(s) }
@@ -401,8 +400,7 @@ import SwiftUI
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(c.t("关闭", "Close")) { nav.showShortcuts = false }
-                    .keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showShortcuts = false }
             }
             Divider()
             ScrollView {
@@ -431,10 +429,12 @@ import SwiftUI
                         shortcutGroup(c.t("视图与缩放", "View & Zoom"), [
                             ("⌥⌘S", c.t("显示 / 隐藏左侧项目栏", "Toggle Left Sidebar")),
                             ("⌥⌘I", c.t("显示 / 隐藏右侧分析栏", "Toggle Right Inspector")),
-                            ("⌥⌘T", c.t("切换双链六框 / 区段文本视图", "Toggle dsDNA / Plain View")),
+                            ("⌥⌘T", c.t("依次切换分屏、图谱、双链、文本", "Cycle Split, Map, dsDNA and Text")),
                             ("⌘+ / ⌘-", c.t("放大 / 缩小质粒与线性图谱", "Zoom In / Zoom Out Plasmid & Linear Map")),
                             ("⌘0", c.t("图谱恢复实际大小 (1.0×)", "Reset Map Zoom (1.0×)")),
-                            ("← / →", c.t("选中特征后切换上一个 / 下一个结构", "Step Previous / Next Selected Feature")),
+                            ("← / →", c.t("选中特征或位点后，切换上一个 / 下一个", "Step to the Previous / Next Feature or Site")),
+                            ("↑ / ↓", c.t("在右侧注释列表里逐条移动", "Move Through the Annotations List")),
+                            ("Esc", c.t("取消图谱上的选中", "Clear the Map Selection")),
                             ("⌘R", c.t("刷新当前工作区", "Refresh Workspace")),
                             ("⌃⌘F", c.t("切换全屏模式", "Toggle Full Screen")),
                         ])
@@ -455,9 +455,9 @@ import SwiftUI
             }
         }
         .padding()
-        .frame(minWidth: 660, idealWidth: 700, minHeight: 460, idealHeight: 500, alignment: .topLeading)
+        .frame(minWidth: 700, idealWidth: 760, minHeight: 460, idealHeight: 660, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
     }
 
     private func shortcutGroup(_ title: String, _ rows: [(String, String)]) -> some View {

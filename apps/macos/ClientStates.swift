@@ -10,8 +10,12 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     let matchedText: String
 }
 
+enum InspectorTab: String, CaseIterable, Identifiable {
+    case primers, features, reports
+    var id: String { rawValue }
+}
+
 @MainActor final class NavigationState: ObservableObject {
-    @Published var projectName = ""
     @Published var format = "fasta"
     @Published var pasted = ""
     @Published var showPaste = false
@@ -35,6 +39,8 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var showShortcuts = false
     @Published var showLeftSidebar = true
     @Published var showRightInspector = true
+    @Published var inspectorTab = InspectorTab.primers
+    @Published var collapsedProjectID = ""
 
     @Published var projects: [Object] = []
     @Published var sequences: [Object] = []
@@ -54,6 +60,8 @@ struct SequenceSearchMatch: Identifiable, Equatable {
 @MainActor final class SequenceEditorState: ObservableObject {
     @Published var display = ""
     @Published var metrics = ""
+    /// The "start-end" range `metrics` was computed for; the window hides stale numbers while a drag moves on.
+    @Published var metricsRange = ""
     @Published var details = ""
     @Published var start = "0"
     @Published var end = "0"
@@ -62,7 +70,6 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var sequenceViewMode = "split"
     @Published var translationFrames = 3
     @Published var showMapRestriction = false
-    @Published var showAnnotationsDrawer = false
     @Published var mapRestrictionSites: [Object] = []
     @Published var templateStructureRegions: [Object] = []
 
@@ -74,13 +81,13 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var findCurrentIndex = 0
 
     func resetForProject() {
-        display = ""; metrics = ""; details = ""
+        display = ""; metrics = ""; metricsRange = ""; details = ""
         mapRestrictionSites = []; templateStructureRegions = []
         findMatches = []; findCurrentIndex = 0
     }
 
     func resetForSequence(length: Int) {
-        display = ""; metrics = ""
+        display = ""; metrics = ""; metricsRange = ""
         start = "0"; end = String(length)
         mapRestrictionSites = []; templateStructureRegions = []
         findMatches = []; findCurrentIndex = 0
@@ -111,6 +118,11 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     }
     @Published var reviewResults: [String: Object] = [:]
     @Published var output = ""
+    /// Text that `output` had when it last described the selected pair, so other results can be told apart.
+    var selectionOutput = ""
+    var hasStandaloneOutput: Bool {
+        !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && output != selectionOutput
+    }
     @Published var reports: [Object] = []
     @Published var activeReport = ""
     @Published var includeMeasurements = false
@@ -120,7 +132,6 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     @Published var showCurve = false
     @Published var curveJSON = ""
     @Published var showValidation = false
-    @Published var showReportHistory = false
     @Published var vBatch = ""
     @Published var vMethod = ""
     @Published var vDate = ""
@@ -136,7 +147,7 @@ struct SequenceSearchMatch: Identifiable, Equatable {
     }
 
     func clearDesign() {
-        designRun = ""; candidates = []; selection = [:]; reviews = [:]; reviewResults = [:]; activeReport = ""; output = ""
+        designRun = ""; candidates = []; selection = [:]; reviews = [:]; reviewResults = [:]; activeReport = ""; output = ""; selectionOutput = ""
     }
 }
 

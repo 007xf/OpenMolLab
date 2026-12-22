@@ -198,11 +198,11 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
                 .onSubmit { createIfValid() }
             InlineErrorBanner(c: c)
             HStack {
+                Spacer()
                 Button(c.t("取消", "Cancel")) { nav.showNewProject = false }
                     .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(c.t("创建", "Create")) { createIfValid() }
-                    .buttonStyle(DeepTealProminentButtonStyle())
+                    .buttonStyle(.tealProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(nav.newProjectModalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -244,15 +244,15 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 1))
             InlineErrorBanner(c: c)
             HStack {
+                Spacer()
                 Button(c.t("取消", "Cancel")) { nav.showPaste = false }
                     .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(c.t("导入", "Import")) {
                     let value = nav.pasted
                     nav.showPaste = false
                     c.work(c.t("导入序列", "Import sequence")) { try await c.importText(value, nav.format) }
                 }
-                .buttonStyle(DeepTealProminentButtonStyle())
+                .buttonStyle(.tealProminent)
                 .disabled(nav.pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
@@ -282,14 +282,14 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
             }
             InlineErrorBanner(c: c)
             HStack {
+                Spacer()
                 Button(c.t("取消", "Cancel")) { nav.showEdit = false }
                     .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(c.t("保存", "Save")) {
                     nav.showEdit = false
                     c.work(c.t("保存新修订", "Save revision")) { try await c.edit(nav.editName, nav.editDNA) }
                 }
-                .buttonStyle(DeepTealProminentButtonStyle())
+                .buttonStyle(.tealProminent)
             }
         }
         .padding(18)
@@ -311,14 +311,14 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 1))
             InlineErrorBanner(c: c)
             HStack {
+                Spacer()
                 Button(c.t("取消", "Cancel")) { d.showCurve = false }
                     .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(c.t("计算", "Compute")) {
                     d.showCurve = false
                     c.work(c.t("计算标准曲线", "Standard curve")) { try await c.curve(d.curveJSON) }
                 }
-                .buttonStyle(DeepTealProminentButtonStyle())
+                .buttonStyle(.tealProminent)
             }
         }
         .padding(18)
@@ -345,14 +345,14 @@ enum WorkspaceSheet: String, Identifiable, CaseIterable {
             TextField(c.t("备注", "Notes"), text: $d.vNotes).textFieldStyle(.roundedBorder)
             InlineErrorBanner(c: c)
             HStack {
+                Spacer()
                 Button(c.t("取消", "Cancel")) { d.showValidation = false }
                     .keyboardShortcut(.cancelAction)
-                Spacer()
                 Button(c.t("保存", "Save")) {
                     d.showValidation = false
                     c.work(c.t("保存批次", "Save validation")) { try await c.validation(d.vBatch, d.vMethod, d.vDate, d.vState, d.vNotes) }
                 }
-                .buttonStyle(DeepTealProminentButtonStyle())
+                .buttonStyle(.tealProminent)
             }
         }
         .padding(18)

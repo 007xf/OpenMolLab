@@ -45,7 +45,7 @@ extension DesignStudioView {
                         Spacer()
                         Button(c.t("设计双酶切克隆", "Design Restriction")) {
                             c.work(c.t("双酶切克隆设计", "Restriction-ligation design")) { try await runRestrictionCloning() }
-                        }.buttonStyle(.borderedProminent).disabled(
+                        }.buttonStyle(.tealProminent).disabled(
                             (s.rcVectorID.isEmpty && s.rcVectorRaw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ||
                             (s.rcInsertID.isEmpty && s.rcInsertRaw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || c.busy
                         )
@@ -139,7 +139,7 @@ extension DesignStudioView {
                         Toggle(c.t("保存到项目", "Save"), isOn: $s.saveConstruct).font(.callout).disabled(c.pid.isEmpty)
                         Spacer()
                         Button(c.t("设计组装", "Design Assembly")) { c.work(c.t("克隆组装设计", "Assembly design")) { try await runAssembly() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.tealProminent)
                             .disabled(s.cloneParts.count < 2 || c.busy)
                     }
                 }
@@ -192,7 +192,7 @@ extension DesignStudioView {
                 Button(c.t("合成复杂度自检", "Synthesis Check")) { c.work(c.t("合成复杂度自检", "Synthesis check")) { try await runSynthesisCheck() } }
                     .disabled(c.sid.isEmpty || c.busy)
                 Button(c.t("执行密码子优化", "Optimize Codons")) { c.work(c.t("多目标密码子优化", "Codon optimization")) { try await runCodonOptimize() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
                     .disabled(s.codonInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
             CodonStructuredView(
@@ -242,7 +242,7 @@ extension DesignStudioView {
                     Toggle(c.t("本地 BLAST+ & CFD 脱靶筛查", "BLAST+ & CFD Off-Target"), isOn: $s.crisprScreenBlast).font(.callout).disabled(c.design.refRelease.isEmpty)
                     Spacer()
                     Button(c.t("设计 gRNA", "Design gRNAs")) { c.work(c.t("CRISPR gRNA 设计", "CRISPR design")) { try await runCrisprDesign() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.tealProminent)
                         .disabled(c.sid.isEmpty || c.busy)
                 }
             }
@@ -337,7 +337,7 @@ extension DesignStudioView {
                     TextField(c.t("Forward 引物 5'-3'", "Forward primer 5'-3'"), text: $s.wlFwd).font(.system(.callout, design: .monospaced))
                     TextField(c.t("Reverse 引物 5'-3'", "Reverse primer 5'-3'"), text: $s.wlRev).font(.system(.callout, design: .monospaced))
                     Button(c.t("计算 PCR 配液", "Compute PCR Mix")) { c.work(c.t("PCR 配液计算", "PCR mix")) { try await runWetlabPCR() } }
-                        .buttonStyle(.borderedProminent).disabled(s.wlFwd.isEmpty || s.wlRev.isEmpty || c.busy)
+                        .buttonStyle(.tealProminent).disabled(s.wlFwd.isEmpty || s.wlRev.isEmpty || c.busy)
                 }
             } else if s.wetlabMode == "assembly" {
                 VStack(alignment: .leading, spacing: 6) {
@@ -356,7 +356,7 @@ extension DesignStudioView {
                         Text(c.t("插入片段列表（每行：名称,长度bp,实测浓度ng/µL,摩尔比）：", "Inserts (one per line: name,length_bp,conc_ng_ul,molar_ratio):")).font(.callout).foregroundStyle(.secondary)
                         Spacer()
                         Button(c.t("计算摩尔比加样", "Compute Assembly Mix")) { c.work(c.t("组装摩尔比计算", "Assembly mix")) { try await runWetlabAssembly() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.tealProminent)
                             .fixedSize(horizontal: true, vertical: false)
                             .disabled(c.busy)
                     }
@@ -373,7 +373,7 @@ extension DesignStudioView {
                     }.frame(width: 212)
                     Spacer()
                     Button(c.t("计算复溶体积与订购单", "Compute Resuspension")) { c.work(c.t("引物复溶计算", "Oligo resuspension")) { try await runWetlabOligos() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
                 Text(c.t("引物列表（每行：名称,序列5'->3',合成量nmol）：", "Oligos (one per line: name,sequence_5to3,yield_nmol):")).font(.callout).foregroundStyle(.secondary)
                 TextEditor(text: $s.wlOligoLines).font(.system(.callout, design: .monospaced)).frame(height: 98).border(.secondary.opacity(0.3))
@@ -398,7 +398,7 @@ extension DesignStudioView {
                     Spacer()
                     Button(c.t("生成板图与工作站表", "Generate Plate")) {
                         c.work(c.t("生成湿实验板图", "Generate plate layout")) { try await runWetlabPlateLayout() }
-                    }.buttonStyle(.borderedProminent).disabled(c.busy)
+                    }.buttonStyle(.tealProminent).disabled(c.busy)
                 }
                 Text(c.t("孔板样本（每行：样本名,扩增项目,角色[sample/ntc/positive/standard],复孔数）：",
                          "Plate samples (one per line: sample_name,assay_name,role[sample/ntc/positive/standard],replicates):"))
@@ -467,7 +467,7 @@ extension DesignStudioView {
                     Text("DNA").tag("dna")
                     Text(c.t("蛋白 (AA)", "Protein")).tag("protein")
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill)
                 .labelsHidden()
                 .frame(width: 124)
                 Picker(c.t("比对引擎", "Engine"), selection: $s.msaEngine) {
@@ -482,7 +482,7 @@ extension DesignStudioView {
                     .fixedSize(horizontal: true, vertical: false)
                     .disabled(s.msaInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
                 Button(c.t("在保守区设计通用引物", "Design Conserved Primers")) { c.work(c.t("保守区通用引物设计", "Conserved primers")) { try await runMSA(designPrimers: true) } }
-                    .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 5))
+                    .buttonStyle(.tealProminent)
                     .fixedSize(horizontal: true, vertical: false)
                     .disabled(s.msaMoleculeType == "protein" || s.msaInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
@@ -519,7 +519,7 @@ extension DesignStudioView {
                     Text(c.t("池数", "Pools")).font(.callout); TextField("2", text: $s.tilePools).frame(width: 32)
                     Button(c.t("平铺多重面板", "Tiled Panel")) {
                         c.work(c.t("平铺多重 PCR 设计", "Tiled multiplex")) { try await runTiledMultiplex() }
-                    }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.busy)
+                    }.buttonStyle(.tealProminent).disabled(c.sid.isEmpty || c.busy)
                 }
             }
             HStack {

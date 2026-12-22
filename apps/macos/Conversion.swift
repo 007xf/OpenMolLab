@@ -269,7 +269,7 @@ import UniformTypeIdentifiers
                 Text(c.t("Excel qPCR 可视化列映射向导", "Excel qPCR Visual Column Mapping Wizard")).font(.title2.bold())
                 Spacer()
                 Text(w.sourceURL?.lastPathComponent ?? "").font(.callout).foregroundStyle(.secondary)
-                Button(c.t("取消", "Cancel")) { c.showExcelWizard = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { c.showExcelWizard = false }
             }
             Text(c.t(
                 "纯本地只读解析无公式 .xlsx，预览前 15 行并通过下拉菜单选择语义列，无需手写 JSON。",
@@ -365,7 +365,7 @@ import UniformTypeIdentifiers
                     Button(c.t("转换并预览归档", "Convert & Preview Archive")) {
                         c.work(c.t("转换 Excel qPCR", "Convert Excel qPCR")) { try await c.commitExcelWizard() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
                     .disabled(c.busy || w.wellCol.isEmpty || w.sampleCol.isEmpty || w.assayCol.isEmpty || w.cqCol.isEmpty
                               || w.referenceAssay.isEmpty || w.calibratorSample.isEmpty)
                 }
@@ -377,7 +377,7 @@ import UniformTypeIdentifiers
         .padding(14)
         .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 580, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 
@@ -416,7 +416,7 @@ import UniformTypeIdentifiers
                 Text(c.t("RDML 可视化运行与对照选择", "RDML Run & Control Selector")).font(.title2.bold())
                 Spacer()
                 Text("RDML v\(w.rdmlVersion) · \(w.sourceURL?.lastPathComponent ?? "")").font(.callout).foregroundStyle(.secondary)
-                Button(c.t("取消", "Cancel")) { c.showRDMLWizard = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { c.showRDMLWizard = false }
             }
             Text(c.t(
                 "从 RDML 文件直接选择实验、运行、参考测定与校准样本，纯本地解析并归档。",
@@ -457,13 +457,13 @@ import UniformTypeIdentifiers
                 Button(c.t("转换并预览归档", "Convert & Preview Archive")) {
                     c.work(c.t("转换 RDML qPCR", "Convert RDML qPCR")) { try await c.commitRDMLWizard() }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tealProminent)
                 .disabled(c.busy || w.selectedExp.isEmpty || w.selectedRun.isEmpty || w.rdmlReferenceAssay.isEmpty || w.rdmlCalibratorSample.isEmpty)
             }
         }
         .padding(16)
         .frame(width: 540, height: 340, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
     }
 }

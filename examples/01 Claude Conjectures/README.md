@@ -1,10 +1,10 @@
 # Claude Conjectures · Genome Gazing
 
-[**Download the bilingual catalog / 下载双语猜想包**](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) · [OpenMolLab 0.6.1](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1) · [CSV](02%20Index.csv) · [SHA-256](SHA256SUMS.txt)
+[**Download the bilingual catalog / 下载双语猜想包**](https://github.com/007xf/OpenMolLab/releases/download/v0.7.0/Claude-Conjectures.omlpapers) · [OpenMolLab 0.7.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.7.0) · [CSV](02%20Index.csv) · [SHA-256](SHA256SUMS.txt)
 
-Open the separate Claude Conjectures pack in **⌘6 → AI Paper Assistant → Library → Import…**, or double-click the downloaded `.omlpapers` file in Finder. OpenMolLab 0.6.1 does not bundle this pack or the Anthropic PDF. An existing shared import is kept, and the catalog appears only after import. You can switch between English and Chinese in the reader. For other documents, see [Paper packs](../../docs/PAPER-PACKS.md).
+Open the separate Claude Conjectures pack in **⌘6 → AI Paper Assistant → Library → Import…**, or double-click the downloaded `.omlpapers` file in Finder. OpenMolLab 0.7.0 does not bundle this pack or the Anthropic PDF. An existing shared import is kept, and the catalog appears only after import. You can switch between English and Chinese in the reader. For other documents, see [Paper packs](../../docs/PAPER-PACKS.md).
 
-在 Finder 双击下载的 `.omlpapers`，或从 **⌘6 → AI 论文助手 → 论文库 → 导入…** 打开。OpenMolLab 0.6.1 不内置此猜想包，也不附带 Anthropic 原文 PDF。已导入的共享副本会保留，未导入则不显示。阅读器可切换中英文。其他文献请看[论文包指南](../../docs/PAPER-PACKS.md)。
+在 Finder 双击下载的 `.omlpapers`，或从 **⌘6 → AI 论文助手 → 论文库 → 导入…** 打开。OpenMolLab 0.7.0 不内置此猜想包，也不附带 Anthropic 原文 PDF。已导入的共享副本会保留，未导入则不显示。阅读器可切换中英文。其他文献请看[论文包指南](../../docs/PAPER-PACKS.md)。
 
 ## Sources and scope / 来源和范围
 

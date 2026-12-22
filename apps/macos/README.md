@@ -1,6 +1,6 @@
 # OpenMolLab macOS 原生客户端
 
-当前版本为 **OpenMolLab 0.6.1**（build `28`，应用名 `OpenMolLab.app`，沿用工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
+当前版本为 **OpenMolLab 0.7.0**（build `29`，应用名 `OpenMolLab.app`，沿用工作区 `~/.local/share/openmollab-dev-0.5`）。界面用 SwiftUI 和 AppKit 构建（支持实时中英文切换与零成本 ad-hoc 签名分发），不使用 WebView、浏览器或网页。FastAPI 仍作为内部本地进程，由应用启动和退出，随机选择回环端口并在应用进程内传递会话令牌。
 
 普通图和大图共享当前选择。同一位置可按名称切换标签，位点行的左右按钮可逐个浏览。点击「跳转到选区」会把下方双链序列滚到选区起点，并短暂标出所在行。空工作区和「导入 → 示例模板」提供线性 DNA 和只读 mRNA 占位示例，供浏览图谱与标注。
 

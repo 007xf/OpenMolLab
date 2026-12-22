@@ -21,7 +21,7 @@ import SwiftUI
             footer
         }
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .frame(minWidth: 890, idealWidth: 1120, minHeight: 560, idealHeight: 730)
         .onChange(of: s.loading || s.scanningPacks || s.preview != nil) { _, blocked in
             if !blocked && nav.showPaperAssistant {
@@ -83,24 +83,23 @@ import SwiftUI
         HStack(spacing: 9) {
             VStack(alignment: .leading, spacing: 3) {
                 Label(s.t("AI 论文助手", "AI Paper Assistant"), systemImage: "books.vertical.fill")
-                    .font(.headline).foregroundStyle(DesignTokens.brandTealInk)
+                    .font(.headline)
                 Text(nav.pid.isEmpty ? s.t("本地收件箱", "Local inbox") : str(nav.project, "name"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }.frame(minWidth: 118, maxWidth: 190, alignment: .leading)
             Picker(s.t("视图", "View"), selection: $s.section) {
                 ForEach(PaperSection.allCases) { section in Text(section.title(s.lang)).tag(section) }
-            }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(s.preview != nil)
+            }.pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).labelsHidden().fixedSize().disabled(s.preview != nil)
             Spacer(minLength: 3)
             Picker(s.t("语言", "Language"), selection: $s.lang) {
                 Text("中文").tag(AppLang.zh)
                 Text("EN").tag(AppLang.en)
-            }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(s.preview != nil)
+            }.pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).labelsHidden().fixedSize().disabled(s.preview != nil)
             Button { s.choose() } label: {
                 Label(s.t("导入…", "Import…"), systemImage: "square.and.arrow.down")
-            }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading || s.preview != nil || s.scanningPacks)
+            }.buttonStyle(.bordered).disabled(s.loading || s.preview != nil || s.scanningPacks)
             .help(s.t("导入 PDF 或 .omlpapers 论文包", "Import a PDF or .omlpapers paper pack"))
-            Button(s.t("关闭", "Close")) { nav.showPaperAssistant = false }
-                .keyboardShortcut(.cancelAction)
+            SheetCloseButton(s.t("关闭", "Close")) { nav.showPaperAssistant = false }
         }
         .padding(.horizontal, 16).padding(.vertical, 13)
         .background(DesignTokens.chromeBackground)
@@ -340,7 +339,7 @@ import SwiftUI
                     } label: {
                         Label((s.paperOnDisk ? s.t("查看图 ", "View Fig. ") : s.t("从 Anthropic 下载论文并查看图 ", "Download paper from Anthropic and open Fig. "))
                               + fig + s.t(" · PDF 第 \(page) 页", " · PDF p. \(page)"), systemImage: s.paperOnDisk ? "doc.richtext" : "arrow.down.circle")
-                    }.disabled(s.loading).buttonStyle(TealTintedButtonStyle())
+                    }.disabled(s.loading).buttonStyle(.bordered)
                 }
                 Divider()
                 if let reading = s.reading { PaperReadingPanel(s: s, reading: reading) }
@@ -357,7 +356,7 @@ import SwiftUI
         VStack(alignment: .leading, spacing: 13) {
             Picker(s.t("导读方式", "Reading mode"), selection: $s.mode) {
                 ForEach(PaperReadingMode.allCases) { mode in Text(mode.title(s.lang)).tag(mode) }
-            }.pickerStyle(.segmented).labelsHidden()
+            }.pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).labelsHidden()
             if s.mode == .questions {
                 ForEach(reading.questions, id: \.self) { question in
                     Label(question, systemImage: "questionmark.circle")
@@ -367,7 +366,7 @@ import SwiftUI
             HStack {
                 Button { s.review(reading) } label: {
                     Label(s.t("预览导读提示词", "Preview reading prompt"), systemImage: "doc.on.clipboard")
-                }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading)
+                }.buttonStyle(.bordered).disabled(s.loading)
                 Text(s.t("仅在本机复制", "Local copy only")).font(.caption).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -387,7 +386,7 @@ import SwiftUI
             }
             HStack(spacing: 10) {
                 Button(s.t("保存阅读笔记", "Save reading note")) { s.save(reading) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
                 Button(s.t("导出 Markdown…", "Export Markdown…")) { s.exportDraft(reading) }
             }.disabled(!s.memoFits(reading))
             Text(s.t("笔记仅保存在本机阅读库，不会启动实验或加入项目导出包。",
@@ -403,7 +402,7 @@ import SwiftUI
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(s.t("复制前核对", "Review before copying"), systemImage: "doc.on.clipboard")
-                .font(.title2.bold()).foregroundStyle(DesignTokens.brandTealInk)
+                .font(.title2.bold())
             Text(s.t("以下文字只复制到本机剪贴板。应用不会发送给 AI。粘贴前请确认你有权分享。未附加 PDF、项目、批注或本机路径。",
                      "This text is copied to the clipboard only. The app does not send it to an AI. Check that you may share it before pasting. No PDF, project, notes or file paths are attached."))
                 .fixedSize(horizontal: false, vertical: true)
@@ -419,7 +418,7 @@ import SwiftUI
                 Spacer()
                 Button(s.t("返回", "Back")) { s.preview = nil }
                 Button(s.t("复制提示词", "Copy prompt")) { s.copyPreview() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
             }
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -448,7 +447,7 @@ import SwiftUI
                         Spacer()
                         Button(s.t("回到原文", "Open source")) { s.openSource(of: note) }.disabled(s.loading)
                         Button(s.t("导出 Markdown…", "Export Markdown…")) { s.export(note) }
-                            .buttonStyle(TealTintedButtonStyle())
+                            .buttonStyle(.bordered)
                     }
                     PaperFilingEditor(filing: s.filing, key: note.id, lang: s.lang)
                     Divider()
@@ -535,7 +534,7 @@ import SwiftUI
                              "Up to 40 MiB and 300 pages. Scans are viewable. Search requires a text layer."))
                         .foregroundStyle(.secondary)
                     Button(s.t("选择 PDF…", "Choose PDF…")) { s.choose() }
-                        .buttonStyle(.borderedProminent).controlSize(.large).disabled(s.loading)
+                        .buttonStyle(.tealProminent).controlSize(.large).disabled(s.loading)
                      if !s.records.isEmpty {
                         Divider().frame(maxWidth: 540)
                         localPDFList.frame(maxWidth: 540, maxHeight: 220)
@@ -570,7 +569,7 @@ import SwiftUI
                 HStack {
                     TextField(s.t("检索论文用语", "Search paper text"), text: $s.search)
                         .textFieldStyle(.roundedBorder).onSubmit { s.runSearch() }
-                    Button(s.t("检索", "Search")) { s.runSearch() }.buttonStyle(TealTintedButtonStyle())
+                    Button(s.t("检索", "Search")) { s.runSearch() }.buttonStyle(.bordered)
                     Button(s.t("本页", "This page")) { s.showPagePassage() }
                     Button(s.t("概览", "Overview")) { s.search = ""; s.runSearch() }
                 }
@@ -609,10 +608,10 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Toggle(s.t("选取", "Select"), isOn: Binding(get: { s.chosen.contains(hit.page) }, set: { _ in s.toggle(hit) }))
-                                    .toggleStyle(.checkbox)
+                                    .toggleStyle(.checkbox).tint(DesignTokens.brandTealButtonFill)
                                 Spacer()
                                 Button(s.t("定位 PDF 第 \(hit.page) 页", "Go to PDF p. \(hit.page)")) { s.go(hit.page, highlight: hit.text) }
-                                    .buttonStyle(TealTintedButtonStyle(active: hit.page == s.currentPage))
+                                    .buttonStyle(.bordered).tint(hit.page == s.currentPage ? DesignTokens.brandTeal : nil)
                             }
                             Text(verbatim: hit.text).textSelection(.enabled).lineSpacing(2)
                                 .fixedSize(horizontal: false, vertical: true)

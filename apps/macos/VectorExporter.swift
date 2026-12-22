@@ -10,6 +10,7 @@ struct ExportFeatureItem {
     let end: Int
     let strand: Int
     let hexColor: String
+    let inkHex: String
 }
 
 enum GelLabelLayout {
@@ -233,19 +234,6 @@ enum VectorExporter {
             .replacingOccurrences(of: "'", with: "&apos;")
     }
 
-    static func featureHex(type: String, index: Int) -> String {
-        switch type {
-        case "CDS": return "#2563eb"
-        case "promoter": return "#ea580c"
-        case "terminator", "polyA_signal": return "#dc2626"
-        case "rep_origin": return "#7c3aed"
-        case "exon": return "#0d9488"
-        default:
-            let palette = ["#0d9488", "#2563eb", "#4f46e5", "#d97706", "#db2777", "#059669"]
-            return palette[(index % palette.count + palette.count) % palette.count]
-        }
-    }
-
     @MainActor
     static func renderVectorPDF<V: View>(_ view: V, width: CGFloat, height: CGFloat) -> Data? {
         guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
@@ -350,7 +338,7 @@ enum VectorExporter {
 
         for m in searchMatches.prefix(120) {
             let rx = xFor(m.start), rw = max(2.5, xFor(m.end) - rx)
-            parts.append(String(format: "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"18\" fill=\"#ec4899\" fill-opacity=\"0.42\"/>", rx, backboneY - 9, rw))
+            parts.append(String(format: "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"18\" fill=\"#ffd54a\" fill-opacity=\"0.85\"/>", rx, backboneY - 9, rw))
         }
 
         parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#334155\" stroke-width=\"2\"/>", pad, backboneY, w - pad, backboneY))
@@ -369,7 +357,7 @@ enum VectorExporter {
         for site in restrictionSites.sorted(by: { $0.pos < $1.pos }).prefix(60) {
             let x = xFor(site.pos)
             let tickTop = backboneY - 20.0
-            parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#7c3aed\" stroke-width=\"1\"/>", x, tickTop, x, backboneY))
+            parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#64748b\" stroke-width=\"1\"/>", x, tickTop, x, backboneY))
             let txt = "\(site.enzyme) (\(site.pos))"
             let estW = Double(txt.count) * 5.8 + 10.0
             let clampedX = min(max(x, pad + estW / 2.0), w - pad - estW / 2.0)
@@ -384,9 +372,9 @@ enum VectorExporter {
             if chosenRow >= 0 {
                 let y = siteRowYs[chosenRow]
                 if chosenRow > 0 || abs(clampedX - x) > 1.5 {
-                    parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#7c3aed\" stroke-opacity=\"0.42\" stroke-width=\"0.9\"/>", x, tickTop, clampedX, y + 3.0))
+                    parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#64748b\" stroke-opacity=\"0.42\" stroke-width=\"0.9\"/>", x, tickTop, clampedX, y + 3.0))
                 }
-                parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"9.5\" font-weight=\"600\" fill=\"#6d28d9\">%@</text>", clampedX, y, xmlEscape(txt)))
+                parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"9.5\" font-weight=\"600\" fill=\"#475569\">%@</text>", clampedX, y, xmlEscape(txt)))
                 siteRowRight[chosenRow] = clampedX + estW / 2.0
             }
         }
@@ -419,28 +407,28 @@ enum VectorExporter {
                 pts = String(format: "%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f",
                              a.x2, y - arrowHalfH, a.x1 + head, y - arrowHalfH, a.x1, y, a.x1 + head, y + arrowHalfH, a.x2, y + arrowHalfH)
             }
-            parts.append("<polygon points=\"\(pts)\" fill=\"\(a.f.hexColor)\" fill-opacity=\"0.88\" stroke=\"#1e293b\" stroke-width=\"0.6\"/>")
+            parts.append("<polygon points=\"\(pts)\" fill=\"\(a.f.hexColor)\" stroke=\"#ffffff\" stroke-width=\"0.6\"/>")
         }
 
         // Callout labels
         for lbl in labelEntries {
             parts.append(String(format: "<text x=\"%.1f\" y=\"%.1f\" text-anchor=\"middle\" font-family=\"Helvetica Neue,sans-serif\" font-size=\"10\" font-weight=\"600\" fill=\"%@\">%@</text>",
-                                lbl.labelX, lbl.labelY + 3.0, lbl.f.hexColor, xmlEscape(lbl.display)))
+                                lbl.labelX, lbl.labelY + 3.0, lbl.f.inkHex, xmlEscape(lbl.display)))
         }
 
         if let prod = selection["product"] as? Object {
             let ps = num(prod, "start"), pe = num(prod, "end")
             if pe > ps {
-                parts.append(String(format: "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"8\" fill=\"#16a34a\" fill-opacity=\"0.35\"/>", xFor(ps), backboneY - 12, max(2.0, xFor(pe) - xFor(ps))))
+                parts.append(String(format: "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"8\" fill=\"#00a087\" fill-opacity=\"0.35\"/>", xFor(ps), backboneY - 12, max(2.0, xFor(pe) - xFor(ps))))
             }
         }
         if let fwd = selection["forward"] as? Object {
             let x1 = xFor(num(fwd, "start")), x2 = max(x1 + 8, xFor(num(fwd, "end")))
-            parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#16a34a\" stroke-width=\"3\"/>", x1, backboneY - 16, x2, backboneY - 16))
+            parts.append(String(format: "<polyline points=\"%.1f,%.1f %.1f,%.1f %.1f,%.1f\" fill=\"none\" stroke=\"#007b67\" stroke-width=\"2.4\"/>", x1, backboneY - 16, x2, backboneY - 16, x2 - 5, backboneY - 20))
         }
         if let rev = selection["reverse"] as? Object {
             let x1 = xFor(num(rev, "start")), x2 = max(x1 + 8, xFor(num(rev, "end")))
-            parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#dc2626\" stroke-width=\"3\"/>", x1, backboneY + 14, x2, backboneY + 14))
+            parts.append(String(format: "<polyline points=\"%.1f,%.1f %.1f,%.1f %.1f,%.1f\" fill=\"none\" stroke=\"#007b67\" stroke-width=\"2.4\"/>", x2, backboneY + 8, x1, backboneY + 8, x1 + 5, backboneY + 12))
         }
 
         parts.append("</svg>")
@@ -507,7 +495,7 @@ enum VectorExporter {
             }
         }
         for m in searchMatches.prefix(100) {
-            parts.append("<path d=\"\(arcPath(m.start, m.end, r))\" fill=\"none\" stroke=\"#ec4899\" stroke-width=\"8\" stroke-opacity=\"0.65\"/>")
+            parts.append("<path d=\"\(arcPath(m.start, m.end, r))\" fill=\"none\" stroke=\"#ffd54a\" stroke-width=\"8\" stroke-opacity=\"0.9\"/>")
         }
 
         // Exterior greedy-packed feature arcs
@@ -538,7 +526,7 @@ enum VectorExporter {
             let fr = r + 12.0 + Double(chosen) * 14.0
             let startRad = sA - .pi / 2.0
             let endRad = eA - .pi / 2.0
-            parts.append("<path d=\"\(arcPathA(startRad, endRad, fr))\" fill=\"none\" stroke=\"\(f.hexColor)\" stroke-width=\"9\" stroke-opacity=\"0.88\"/>")
+            parts.append("<path d=\"\(arcPathA(startRad, endRad, fr))\" fill=\"none\" stroke=\"\(f.hexColor)\" stroke-width=\"9\"/>")
             arcRecords.append((f, fr, (startRad + endRad) / 2.0))
         }
         let outerR = features.isEmpty ? (r + 12.0) : (r + 12.0 + Double(maxTrack) * 14.0 + 9.0)
@@ -553,7 +541,7 @@ enum VectorExporter {
             if !isRight && leftList.count >= 18 { continue }
             let (ax, ay) = ptA(rec.midA, rec.rad + 5.0)
             let iy = cy + sin(rec.midA) * (outerR + 20.0)
-            let item = SvgCallout(label: rec.f.label, hex: rec.f.hexColor, ax: ax, ay: ay, midA: rec.midA, idealY: iy, finalY: iy)
+            let item = SvgCallout(label: rec.f.label, hex: rec.f.inkHex, ax: ax, ay: ay, midA: rec.midA, idealY: iy, finalY: iy)
             if isRight { rightList.append(item) } else { leftList.append(item) }
         }
 
@@ -561,12 +549,12 @@ enum VectorExporter {
         for site in restrictionSites.sorted(by: { $0.pos < $1.pos }).prefix(48) {
             let a = angle(site.pos)
             let (x1, y1) = ptA(a, r - 3), (x2, y2) = ptA(a, outerR + 6)
-            parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#7c3aed\" stroke-opacity=\"0.6\" stroke-width=\"1.0\"/>", x1, y1, x2, y2))
+            parts.append(String(format: "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#64748b\" stroke-opacity=\"0.6\" stroke-width=\"1.0\"/>", x1, y1, x2, y2))
             if a - lastA >= 0.24 {
                 let isRight = cos(a) >= 0
                 if (isRight && rightList.count < 20) || (!isRight && leftList.count < 20) {
                     let iy = cy + sin(a) * (outerR + 24.0)
-                    let item = SvgCallout(label: "\(site.enzyme) (\(site.pos))", hex: "#6d28d9", ax: x2, ay: y2, midA: a, idealY: iy, finalY: iy)
+                    let item = SvgCallout(label: "\(site.enzyme) (\(site.pos))", hex: "#475569", ax: x2, ay: y2, midA: a, idealY: iy, finalY: iy)
                     if isRight { rightList.append(item) } else { leftList.append(item) }
                     lastA = a
                 }
@@ -601,13 +589,13 @@ enum VectorExporter {
         }
 
         if let prod = selection["product"] as? Object {
-            parts.append("<path d=\"\(arcPath(num(prod, "start"), num(prod, "end"), r - 4))\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"5\" stroke-opacity=\"0.4\"/>")
+            parts.append("<path d=\"\(arcPath(num(prod, "start"), num(prod, "end"), r - 4))\" fill=\"none\" stroke=\"#00a087\" stroke-width=\"5\" stroke-opacity=\"0.4\"/>")
         }
         if let fwd = selection["forward"] as? Object {
-            parts.append("<path d=\"\(arcPath(num(fwd, "start"), num(fwd, "end"), r - 7))\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"3.5\"/>")
+            parts.append("<path d=\"\(arcPath(num(fwd, "start"), num(fwd, "end"), r - 7))\" fill=\"none\" stroke=\"#007b67\" stroke-width=\"3.5\"/>")
         }
         if let rev = selection["reverse"] as? Object {
-            parts.append("<path d=\"\(arcPath(num(rev, "start"), num(rev, "end"), r - 11))\" fill=\"none\" stroke=\"#dc2626\" stroke-width=\"3.5\"/>")
+            parts.append("<path d=\"\(arcPath(num(rev, "start"), num(rev, "end"), r - 11))\" fill=\"none\" stroke=\"#007b67\" stroke-width=\"3.5\"/>")
         }
 
         parts.append("</svg>")

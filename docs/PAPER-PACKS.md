@@ -1,6 +1,6 @@
 # 论文库与论文包 · Paper library and packs
 
-[下载通用示例 / Download a sample pack](https://raw.githubusercontent.com/007xf/OpenMolLab/v0.6.1/examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [查看示例源文件 / View source](../examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [Anthropic 的 270 条导读 / Anthropic guide](../examples/01%20Claude%20Conjectures/README.md)
+[下载通用示例 / Download a sample pack](https://raw.githubusercontent.com/007xf/OpenMolLab/v0.7.0/examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [查看示例源文件 / View source](../examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [Anthropic 的 270 条导读 / Anthropic guide](../examples/01%20Claude%20Conjectures/README.md)
 
 ## 试用论文库
 
@@ -59,12 +59,12 @@ Save this UTF-8 JSON as `01 Example.omlpapers`. The pack and its entries need no
 
 通用包、PDF、笔记和归档信息按项目或本地收件箱隔离。应用按原文件字节的 SHA-256 判重。改文件名不会产生重复条目，重新排版 JSON 会产生不同的文件。应用在 `packs/` 保存通用包，在同级 `organization.json` 保存归档信息。请用新版备份功能一起保存这些文件。
 
-**Anthropic 猜想包**是单独下载的双语导读。0.6.1 不预装论文包，也不附带 Anthropic 原文 PDF。旧版已导入的共享包会保留。导读内容在同一工作区内共享，整理方式和笔记仍按项目隔离。
+**Anthropic 猜想包**是单独下载的双语导读。0.7.0 不预装论文包，也不附带 Anthropic 原文 PDF。旧版已导入的共享包会保留。导读内容在同一工作区内共享，整理方式和笔记仍按项目隔离。
 
 如果备份提示论文包损坏，请把提示指出的受损文件移到阅读库以外的安全位置，保留原件。在原项目或收件箱重新导入完整包，刷新并核对后重试备份。
 
 Generic packs, PDFs, notes and filing details belong to the current project or local inbox. Duplicate detection uses the SHA-256 of the source bytes. Renaming a file has no effect. Reformatting JSON changes those bytes. Workspace backups include `packs/` and the adjacent `organization.json`.
 
-The **Anthropic conjecture pack** is a separate bilingual download. OpenMolLab 0.6.1 ships without any paper packs or the Anthropic PDF. An existing import remains available across the workspace. Its filing details and notes stay specific to the project or inbox.
+The **Anthropic conjecture pack** is a separate bilingual download. OpenMolLab 0.7.0 ships without any paper packs or the Anthropic PDF. An existing import remains available across the workspace. Its filing details and notes stay specific to the project or inbox.
 
 If backup reports a damaged pack, move the named file to a safe place outside the library. Keep that copy. Reimport the intact pack in the same project or inbox, refresh the library, check its contents and retry the backup.

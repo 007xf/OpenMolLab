@@ -271,10 +271,11 @@ enum ViewerExample: String, CaseIterable {
         ed.display = str(result,"sequence")
         let gc = (result["gc_percent_known_acgt"] as? Double).map { String(format:"%.2f%%", $0) } ?? t("不适用", "N/A")
         ed.metrics = t(
-            "区段 \(num(result,"length")) \(baseUnit) · GC \(gc) · 模糊碱基 \(num(result,"ambiguous_bases"))",
-            "Region \(num(result,"length")) \(baseUnit) · GC \(gc) · Ambiguous \(num(result,"ambiguous_bases"))"
+            "\(SequenceFormatting.formattedLength(num(result,"length"))) \(baseUnit) · GC \(gc) · 模糊碱基 \(num(result,"ambiguous_bases"))",
+            "\(SequenceFormatting.formattedLength(num(result,"length"))) \(baseUnit) · GC \(gc) · Ambiguous \(num(result,"ambiguous_bases"))"
         )
         if let tObj = result["translation"] as? Object { ed.metrics += " · " + str(tObj,"amino_acids") }
+        ed.metricsRange = "\(a)-\(b)"
     }
 
     func shortVectorLabel(_ row: Object) -> String {
@@ -535,11 +536,15 @@ enum ViewerExample: String, CaseIterable {
         }
         design.candidates = items(try await api("/runs/" + design.designRun + "/candidates"))
         if let first = design.candidates.first { selectCandidate(first) }
-        else { design.output = t("真实引擎未找到符合约束的候选。", "No primer candidates matched the requested constraints.") }
+        else {
+            design.output = t("真实引擎未找到符合约束的候选。", "No primer candidates matched the requested constraints.")
+            design.selectionOutput = design.output
+        }
     }
 
     func selectCandidate(_ c: Object) {
         design.selection = c; design.reviews = [:]; design.reviewResults = [:]; design.activeReport = ""; design.output = pretty(c)
+        design.selectionOutput = design.output
     }
 
     func chosen() throws -> Object {
@@ -570,6 +575,7 @@ enum ViewerExample: String, CaseIterable {
         design.reviewProductTotals[kind] = productTotal
         design.reviewResults[kind] = obj
         design.output = pretty(obj)
+        design.selectionOutput = design.output
     }
 
     func prepareReference() async throws {

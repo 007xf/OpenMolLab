@@ -168,7 +168,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
             HStack {
                 Text(c.t("本地参考库", "Local Reference Library")).font(.title2.bold())
                 Spacer()
-                Button(c.t("关闭", "Close")) { c.showReferenceLibrary = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { c.showReferenceLibrary = false }
             }
             InlineErrorBanner(c: c)
             Text(c.t("按项目归档 FASTA / GenBank，版本不可原地覆盖。支持一键构建本地 BLAST+ 参考索引。",
@@ -285,7 +285,7 @@ func advancedInput(_ url: URL, limit: Int) throws -> Data {
             Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }.padding(14).frame(minWidth: 700, idealWidth: 800, minHeight: 480, idealHeight: 540, alignment: .topLeading)
             .background(DesignTokens.windowBackground)
-            .tint(DesignTokens.brandTeal)
+            .sheetControls()
             .clipped()
         .onAppear { c.work(c.t("读取参考库", "Load reference library")) { try await refresh() } }
     }

@@ -1037,7 +1037,7 @@ def test_launcher_discovery_order_and_explicit_invalid_runtime(tmp_path):
     candidates = [
         (tools.parent / "OpenMolLab.app" / relative, "root", "0.5"),
         (applications / "OpenMolLab.app" / relative, "installed", "0.5"),
-        (tools.parent / "OpenMolLab 0.6.1 Dev.app" / relative, "current-dev", "0.5"),
+        (tools.parent / "OpenMolLab 0.7.0 Dev.app" / relative, "current-dev", "0.5"),
         (tools.parent / "OpenMolLab 0.5.3 Dev.app" / relative, "historical", "0.5"),
         (tools.parent / "OpenMolLab 0.6.0 Dev.app" / relative, "old-0.6.0", "0.6"),
     ]

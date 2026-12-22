@@ -341,7 +341,7 @@ extension Client {
         .padding()
         .frame(minWidth: 860, idealWidth: 1120, minHeight: 620, idealHeight: 760, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .onAppear {
             guard !nav.pid.isEmpty else { return }
             Task {
@@ -375,8 +375,7 @@ extension Client {
             }
             .disabled(nav.pid.isEmpty || s.loading || s.editing || s.exporting)
 
-            Button(c.t("关闭", "Close")) { nav.showExperimentPlans = false }
-                .keyboardShortcut(.cancelAction)
+            SheetCloseButton(c.t("关闭", "Close")) { nav.showExperimentPlans = false }
         }
     }
 
@@ -536,7 +535,7 @@ extension Client {
     private func badgeColor(_ raw: String) -> Color {
         switch raw {
         case "ai_cli": return DesignTokens.statusInfo
-        case "mcp": return DesignTokens.featureResistanceInk
+        case "mcp": return FeatureCategory.resistance.ink
         case "pipeline": return DesignTokens.brandTeal
         default: return .blue
         }
@@ -632,7 +631,7 @@ extension Client {
                 } label: {
                     Label(c.t("一键导出完整分发包 (.zip)", "Export Full Pack (.zip)"), systemImage: "archivebox.fill")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tealProminent)
                 .disabled(s.exporting)
 
                 Button {

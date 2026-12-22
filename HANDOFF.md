@@ -1,6 +1,15 @@
 # OpenMolLab 开发交接
 
-**当前版本为 0.6.1（build `28`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
+**当前版本为 0.7.0（build `29`，SQLite schema `v17`）。** 应用名仍为 `OpenMolLab.app`，继续使用 `~/.local/share/openmollab-dev-0.5`，无需移动现有数据库。
+
+## 0.7.0 主窗口与二级窗口重做
+
+- **主窗口** 改用系统三栏和原生工具栏，拆成 `WorkspaceView.swift`（外壳、工具栏、状态栏）、`WorkspaceSidebar.swift`（项目与序列）、`WorkspaceEditor.swift`（标题、选区条、四种视图、起始页）和 `WorkspaceInspector.swift`（引物、注释、报告三页）。原有功能、菜单项和导出格式保留，后端接口与数据格式不变。
+- **配色** 绿色取自 Nature（NPG）并加深到可读，只用于主按钮、分段选中项、复选框和选区。特征分 8 类，每类有固定颜色和字形。没有明确类型的特征轮流取 4 种颜色，只为区分相邻特征，不进图例。图谱、总览条、列表、大图和 SVG / PDF 导出共用 `FeatureSwatch`。
+- **二级窗口** 统一用右上角圆形关闭按钮（macOS 26 起为液态玻璃）和同一种主按钮，`Esc` 与 `⌘W` 仍可关闭。
+- **快捷键** 选中特征或位点后，`←` `→` 在四种视图下都沿图谱前后移动。右栏停在「注释」页时，`↑` `↓` 逐条移动。`⌥⌘T` 依次切换分屏、图谱、双链和文本。
+- 旧顶栏、旧三栏、旧按钮样式和旧颜色令牌已删除。界面规则和控件清单见[前端契约](apps/macos/FRONTEND_REFACTOR_SPEC.md)。
+- 本版包含 52 个 Swift 源文件、25 个主窗口弹窗路由和 112 个 Python 模块。@@CHECKS@@
 
 ## 0.6.1 论文库与归档
 

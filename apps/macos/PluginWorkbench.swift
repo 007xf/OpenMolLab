@@ -64,7 +64,7 @@ import UniformTypeIdentifiers
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
             HStack { Text(c.t("隔离插件工作台", "Isolated Plugin Workbench")).font(.title2.bold()); Spacer()
-                Button(c.t("关闭", "Close")) { c.showPluginWorkbench = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { c.showPluginWorkbench = false }
             }
             Text(c.t(
                 "只接受声明式表格操作，不执行 Python、Shell 或第三方程序。仅使用你选择的输入表，不自动读取项目、不修改正式数据。",
@@ -157,7 +157,7 @@ import UniformTypeIdentifiers
             Text(c.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }.padding(14).frame(minWidth: 660, idealWidth: 740, minHeight: 420, idealHeight: 460, alignment: .topLeading)
             .background(DesignTokens.windowBackground)
-            .tint(DesignTokens.brandTeal)
+            .sheetControls()
             .clipped()
         .onAppear { c.work(c.t("读取插件能力", "Load plugin capabilities")) { state.capabilities = try await c.api("/safe-plugins/capabilities") } }
     }

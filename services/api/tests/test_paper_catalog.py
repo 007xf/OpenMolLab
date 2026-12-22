@@ -66,7 +66,7 @@ def test_catalog_exports_match_reader():
         assert not any(value.lstrip().startswith(("=", "+", "-", "@")) for value in export.values())
 
     example_readme = "examples/01%20Claude%20Conjectures/README.md"
-    release_asset = "releases/download/v0.6.1/Claude-Conjectures.omlpapers"
+    release_asset = "releases/download/v0.7.0/Claude-Conjectures.omlpapers"
     roman = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
     counts = Counter(row["chapter"] for row in pack["entries"])
     for name, lang in (("README.md", "en"), ("README.zh-CN.md", "zh")):

@@ -226,7 +226,7 @@ struct ShelfRow: Identifiable {
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).lineSpacing(4).frame(maxWidth: 420)
             HStack(spacing: 12) {
                 Button(s.t("导入论文包或 PDF…", "Import paper pack or PDF…")) { s.choose() }
-                    .buttonStyle(.borderedProminent).disabled(s.loading)
+                    .buttonStyle(.tealProminent).disabled(s.loading)
                 Button(s.t("查文献", "References")) { s.section = .literature }
             }.controlSize(.large)
             Text(s.t("也可以在访达中双击 .omlpapers 文件。", "You can also double-click an .omlpapers file in Finder."))
@@ -281,7 +281,7 @@ struct ShelfRow: Identifiable {
                 } else {
                     Button { s.openShelfRow(row) } label: {
                         Label(actionTitle(row), systemImage: "arrow.right.circle")
-                    }.buttonStyle(.borderedProminent).controlSize(.large).disabled(s.loading)
+                    }.buttonStyle(.tealProminent).controlSize(.large).disabled(s.loading)
                     if case let .note(note) = row.source {
                         Text(verbatim: note.markdown).lineSpacing(3).textSelection(.enabled)
                     } else if case let .pack(id) = row.source {

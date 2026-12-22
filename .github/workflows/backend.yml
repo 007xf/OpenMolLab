@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing release tag (e.g. v0.6.1) for the DMG, source archive and reading catalog"
+        description: "Existing release tag (e.g. v0.7.0) for the DMG, source archive and reading catalog"
         required: false
         default: ""
       make_latest:

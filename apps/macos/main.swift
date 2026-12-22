@@ -193,7 +193,9 @@ private final class ServiceStderrTail: @unchecked Sendable {
     }
 
     @objc func triggerToggleViewMode() {
-        client.ed.sequenceViewMode = client.ed.sequenceViewMode == "plain" ? "split" : "plain"
+        let modes = ["split", "map", "dsdna", "plain"]
+        let current = modes.firstIndex(of: client.ed.sequenceViewMode) ?? 0
+        client.ed.sequenceViewMode = modes[(current + 1) % modes.count]
     }
 
     @objc func triggerZoomIn() {
@@ -342,7 +344,7 @@ private final class ServiceStderrTail: @unchecked Sendable {
         viewSubmenu?.title = en ? "View" : "显示"
         toggleSidebarMenuItem?.title = en ? "Toggle Left Sidebar" : "显示 / 隐藏左侧栏"
         toggleInspectorMenuItem?.title = en ? "Toggle Right Inspector" : "显示 / 隐藏右侧分析栏"
-        toggleViewModeMenuItem?.title = en ? "Toggle dsDNA / Plain View" : "切换双链六框 / 区段文本视图"
+        toggleViewModeMenuItem?.title = en ? "Next Sequence View" : "切换到下一种序列视图"
         zoomInMenuItem?.title = en ? "Zoom In Sequence Map" : "放大序列图谱"
         zoomOutMenuItem?.title = en ? "Zoom Out Sequence Map" : "缩小序列图谱"
         zoomResetMenuItem?.title = en ? "Actual Size" : "实际大小"
@@ -398,16 +400,21 @@ private final class ServiceStderrTail: @unchecked Sendable {
             return
         }
         let frame = NSRect(x: 0, y: 0, width: 1320, height: 860)
-        window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "OpenMolLab"
         window.minSize = NSSize(width: 960, height: 640)
         window.isReleasedWhenClosed = false
         window.center()
         AppAppearance.shared.apply()
-        window.contentView = NSHostingView(rootView: AppearanceRootView(
+        let hosting = NSHostingView(rootView: AppearanceRootView(
             appearance: AppAppearance.shared,
             content: Workspace(c: client, nav: client.nav, ed: client.ed, d: client.design, m: client.meas)
         ))
+        // Let the SwiftUI split view drive the native window toolbar.
+        hosting.sceneBridgingOptions = [.toolbars, .title]
+        window.titleVisibility = .hidden
+        window.toolbarStyle = .unified
+        window.contentView = hosting
         if !smoke { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
         start()
         DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in
@@ -660,7 +667,7 @@ let viewSubmenu = NSMenu(title: "View")
 desktop.viewSubmenu = viewSubmenu
 desktop.toggleSidebarMenuItem = addItem(viewSubmenu, "Toggle Left Sidebar", #selector(Desktop.triggerToggleLeftSidebar), "s", mods: [.command, .option], target: desktop)
 desktop.toggleInspectorMenuItem = addItem(viewSubmenu, "Toggle Right Inspector", #selector(Desktop.triggerToggleRightInspector), "i", mods: [.command, .option], target: desktop)
-desktop.toggleViewModeMenuItem = addItem(viewSubmenu, "Toggle dsDNA / Plain View", #selector(Desktop.triggerToggleViewMode), "t", mods: [.command, .option], target: desktop)
+desktop.toggleViewModeMenuItem = addItem(viewSubmenu, "Next Sequence View", #selector(Desktop.triggerToggleViewMode), "t", mods: [.command, .option], target: desktop)
 viewSubmenu.addItem(NSMenuItem.separator())
 desktop.zoomInMenuItem = addItem(viewSubmenu, "Zoom In Sequence Map", #selector(Desktop.triggerZoomIn), "=", mods: [.command], target: desktop)
 _ = addItem(viewSubmenu, "Zoom In Sequence Map", #selector(Desktop.triggerZoomIn), "+", mods: [.command, .shift], target: desktop, alternate: true)

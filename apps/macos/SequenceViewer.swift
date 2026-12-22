@@ -81,8 +81,16 @@ struct MapFeatureSpan: Identifiable {
     let start: Int
     let end: Int
     let strand: Int
-    let color: Color
-    let inkColor: Color
+    let category: FeatureCategory
+    let swatch: FeatureSwatch
+
+    var color: Color { swatch.color }
+
+    /// The category name, or the record's own feature key when no category describes it.
+    func kindTitle(_ lang: AppLang) -> String {
+        let plain = category == .other || type.lowercased() == "gene"
+        return plain && !type.isEmpty ? type : category.title(lang)
+    }
 }
 
 // Two labels at the same position are distinct ribbon choices.
@@ -234,6 +242,7 @@ struct SequenceJump: Equatable {
     @Published var mapDragMode: String = "pan" // "pan" (default when zoomed) or "select"
     let mapPan = MapPanState()
     let mapRender = MapRenderState()
+    let strandViewport = StrandViewport()
     var pinchStartZoom: CGFloat?
     var seqDragAnchor: Int?
     var keyMonitor: Any?
@@ -365,79 +374,73 @@ enum SequenceSearchEngine {
         v.hoveredInfo = c.t("匹配 [\(hit.start), \(hit.end))\(frameTag)", "Match [\(hit.start), \(hit.end))\(frameTag)")
     }
 
-    var body: some View {
-        // Fixed 2-row compact search bar so typing a query or changing hit counts
-        // never flips between 1-row and 2-row layout and shifts views below.
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                findInputField
-                findCloseButton
-            }
-            HStack(spacing: 8) {
-                findModePicker
-                Spacer(minLength: 4)
-                findMatchControls
-            }
-            .frame(minHeight: 20)
-        }
-        .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(Color.pink.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.pink.opacity(0.30), lineWidth: 0.8))
+    private func step(_ delta: Int) {
+        guard !ed.findMatches.isEmpty else { return }
+        ed.findCurrentIndex = (ed.findCurrentIndex + delta + ed.findMatches.count) % ed.findMatches.count
+        jumpTo(ed.findMatches[ed.findCurrentIndex])
     }
 
-    private var findInputField: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.pink)
-            TextField(c.t("搜索 DNA、IUPAC 基序 (如 GAATTC/RGYW) 或 6 框氨基酸 (如 MSKGE)…", "Search DNA, IUPAC motif (e.g. GAATTC/RGYW), or 6-frame AA (e.g. MSKGE)…"), text: $ed.findQuery)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.callout, design: .monospaced))
-                .onSubmit { executeSearch() }
-                .onChange(of: ed.findQuery) { _, _ in executeSearch() }
+    var body: some View {
+        // The hit counter keeps a fixed width, so typing never shifts the controls or the views below.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { findField.frame(minWidth: 220); findModePicker; findMatchControls; findCloseButton }
+            VStack(spacing: 6) {
+                HStack(spacing: 8) { findField; findCloseButton }
+                HStack(spacing: 8) { findModePicker; Spacer(minLength: 4); findMatchControls }
+            }
         }
+    }
+
+    private var findField: some View {
+        TextField(c.t("DNA、IUPAC 基序或氨基酸，如 GAATTC、RGYW、MSKGE", "DNA, IUPAC motif or amino acids, e.g. GAATTC, RGYW, MSKGE"), text: $ed.findQuery)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(c.t("在序列内查找", "Find in sequence"))
+            .onSubmit { executeSearch() }
+            .onChange(of: ed.findQuery) { _, _ in executeSearch() }
     }
 
     private var findModePicker: some View {
-        Picker("", selection: $ed.findMode) {
+        Picker(c.t("查找方式", "Search mode"), selection: $ed.findMode) {
             Text("DNA").tag("dna")
             Text("IUPAC").tag("iupac")
             Text(c.t("6框蛋白", "6-Frame AA")).tag("aa")
         }
         .labelsHidden()
-        .pickerStyle(.segmented)
+        .pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill)
         .fixedSize()
         .onChange(of: ed.findMode) { _, _ in executeSearch() }
     }
 
-    @ViewBuilder
     private var findMatchControls: some View {
-        if !ed.findQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if ed.findMatches.isEmpty {
-                Text(c.t("0 匹配", "0 hits")).font(.callout.bold()).foregroundStyle(DesignTokens.statusWarn).fixedSize()
-            } else {
-                Text("\(ed.findCurrentIndex + 1)/\(ed.findMatches.count)")
-                    .font(.system(.callout, design: .monospaced).bold())
-                    .monospacedDigit()
-                    .foregroundStyle(.pink)
-                    .fixedSize()
-                Button("◀") {
-                    guard !ed.findMatches.isEmpty else { return }
-                    ed.findCurrentIndex = (ed.findCurrentIndex - 1 + ed.findMatches.count) % ed.findMatches.count
-                    jumpTo(ed.findMatches[ed.findCurrentIndex])
-                }.fixedSize()
-                Button("▶") {
-                    guard !ed.findMatches.isEmpty else { return }
-                    ed.findCurrentIndex = (ed.findCurrentIndex + 1) % ed.findMatches.count
-                    jumpTo(ed.findMatches[ed.findCurrentIndex])
-                }.fixedSize()
+        let empty = ed.findQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let none = ed.findMatches.isEmpty
+        return HStack(spacing: 8) {
+            Text(empty ? "" : (none ? c.t("无匹配", "No matches") : "\(ed.findCurrentIndex + 1)/\(ed.findMatches.count)"))
+                .monospacedDigit()
+                .foregroundStyle(none ? DesignTokens.statusWarn : Color.secondary)
+                .lineLimit(1)
+                .frame(width: 76, alignment: .trailing)
+            ControlGroup {
+                Button { step(-1) } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel(c.t("上一处匹配", "Previous match")).help(c.t("上一处匹配", "Previous match"))
+                Button { step(1) } label: { Image(systemName: "chevron.right") }
+                    .accessibilityLabel(c.t("下一处匹配", "Next match")).help(c.t("下一处匹配", "Next match"))
             }
+            .fixedSize()
+            .disabled(none)
         }
     }
 
     private var findCloseButton: some View {
-        Button("×") {
+        Button {
             ed.findVisible = false
             ed.findMatches = []
-        }.buttonStyle(.borderless).fixedSize()
+        } label: {
+            Image(systemName: "xmark")
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(c.t("关闭查找", "Close find"))
+        .help(c.t("关闭查找 (⌘F)", "Close find (⌘F)"))
     }
 }
 
@@ -589,6 +592,7 @@ private enum FastSeqCodec {
         let count = strandBytes.count
         let rowEnd = rowStart + count
         var out = AttributedString(prefix)
+        out.foregroundColor = .secondary
         guard count > 0 else { return out }
 
         let hasHit = rowHasSearchHit(matches, rowStart: rowStart, rowEnd: rowEnd)
@@ -633,7 +637,7 @@ private enum FastSeqCodec {
         func flush(_ endOffset: Int) {
             guard endOffset > runStart else { return }
             var chunk = AttributedString(String(decoding: strandBytes[runStart..<endOffset], as: UTF8.self))
-            if runState == 2 { chunk.backgroundColor = DesignTokens.featureTerminator.opacity(0.34) }
+            if runState == 2 { chunk.backgroundColor = DesignTokens.searchHit; chunk.foregroundColor = .black }
             else if runState == 1 { chunk.backgroundColor = DesignTokens.brandTealSelectionStrong }
             out.append(chunk)
         }
@@ -649,6 +653,9 @@ private enum FastSeqCodec {
         return out
     }
 }
+
+/// Every line of a block uses this size, so residues stay aligned with their codons.
+private let strandFontSize: CGFloat = 12
 
 private struct DoubleStrandRowView: View, Equatable {
     let rowStart: Int
@@ -675,20 +682,20 @@ private struct DoubleStrandRowView: View, Equatable {
             if !fwdFrames.isEmpty {
                 ForEach(Array(fwdFrames.enumerated()), id: \.offset) { idx, line in
                     Text(String(format: "  +%d   ", idx + 1) + line)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.indigo)
+                        .font(.system(size: strandFontSize, design: .monospaced))
+                        .foregroundStyle(DesignTokens.translationInk)
                 }
             }
             Text(topText)
-                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .font(.system(size: strandFontSize, weight: .medium, design: .monospaced))
             Text(botText)
-                .font(.system(size: 11.5, design: .monospaced))
+                .font(.system(size: strandFontSize, design: .monospaced))
                 .foregroundStyle(.secondary)
             if !revFrames.isEmpty {
                 ForEach(Array(revFrames.enumerated()), id: \.offset) { idx, line in
                     Text(String(format: "  -%d   ", idx + 1) + line)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(DesignTokens.brandTeal)
+                        .font(.system(size: strandFontSize, design: .monospaced))
+                        .foregroundStyle(DesignTokens.translationInk)
                 }
             }
         }
@@ -702,10 +709,21 @@ private struct DoubleStrandRowView: View, Equatable {
     }
 }
 
-// MARK: - Interactive Plasmid & Linear Map (Context Menus + Vector SVG/PDF Export)
+/// Which bases the strand view currently shows. Kept apart from the viewer state so scrolling
+/// redraws only the overview ruler.
+@MainActor final class StrandViewport: ObservableObject {
+    @Published var range: Range<Int> = 0..<0
+    /// Kept so the range can be recomputed when the page changes but the geometry does not.
+    var contentFrame: CGRect = .zero
+}
+
+// MARK: - Double-Strand Sequence View
 
 @MainActor struct DoubleStrandSequenceView: View {
     private struct RowID: Hashable { let start: Int }
+
+    private let strandPadding: CGFloat = 12
+    private let strandRowSpacing: CGFloat = 12
 
     @ObservedObject var c: Client
     @ObservedObject var nav: NavigationState
@@ -715,19 +733,9 @@ private struct DoubleStrandRowView: View, Equatable {
     private let pageSize = SequenceJump.pageSize
 
     private static let monoCharWidth: CGFloat = {
-        let font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .medium)
+        let font = NSFont.monospacedSystemFont(ofSize: strandFontSize, weight: .medium)
         return max(6.0, ("A" as NSString).size(withAttributes: [.font: font]).width)
     }()
-
-    private func selectedDNA(bytes: [UInt8], selStart: Int, selEnd: Int) -> String {
-        let seqLen = bytes.count
-        guard seqLen > 0, selStart != selEnd else { return "" }
-        if selEnd > selStart {
-            return String(decoding: bytes[selStart..<selEnd], as: UTF8.self)
-        }
-        return String(decoding: bytes[selStart..<seqLen], as: UTF8.self)
-            + String(decoding: bytes[0..<selEnd], as: UTF8.self)
-    }
 
     private func baseIndexForDrag(location: CGPoint, rowStart: Int, rowCount: Int, seqLen: Int, estimatedRowHeight: CGFloat) -> Int {
         let prefixW = 7.0 * Self.monoCharWidth
@@ -744,29 +752,61 @@ private struct DoubleStrandRowView: View, Equatable {
         return max(0, min(max(0, seqLen - 1), targetRow + col))
     }
 
-    private var framesPicker: some View {
-        Picker(c.t("翻译框", "Frames"), selection: $ed.translationFrames) {
+    private func stripBar(pageStart: Int, pageEnd: Int, length: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            stripRow(pageStart: pageStart, pageEnd: pageEnd, length: length, compact: false)
+            stripRow(pageStart: pageStart, pageEnd: pageEnd, length: length, compact: true)
+        }
+    }
+
+    private func stripRow(pageStart: Int, pageEnd: Int, length: Int, compact: Bool) -> some View {
+        let frames = Picker(c.t("翻译框", "Frames"), selection: $ed.translationFrames) {
             Text(c.t("无翻译", "None")).tag(0)
             Text(c.t("1 框 (+1)", "1 Frame (+1)")).tag(1)
             Text(c.t("3 框 (+1/+2/+3)", "3 Frames (+1/+2/+3)")).tag(3)
             Text(c.t("6 框 (±1..±3)", "6 Frames (±1..±3)")).tag(6)
-        }.frame(width: 198)
-    }
-
-    private var rowWidthPicker: some View {
-        Picker(c.t("每行", "Row"), selection: $v.basesPerRow) {
+        }
+        let width = Picker(c.t("每行", "Row"), selection: $v.basesPerRow) {
             Text("60 bp").tag(60)
             Text("90 bp").tag(90)
-        }.frame(width: 120)
+        }
+        return HStack(spacing: 10) {
+            if compact {
+                frames.labelsHidden().fixedSize().help(c.t("翻译框", "Reading frames"))
+                width.labelsHidden().fixedSize().help(c.t("每行碱基数", "Bases per row"))
+            } else {
+                frames.fixedSize()
+                width.fixedSize()
+            }
+            Spacer(minLength: 4)
+            if length > pageSize {
+                let from = SequenceFormatting.formattedLength(pageStart), to = SequenceFormatting.formattedLength(pageEnd)
+                let previous = c.t("上一页 (每页 2,400 bp)", "Previous page (2,400 bp each)")
+                let next = c.t("下一页 (每页 2,400 bp)", "Next page (2,400 bp each)")
+                Text(compact ? "\(from)–\(to)" : "\(from)–\(to) / \(SequenceFormatting.formattedLength(length))")
+                    .monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    .help(c.t("当前页显示的碱基范围", "Bases shown on this page"))
+                ControlGroup {
+                    Button { v.revealBase(pageStart - pageSize, highlight: false) } label: { Image(systemName: "chevron.up") }
+                        .disabled(pageStart == 0).accessibilityLabel(previous).help(previous)
+                    Button { v.revealBase(pageEnd, highlight: false) } label: { Image(systemName: "chevron.down") }
+                        .disabled(pageEnd >= length).accessibilityLabel(next).help(next)
+                }
+                .fixedSize()
+            }
+        }
     }
 
-    private func jumpButton(start: Int, length: Int) -> some View {
-        Button(c.t("跳转到选区", "Jump to Selection")) {
-            v.revealBase(min(start, length - 1))
-        }
-        .fixedSize(horizontal: true, vertical: false)
-        .disabled(length == 0)
-        .help(c.t("滚动到选区起点并短暂标出所在行", "Scroll to the selection start and briefly highlight its row"))
+    /// Rows are all the same height, so the visible range follows from the content offset alone.
+    private func updateViewport(visibleHeight: CGFloat, pageStart: Int, pageEnd: Int, width: Int) {
+        let content = v.strandViewport.contentFrame
+        let count = max(1, (pageEnd - pageStart + width - 1) / width)
+        let pitch = (content.height - 2 * strandPadding + strandRowSpacing) / CGFloat(count)
+        guard pitch > 1, visibleHeight > 0 else { return }
+        let first = max(0, min(count - 1, Int(floor((-content.minY - strandPadding) / pitch + 0.25))))
+        let last = max(first + 1, min(count, Int(ceil((-content.minY + visibleHeight - strandPadding) / pitch - 0.25))))
+        let range = (pageStart + first * width)..<min(pageEnd, pageStart + last * width)
+        if v.strandViewport.range != range { v.strandViewport.range = range }
     }
 
     var body: some View {
@@ -794,115 +834,21 @@ private struct DoubleStrandRowView: View, Equatable {
         let framesMode = ed.translationFrames
         let findMatches = ed.findMatches
 
-        VStack(alignment: .leading, spacing: 6) {
-            // Responsive primary controls adapt cleanly when center pane narrows to minWidth.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    framesPicker
-                    rowWidthPicker
-                    Spacer(minLength: 4)
-                    jumpButton(start: selStart, length: seqLen)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 8) {
-                        framesPicker
-                        rowWidthPicker
-                        Spacer(minLength: 0)
-                    }
-                    jumpButton(start: selStart, length: seqLen)
-                }
-            }
+        // A selection of the whole sequence is the resting state, not something to paint.
+        let paintStart = hasSubSelection ? selStart : 0
+        let paintEnd = hasSubSelection ? selEnd : 0
 
-            if seqLen > pageSize {
-                HStack(spacing: 8) {
-                    Text(c.t("显示 \(clampedStart)–\(pageEnd) / \(seqLen) bp", "Showing \(clampedStart)–\(pageEnd) / \(seqLen) bp"))
-                        .font(.callout)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Button(c.t("上页", "Prev")) { v.revealBase(clampedStart - pageSize, highlight: false) }
-                        .fixedSize().disabled(clampedStart == 0)
-                    Button(c.t("下页", "Next")) { v.revealBase(pageEnd, highlight: false) }
-                        .fixedSize().disabled(pageEnd >= seqLen)
-                }
-            }
-
-            if hasSubSelection {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
-                                 "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
-                            .font(.system(.callout, design: .monospaced).bold())
-                            .monospacedDigit()
-                            .foregroundStyle(DesignTokens.brandTeal)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer(minLength: 4)
-                        Button(c.t("设为设计目标", "Set as Design Target")) {
-                            c.design.useTarget = true
-                            c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
-                                           "Set primer design target to [\(selStart), \(selEnd))")
-                        }
-                        .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 4))
-                        .fixedSize(horizontal: true, vertical: false)
-                        Button(c.t("复制序列", "Copy DNA")) {
-                            let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(dna, forType: .string)
-                            c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        Button(c.t("全选重置", "Reset")) {
-                            ed.start = "0"
-                            ed.end = String(seqLen)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(c.t("已框选 [\(selStart), \(selEnd)) · \(selectedSpanLength) bp",
-                                 "Selected [\(selStart), \(selEnd)) · \(selectedSpanLength) bp"))
-                            .font(.system(.callout, design: .monospaced).bold())
-                            .monospacedDigit()
-                            .foregroundStyle(DesignTokens.brandTeal)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        HStack(spacing: 6) {
-                            Button(c.t("设为设计目标", "Set as Design Target")) {
-                                c.design.useTarget = true
-                                c.status = c.t("已将框选区间 [\(selStart), \(selEnd)) 设为引物设计目标区",
-                                               "Set primer design target to [\(selStart), \(selEnd))")
-                            }
-                            .buttonStyle(DeepTealProminentButtonStyle(verticalPadding: 4))
-                            .fixedSize(horizontal: true, vertical: false)
-                            Button(c.t("复制序列", "Copy DNA")) {
-                                let dna = selectedDNA(bytes: seqBytes, selStart: selStart, selEnd: selEnd)
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(dna, forType: .string)
-                                c.status = c.t("已复制选区序列（\(dna.count) bp）", "Copied selected DNA (\(dna.count) bp)")
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            Button(c.t("全选重置", "Reset")) {
-                                ed.start = "0"
-                                ed.end = String(seqLen)
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            Spacer(minLength: 0)
-                        }
-                    }
-                }
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(DesignTokens.brandTealSelection, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.brandTealBorder, lineWidth: 0.75))
-            }
-
+        VStack(alignment: .leading, spacing: 0) {
+            stripBar(pageStart: clampedStart, pageEnd: pageEnd, length: seqLen)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+            Divider()
             ScrollViewReader { reader in
-                ScrollView([.vertical, .horizontal]) {
-                    LazyVStack(alignment: .leading, spacing: 10) {
+                GeometryReader { viewport in ScrollView([.vertical, .horizontal]) {
+                    LazyVStack(alignment: .leading, spacing: strandRowSpacing) {
                         let rowPitch: CGFloat = {
                             let extraLines = framesMode == 0 ? 0 : (framesMode == 1 ? 1 : (framesMode == 3 ? 3 : 6))
-                            return CGFloat(2 + extraLines) * 15.0 + 10.0
+                            return CGFloat(2 + extraLines) * 15.5 + strandRowSpacing
                         }()
                         ForEach(rows, id: \.self) { rowID in
                             let rowStart = rowID.start
@@ -913,11 +859,11 @@ private struct DoubleStrandRowView: View, Equatable {
                             let headerCoord = String(format: "%6d ", rowStart)
                             let topStyled = FastSeqCodec.styledStrand(
                                 prefix: headerCoord, strandBytes: topBytes, rowStart: rowStart,
-                                selStart: selStart, selEnd: selEnd, matches: findMatches
+                                selStart: paintStart, selEnd: paintEnd, matches: findMatches
                             )
                             let botStyled = FastSeqCodec.styledStrand(
                                 prefix: "   3'  ", strandBytes: botBytes, rowStart: rowStart,
-                                selStart: selStart, selEnd: selEnd, matches: findMatches
+                                selStart: paintStart, selEnd: paintEnd, matches: findMatches
                             )
                             let fwdLines: [String] = {
                                 if framesMode == 1 {
@@ -984,11 +930,17 @@ private struct DoubleStrandRowView: View, Equatable {
                             .id(rowID)
                         }
                     }
-                    .padding(8)
+                    .padding(strandPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("strand-scroll")) } action: { frame in
+                        v.strandViewport.contentFrame = frame
+                        updateViewport(visibleHeight: viewport.size.height, pageStart: clampedStart, pageEnd: pageEnd, width: width)
+                    }
                 }
-                .background(DesignTokens.canvasBackground, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(DesignTokens.borderSubtle, lineWidth: 0.75))
+                .coordinateSpace(name: "strand-scroll")
+                .onChange(of: [clampedStart, pageEnd, width, Int(viewport.size.height)], initial: true) {
+                    updateViewport(visibleHeight: viewport.size.height, pageStart: clampedStart, pageEnd: pageEnd, width: width)
+                }
                 .task(id: jump?.id) { @MainActor in
                     guard let jump, jump.pageStart == clampedStart, jump.position < pageEnd else { return }
                     // The destination page may have been mounted by this very request.
@@ -1002,8 +954,10 @@ private struct DoubleStrandRowView: View, Equatable {
                     if jump.highlight { try? await Task.sleep(nanoseconds: 1_250_000_000) }
                     if !Task.isCancelled { v.finishJump(jump) }
                 }
+                }
             }
         }
+        .background(DesignTokens.canvasBackground)
     }
 }
 

@@ -237,7 +237,7 @@ fileprivate enum CatalogBundleCopy {
         }
         .frame(minWidth: 890, idealWidth: 1050, minHeight: 560, idealHeight: 680)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .task { await s.loadOnce() }
     }
 
@@ -245,7 +245,7 @@ fileprivate enum CatalogBundleCopy {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Label(c.t("离线工具目录", "Offline tool catalog"), systemImage: "list.bullet.rectangle")
-                    .font(.title2.bold()).foregroundStyle(DesignTokens.brandTealInk)
+                    .font(.title2.bold())
                 Text(c.t("只读说明。不运行工具，不上传或联网。",
                          "Reference only. No tools are run and no data is sent."))
                     .font(.callout).foregroundStyle(.secondary)
@@ -262,7 +262,7 @@ fileprivate enum CatalogBundleCopy {
                     .help(c.t("离线打开 4 条 ToolUniverse 目录示例", "Open four ToolUniverse entries offline"))
                     .disabled(s.isLoading)
             }
-            Button(c.t("关闭", "Close"), action: close).keyboardShortcut(.cancelAction)
+            SheetCloseButton(c.t("关闭", "Close")) { close() }
         }.padding(14).background(DesignTokens.chromeBackground)
     }
 
@@ -276,7 +276,7 @@ fileprivate enum CatalogBundleCopy {
                 ForEach(s.categories, id: \.self) { category in Text(categoryTitle(category)).tag(category) }
             }.labelsHidden().fixedSize()
             Toggle(c.t("只看收藏", "Favorites only"), isOn: $s.favoritesOnly)
-                .toggleStyle(.checkbox).fixedSize()
+                .toggleStyle(.checkbox).tint(DesignTokens.brandTealButtonFill).fixedSize()
             Button(c.t("清空筛选", "Clear filters")) { s.resetFilters() }
                 .disabled(s.query.isEmpty && s.category.isEmpty && !s.favoritesOnly)
         }.padding(.horizontal, 14).padding(.vertical, 8)

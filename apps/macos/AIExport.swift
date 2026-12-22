@@ -166,7 +166,11 @@ enum AIPacket {
         let records = m.evidence.filter { m.exportIDs.contains(str($0, "id")) && Measurement(rawValue: str($0, "kind")) != nil }
         let count = records.count + (addCurrent ? 1 : 0)
         VStack(alignment:.leading,spacing:12) {
-            Text(c.t("导出给 AI", "Export for AI")).font(.title2.bold())
+            HStack {
+                Text(c.t("导出给 AI", "Export for AI")).font(.title2.bold())
+                Spacer()
+                SheetCloseButton(c.t("关闭", "Close")) { m.showAI = false }
+            }
             Text(c.t(
                 "只导出选中的测量摘要。不含原始序列或 AB1。样本名、测定项和孔号仍可能包含识别信息。",
                 "Exports only selected measurement summaries without raw sequences or AB1 files. Sample names, assays, and well IDs may still be identifying."
@@ -192,7 +196,6 @@ enum AIPacket {
             )).font(.callout)
             Text(c.busy ? c.status : (m.exportMessage.isEmpty ? c.status : m.exportMessage)).font(.callout).textSelection(.enabled)
             HStack {
-                Button(c.t("关闭", "Close")) { m.showAI = false }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(c.t("复制分析提示", "Copy Prompt")) {
                     NSPasteboard.general.clearContents()
@@ -225,7 +228,7 @@ enum AIPacket {
             }
         }.padding(18).frame(width: 600, alignment: .topLeading)
             .background(DesignTokens.windowBackground)
-            .tint(DesignTokens.brandTeal)
+            .sheetControls()
     }
 }
 
@@ -377,7 +380,7 @@ enum AIPacket {
                     .font(.title2.bold())
                 Spacer()
                 Text("schema: openmollab.design-proposal/v1").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
-                Button(c.t("关闭", "Close")) { nav.showProposalReview = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showProposalReview = false }
             }
             Text(c.t(
                 "所有构筑物 Diff、合成复杂度、Primer3 聚合酶 Tm/二聚体 ΔG 与定点突变引物均由 OpenMolLab 本机引擎独立重算；必须经人工复核勾选确认后才允许按“计算预测 · 未经湿实验验证”写入当前项目。",
@@ -412,7 +415,7 @@ enum AIPacket {
                 }
                 Spacer()
                 Button(c.t("本地重算预览 (Diff & 指标)", "Compute Local Preview")) { runPreview() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
                     .disabled(p.proposalJSON.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
 
@@ -522,7 +525,7 @@ enum AIPacket {
                             p.confirmed = false
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
                     .disabled(!p.confirmed || sha.isEmpty || c.busy)
                 }
 
@@ -549,7 +552,7 @@ enum AIPacket {
         .padding(14)
         .frame(minWidth: 740, idealWidth: 860, minHeight: 540, idealHeight: 610, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 }

@@ -100,7 +100,7 @@ import SwiftUI
             HStack {
                 Text(c.t("序列 Diff 对比视图（碱基与蛋白变异分析）", "Visual Sequence Diff (Nucleotide & Protein Impact)")).font(.title2.bold())
                 Spacer()
-                Button(c.t("关闭", "Close")) { nav.showDiff = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showDiff = false }
             }
             InlineErrorBanner(c: c)
             Text(c.t(
@@ -125,7 +125,7 @@ import SwiftUI
                 }
                 Button(c.t("执行序列对比", "Run Sequence Diff")) {
                     c.work(c.t("计算序列 Diff", "Compute sequence diff")) { try await runDiff() }
-                }.buttonStyle(.borderedProminent).disabled(c.busy)
+                }.buttonStyle(.tealProminent).disabled(c.busy)
             }
 
             if !diff.result.isEmpty {
@@ -145,7 +145,7 @@ import SwiftUI
         .padding(14)
         .frame(minWidth: 740, idealWidth: 880, minHeight: 540, idealHeight: 620, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
         .onAppear { bootstrapIfNeeded() }
     }
@@ -158,7 +158,7 @@ import SwiftUI
                 Picker("", selection: $diff.leftMode) {
                     Text(c.t("项目序列", "Project Seq")).tag("sequence")
                     Text(c.t("粘贴 DNA", "Paste DNA")).tag("raw")
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
             }
             if diff.leftMode == "sequence" {
                 HStack {
@@ -194,7 +194,7 @@ import SwiftUI
                 Picker("", selection: $diff.rightMode) {
                     Text(c.t("项目序列", "Project Seq")).tag("sequence")
                     Text(c.t("粘贴 DNA", "Paste DNA")).tag("raw")
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
             }
             if diff.rightMode == "sequence" {
                 HStack {
@@ -431,7 +431,7 @@ import SwiftUI
                 Label(c.t("跨项目全局检索", "Cross-Project Global Search"), systemImage: "magnifyingglass")
                     .font(.title2.bold())
                 Spacer()
-                Button(c.t("关闭", "Close")) { nav.showGlobalSearch = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showGlobalSearch = false }
             }
             InlineErrorBanner(c: c)
             Text(c.t(
@@ -450,7 +450,7 @@ import SwiftUI
                 }
                 Button(c.t("搜索", "Search")) {
                     s.revision += 1
-                }.buttonStyle(.borderedProminent).disabled(request.text.isEmpty || s.loading)
+                }.buttonStyle(.tealProminent).disabled(request.text.isEmpty || s.loading)
             }
 
             HStack(spacing: 12) {
@@ -532,7 +532,7 @@ import SwiftUI
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: 560, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .onAppear { searchFocused = true }
         .task(id: request) { await runSearch(request) }
         .clipped()

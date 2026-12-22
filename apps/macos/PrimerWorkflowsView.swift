@@ -322,7 +322,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Text(c.t("单侧微调", "Single")).tag(false)
                 Text(c.t("双侧 F+R", "Dual F+R")).tag(true)
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill)
             .labelsHidden()
             .fixedSize()
             .onChange(of: w.manualCoupledMode) { _, enabled in
@@ -421,7 +421,7 @@ struct ManualPrimerSnapshot: Equatable {
                 } label: {
                     Label(w.manualCoupledMode ? c.t("调优 F", "Opt F") : c.t("智能调优", "Auto-Optimize"), systemImage: "sparkles")
                 }
-                .buttonStyle(.borderedProminent).tint(.indigo)
+                .buttonStyle(.tealProminent)
                 .fixedSize(horizontal: true, vertical: false)
                 .disabled(c.sid.isEmpty || c.busy)
 
@@ -469,7 +469,7 @@ struct ManualPrimerSnapshot: Equatable {
             } label: {
                 Label(c.t("存入引物库", "Save Pair"), systemImage: "tray.and.arrow.down")
             }
-            .buttonStyle(.borderedProminent).tint(DesignTokens.brandTeal)
+            .buttonStyle(.tealProminent)
             .fixedSize(horizontal: true, vertical: false)
             .disabled(!canSavePair || c.busy)
             if !w.pairSavedNotice.isEmpty {
@@ -615,7 +615,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Spacer()
                 Button(c.t("扫描模板二级结构并高亮主图谱", "Scan & Highlight on Map")) {
                     c.work(c.t("模板发夹扫描", "Template hairpin scan")) { try await runTemplateStructure() }
-                }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.busy)
+                }.buttonStyle(.tealProminent).disabled(c.sid.isEmpty || c.busy)
             }
             TemplateStructureVisualView(c: c, res: w.tsResult, rawText: w.tsOutput)
         }
@@ -641,7 +641,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Spacer()
                 Button(c.t("设计简并引物", "Design Degenerate")) {
                     c.work(c.t("简并引物设计", "Degenerate primers")) { try await runDegenerate() }
-                }.buttonStyle(.borderedProminent).disabled(w.degInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
+                }.buttonStyle(.tealProminent).disabled(w.degInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || c.busy)
             }
             TextEditor(text: $w.degInput).font(.system(.callout, design: .monospaced)).frame(height: 108).border(.secondary.opacity(0.3))
             DegeneratePrimersVisualView(c: c, res: w.degResult, rawText: w.degOutput)
@@ -675,7 +675,7 @@ struct ManualPrimerSnapshot: Equatable {
                 }
                 Button(c.t("铺设测序引物", "Design Walking Set")) {
                     c.work(c.t("测序步行引物设计", "Primer walking")) { try await runWalking() }
-                }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.busy)
+                }.buttonStyle(.tealProminent).disabled(c.sid.isEmpty || c.busy)
             }
             PrimerWalkingVisualView(c: c, res: w.walkResult, rawText: w.walkOutput)
         }
@@ -699,7 +699,7 @@ struct ManualPrimerSnapshot: Equatable {
                     Spacer()
                     Button(c.t("设计巢式引物", "Design Nested PCR")) {
                         c.work(c.t("巢式 PCR 设计", "Nested PCR")) { try await runNested() }
-                    }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.busy)
+                    }.buttonStyle(.tealProminent).disabled(c.sid.isEmpty || c.busy)
                 }
                 HStack(spacing: 6) {
                     Text(c.t("外产物 bp", "Outer bp")).font(.callout); TextField("350", text: $w.nestedOuterMin).frame(width: 52); Text("–"); TextField("1000", text: $w.nestedOuterMax).frame(width: 56)
@@ -734,7 +734,7 @@ struct ManualPrimerSnapshot: Equatable {
                 Spacer()
                 Button(c.t("设计 SNP 分型引物", "Design SNP Primers")) {
                     c.work(c.t("SNP 分型引物设计", "SNP genotyping")) { try await runSNP() }
-                }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.busy)
+                }.buttonStyle(.tealProminent).disabled(c.sid.isEmpty || c.busy)
             }
             TextField(c.t("SNP 列表（逗号分隔：0起坐标:Ref:Alt[:标签]，如 120:A:G:rs1,180:C:T）", "SNPs (comma-separated: pos0:Ref:Alt[:label], e.g. 120:A:G:rs1)"), text: $w.snpSpecs)
                 .font(.system(.callout, design: .monospaced))
@@ -768,7 +768,7 @@ struct ManualPrimerSnapshot: Equatable {
                     Spacer()
                     Button(c.t("屏蔽同源区并设计引物", "Mask & Design")) {
                         c.work(c.t("同源屏蔽引物设计", "Homology-masked design")) { try await runHomologyMasked() }
-                    }.buttonStyle(.borderedProminent).disabled(c.sid.isEmpty || c.design.refRelease.isEmpty || c.busy)
+                    }.buttonStyle(.tealProminent).disabled(c.sid.isEmpty || c.design.refRelease.isEmpty || c.busy)
                 }
             }
             HomologyMaskedVisualView(c: c, res: w.homResult, rawText: w.homOutput)
@@ -1655,7 +1655,7 @@ struct ManualPrimerSnapshot: Equatable {
                         let rSt = num(r, "start")
                         let rLn = max(8, str(r, "sequence").count)
                         onLoadPairToDual(fSt, fLn, rSt, rLn)
-                    }.controlSize(.small).buttonStyle(.borderedProminent).tint(DesignTokens.brandTeal)
+                    }.controlSize(.small).buttonStyle(.tealProminent)
                     Button(c.t("复制引物对", "Copy Pair")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString("F: \(str(f, "sequence"))\nR: \(str(r, "sequence"))", forType: .string)

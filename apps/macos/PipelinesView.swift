@@ -383,8 +383,7 @@ import SwiftUI
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(c.t("关闭", "Close")) { nav.showPipelines = false }
-                    .keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showPipelines = false }
             }
 
             ScrollableStringTabBar(options: [
@@ -446,9 +445,9 @@ import SwiftUI
                                     .fontWeight(.semibold)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 2)
                         }
-                        .buttonStyle(DeepTealProminentButtonStyle(fullWidth: true, verticalPadding: 8))
+                        .buttonStyle(.tealProminent)
+                        .controlSize(.large)
                         .disabled(st.running || !c.ready)
                     }
                     .padding(10)
@@ -488,7 +487,7 @@ import SwiftUI
         .padding(14)
         .frame(minWidth: 880, idealWidth: 1020, minHeight: 620, idealHeight: 720, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 

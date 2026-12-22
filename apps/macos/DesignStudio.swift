@@ -219,9 +219,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                 .disabled(c.busy)
                 .fixedSize(horizontal: true, vertical: false)
 
-                Button(c.t("关闭", "Close")) { c.showDesignStudio = false }
-                    .keyboardShortcut(.cancelAction)
-                    .fixedSize(horizontal: true, vertical: false)
+                SheetCloseButton(c.t("关闭", "Close")) { c.showDesignStudio = false }
             }
             ScrollablePillTabBar(items: StudioTab.allCases, selection: $s.tab) { $0.title(c.lang) }
                 .onChange(of: s.tab) { _, _ in c.lastError = "" }
@@ -259,7 +257,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
         .padding(14)
         .frame(minWidth: 920, idealWidth: 1120, minHeight: 660, idealHeight: 760, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
         .onAppear {
             if !c.design.selection.isEmpty && s.oligoF.isEmpty {
@@ -314,7 +312,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
                 HStack(spacing: 8) {
                     Spacer()
                     Button(c.t("计算热力学", "Compute Thermo")) { c.work(c.t("自由热力学分析", "Oligo thermo")) { try await runDirectThermo() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.tealProminent)
                         .disabled(s.oligoF.trimmingCharacters(in: .whitespaces).isEmpty || c.busy)
                     Button(c.t("模拟 PCR", "Simulate PCR")) { c.work(c.t("自由 PCR 模拟", "In-silico PCR")) { try await runDirectPCR() } }
                         .disabled(c.sid.isEmpty || s.oligoF.isEmpty || s.oligoR.isEmpty || c.busy)
@@ -372,7 +370,8 @@ enum StudioTab: String, CaseIterable, Identifiable {
             if !s.proteinProps.isEmpty || !s.sdsBands.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(spacing: 4) {
-                        VirtualSDSPageView(bands: s.sdsBands, lang: c.lang).frame(width: 204, height: 236)
+                        VirtualSDSPageView(bands: s.sdsBands, lang: c.lang)
+                            .frame(width: 204, height: VirtualSDSPageView.height(for: s.sdsBands))
                         HStack(spacing: 4) {
                             Button("SVG") {
                                 let svg = VectorExporter.virtualSDSPageSVG(bands: s.sdsBands, title: str(c.nav.sequence, "name").isEmpty ? "SDS-PAGE" : str(c.nav.sequence, "name"))
@@ -533,7 +532,7 @@ enum StudioTab: String, CaseIterable, Identifiable {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
         }
-        .frame(height: 262)
+        .frame(height: VirtualSDSPageView.height(for: s.sdsBands) + 26)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
     }
 
@@ -785,6 +784,16 @@ struct VirtualSDSPageView: View {
     let bands: [(label: String, kda: Double)]
     var lang: AppLang = .zh
 
+    private static func offScaleZoneHeight(_ count: Int) -> Double {
+        max(28.0, Double(count - 1) * 12.0 + 9.0)
+    }
+
+    /// The gel grows with the number of bands below 10 kDa, so their labels never overlap.
+    static func height(for bands: [(label: String, kda: Double)]) -> CGFloat {
+        let count = GelLabelLayout.sdsPlan(for: bands).offScaleLow.count
+        return count == 0 ? 236 : CGFloat(max(236.0, 179.0 + offScaleZoneHeight(count)))
+    }
+
     var body: some View {
         Canvas { ctx, size in
             let w = Double(size.width)
@@ -793,8 +802,9 @@ struct VirtualSDSPageView: View {
 
             let plan = GelLabelLayout.sdsPlan(for: bands)
             let hasOffScale = !plan.offScaleLow.isEmpty
-            let offZoneH = hasOffScale ? min(max(28.0, Double(plan.offScaleLow.count) * 13.5 + 12.0), max(28.0, h * 0.24)) : 0.0
             let gelTop = 30.0
+            // Give every label below 10 kDa its own line, but keep room for the marker labels above.
+            let offZoneH = hasOffScale ? min(Self.offScaleZoneHeight(plan.offScaleLow.count), max(28.0, h - gelTop - 121.0)) : 0.0
             let dividerY = hasOffScale ? max(gelTop + 52.0, h - offZoneH - 6.0) : h
             let gelBottom = hasOffScale ? max(gelTop + 40.0, dividerY - 11.0) : max(gelTop + 40.0, h - 13.0)
             let offZoneTop = dividerY + 10.0

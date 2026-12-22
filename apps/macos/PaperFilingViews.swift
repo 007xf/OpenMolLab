@@ -166,7 +166,7 @@ private struct FilingFilterContent: View {
                 Text(t("分组", "Groups")).tag(FilingKind.groups)
                 Text(t("标签", "Tags")).tag(FilingKind.tags)
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill)
             .labelsHidden()
             if draft.kind != .tags {
                 filingInput(t("新名称", "New name"), $draft.name, t("添加", "Add")) {
@@ -303,7 +303,7 @@ private struct FilingEditorContent: View {
             } label: {
                 Label(t("整理", "Organize"), systemImage: "folder")
             }
-            .buttonStyle(TealTintedButtonStyle())
+            .buttonStyle(.bordered)
             .help(t("整理文件夹、分组和标签", "Organize folders, groups and tags"))
             .accessibilityLabel(Text(t("整理", "Organize")))
             .fixedSize()
@@ -347,7 +347,7 @@ private struct FilingEditorContent: View {
                                 get: { filing.groups(for: key).contains(name) },
                                 set: { included in save { try filing.setGroup(name, for: key, included: included) } }
                             )) { Text(name).lineLimit(1).help(name) }
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(.checkbox).tint(DesignTokens.brandTealButtonFill)
                             .frame(height: 21)
                         }
                     }

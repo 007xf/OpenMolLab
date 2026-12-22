@@ -82,7 +82,7 @@ struct EditableFeature: Identifiable {
                 Text(c.t("序列特征注释与质粒自动注释", "Sequence Feature Editor & Plasmid Auto-Annotate")).font(.title2.bold())
                 Spacer()
                 Text("\(str(nav.sequence, "name")) · Rev \(num(nav.sequence, "revision")) · \(seqLen) bp").font(.callout).foregroundStyle(.secondary)
-                Button(c.t("关闭", "Close")) { nav.showFeatureEditor = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showFeatureEditor = false }
             }
             Text(c.t(
                 "直接新增、修改、删除特征，或一键匹配内置离线质粒元件库（Ori、抗性基因、启动子、终止子、标签与荧光蛋白）并导入 GFF3 注释；每次操作都会写入新的不可变修订版本。",
@@ -99,7 +99,7 @@ struct EditableFeature: Identifiable {
                             "Matched \(num(res, "match_count")) element(s), added \(num(res, "added_feature_count")) feature(s) (now Rev \(num(nav.sequence, "revision")))"
                         )
                     }
-                }.buttonStyle(.borderedProminent).disabled(c.busy || nav.isMRNA)
+                }.buttonStyle(.tealProminent).disabled(c.busy || nav.isMRNA)
                 Button(c.t("导入 GFF3 注释…", "Import GFF3…")) {
                     c.work(c.t("导入 GFF3 注释", "Import GFF3 features")) {
                         try await c.importGFF3Annotations()
@@ -154,7 +154,7 @@ struct EditableFeature: Identifiable {
                             f.load(from: nav.sequence)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tealProminent)
                     .fixedSize(horizontal: true, vertical: false)
                     .disabled(c.busy || nav.isMRNA)
                 }
@@ -212,7 +212,7 @@ struct EditableFeature: Identifiable {
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 460, idealHeight: 520, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 }
@@ -232,7 +232,7 @@ struct EditableFeature: Identifiable {
                 Spacer()
                 Text("\(str(lin, "name")) · Rev \(num(lin, "revision")) · \(String(str(lin, "sha256").prefix(12)))")
                     .font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
-                Button(c.t("关闭", "Close")) { nav.showLineage = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showLineage = false }
             }
             Text(c.t(
                 "追踪该构筑物的克隆来源（母本序列、扩增引物与反应参数）、多代上游祖先与下游衍生构筑物。",
@@ -345,7 +345,7 @@ struct EditableFeature: Identifiable {
         .padding(14)
         .frame(minWidth: 700, idealWidth: 780, minHeight: 480, idealHeight: 540, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 }

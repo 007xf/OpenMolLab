@@ -277,7 +277,7 @@ import UniformTypeIdentifiers
             }
             Divider()
             footer
-        }.background(DesignTokens.windowBackground).tint(DesignTokens.brandTeal)
+        }.background(DesignTokens.windowBackground).sheetControls()
     }
 
     private func t(_ zh: String, _ en: String) -> String { lang.paper(zh, en) }
@@ -286,7 +286,7 @@ import UniformTypeIdentifiers
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Label(t("本地题录", "Local records"), systemImage: "tray")
-                    .font(.headline).foregroundStyle(DesignTokens.brandTealInk)
+                    .font(.headline)
                 Text(t("\(s.fileCount) 个文件", s.fileCount == 1 ? "1 file" : "\(s.fileCount) files"))
                     .font(.caption).foregroundStyle(.secondary).fixedSize()
                 Button(t("导入 JSON…", "Import JSON…")) { Task { await s.chooseFiles() } }.disabled(s.loading)
@@ -311,7 +311,7 @@ import UniformTypeIdentifiers
                     Text(verbatim: "Europe PMC").tag("europepmc")
                 }.labelsHidden().fixedSize().disabled(s.loading)
                 Button(t("联网检索", "Search online")) { Task { await s.searchPublic() } }
-                    .buttonStyle(TealTintedButtonStyle()).disabled(s.loading || !s.onlineQueryIsValid)
+                    .buttonStyle(.bordered).disabled(s.loading || !s.onlineQueryIsValid)
             }
             Text(t("点击「联网检索」只发送公开关键词给所选数据库。论文、文件和笔记始终留在本机。",
                    "Search online sends only the public query to the selected providers. Your files and notes stay on this Mac."))
@@ -393,7 +393,7 @@ import UniformTypeIdentifiers
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
                     if let demo = CatalogExamples.references {
                         Button(t("打开离线示例", "Try offline example")) { Task { await s.load(files: [demo]) } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.tealProminent)
                     }
                 }.padding()
             }
@@ -440,7 +440,7 @@ import UniformTypeIdentifiers
                     Spacer()
                     Button(t("将本页加入论文库", "Add page to library")) {
                         s.addPage(addPack)
-                    }.buttonStyle(TealTintedButtonStyle()).disabled(s.loading || page.records.isEmpty)
+                    }.buttonStyle(.bordered).disabled(s.loading || page.records.isEmpty)
                     Menu(t("导出当前页", "Export page")) {
                         Button(t("论文包 (.omlpapers)…", "Paper pack (.omlpapers)…")) {
                             s.exportPage(title: t("文件名将用作论文包标题。仅保存当前页的题录。",

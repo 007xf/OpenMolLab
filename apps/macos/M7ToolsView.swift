@@ -192,7 +192,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Picker("", selection: $m7.bsMode) {
                     Text("BSP").tag("bsp")
                     Text("MSP (M/U)").tag("msp")
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
                 Picker("", selection: $m7.bsStrand) {
                     Text(c.t("正链", "Sense")).tag("sense")
                     Text(c.t("反链", "Anti")).tag("antisense")
@@ -201,7 +201,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Spacer(minLength: 4)
                 Button(c.t("设计 BSP/MSP 引物", "Design Primers")) {
                     c.work(c.t("亚硫酸氢盐引物设计", "Bisulfite primers")) { try await runBisulfitePrimers() }
-                }.buttonStyle(.borderedProminent).disabled(!hasInput || c.busy)
+                }.buttonStyle(.tealProminent).disabled(!hasInput || c.busy)
             }
         }
     }
@@ -355,7 +355,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Picker("", selection: $m7.isoMode) {
                     Text(c.t("LAMP 6 引物", "LAMP (6-Primer)")).tag("lamp")
                     Text(c.t("RPA 长引物 + 探针", "RPA + Exo Probe")).tag("rpa")
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
 
                 TextField(c.t("留空使用当前打开序列，或粘贴靶标 DNA (≥200 bp)…", "Leave blank for active sequence, or paste target DNA (≥200 bp)…"), text: $m7.isoSeqInput)
                     .font(.system(.callout, design: .monospaced))
@@ -371,7 +371,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                     Spacer()
                     Button(c.t("设计 LAMP 引物组", "Design LAMP Set")) {
                         c.work(c.t("LAMP 引物设计", "LAMP primer design")) { try await runLamp() }
-                    }.buttonStyle(.borderedProminent).disabled(!hasInput || c.busy)
+                    }.buttonStyle(.tealProminent).disabled(!hasInput || c.busy)
                 } else {
                     Text(c.t("产物", "Prod")).font(.callout)
                     TextField("100", text: $m7.rpaProdMin).frame(width: 44)
@@ -381,7 +381,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                     Spacer()
                     Button(c.t("设计 RPA 引物", "Design RPA")) {
                         c.work(c.t("RPA 引物设计", "RPA primer design")) { try await runRpa() }
-                    }.buttonStyle(.borderedProminent).disabled(!hasInput || c.busy)
+                    }.buttonStyle(.tealProminent).disabled(!hasInput || c.busy)
                 }
             }
 
@@ -466,14 +466,14 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                     Text(c.t("RBS + Kozak", "Both")).tag("both")
                     Text(c.t("仅原核 RBS", "RBS Only")).tag("rbs")
                     Text(c.t("仅真核 Kozak", "Kozak Only")).tag("kozak")
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
                 Text(c.t("起始坐标(可选)", "Start Idx")).font(.callout)
                 TextField("auto", text: $m7.transStartIdx).frame(width: 55)
                 Toggle(c.t("扫描全部起始位点", "Scan All Starts"), isOn: $m7.transScanAll).font(.callout)
                 Spacer()
                 Button(c.t("评估翻译起始", "Evaluate")) {
                     c.work(c.t("翻译起始评估", "Translation initiation")) { try await runTranslationInit() }
-                }.buttonStyle(.borderedProminent).disabled(!hasInput || c.busy)
+                }.buttonStyle(.tealProminent).disabled(!hasInput || c.busy)
             }
 
             ScrollView {
@@ -570,7 +570,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Spacer()
                 Button(c.t("运行 IVT 质控", "Run IVT QC")) {
                     c.work(c.t("IVT mRNA 模板质控", "IVT mRNA QC")) { try await runIvtQc() }
-                }.buttonStyle(.borderedProminent).disabled(!hasInput || c.busy)
+                }.buttonStyle(.tealProminent).disabled(!hasInput || c.busy)
             }
 
             ScrollView {
@@ -681,7 +681,7 @@ enum M7SubTab: String, CaseIterable, Identifiable {
                 Spacer()
                 Button(c.t("设计 siRNA/shRNA", "Design")) {
                     c.work(c.t("siRNA / shRNA 设计", "siRNA/shRNA design")) { try await runSiRna() }
-                }.buttonStyle(.borderedProminent).disabled(!hasInput || c.busy)
+                }.buttonStyle(.tealProminent).disabled(!hasInput || c.busy)
             }
         }
     }

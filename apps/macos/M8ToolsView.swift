@@ -43,7 +43,6 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     @Published var gelClickMode = "marker"          // well | marker | sample
     @Published var gelWellYNorm: Double = 0.08
     @Published var gelNextMarkerBp = "10000"
-    @Published var gelMarkerCursor = 0
     @Published var gelNextSampleLane = "Lane 2"
     @Published var gelNextSampleLabel = "Band 1"
     @Published var gelMarkers: [GelMarkerPin] = []
@@ -56,12 +55,10 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
     @Published var gelExpectedRev = ""
     @Published var gelTolerancePct = "10"
     @Published var gelResult: Object = [:]
-    @Published var gelShowRaw = false
     var gelSizeTask: Task<Void, Never>?
 
     // 2. Daily Lab Bench Toolkit
     @Published var benchTool: BenchSubTool = .solution
-    @Published var benchShowRaw = false
 
     // 2a. Solution Prep & Serial Dilution
     @Published var solMode = "mass_prep"            // mass_prep | c1v1 | serial_dilution
@@ -269,7 +266,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Spacer()
                     Button(c.t("计算条带大小", "Size Bands")) {
                         c.work(c.t("凝胶条带校准测算", "Real gel sizing")) { try await runGelSize() }
-                    }.buttonStyle(.borderedProminent).disabled(m8.gelMarkers.count < 3 || c.busy)
+                    }.buttonStyle(.tealProminent).disabled(m8.gelMarkers.count < 3 || c.busy)
                 }
                 HStack(spacing: 8) {
                     Picker(c.t("Marker 预设", "Ladder"), selection: $m8.gelLadderPreset) {
@@ -292,7 +289,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text(c.t("设加样孔线", "Well Line")).tag("well")
                     Text(c.t("标 Marker", "Mark Ladder")).tag("marker")
                     Text(c.t("标样本条带", "Mark Sample")).tag("sample")
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
 
                 if m8.gelClickMode == "marker" {
                     Text("bp").font(.callout)
@@ -784,7 +781,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     }.labelsHidden().frame(width: 78)
                     Spacer()
                     Button(c.t("计算称量质量", "Compute Mass")) { c.work(c.t("溶液称量计算", "Solution mass")) { try await runSolution() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
             } else if m8.solMode == "c1v1" {
                 HStack {
@@ -796,7 +793,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Picker("", selection: $m8.solV2Unit) { ForEach(["L", "mL", "uL"], id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(width: 78)
                     Spacer()
                     Button(c.t("计算稀释体积", "Compute C₁V₁")) { c.work(c.t("C1V1 稀释计算", "C1V1 dilution")) { try await runSolution() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
             } else {
                 HStack {
@@ -807,7 +804,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text(c.t("终留体积 µL", "Final µL")); TextField("100", text: $m8.solSerialFinalUl).frame(width: 55)
                     Spacer()
                     Button(c.t("生成梯度表", "Compute Serial")) { c.work(c.t("梯度稀释计算", "Serial dilution")) { try await runSolution() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
             }
 
@@ -873,7 +870,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 Text(c.t("或 ng/µL", "or ng/µL")); TextField("", text: $m8.ndConcNgUl).frame(width: 58)
                 Spacer()
                 Button(c.t("计算定量与拷贝数", "Compute NanoDrop")) { c.work(c.t("NanoDrop 定量计算", "NanoDrop calc")) { try await runNanoDrop() } }
-                    .buttonStyle(.borderedProminent).disabled(c.busy)
+                    .buttonStyle(.tealProminent).disabled(c.busy)
             }
             HStack {
                 if m8.ndAnalyte == "protein_a280" {
@@ -948,7 +945,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text(c.t("终体积 mL", "Final mL")); TextField("50", text: $m8.culFinalMl).frame(width: 55)
                     Spacer()
                     Button(c.t("计算稀释方案", "Compute Dilution")) { c.work(c.t("菌液 OD600 稀释", "OD600 dilution")) { try await runCulture() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
             } else {
                 HStack {
@@ -959,7 +956,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Text(c.t("稀释倍数", "Dil")); TextField("1", text: $m8.culDilFactor).frame(width: 44)
                     Spacer()
                     Button(c.t("计算转化效率", "Compute Efficiency")) { c.work(c.t("转化效率计算", "Transformation efficiency")) { try await runCulture() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
             }
 
@@ -1005,10 +1002,10 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                     Picker("", selection: $m8.cfgDirection) {
                         Text("RPM → RCF (×g)").tag("rpm_to_rcf")
                         Text("RCF (×g) → RPM").tag("rcf_to_rpm")
-                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                    }.labelsHidden().pickerStyle(.segmented).tint(DesignTokens.brandTealButtonFill).fixedSize()
                     Spacer()
                     Button(c.t("换算", "Convert")) { c.work(c.t("离心机 RPM/RCF 换算", "Centrifuge convert")) { try await runCentrifuge() } }
-                        .buttonStyle(.borderedProminent).disabled(c.busy)
+                        .buttonStyle(.tealProminent).disabled(c.busy)
                 }
                 HStack(spacing: 8) {
                     Text(c.t("转子半径 r (cm)", "Radius (cm)")).font(.callout); TextField("8.4", text: $m8.cfgRadiusCm).frame(width: 55)
@@ -1068,7 +1065,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 Button("1000 mL") { m8.bufTargetMl = "1000" }
                 Spacer()
                 Button(c.t("按体积缩放配方", "Scale Recipe")) { c.work(c.t("缓冲液配方缩放", "Scale buffer")) { try await runBufferScale() } }
-                    .buttonStyle(.borderedProminent).disabled(c.busy)
+                    .buttonStyle(.tealProminent).disabled(c.busy)
             }
 
             ScrollView {
@@ -1223,7 +1220,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 Text(c.t("本地自动热备与轮转快照管理", "Local SQLite Hot Backups & Rotation")).font(.title2.bold())
                 Spacer()
                 Button(c.t("刷新", "Refresh")) { c.work(c.t("读取热备列表", "List hot backups")) { try await refreshBackups() } }
-                Button(c.t("关闭", "Close")) { nav.showHotBackups = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { nav.showHotBackups = false }
             }
 
             Text(c.t(
@@ -1242,7 +1239,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
                 Spacer()
                 Button(c.t("立即执行在线热备", "Run Hot Backup Now")) {
                     c.work(c.t("执行在线热备", "Run hot backup")) { try await triggerBackup() }
-                }.buttonStyle(.borderedProminent).disabled(c.busy)
+                }.buttonStyle(.tealProminent).disabled(c.busy)
             }
 
             if !m8.backupMessage.isEmpty {
@@ -1289,7 +1286,7 @@ enum BenchSubTool: String, CaseIterable, Identifiable {
         }
         .padding(16).frame(width: 680, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .onAppear {
             c.work(c.t("读取热备列表", "List hot backups")) { try await refreshBackups() }
         }

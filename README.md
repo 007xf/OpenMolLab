@@ -12,11 +12,11 @@
 
 ## Claude Conjectures · 270 bilingual entries
 
-[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv) · [ToolUniverse](#tooluniverse)
+[**Read all 270 online**](examples/01%20Claude%20Conjectures/README.md) · [Download the catalog](https://github.com/007xf/OpenMolLab/releases/download/v0.7.0/Claude-Conjectures.omlpapers) · [Download for Mac](https://github.com/007xf/OpenMolLab/releases/download/v0.7.0/OpenMolLab-0.7.0-arm64.dmg) · [CSV index](examples/01%20Claude%20Conjectures/02%20Index.csv) · [ToolUniverse](#tooluniverse)
 
 Explore **266 conjectures and 4 findings** across all eight chapters of [Anthropic’s *Genome Gazing*](https://conjectures.claude.com/genome-gazing). This independent guide keeps the authors’ categories and numbering. Each question links to the source version it covers.
 
-OpenMolLab 0.6.1 does not bundle any paper packs or the Anthropic PDF. Download the separate conjecture pack above, then press **⌘6** and choose **AI Paper Assistant → Library → Import…**, or double-click the `.omlpapers` file in Finder. An existing import is kept. The catalog is hidden until imported, and then you can read, search, switch languages, and take notes offline.
+OpenMolLab 0.7.0 does not bundle any paper packs or the Anthropic PDF. Download the separate conjecture pack above, then press **⌘6** and choose **AI Paper Assistant → Library → Import…**, or double-click the `.omlpapers` file in Finder. An existing import is kept. The catalog is hidden until imported, and then you can read, search, switch languages, and take notes offline.
 
 <details>
 <summary><strong>Browse all 270 reading questions</strong> · Eight chapters in source order</summary>
@@ -348,7 +348,7 @@ OpenMolLab 0.6.1 does not bundle any paper packs or the Anthropic PDF. Download 
 <p><strong>Local-first macOS molecular biology &amp; bioinformatics workbench, offline by default and built for human–AI co-design.</strong></p>
 
 <p>
-  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/version-v0.6.1-0F766E?style=flat-square" alt="Version v0.6.1"></a>
+  <a href="https://github.com/007xf/OpenMolLab/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/version-v0.7.0-007B67?style=flat-square" alt="Version v0.7.0"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B%20%C2%B7%20Apple%20Silicon-1E293B?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+ Apple Silicon">
   <a href="LICENSE"><img src="https://img.shields.io/badge/source%20license-MIT-0284C7?style=flat-square" alt="Source License MIT"></a>
   <a href="docs/licenses/GPL-3.0.txt"><img src="https://img.shields.io/badge/bundled%20DMG-GPL--3.0--or--later-7C3AED?style=flat-square" alt="Bundled DMG GPL-3.0-or-later"></a>
@@ -375,7 +375,7 @@ OpenMolLab 0.6.1 does not bundle any paper packs or the Anthropic PDF. Download 
 
 All computational outputs are explicitly tagged `validation: "untested"` (**Research Use Only**) until linked to archived wet-lab experimental evidence.
 
-> **Status:** `v0.6.1` (build `28`, SQLite schema `v17`) — desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
+> **Status:** `v0.7.0` (build `29`, SQLite schema `v17`) — desktop application for Apple Silicon macOS (`arm64`). Bilingual **English / 简体中文** UI with **Light / Dark / System** appearance switching.
 
 ---
 
@@ -481,7 +481,7 @@ OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** 
 
 ### Download macOS DMG (Recommended · Apple Silicon)
 
-1. From [v0.6.1](https://github.com/007xf/OpenMolLab/releases/tag/v0.6.1), download [`OpenMolLab-0.6.1-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/OpenMolLab-0.6.1-arm64.dmg) and verify it against [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/SHA256SUMS.txt). Earlier published builds are listed under [GitHub Releases](https://github.com/007xf/OpenMolLab/releases).
+1. From [v0.7.0](https://github.com/007xf/OpenMolLab/releases/tag/v0.7.0), download [`OpenMolLab-0.7.0-arm64.dmg`](https://github.com/007xf/OpenMolLab/releases/download/v0.7.0/OpenMolLab-0.7.0-arm64.dmg) and verify it against [`SHA256SUMS.txt`](https://github.com/007xf/OpenMolLab/releases/download/v0.7.0/SHA256SUMS.txt). Earlier published builds are listed under [GitHub Releases](https://github.com/007xf/OpenMolLab/releases).
 2. Open the `.dmg` and drag **`OpenMolLab.app`** into **`Applications`**.
 3. **First-Open Gatekeeper Note (Zero-Cost Ad-Hoc Signed):** Because OpenMolLab is distributed with a free local ad-hoc signature (not signed with a paid Apple Developer ID or notarized by Apple), macOS may warn *"cannot be verified"* or *"is damaged"* on first launch. Clear the download quarantine flag once in Terminal:
    ```zsh
@@ -496,7 +496,7 @@ OpenMolLab separates its **deep core molecular workbench & wet-lab provenance** 
 
 ## Literature reader
 
-[Try a bilingual paper pack](https://raw.githubusercontent.com/007xf/OpenMolLab/v0.6.1/examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [Library and file format guide](docs/PAPER-PACKS.md)
+[Try a bilingual paper pack](https://raw.githubusercontent.com/007xf/OpenMolLab/v0.7.0/examples/03%20Paper%20Packs/01%20Typography.omlpapers) · [Library and file format guide](docs/PAPER-PACKS.md)
 
 Press **⌘6** to open **AI Paper Assistant**, then choose **Library → Import…** to add a [paper pack](docs/PAPER-PACKS.md) or a PDF. Finder can also open `.omlpapers` files. A paper pack, individual pack entry, PDF, or note can have one folder, more than one group, and multiple `#tags`. Combine these filters in the current project or reading inbox. In **References**, save the current page as a metadata-only `.omlpapers` file to share the bibliography without PDFs.
 
@@ -506,7 +506,7 @@ Choose **Organize** to add `#weekly #review` or pick an existing tag. Search for
 
 Reading is offline by default. Preview and copy a reading prompt with your selected excerpts, then paste it into the AI of your choice if you wish. OpenMolLab does not send the prompt, PDF, or private notes to an AI. No Dot Bridge, AI account, or API key is required in the app. Explicitly requesting a source PDF download requires a connection.
 
-See the [standalone Anthropic example](<examples/01 Claude Conjectures/README.md>). [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.6.1/Claude-Conjectures.omlpapers) is a separate shared conjecture pack. Its 266 conjectures and four findings reflect Anthropic’s classification. Of the 270 entries, 269 link to data types and one is for reading only. If you have obtained the official 53-page PDF, you can import it and check the mapped figures locally.
+See the [standalone Anthropic example](<examples/01 Claude Conjectures/README.md>). [`Claude-Conjectures.omlpapers`](https://github.com/007xf/OpenMolLab/releases/download/v0.7.0/Claude-Conjectures.omlpapers) is a separate shared conjecture pack. Its 266 conjectures and four findings reflect Anthropic’s classification. Of the 270 entries, 269 link to data types and one is for reading only. If you have obtained the official 53-page PDF, you can import it and check the mapped figures locally.
 
 ## AI Agent & MCP Integration
 
@@ -550,7 +550,7 @@ apps/macos/build.sh "$PWD/OpenMolLab.app"
 codesign --verify --strict "$PWD/OpenMolLab.app"
 
 # 2. Package offline compressed DMG using built-in hdiutil (includes GPL-3.0 + MIT notices)
-tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.6.1-arm64.dmg"
+tools/build-dmg.sh "$PWD/OpenMolLab.app" "/tmp/OpenMolLab-0.7.0-arm64.dmg"
 ```
 
 ### Run Tests & Static Checks
@@ -581,7 +581,7 @@ rm -rf "$qa"
 
 ```text
 OpenMolLab/
-├── apps/macos/                 # Native macOS client (49 SwiftUI/AppKit source files, DesignTokens, build.sh)
+├── apps/macos/                 # Native macOS client (52 SwiftUI/AppKit source files, DesignTokens, build.sh)
 ├── services/api/
 │   ├── openmollab/             # 112 acyclic layered Python modules (FastAPI, SQLite WAL, MCP, CLI)
 │   │   ├── csrc/bio_kernels.c  # Zero-dependency ISO C99 compute kernels (ABI v1)

@@ -27,8 +27,8 @@ elif [ -x "$root/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13"
 elif [ -x "/Applications/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
     runtime="/Applications/OpenMolLab.app/Contents/Resources/PythonRuntime/bin/python3.13"
     export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.5}"
-elif [ -x "$root/OpenMolLab 0.6.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
-    runtime="$root/OpenMolLab 0.6.1 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
+elif [ -x "$root/OpenMolLab 0.7.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13" ]; then
+    runtime="$root/OpenMolLab 0.7.0 Dev.app/Contents/Resources/PythonRuntime/bin/python3.13"
     export OPENMOLLAB_DATA_DIR="${OPENMOLLAB_DATA_DIR:-$HOME/.local/share/openmollab-dev-0.5}"
 # The historical 0.6.0 Dev bundle predated ToolCatalog and used a different data directory.
 elif [ -f "$root/OpenMolLab 0.6.0 Dev.app/Contents/Resources/ToolCatalog.json" ] \

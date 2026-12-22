@@ -282,7 +282,7 @@ enum Measurement: String, CaseIterable, Identifiable {
                 Text(c.t("已有数据质控", "Measured Data QC")).font(.title2.bold())
                 Spacer()
                 Button(c.t("导出给 AI…", "Export for AI…")) { m.showAI = true }.disabled(c.busy || (m.evidence.isEmpty && m.measurementResult.isEmpty))
-                Button(c.t("关闭", "Close")) { m.showMeasurements = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { m.showMeasurements = false }
             }
             HStack(spacing: 8) {
                 Button(c.t("CRISPR 编辑分析 (ICE/TIDE)…", "CRISPR Edit (ICE/TIDE)…")) { m.showCrisprEdit = true }
@@ -410,7 +410,7 @@ enum Measurement: String, CaseIterable, Identifiable {
             }
         }.padding(14).frame(minWidth: 760, idealWidth: 900, minHeight: 560, idealHeight: 620, alignment: .topLeading)
             .background(DesignTokens.windowBackground)
-            .tint(DesignTokens.brandTeal)
+            .sheetControls()
             .clipped()
             .sheet(isPresented:$m.showAI) { AIExportView(c:c, m:m) }
             .sheet(isPresented:$m.showSangerAssembly) { SangerAssemblyView(c:c, nav:nav, d:d, m:m, s:c.sangerAssemblyState) }
@@ -946,7 +946,7 @@ private struct SignalPlot: View {
                 Spacer()
                 Text(c.t("参考序列：\(str(nav.sequence, "name")) (\(num(nav.sequence, "length")) bp)",
                          "Reference: \(str(nav.sequence, "name")) (\(num(nav.sequence, "length")) bp)")).font(.callout).foregroundStyle(.secondary)
-                Button(c.t("关闭", "Close")) { m.showSangerAssembly = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { m.showSangerAssembly = false }
             }
             Text(c.t(
                 "自动执行 Mott 质量裁剪、正反向自动定向比对、质量加权一致性拼接、0× / 单向 1× / 双向 ≥2× 覆盖区间统计及 CDS 氨基酸变异效应注释。",
@@ -980,7 +980,7 @@ private struct SignalPlot: View {
                         try await c.runSangerAssembly(evidenceIDs: ids, localFiles: files, enableTrim: trim, errorCutoff: cut)
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tealProminent)
                 .disabled(c.busy || (s.selectedArchivedIDs.isEmpty && s.localAB1Files.isEmpty))
             }
 
@@ -1014,7 +1014,7 @@ private struct SignalPlot: View {
                                 Toggle(str(row, "label"), isOn: Binding(
                                     get: { s.selectedArchivedIDs.contains(id) },
                                     set: { if $0 { s.selectedArchivedIDs.insert(id) } else { s.selectedArchivedIDs.remove(id) } }
-                                )).toggleStyle(.checkbox)
+                                )).toggleStyle(.checkbox).tint(DesignTokens.brandTealButtonFill)
                             }
                         }
                     }.frame(height: 120).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
@@ -1048,7 +1048,7 @@ private struct SignalPlot: View {
         .padding(14)
         .frame(minWidth: 760, idealWidth: 880, minHeight: 560, idealHeight: 620, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 }
@@ -1275,7 +1275,7 @@ private struct SignalPlot: View {
             HStack {
                 Text(c.t("CRISPR Sanger 编辑效率反卷积（离线 ICE / TIDE NNLS）", "CRISPR Sanger Editing Efficiency (Offline ICE / TIDE NNLS)")).font(.title2.bold())
                 Spacer()
-                Button(c.t("关闭", "Close")) { m.showCrisprEdit = false }.keyboardShortcut(.cancelAction)
+                SheetCloseButton(c.t("关闭", "Close")) { m.showCrisprEdit = false }
             }
             Text(c.t(
                 "输入野生型对照（WT）与编辑样本的 .ab1 测序文件及 20 nt 引导序列，离线执行 Mott 裁剪、上游对齐与非负最小二乘（NNLS）反卷积估算 Indel 分布与移码敲除率（计算预测·未经湿实验验证，建议结合 NGS/单克隆复核）。",
@@ -1304,7 +1304,7 @@ private struct SignalPlot: View {
                         try await c.runCrisprSangerEdit(controlURL: ctrl, editedURL: edit, guide: g, cutOffset: off, maxIndel: mx, enableTrim: trim)
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tealProminent)
                 .disabled(c.busy || s.controlURL == nil || s.editedURL == nil || s.guideSequence.trimmingCharacters(in: .whitespacesAndNewlines).count < 17)
             }
 
@@ -1386,7 +1386,7 @@ private struct SignalPlot: View {
         .padding(14)
         .frame(minWidth: 720, idealWidth: 820, minHeight: 520, idealHeight: 560, alignment: .topLeading)
         .background(DesignTokens.windowBackground)
-        .tint(DesignTokens.brandTeal)
+        .sheetControls()
         .clipped()
     }
 }
