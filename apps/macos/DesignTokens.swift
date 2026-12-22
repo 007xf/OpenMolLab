@@ -256,21 +256,43 @@ enum DesignTokens {
             return false
         }
 
-        // Whole-token matching excludes `TetR` (repressor), `tetramerization`, `OSMR`, `resistin`, `Tet-On`, etc.
-        let resistance = named(
-            "ampr", "ampicillin", "carbenicillin", "bla", "lactamase",
-            "kanr", "kanamycin", "kanmx", "kanmx4", "kanmx6",
-            "neor", "neomycin", "nptii", "npt2", "g418", "apha1", "apha2", "apha3",
-            "cmr", "camr", "chloramphenicol",
-            "puror", "puromycin",
-            "hygr", "hygror", "hygb", "hygromycin", "hph", "hphmx", "hphmx4", "hphmx6",
-            "specr", "spectinomycin", "streptomycin", "smr", "aada", "aada1",
-            "bsr", "bsdr", "blastr", "blasticidin",
-            "zeor", "zeocin", "bler", "bleomycin", "phleomycin",
-            "gentr", "gentamicin", "gentamycin", "aacc1",
-            "natr", "natmx", "natmx4", "natmx6", "nourseothricin", "clonnat",
-            "aprar", "apramycin",
-            "ermr", "ermb", "ermc", "erythromycin",
+        // Matches numbered markers (`KanR2`, `AmpR2`, `KanMX4`, `aadA1`) and concatenated dual markers
+        // (`NeoKanR`, `KanRNeoR`, `SmSpecR`) without matching substrings inside unrelated names (`TetR`,
+        // `tetramerization`, `OSMR`, `SMRT`, `resistin`, `campr`, `SPR`).
+        let numberedResistanceStems: Set<String> = [
+            "ampr", "kanr", "neor", "puror", "hygr", "hygror", "specr", "smr",
+            "cmr", "camr", "bsr", "bsdr", "blastr", "zeor", "bler", "bleor",
+            "gentr", "natr", "aprar", "ermr", "kanmx", "hphmx", "natmx", "aada",
+        ]
+        let resistanceRoots = [
+            "amp", "kan", "neo", "puro", "hyg", "hygro", "spec", "sm", "sp",
+            "cm", "cam", "bsd", "blast", "zeo", "ble", "bleo", "gent", "nat", "apra", "erm",
+        ]
+        func isResistanceToken(_ word: String) -> Bool {
+            var stem = word[...]
+            while stem.last?.isNumber == true { stem = stem.dropLast() }
+            if numberedResistanceStems.contains(String(stem)) { return true }
+            guard stem.count >= 5, stem.last == "r" else { return false }
+            for first in resistanceRoots where stem.hasPrefix(first) {
+                var rest = stem.dropFirst(first.count)
+                if rest.first == "r", rest.count > 1 { rest = rest.dropFirst() }
+                if rest.last == "r", resistanceRoots.contains(String(rest.dropLast())) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        let resistance = words.contains(where: isResistanceToken) || named(
+            "ampicillin", "carbenicillin", "bla", "lactamase",
+            "kanamycin", "neomycin", "nptii", "npt2", "g418", "apha1", "apha2", "apha3",
+            "chloramphenicol", "puromycin",
+            "hygb", "hygromycin", "hph",
+            "spectinomycin", "streptomycin",
+            "blasticidin", "zeocin", "bleomycin", "phleomycin",
+            "gentamicin", "gentamycin", "aacc1",
+            "nourseothricin", "clonnat", "apramycin",
+            "ermb", "ermc", "erythromycin",
             "teta", "tetb", "tetc", "tetd", "tete", "tetg", "teth",
             "tetk", "tetl", "tetm", "tetq", "tets", "tetw", "tetx",
             "resistance", "resistant"
@@ -318,9 +340,11 @@ enum DesignTokens {
             return .origin
         }
         if named("mcs", "mcs1", "mcs2", "mcs3", "polylinker") || hasPhrase("multiple cloning") { return .mcs }
-        // Bare `M13` names the phage (origin, packaging, coat genes); only explicit primer tokens match `.primer`.
-        if l.contains("primer") || named("m13f", "m13r", "m13fwd", "m13rev")
-            || hasPhrase("m13-f", "m13-r", "m13 forward", "m13 reverse", "m13 fwd", "m13 rev") {
+        // Bare `M13` names the phage (origin, packaging, coat genes); require an explicit primer or direction token
+        // so `M13/pUC Forward`, `M13-R`, etc. match `.primer` while `M13 packaging signal` / `M13 gene III` do not.
+        let m13Primer = named("m13f", "m13r", "m13fwd", "m13rev")
+            || (named("m13") && named("f", "r", "fwd", "rev", "forward", "reverse"))
+        if l.contains("primer") || m13Primer {
             return .primer
         }
         if resistance { return .resistance }
