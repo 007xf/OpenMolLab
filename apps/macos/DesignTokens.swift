@@ -231,30 +231,106 @@ enum DesignTokens {
 
     // MARK: - Feature Lookup
 
-    /// The record's own feature key decides first; the label only refines coding regions and free-form features.
-    /// Short names match whole words, so "ori" or "bla" never matches inside another word.
+    /// The record's own feature key decides first; the label only refines coding regions, INSDC `regulatory`
+    /// annotations, and free-form features. Short symbols and multi-character motifs match whole tokens so
+    /// substrings never collide (e.g. `TetR` is the tetracycline repressor protein rather than an antibiotic
+    /// resistance marker and `tetramerization` is unrelated, whereas `tetA`/`tetM`/`tet(A)` are resistance genes;
+    /// similarly `tetO` is the tet operator while parenthesized `tet(O)` denotes the resistance determinant).
     static func featureCategory(type rawType: String, label rawLabel: String) -> FeatureCategory {
-        let t = rawType.lowercased()
+        let t = rawType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let l = rawLabel.lowercased()
         let words = Set(l.split { !$0.isLetter && !$0.isNumber }.map(String.init))
         func named(_ names: String...) -> Bool { !words.isDisjoint(with: names) }
-        let resistance = ["ampr", "kanr", "neor", "puror", "hygr", "specr", "smr", "tetr", "resist"].contains(where: l.contains)
-            || named("cmr", "bla", "nptii", "bsr", "zeor")
+        func hasPhrase(_ phrases: String...) -> Bool {
+            for phrase in phrases {
+                var search = l.startIndex..<l.endIndex
+                while let range = l.range(of: phrase, range: search) {
+                    let beforeOK = range.lowerBound == l.startIndex
+                        || !(l[l.index(before: range.lowerBound)].isLetter || l[l.index(before: range.lowerBound)].isNumber)
+                    let afterOK = range.upperBound == l.endIndex
+                        || !(l[range.upperBound].isLetter || l[range.upperBound].isNumber)
+                    if beforeOK && afterOK { return true }
+                    search = range.upperBound..<l.endIndex
+                }
+            }
+            return false
+        }
 
+        // Whole-token matching excludes `TetR` (repressor), `tetramerization`, `OSMR`, `resistin`, `Tet-On`, etc.
+        let resistance = named(
+            "ampr", "ampicillin", "carbenicillin", "bla", "lactamase",
+            "kanr", "kanamycin", "kanmx", "kanmx4", "kanmx6",
+            "neor", "neomycin", "nptii", "npt2", "g418", "apha1", "apha2", "apha3",
+            "cmr", "camr", "chloramphenicol",
+            "puror", "puromycin",
+            "hygr", "hygror", "hygb", "hygromycin", "hph", "hphmx", "hphmx4", "hphmx6",
+            "specr", "spectinomycin", "streptomycin", "smr", "aada", "aada1",
+            "bsr", "bsdr", "blastr", "blasticidin",
+            "zeor", "zeocin", "bler", "bleomycin", "phleomycin",
+            "gentr", "gentamicin", "gentamycin", "aacc1",
+            "natr", "natmx", "natmx4", "natmx6", "nourseothricin", "clonnat",
+            "aprar", "apramycin",
+            "ermr", "ermb", "ermc", "erythromycin",
+            "teta", "tetb", "tetc", "tetd", "tete", "tetg", "teth",
+            "tetk", "tetl", "tetm", "tetq", "tets", "tetw", "tetx",
+            "resistance", "resistant"
+        ) || hasPhrase(
+            "tet(a)", "tet(b)", "tet(c)", "tet(d)", "tet(e)", "tet(g)", "tet(h)",
+            "tet(k)", "tet(l)", "tet(m)", "tet(o)", "tet(q)", "tet(s)", "tet(w)", "tet(x)",
+            "sh ble", "aph(3')", "aph(3)", "aac(3)"
+        )
+
+        let labelTerminator = named("terminator", "terminators", "polya", "polyadenylation")
+            || hasPhrase("poly(a)")
+        let labelPromoter = named("promoter", "promoters")
+
+        // 1. Specific GenBank / INSDC / SnapGene feature keys decide first.
         if t.contains("primer") { return .primer }
-        if t.contains("terminator") || t.contains("polya") { return .terminator }
+        if (t.contains("terminator") && !t.contains("antiterminator")) || t == "polya_signal" || t == "polya_site" || t == "polya" {
+            return .terminator
+        }
         if t.contains("promoter") { return .promoter }
         if t.contains("origin") || t == "orit" { return .origin }
-        if t == "cds" || t == "gene" { return resistance ? .resistance : .cds }
-        if t == "rbs" || t.contains("operator") || t.contains("enhancer") || t.contains("protein_bind") { return .regulatory }
+        if t == "mcs" || t == "polylinker" { return .mcs }
+        if t == "cds" || t == "gene" || t == "orf" { return resistance ? .resistance : .cds }
+        if t == "mat_peptide" || t == "sig_peptide" || t == "transit_peptide" || t == "propeptide" { return .cds }
+        if t == "rbs" || t.contains("operator") || t.contains("enhancer") || t.contains("protein_bind")
+            || t == "attenuator" || t == "antiterminator" || t == "insulator" || t == "silencer"
+            || t == "caat_signal" || t == "gc_signal" || t == "tata_signal"
+            || t == "-35_signal" || t == "-10_signal" {
+            return .regulatory
+        }
+        // INSDC consolidates promoters, terminators, poly(A) signals, and other cis-elements under `regulatory`.
+        if t.contains("regulatory") {
+            if labelTerminator { return .terminator }
+            if labelPromoter { return .promoter }
+            return .regulatory
+        }
 
-        if l.contains("terminator") || l.contains("polya") || l.contains("poly(a)") { return .terminator }
-        if l.contains("promoter") { return .promoter }
-        if l.contains("origin") || l.contains("cole1") || named("ori", "orit", "oriv", "oric", "orip") { return .origin }
-        if l.contains("mcs") || t.contains("mcs") || l.contains("polylinker") || l.contains("multiple cloning") { return .mcs }
-        if l.contains("primer") || named("m13", "m13f", "m13r") { return .primer }
+        // 2. Free-form feature keys (e.g. `misc_feature`) are refined by label.
+        if labelTerminator { return .terminator }
+        if labelPromoter { return .promoter }
+        if named(
+            "origin", "origins", "ori", "orit", "oriv", "oric", "orip", "orif", "oris", "orie", "orir", "ori2",
+            "cole1", "pmb1", "p15a", "r6k", "r6kgamma",
+            "f1ori", "pucori", "sv40ori", "m13ori", "p15aori", "cole1ori"
+        ) || hasPhrase("cen/ars", "2 micron", "2-micron") {
+            return .origin
+        }
+        if named("mcs", "mcs1", "mcs2", "mcs3", "polylinker") || hasPhrase("multiple cloning") { return .mcs }
+        // Bare `M13` names the phage (origin, packaging, coat genes); only explicit primer tokens match `.primer`.
+        if l.contains("primer") || named("m13f", "m13r", "m13fwd", "m13rev")
+            || hasPhrase("m13-f", "m13-r", "m13 forward", "m13 reverse", "m13 fwd", "m13 rev") {
+            return .primer
+        }
         if resistance { return .resistance }
-        if t.contains("regulatory") || l.contains("laco") || named("rbs", "kozak", "enhancer", "operator") { return .regulatory }
+        if named(
+            "rbs", "kozak", "enhancer", "enhancers", "operator", "operators",
+            "laco", "laco1", "laco2", "laco3", "teto", "teto2", "teto7", "tre", "tre3g",
+            "ires", "wpre", "insulator", "silencer", "attenuator", "riboswitch", "antiterminator"
+        ) || hasPhrase("shine-dalgarno", "shine dalgarno") {
+            return .regulatory
+        }
         return .other
     }
 
