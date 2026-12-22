@@ -1,7 +1,7 @@
 # OpenMolLab 0.7.0 macOS 原生前端全量功能、按钮与交接契约清单
 
 > **状态更新（2026-12-22 `OpenMolLab 0.7.0` / build `29` · 主窗口与二级窗口已重做）**：
-> - **当前代码与验收基线**：版本 **`0.7.0`**（`build 29`，`CFBundleDisplayName = OpenMolLab`，正式安装路径 `/Applications/OpenMolLab.app`，沿用开发工作区 `~/.local/share/openmollab-dev-0.5`，SQLite `schema v17`）。前端共 **52 个扁平 Swift 文件（32,056 行）**、**25 个 `WorkspaceSheet` 主窗口路由（全应用 30 处 `.sheet` 路由/挂载 + 2 处 `.popover`）**、**7 组原生菜单（38 主项 + 1 Alternate 项）**、`Client.swift` 保持 **13 个 `@Published`**（`<= 15` 守卫）。后端共 **112 个 Python 模块**、**155 条 OpenAPI 路径**、**107 个默认 MCP 工具**（另含 `--compact` 只读发现模式：4 个目录工具 + 选配 `search_literature`）、**334 个源码归档文件**，本机隔离验收通过 **755 项 pytest + 23 个子测试**、Ruff、mypy 及 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（52 文件 0 告警）。
+> - **当前代码与验收基线**：版本 **`0.7.0`**（`build 29`，`CFBundleDisplayName = OpenMolLab`，正式安装路径 `/Applications/OpenMolLab.app`，沿用开发工作区 `~/.local/share/openmollab-dev-0.5`，SQLite `schema v17`）。前端共 **52 个扁平 Swift 文件（32,080 行）**、**25 个 `WorkspaceSheet` 主窗口路由（全应用 30 处 `.sheet` 路由/挂载 + 2 处 `.popover`）**、**7 组原生菜单（38 主项 + 1 Alternate 项）**、`Client.swift` 保持 **13 个 `@Published`**（`<= 15` 守卫）。后端共 **112 个 Python 模块**、**155 条 OpenAPI 路径**、**107 个默认 MCP 工具**（另含 `--compact` 只读发现模式：4 个目录工具 + 选配 `search_literature`）、**334 个源码归档文件**，本机隔离验收通过 **755 项 pytest + 23 个子测试**、Ruff、mypy 及 `swiftc -swift-version 5 -typecheck -warnings-as-errors`（52 文件 0 告警）。
 > - **`0.5.0`–`0.7.0` 已落地并锁定（严禁重做或回退）**：
 >   1. **`0.5.0`（build 22）模块化底座与视觉统一**：`DesignTokens.swift`（真 sRGB WCAG-AA 双模式色板、`AppAppearancePreference` / `AppAppearance.shared` 浅色/深色/跟随系统实时切换、配色与按钮样式已由 `0.7.0` 替换）、`AppRouter.swift`（主窗口单一 `.sheet(item:)` 路由）、`APIServices.swift`、`SmokeTestRunner.swift`、`DesignStudioDemo.swift`、空工作区无缝建项导入、`GelLabelLayout` 有界 PAV 防重叠电泳/SVG、全应用 12 文件浅色模式巡检修复，以及后端 C99 计算内核 `libopenmollab_kernels.dylib`。
 >   2. **`0.5.1`（build 24）全栈加固**：18 个 Swift 文件状态一致性与英文漏译修复（引物热力学卡/qPCR 标曲双语、PCR `length_bp` 大小显示、BLAST 分页 `total`；`Client.swift` / `ExperimentPlansView.swift` / `PipelinesView.swift` 过期异步响应丢弃；`APIServices.swift` 历史版本导出补传 `&revision=`；`Measurements.swift` 归档与临时结果隔离；`VectorExporter.swift` 非有限坐标防崩溃；`Localization.swift` 非法语言回退）。
@@ -62,11 +62,11 @@
     - **外链与 PDF 动作白名单**：`ReferenceRecord.trustedLink` / `LiteratureState.trustedLink(for:)` 仅允许 `https://doi.org/<doi>`、`https://pubmed.ncbi.nlm.nih.gov/<pmid>/`、`https://arxiv.org/abs/<arxiv_id>`（无凭据/端口/查询/锚点/`..`）；`PaperPDFCanvas.perform(_:)` 仅放行文档内 `PDFActionGoTo`。
     - **POSIX 硬化读写与只读目录**：`PaperPack`（手写防重复键严格 JSON 解析器）、`PaperFiling`（`organization.json`）、`PaperImportPublisher` 与 `PaperFile.read` 必须保留 `O_NOFOLLOW`、`O_CLOEXEC`、`flock`、inode/dev 校验、暂存 + `renameatx_np(..., RENAME_EXCL)` + `fsync` 及全部字节/数量上限；`ToolCatalogView` / `ToolIndex` 严格只读（绝不执行任何外部 `tu.` 工具），`CatalogProcess` 必须保留 `posix_spawn` + `stdin` 传查询词（不经 `argv`）+ 30s 超时 + 64 MiB 输出上限。
 
-### 0.1 `apps/macos/` 52 个源文件完整地图（32,056 行）
+### 0.1 `apps/macos/` 52 个源文件完整地图（32,080 行）
 
 | 模块分组 | 文件清单（行数） |
 |---|---|
-| **壳层、路由、令牌与底座（8）** | `main.swift` (729)、`Localization.swift` (131)、`DesignTokens.swift` (557)、`Support.swift` (377)、`Client.swift` (845)、`ClientStates.swift` (320)、`AppRouter.swift` (362)、`APIServices.swift` (140) |
+| **壳层、路由、令牌与底座（8）** | `main.swift` (729)、`Localization.swift` (131)、`DesignTokens.swift` (581)、`Support.swift` (377)、`Client.swift` (845)、`ClientStates.swift` (320)、`AppRouter.swift` (362)、`APIServices.swift` (140) |
 | **主工作区、图谱与序列（9）** | `WorkspaceView.swift` (203)、`WorkspaceSidebar.swift` (240)、`WorkspaceEditor.swift` (646)、`WorkspaceInspector.swift` (831)、`WorkspaceToolsView.swift` (540)、`PlasmidMapView.swift` (1870)、`SequenceViewer.swift` (963)、`SequenceOverlaysView.swift` (351)、`VectorExporter.swift` (917) |
 | **设计工作台与专业引物（10）** | `DesignStudio.swift` (964)、`DesignStudioTabs.swift` (907)、`DesignStudioVisuals.swift` (1227)、`DesignStudioDemo.swift` (375)、`PrimerWorkflowsView.swift` (1715)、`PrimerWorkflowsVisuals.swift` (956)、`M6ToolsView.swift` (832)、`M7ToolsView.swift` (884)、`M8ToolsView.swift` (1312)、`SmokeTestRunner.swift` (301) |
 | **流水线、方案、质控与外围（9）** | `PipelinesView.swift` (1153)、`ExperimentPlansView.swift` (1404)、`Measurements.swift` (1392)、`Conversion.swift` (469)、`AIExport.swift` (558)、`ProjectExchange.swift` (173)、`Advanced.swift` (292)、`PluginWorkbench.swift` (164)、`EnvironmentSettingsView.swift` (482) |
