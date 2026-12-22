@@ -47,6 +47,15 @@ import SwiftUI
         return out
     }
 
+    /// A selected site survives only while the range still matches it; sites are selectable in every view mode.
+    func clearStaleSiteFocus() {
+        guard let site = v.selectedSite else { return }
+        let range = site.displayRange(length: length)
+        let start = min(max(0, Int(ed.start) ?? 0), length)
+        let end = min(max(0, Int(ed.end) ?? length), length)
+        if start != range.lowerBound || end != range.upperBound { v.clearMapFocus() }
+    }
+
     var uniqueSites: [MapSite] {
         ed.mapRestrictionSites.compactMap { row -> MapSite? in
             guard let pos = (row["cut_positions"] as? [Int])?.first, (0...length).contains(pos) else { return nil }
@@ -465,21 +474,7 @@ import SwiftUI
                 .padding(.bottom, 7)
         }
         .background(DesignTokens.canvasBackground)
-        .onChange(of: ed.showMapRestriction) { _, enabled in
-            if !enabled, v.selectedSite != nil { v.clearMapFocus() }
-            if enabled && ed.mapRestrictionSites.isEmpty && !c.sid.isEmpty {
-                c.work(c.t("扫描单切限制酶", "Scan unique cutters")) { try await c.loadUniqueCuttersForMap() }
-            }
-        }
-        .onChange(of: [ed.start, ed.end], initial: true) { _, _ in
-            guard let site = v.selectedSite else { return }
-            let range = site.displayRange(length: seqLength)
-            if selStart != range.lowerBound || selEnd != range.upperBound {
-                v.clearMapFocus()
-            }
-        }
         .onChange(of: nav.sid) { _, _ in
-            v.clearMapFocus()
             v.resetPan()
         }
         .sheet(isPresented: $v.showExpandedMap) {

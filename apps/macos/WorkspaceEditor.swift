@@ -36,6 +36,20 @@ import SwiftUI
         .background(DesignTokens.canvasBackground)
         .onAppear(perform: installKeyMonitor)
         .onDisappear(perform: removeKeyMonitor)
+        // The map is absent in the dsDNA and text modes, so the editor drives both of these.
+        .onChange(of: ed.showMapRestriction) { _, enabled in
+            if enabled {
+                c.scanUniqueCutters()
+            } else if c.viewerState.selectedSite != nil {
+                c.viewerState.clearMapFocus()
+            }
+        }
+        .onChange(of: [ed.start, ed.end], initial: true) { _, _ in
+            SequenceMapActions(c).clearStaleSiteFocus()
+        }
+        .onChange(of: nav.sid) { _, _ in
+            c.viewerState.clearMapFocus()
+        }
     }
 
     /// Owned here rather than by the map, so the keys keep working when the view mode changes or hides the map.
@@ -346,8 +360,12 @@ import SwiftUI
 
     @ViewBuilder
     private var actionButtons: some View {
-        Button(c.t("定位", "Locate")) { v.revealBase(min(start, max(0, length - 1))) }
-            .help(c.t("在双链视图里跳到选区", "Jump to the selection in the strand view"))
+        Button(c.t("定位", "Locate")) {
+            // The strand view does the scrolling, so bring it back when the map or the text fills the window.
+            if ed.sequenceViewMode == "map" || ed.sequenceViewMode == "plain" { ed.sequenceViewMode = "split" }
+            v.revealBase(min(start, max(0, length - 1)))
+        }
+        .help(c.t("切换到双链视图并跳到选区", "Show the strand view and jump to the selection"))
         Button(c.t("设为目标", "Set Target")) { SequenceMapActions(c).useSelectionAsTarget() }
             .help(c.t("把选区设为引物设计目标", "Use the selection as the primer design target"))
         Button(c.t("复制", "Copy"), action: copySelection)

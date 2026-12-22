@@ -71,6 +71,8 @@ enum InspectorTab: String, CaseIterable, Identifiable {
     @Published var translationFrames = 3
     @Published var showMapRestriction = false
     @Published var mapRestrictionSites: [Object] = []
+    /// "" until a scan of this sequence settles, then "done" or "failed".
+    @Published var mapRestrictionScan = ""
     @Published var templateStructureRegions: [Object] = []
 
     // Cmd+F sequence search (DNA, IUPAC motif, 6-frame translated amino acid substring)
@@ -82,14 +84,14 @@ enum InspectorTab: String, CaseIterable, Identifiable {
 
     func resetForProject() {
         display = ""; metrics = ""; metricsRange = ""; details = ""
-        mapRestrictionSites = []; templateStructureRegions = []
+        mapRestrictionSites = []; mapRestrictionScan = ""; templateStructureRegions = []
         findMatches = []; findCurrentIndex = 0
     }
 
     func resetForSequence(length: Int) {
         display = ""; metrics = ""; metricsRange = ""
         start = "0"; end = String(length)
-        mapRestrictionSites = []; templateStructureRegions = []
+        mapRestrictionSites = []; mapRestrictionScan = ""; templateStructureRegions = []
         findMatches = []; findCurrentIndex = 0
     }
 }

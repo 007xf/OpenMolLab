@@ -645,13 +645,20 @@ private struct AmpliconPosition: View {
         .help("\(feature.type) \(feature.label)")
     }
 
+    private var siteEmptyText: String {
+        switch ed.mapRestrictionScan {
+        case "done": return c.t("没有只切一次的限制酶。", "No enzyme cuts this sequence exactly once.")
+        case "failed": return c.t("扫描未完成，请重新勾选「单切酶」。", "The scan did not finish. Tick Cutters again.")
+        default: return c.t("正在扫描单切限制酶…", "Scanning for unique cutters…")
+        }
+    }
+
     @ViewBuilder
     private func siteSection(_ actions: SequenceMapActions) -> some View {
         let sites = actions.uniqueSites
         Text(c.t("单切酶位点", "Unique cutters")).font(.headline).padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
         if sites.isEmpty {
-            Text(c.t("没有只切一次的限制酶。", "No enzyme cuts this sequence exactly once."))
-                .foregroundStyle(.secondary).padding(.horizontal, 8)
+            Text(siteEmptyText).foregroundStyle(.secondary).padding(.horizontal, 8)
         }
         ForEach(sites, id: \.self) { site in
             let active = v.selectedSite == site

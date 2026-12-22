@@ -243,19 +243,38 @@ enum ViewerExample: String, CaseIterable {
         design.clearDesign()
         meas.sangerAssemblyResult = [:]
         ed.details = pretty(["features":nav.sequence["features"] ?? []])
+        if ed.showMapRestriction { scanUniqueCutters() }
         try await inspect()
-        if ed.showMapRestriction { try await loadUniqueCuttersForMap() }
     }
 
-    func loadUniqueCuttersForMap() async throws {
-        guard !pid.isEmpty, !sid.isEmpty else { return }
+    /// Runs outside `work`, so ticking Cutters is never refused while another task holds the queue.
+    func scanUniqueCutters() {
+        guard ready, !pid.isEmpty, !sid.isEmpty, ed.mapRestrictionScan != "done" else { return }
         let project = pid, sequence = sid, revision = num(nav.sequence, "revision")
-        let res = try await api("/tools/restriction", "POST", [
-            "project_id": project, "sequence_id": sequence, "revision": revision,
-            "unique_only": true, "min_recognition_length": 6,
-        ])
-        guard !Task.isCancelled, pid == project, sid == sequence, num(nav.sequence, "revision") == revision else { return }
-        ed.mapRestrictionSites = res["sites"] as? [Object] ?? []
+        ed.mapRestrictionScan = ""
+        Task {
+            var sites: [Object]?
+            var failure = ""
+            do {
+                let res = try await api("/tools/restriction", "POST", [
+                    "project_id": project, "sequence_id": sequence, "revision": revision,
+                    "unique_only": true, "min_recognition_length": 6,
+                ])
+                sites = res["sites"] as? [Object] ?? []
+            } catch {
+                failure = error.localizedDescription
+            }
+            // A late answer for another sequence or revision must not touch the one on screen.
+            guard pid == project, sid == sequence, num(nav.sequence, "revision") == revision,
+                  ed.mapRestrictionScan != "done" else { return }
+            if let sites {
+                ed.mapRestrictionSites = sites
+                ed.mapRestrictionScan = "done"
+            } else {
+                ed.mapRestrictionScan = "failed"
+                status = t("扫描单切限制酶失败：", "Scan unique cutters failed: ") + failure
+            }
+        }
     }
 
     func inspect() async throws {
