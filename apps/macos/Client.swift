@@ -249,7 +249,8 @@ enum ViewerExample: String, CaseIterable {
 
     /// Runs outside `work`, so ticking Cutters is never refused while another task holds the queue.
     func scanUniqueCutters() {
-        guard ready, !pid.isEmpty, !sid.isEmpty, ed.mapRestrictionScan != "done" else { return }
+        guard !pid.isEmpty, !sid.isEmpty, ed.mapRestrictionScan != "done" else { return }
+        guard ready else { ed.mapRestrictionScan = "failed"; return }
         let project = pid, sequence = sid, revision = num(nav.sequence, "revision")
         ed.mapRestrictionScan = ""
         Task {
