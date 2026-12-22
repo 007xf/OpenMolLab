@@ -562,7 +562,7 @@ private struct AmpliconPosition: View {
                                      "Showing the first \(SequenceMapActions.featureLimit) of \(total)."))
                                 .font(.subheadline).foregroundStyle(.secondary).padding(8)
                         }
-                        if ed.showMapRestriction { siteSection(actions) }
+                        if ed.showMapRestriction, !nav.sid.isEmpty { siteSection(actions) }
                         if !ed.details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             RawJSONDisclosure(c: c, rawText: ed.details).padding(8)
                         }
